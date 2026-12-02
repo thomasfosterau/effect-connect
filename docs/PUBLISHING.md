@@ -10,7 +10,7 @@ Releases use [Changesets](https://github.com/changesets/changesets) and npm [tru
 
 `vp run release:dry-run` builds and lists what `vp pm publish` would publish, without publishing or tagging.
 
-Every release job first verifies `.github/workflows/actions.lock`, installs with `--ignore-scripts` and no cache, and sets `pnpm_config_verify_deps_before_run: "false"` so pnpm can't re-install with lifecycle scripts mid-job. Only `publish` holds `id-token: write`, and only it runs in the protected `release` environment.
+Every release job installs with `--ignore-scripts` and no cache, and sets `pnpm_config_verify_deps_before_run: "false"` so pnpm can't re-install with lifecycle scripts mid-job. Only `publish` holds `id-token: write`, and only it runs in the protected `release` environment.
 
 Provenance is left to pnpm: under trusted publishing it attaches provenance to a public package from a public repository on its own. Don't force it with `--provenance`; from a private repository, pass `--no-provenance` instead.
 
