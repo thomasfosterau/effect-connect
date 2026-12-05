@@ -393,9 +393,7 @@ step "If it already merged and its Release run failed, open that run and"
 step "choose ${BOLD}Re-run failed jobs${RESET}."
 pause "Press Enter once it's merged or re-run"
 open_url "https://github.com/$REPO/actions/workflows/release.yml"
-step "Open the newest Release run. The ${BOLD}Publish to npm${RESET} job waits on the"
-step "${BOLD}release${RESET} environment: Review deployments → release → Approve and deploy."
-step "Wait for the run to finish."
+step "Open the newest Release run and wait for it to finish."
 confirm "Did the Release run succeed?" \
   || SKIPPED+=("a successful Release run: read the Publish to npm log, fix, and Re-run failed jobs")
 
