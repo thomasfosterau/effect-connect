@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-connect
 
+## 0.7.0
+
+### Minor Changes
+
+- [#243](https://github.com/thomasfosterau/effect-connect/pull/243) [`6e5ae68`](https://github.com/thomasfosterau/effect-connect/commit/6e5ae6884140a7d2e024681cf0ae26a3643fc535) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./Message` and `./Dispatch`, subpaths that send from the effect-domain outbox: a `Message` aggregate recording each email, SMS or WhatsApp send and its delivery status, and `Dispatch.make(route)`, the consumer that sends what an application's events ask for once per message. `@thomasfosterau/effect-domain` is a new optional peer, needed only by these two subpaths. `EmailMessage` gains an optional `idempotencyKey`, which `Dispatch` sets to the message id.
+
 ## 0.6.0
 
 ### Minor Changes
