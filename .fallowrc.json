@@ -7,6 +7,8 @@
     "packages/react-email/src/index.ts",
     "packages/mjml/src/index.ts",
     "packages/alchemy-cloudflare/src/index.ts",
+    "packages/core/src/Message.ts",
+    "packages/core/src/Dispatch.ts",
     "packages/*/tests/**/*.test.ts",
     "tests/dist-consumer/src/*.ts",
     "tests/workerd/src/*.ts",

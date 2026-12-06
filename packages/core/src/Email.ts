@@ -95,7 +95,9 @@ export type EmailProviderTemplate = typeof EmailProviderTemplate.Type;
  * request. `headers` are custom headers to set on the outgoing message;
  * `tags` are provider-side labels for analytics (SendGrid categories, Resend
  * tags). With a `template`, `subject` overrides the template's own default
- * where the provider has one.
+ * where the provider has one. `idempotencyKey` (since 0.7.0) names the send:
+ * a provider that supports keys (Resend, for 24 hours, up to 256 characters)
+ * sends a retried message with the same key once; one that doesn't ignores it.
  *
  * @since 0.1.0
  */
@@ -112,6 +114,7 @@ export const EmailMessage = Schema.Struct({
   attachments: Schema.optionalKey(Schema.Array(Attachment)),
   headers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   tags: Schema.optionalKey(Schema.Array(Schema.String)),
+  idempotencyKey: Schema.optionalKey(Schema.NonEmptyString),
 }).pipe(
   Schema.check(
     Schema.makeFilter(

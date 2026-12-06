@@ -130,6 +130,7 @@ describe("EmailService.send", () => {
         expect(request.init.method).toBe("POST");
         expect(request.headers.get("authorization")).toBe(`Bearer ${API_KEY}`);
         expect(request.headers.get("content-type")).toContain("application/json");
+        expect(request.headers.has("idempotency-key")).toBe(false);
         expect(request.body).toEqual(
           Option.some({
             from: "Example <noreply@example.test>",
@@ -149,6 +150,20 @@ describe("EmailService.send", () => {
           const calls = yield* StubCalls;
           yield* sendMessage;
           expect(calls[0].init.redirect).toBe("manual");
+        }),
+    );
+
+    it.effect(
+      "sends a message's idempotencyKey as the Idempotency-Key header, not in the body",
+      () =>
+        Effect.gen(function* () {
+          const calls = yield* StubCalls;
+          yield* Effect.flatMap(EmailService, (email) =>
+            email.send({ ...message(), idempotencyKey: "Order:o-1:0:0:0" }),
+          );
+          const [request] = calls;
+          expect(request.headers.get("idempotency-key")).toBe("Order:o-1:0:0:0");
+          expect(Option.getOrUndefined(request.body)).not.toHaveProperty("idempotencyKey");
         }),
     );
 
@@ -269,7 +284,10 @@ describe("EmailService.sendBatch", () => {
         Effect.gen(function* () {
           const calls = yield* StubCalls;
           const results = yield* Effect.flatMap(EmailService, (email) =>
-            email.sendBatch([message("a@example.test", "one"), message("b@example.test", "two")]),
+            email.sendBatch([
+              { ...message("a@example.test", "one"), idempotencyKey: "a" },
+              message("b@example.test", "two"),
+            ]),
           );
           expect(results.map((result) => result.id)).toStrictEqual([
             Option.some("email_1"),
@@ -277,6 +295,7 @@ describe("EmailService.sendBatch", () => {
           ]);
           expect(calls).toHaveLength(1);
           expect(calls[0].url).toBe("https://api.resend.com/emails/batch");
+          expect(calls[0].headers.has("idempotency-key")).toBe(false);
           const sent = yield* Schema.decodeUnknownEffect(Subjects)(
             Option.getOrUndefined(calls[0].body),
           );

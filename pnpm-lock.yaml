@@ -200,6 +200,9 @@ catalogs:
     '@react-email/render':
       specifier: ^2.3.1
       version: 2.3.1
+    '@thomasfosterau/effect-domain':
+      specifier: 0.0.0
+      version: 0.0.0
     '@types/mjml-browser':
       specifier: ^5.0.0
       version: 5.0.0
@@ -360,6 +363,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.6(effect@4.1.6)(vitest@5.1.1)
+      '@thomasfosterau/effect-domain':
+        specifier: 'catalog:'
+        version: 0.0.0(effect@4.1.6)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1738,6 +1744,12 @@ packages:
     engines: {node: '>=12', npm: '>=6'}
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
+
+  '@thomasfosterau/effect-domain@0.0.0':
+    resolution: {integrity: sha512-84hiYY72F2zrEusR5cYAlAqbNaUYXqtEWROGFC81itZyywiWNMpVjmfYOkJnhm7Mh0R9Zm0/QkdNBhou8wGvqg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      effect: 4.1.6
 
   '@ts-morph/common@0.29.0':
     resolution: {integrity: sha512-35oUmphHbJvQ/+UTwFNme/t2p3FoKiGJ5auTjjpNTop2dyREspirjMy82PLSC1pnDJ8ah1GU98hwpVt64YXQsg==}
@@ -4120,6 +4132,10 @@ snapshots:
   '@testing-library/user-event@14.6.8(@testing-library/dom@10.4.2)':
     dependencies:
       '@testing-library/dom': 10.4.2
+
+  '@thomasfosterau/effect-domain@0.0.0(effect@4.1.6)':
+    dependencies:
+      effect: 4.1.6
 
   '@ts-morph/common@0.29.0':
     dependencies:
