@@ -2,30 +2,34 @@
  * The `Message` aggregate: one outgoing email, SMS or WhatsApp message and
  * its delivery status, declared on the `Message` root type.
  *
- * @since 0.1.0
+ * Needs the optional peer `@thomasfosterau/effect-domain`; subpath-only, so
+ * the root entry stays free of it.
+ *
+ * @module Message
+ * @since 0.7.0
  */
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Aggregate, Decision, Ontology, Type } from "@thomasfosterau/effect-domain";
-import { EmailMessage } from "@thomasfosterau/effect-connect/Email";
-import { SmsMessage } from "@thomasfosterau/effect-connect/Sms";
-import { WhatsAppMessage } from "@thomasfosterau/effect-connect/WhatsApp";
+import { EmailMessage } from "./Email.ts";
+import { SmsMessage } from "./Sms.ts";
+import { WhatsAppMessage } from "./WhatsApp.ts";
 
 /**
  * What a message sends, on which channel.
  *
  * @example
  * ```ts
- * import { Message } from "@thomasfosterau/effect-connect-domain"
+ * import * as Message from "@thomasfosterau/effect-connect/Message"
  * import { strictEqual } from "node:assert"
  *
  * const content = Message.sms({ to: "+61412345678", body: "Your order has shipped." })
  * strictEqual(content._tag, "Sms")
  * ```
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const Content = Schema.Union([
   Schema.TaggedStruct("Email", { message: EmailMessage }),
@@ -36,28 +40,28 @@ export const Content = Schema.Union([
 /**
  * The decoded type of the {@link Content} schema.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export type Content = typeof Content.Type;
 
 /**
  * Email {@link Content}.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const email = (message: EmailMessage): Content => ({ _tag: "Email", message });
 
 /**
  * SMS {@link Content}.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const sms = (message: SmsMessage): Content => ({ _tag: "Sms", message });
 
 /**
  * WhatsApp {@link Content}.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const whatsApp = (message: WhatsAppMessage): Content => ({ _tag: "WhatsApp", message });
 
@@ -66,14 +70,14 @@ export const whatsApp = (message: WhatsAppMessage): Content => ({ _tag: "WhatsAp
  * the provider accepts it or `failed` when the send or the delivery fails, and
  * `delivered` when the provider reports it so.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const Status = Schema.Literals(["queued", "sent", "failed", "delivered"]);
 
 /**
  * The decoded type of the {@link Status} schema.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export type Status = typeof Status.Type;
 
@@ -82,7 +86,7 @@ export type Status = typeof Status.Type;
  * accepted the message, after which it is never sent again; `attempts`
  * counts the sends tried.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const Message = Type.make("Message", {
   fields: {
@@ -98,7 +102,7 @@ export const Message = Type.make("Message", {
 /**
  * A stored message: an instance of {@link Message}.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export type Instance = Type.Instance<typeof Message>;
 
@@ -106,14 +110,14 @@ export type Instance = Type.Instance<typeof Message>;
  * The ontology the aggregate is declared on. A backend that checks
  * relationships or derives tables reads it.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const ontology = Ontology.make([Message]);
 
 /**
  * Recorded when a message is queued.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class MessageQueued extends Schema.TaggedClass<
   MessageQueued,
@@ -125,7 +129,7 @@ export class MessageQueued extends Schema.TaggedClass<
 /**
  * Recorded when a provider accepts a message.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class MessageSent extends Schema.TaggedClass<
   MessageSent,
@@ -138,7 +142,7 @@ export class MessageSent extends Schema.TaggedClass<
 /**
  * Recorded when a send fails, or a provider reports the message undeliverable.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class MessageFailed extends Schema.TaggedClass<
   MessageFailed,
@@ -150,7 +154,7 @@ export class MessageFailed extends Schema.TaggedClass<
 /**
  * Recorded when a provider reports a message delivered.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class MessageDelivered extends Schema.TaggedClass<
   MessageDelivered,
@@ -160,7 +164,7 @@ export class MessageDelivered extends Schema.TaggedClass<
 /**
  * Create a message, `queued`.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class Queue extends Schema.TaggedClass<Queue, { readonly brand: unique symbol }>()("Queue", {
   content: Content,
@@ -169,7 +173,7 @@ export class Queue extends Schema.TaggedClass<Queue, { readonly brand: unique sy
 /**
  * Record that a provider accepted the message. Unchanged once one has.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class RecordSent extends Schema.TaggedClass<RecordSent, { readonly brand: unique symbol }>()(
   "RecordSent",
@@ -182,7 +186,7 @@ export class RecordSent extends Schema.TaggedClass<RecordSent, { readonly brand:
  * Record that a send failed. Unchanged once a provider has accepted the
  * message, so a late failure cannot undo a send.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class RecordSendFailed extends Schema.TaggedClass<
   RecordSendFailed,
@@ -198,7 +202,7 @@ export class RecordSendFailed extends Schema.TaggedClass<
  *
  * @example
  * ```ts
- * import { Message } from "@thomasfosterau/effect-connect-domain"
+ * import * as Message from "@thomasfosterau/effect-connect/Message"
  * import { Aggregate, Transaction } from "@thomasfosterau/effect-domain"
  * import * as Testing from "@thomasfosterau/effect-domain/Testing"
  * import * as Effect from "effect/Effect"
@@ -221,7 +225,7 @@ export class RecordSendFailed extends Schema.TaggedClass<
  * strictEqual(state.fields.status, "delivered")
  * ```
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class RecordDelivery extends Schema.TaggedClass<
   RecordDelivery,
@@ -265,7 +269,7 @@ const delivery = (message: Instance, command: RecordDelivery) =>
  * the outbox event that asked for the message, so the same event never
  * queues a second message.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const Messages = Aggregate.forRoot(Message, {
   partition,

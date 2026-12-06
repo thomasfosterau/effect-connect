@@ -12,6 +12,7 @@
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -156,7 +157,10 @@ const PROVIDER = "resend";
 /**
  * The core `EmailService` over Resend's REST API and the `HttpClient` in
  * context. `sendBatch` uses `POST /emails/batch` (one request, up to 100
- * messages per Resend's limit — the caller chunks beyond that).
+ * messages per Resend's limit — the caller chunks beyond that). A message's
+ * `idempotencyKey` goes in `send`'s `Idempotency-Key` header, so Resend sends
+ * a retry within 24 hours once; `sendBatch` sends none, since Resend keys a
+ * whole batch, not its messages.
  *
  * @since 0.1.0
  */
@@ -175,11 +179,16 @@ export const layerEmailService: Layer.Layer<
       path: string,
       body: ResendSendPayload | ReadonlyArray<ResendSendPayload>,
       schema: Schema.Codec<A, I>,
+      idempotencyKey: Option.Option<string>,
     ) {
       const request = yield* HttpClientRequest.post(`${config.baseUrl}${path}`, {
         acceptJson: true,
       }).pipe(
         HttpClientRequest.bearerToken(config.apiKey),
+        Option.match(idempotencyKey, {
+          onNone: () => identity,
+          onSome: (key) => HttpClientRequest.setHeader("Idempotency-Key", key),
+        }),
         HttpClientRequest.bodyJson(body),
         Effect.mapError(
           (cause) =>
@@ -225,7 +234,12 @@ export const layerEmailService: Layer.Layer<
     });
 
     const send = Effect.fn("Resend.send")(function* (message: EmailMessage) {
-      const { id } = yield* post("/emails", toResendPayload(message), SendResponse);
+      const { id } = yield* post(
+        "/emails",
+        toResendPayload(message),
+        SendResponse,
+        Option.fromUndefinedOr(message.idempotencyKey),
+      );
       const result: EmailSendResult = { id: Option.some(id) };
       return result;
     });
@@ -237,7 +251,12 @@ export const layerEmailService: Layer.Layer<
         const none: ReadonlyArray<EmailSendResult> = [];
         return none;
       }
-      const { data } = yield* post("/emails/batch", messages.map(toResendPayload), BatchResponse);
+      const { data } = yield* post(
+        "/emails/batch",
+        messages.map(toResendPayload),
+        BatchResponse,
+        Option.none(),
+      );
       return data.map((entry): EmailSendResult => ({ id: Option.some(entry.id) }));
     });
 

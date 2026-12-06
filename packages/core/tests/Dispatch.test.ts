@@ -9,11 +9,11 @@ import * as Option from "effect/Option";
 import { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
 import type { Outbox } from "@thomasfosterau/effect-domain";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
-import type { EmailMessage } from "@thomasfosterau/effect-connect/Email";
-import { EmailService } from "@thomasfosterau/effect-connect/EmailService";
-import { EmailSendError, SmsSendError } from "@thomasfosterau/effect-connect/Errors";
-import type { SmsMessage } from "@thomasfosterau/effect-connect/Sms";
-import { SmsService } from "@thomasfosterau/effect-connect/SmsService";
+import type { EmailMessage } from "../src/Email.ts";
+import { EmailService } from "../src/EmailService.ts";
+import { EmailSendError, SmsSendError } from "../src/Errors.ts";
+import type { SmsMessage } from "../src/Sms.ts";
+import { SmsService } from "../src/SmsService.ts";
 import * as Dispatch from "../src/Dispatch.ts";
 import * as Message from "../src/Message.ts";
 
@@ -107,7 +107,8 @@ describe("Dispatch.handle", () => {
           "skipped",
           "skipped",
         ]);
-        expect(emails).toEqual([receipt]);
+        // The message id is the provider's idempotency key.
+        expect(emails).toEqual([{ ...receipt, idempotencyKey: emailId }]);
         expect(texts).toEqual([shipped]);
         const { state, version } = yield* load(emailId);
         expect(state.fields).toEqual({
@@ -161,7 +162,8 @@ describe("Dispatch.handle", () => {
             Effect.provideService(SmsService, textsTo(texts)),
           );
         expect(Arr.map(retried, (dispatched) => dispatched.outcome)).toEqual(["sent", "sent"]);
-        expect(emails).toEqual([receipt]);
+        // A retry sends under the same key, so a provider that honours it sends once.
+        expect(emails).toEqual([{ ...receipt, idempotencyKey: emailId }]);
         expect(texts).toEqual([shipped]);
         expect((yield* load(emailId)).state.fields).toMatchObject({ status: "sent", attempts: 2 });
       }),

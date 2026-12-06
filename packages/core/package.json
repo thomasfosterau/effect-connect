@@ -42,7 +42,9 @@
     "./SmsService": "./src/SmsService.ts",
     "./Transport": "./src/Transport.ts",
     "./WhatsApp": "./src/WhatsApp.ts",
-    "./WhatsAppService": "./src/WhatsAppService.ts"
+    "./WhatsAppService": "./src/WhatsAppService.ts",
+    "./Message": "./src/Message.ts",
+    "./Dispatch": "./src/Dispatch.ts"
   },
   "publishConfig": {
     "exports": {
@@ -97,6 +99,14 @@
       "./WhatsAppService": {
         "types": "./dist/WhatsAppService.d.ts",
         "default": "./dist/WhatsAppService.js"
+      },
+      "./Message": {
+        "types": "./dist/Message.d.ts",
+        "default": "./dist/Message.js"
+      },
+      "./Dispatch": {
+        "types": "./dist/Dispatch.d.ts",
+        "default": "./dist/Dispatch.js"
       }
     },
     "access": "public"
@@ -104,12 +114,19 @@
   "devDependencies": {
     "@effect/language-service": "catalog:",
     "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-domain": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
+    "@thomasfosterau/effect-domain": "catalog:peers",
     "effect": "catalog:peers"
+  },
+  "peerDependenciesMeta": {
+    "@thomasfosterau/effect-domain": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22"

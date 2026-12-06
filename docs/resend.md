@@ -87,8 +87,11 @@ export default {
 | `attachments`                        | `attachments` (`content_type`)             |
 | `tags`                               | `tags: [{ name: tag, value: tag }]`        |
 | `template`                           | `template: { id, variables }`              |
+| `idempotencyKey`                     | the `Idempotency-Key` header (`send` only) |
 
 A message with a `template` sends a published Resend template (by id or alias) instead of a body; its `subject` overrides the template's default, and Resend rejects the send when a variable the template uses is missing.
+
+With an `idempotencyKey`, Resend sends a retried message under the same key once within 24 hours; the key is 1 to 256 characters. `sendBatch` sends no key, since Resend keys a whole batch rather than its messages.
 
 `Resend.toResendPayload(message)` is exported for callers that want to inspect the payload.
 

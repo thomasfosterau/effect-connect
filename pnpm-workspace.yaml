@@ -33,7 +33,7 @@ catalog:
   "@alchemy.run/cloudflare": 2.0.0-beta.87
   alchemy: 2.0.0-beta.87
   effect: 4.1.6
-  # effect-connect-domain's kernel. Exact while it is pre-0.1.
+  # The core's ./Message and ./Dispatch kernel (an optional peer). Exact while it is pre-0.1.
   "@thomasfosterau/effect-domain": 0.0.0
   fallow: 3.48.0
   # TS7 ships no JS API, so `typescript` is the TS6 compiler (bin `tsc6`) for

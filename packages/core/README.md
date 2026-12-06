@@ -11,7 +11,7 @@ An Effect-native messaging abstraction: one message model and one service contra
 pnpm add @thomasfosterau/effect-connect effect
 ```
 
-`effect` (`^4.0.0`) is a required peer dependency. Node.js 22 or newer.
+`effect` (`^4.0.0`) is a required peer dependency. `@thomasfosterau/effect-domain` is an optional peer, needed only by `./Message` and `./Dispatch`. Node.js 22 or newer.
 
 ## Example
 
@@ -50,6 +50,7 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `Errors` (`*SendError`, `*ValidationError`) | Each channel's errors (`Schema.TaggedError`). |
 | `Http` (the transport rules), `Transport` (`boundSecret`, `selectTransport`, `droppingSender`) | Shared helpers every provider applies. |
 | `EmailService.EmailService.layerRecording(sent)`, and the same on each `*Service` | Test doubles that record what was sent. |
+| `./Message` (`Messages`, `email` / `sms` / `whatsApp`), `./Dispatch` (`make`, `messageId`), subpaths only | Sending from the effect-domain outbox: a `Message` aggregate recording each send's status, and the consumer that sends what an application's events ask for. Needs `@thomasfosterau/effect-domain`. |
 
 ## Documentation
 

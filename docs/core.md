@@ -216,6 +216,37 @@ Each name is listed with its module (`Email.EmailMessage` is `EmailMessage` in t
 | `Http.executeWithSecretUrl(http, request, options)`, `Http.SecretUrlRequestOptions` | For a provider whose URL is the credential (an incoming webhook): execute with redirects refused, answering a 2xx with its body unread (read or cancel it: under workerd an unread body holds the request's I/O open) and failing anything else with a message that never names the URL. |
 | `Http.describeHttpErrorWithoutUrl(error, secrets)`, `Http.redactSecrets(text, secrets)` | The parts it is built from: a failed request described without the request URL (Effect's own message names it), and any text with the given secrets replaced by `[redacted]`. |
 
+## Sending from the effect-domain outbox
+
+`./Message` and `./Dispatch` move a send out of the request: a command's events land in effect-domain's outbox, and a consumer sends what they ask for. Both need the optional peer `@thomasfosterau/effect-domain` and are subpaths only, so the root entry stays free of it.
+
+```ts
+import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch";
+import * as Message from "@thomasfosterau/effect-connect/Message";
+import * as Effect from "effect/Effect";
+
+const dispatcher = Dispatch.make((event) =>
+  Effect.succeed(
+    event._tag === "OrderShipped"
+      ? [Message.sms({ to: "+61412345678", body: "Your order has shipped." })]
+      : [],
+  ),
+);
+
+// For each outbox entry the backend drains. Provide the Message repository,
+// Transaction and Outbox, and each channel's provider layer.
+const onEntry = dispatcher.handle;
+```
+
+`handle(entry)` records each message (id `Dispatch.messageId(entry, event, index)`) as a `Message` before sending it and marks it `sent` or `failed` after, so handling an entry again sends only what hasn't gone. An email carries its message id as its `idempotencyKey`, so Resend sends it once even when a crash falls between Resend accepting it and the record. SMS and WhatsApp have no such key at Twilio, so a crash in that window can send one twice. A provider's delivery callback records `delivered` or `failed` with `Message.RecordDelivery` on the message id.
+
+| Export | Purpose |
+| --- | --- |
+| `Message.Messages` | The aggregate, declared on the `Message` root type: `Queue`, `RecordSent`, `RecordSendFailed`, `RecordDelivery`. |
+| `Message.email` / `sms` / `whatsApp` | The `Content` a route returns. |
+| `Dispatch.make(route)` | The outbox consumer. Fails `SendFailed` or `ChannelUnavailable`. |
+| `Dispatch.messageId` | The stable id of a message queued for an event. |
+
 ## Testing a consumer
 
 ```ts

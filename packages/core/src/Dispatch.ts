@@ -3,7 +3,11 @@
  * each recorded as a `Message` first, so a redelivered entry sends nothing
  * twice.
  *
- * @since 0.1.0
+ * Needs the optional peer `@thomasfosterau/effect-domain`; subpath-only, so
+ * the root entry stays free of it.
+ *
+ * @module Dispatch
+ * @since 0.7.0
  */
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -17,16 +21,16 @@ import type {
   TransientFailure,
   VersionConflict,
 } from "@thomasfosterau/effect-domain/Errors";
-import { EmailService } from "@thomasfosterau/effect-connect/EmailService";
-import { SmsService } from "@thomasfosterau/effect-connect/SmsService";
-import { WhatsAppService } from "@thomasfosterau/effect-connect/WhatsAppService";
+import { EmailService } from "./EmailService.ts";
+import { SmsService } from "./SmsService.ts";
+import { WhatsAppService } from "./WhatsAppService.ts";
 import * as Message from "./Message.ts";
 
 /**
  * A send that failed. The message is recorded `failed` first, so handling
  * the entry again retries it.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class SendFailed extends Schema.TaggedError<SendFailed, { readonly brand: unique symbol }>()(
   "SendFailed",
@@ -41,7 +45,7 @@ export class SendFailed extends Schema.TaggedError<SendFailed, { readonly brand:
  * A message's channel has no service in the context: provide that channel's
  * provider layer. Nothing is recorded, so handling the entry again retries it.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export class ChannelUnavailable extends Schema.TaggedError<
   ChannelUnavailable,
@@ -55,7 +59,7 @@ export class ChannelUnavailable extends Schema.TaggedError<
  * Maps one event of an outbox entry to the messages it sends, none for an
  * event that sends nothing. It may render templates or look up recipients.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export type Route<E = never, R = never> = (
   event: Outbox.Event,
@@ -66,7 +70,7 @@ export type Route<E = never, R = never> = (
  * What handling did with one message: `sent` now, or `skipped` because a
  * provider had already accepted it.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export interface Dispatched {
   readonly id: string;
@@ -78,7 +82,7 @@ export interface Dispatched {
  * The failures a commit of a `Message` can report: another dispatcher
  * moving the same message, or the backend.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export type CommitError = AggregateAlreadyExists | VersionConflict | TransientFailure;
 
@@ -86,7 +90,7 @@ export type CommitError = AggregateAlreadyExists | VersionConflict | TransientFa
  * What handling an entry needs: a transaction, the outbox the `Message`
  * events go to, and the `Message` repository.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export type Requirements = Transaction.Transaction | Outbox.Outbox | Repository.For<"Message">;
 
@@ -96,14 +100,14 @@ export type Requirements = Transaction.Transaction | Outbox.Outbox | Repository.
  *
  * @example
  * ```ts
- * import { Dispatch } from "@thomasfosterau/effect-connect-domain"
+ * import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch"
  * import { strictEqual } from "node:assert"
  *
  * const entry = { aggregate: "Order", id: "o/1", version: 2n, events: [] }
  * strictEqual(Dispatch.messageId(entry, 0, 1), "Order:o%2F1:2:0:1")
  * ```
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const messageId = (entry: Outbox.Entry, event: number, index: number): string =>
   [entry.aggregate, entry.id, String(entry.version), String(event), String(index)]
@@ -165,7 +169,9 @@ const through = <S>(
 const send = (id: string, content: Message.Content) =>
   Match.valueTags(content, {
     Email: ({ message }) =>
-      through(id, "Email", Effect.serviceOption(EmailService), (service) => service.send(message)),
+      through(id, "Email", Effect.serviceOption(EmailService), (service) =>
+        service.send({ idempotencyKey: id, ...message }),
+      ),
     Sms: ({ message }) =>
       through(id, "Sms", Effect.serviceOption(SmsService), (service) => service.send(message)),
     WhatsApp: ({ message }) =>
@@ -201,7 +207,7 @@ const dispatchOne = Effect.fnUntraced(function* (id: string, content: Message.Co
 /**
  * A dispatcher for the messages `route` asks for.
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export interface Dispatcher<E, R> {
   /**
@@ -211,8 +217,11 @@ export interface Dispatcher<E, R> {
    * handling the same entry again (after a failure, or a redelivery) sends
    * only what has not gone; the first failure stops the entry, and handling
    * it again retries from there. Entries of the `Message` aggregate itself
-   * send nothing. A crash between a provider accepting a message and its
-   * record can send that one message twice: sends are at least once.
+   * send nothing. An email carries the message id as its `idempotencyKey`
+   * (unless it has its own), so a provider that honours keys sends it once
+   * even when a crash comes between its acceptance and the record. SMS and
+   * WhatsApp have no such key at Twilio: a crash in that window can send one
+   * of those twice, so they are at least once.
    */
   readonly handle: (
     entry: Outbox.Entry,
@@ -231,7 +240,8 @@ export interface Dispatcher<E, R> {
  *
  * @example
  * ```ts
- * import { Dispatch, Message } from "@thomasfosterau/effect-connect-domain"
+ * import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch"
+ * import * as Message from "@thomasfosterau/effect-connect/Message"
  * import type { EmailMessage } from "@thomasfosterau/effect-connect/Email"
  * import { EmailService } from "@thomasfosterau/effect-connect/EmailService"
  * import * as Testing from "@thomasfosterau/effect-domain/Testing"
@@ -268,7 +278,7 @@ export interface Dispatcher<E, R> {
  * strictEqual(sent.length, 1)
  * ```
  *
- * @since 0.1.0
+ * @since 0.7.0
  */
 export const make = <E = never, R = never>(route: Route<E, R>): Dispatcher<E, R> => ({
   handle: Effect.fn("Dispatch.handle")(function* (entry: Outbox.Entry) {

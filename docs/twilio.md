@@ -64,6 +64,10 @@ export default {
 
 Twilio has no batch endpoint, so `sendBatch(messages)` sends each message, at most 10 at once, and answers one result per message in order. The whole batch fails on the first failure; call `send` per message for per-message outcomes.
 
+## Retries
+
+Twilio's Messages API takes no idempotency key, so a message's retry after a lost response can send it twice: an `EmailMessage`-style `idempotencyKey` has no SMS or WhatsApp counterpart.
+
 ## Testing a consumer
 
 Provide `SmsService.SmsService.layerRecording(sent)` from the core. To exercise this package's own transport, provide `FetchHttpClient.layer` with a stub `Fetch`, as the [Resend reference](./resend.md#testing-a-consumer) shows.

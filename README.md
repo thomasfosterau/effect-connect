@@ -55,7 +55,6 @@ Chat isn't a channel here: Effect's own [`effect/chat`](https://github.com/Effec
 | [`@thomasfosterau/effect-connect-react-email`](packages/react-email) | React Email components as email templates, with accessible defaults and a derived plain-text part. | [react-email](docs/react-email.md) |
 | [`@thomasfosterau/effect-connect-mjml`](packages/mjml) | MJML email templates, escaped by construction, with accessible defaults; runs on Workers. | [mjml](docs/mjml.md) |
 | [`@thomasfosterau/effect-connect-alchemy-cloudflare`](packages/alchemy-cloudflare) | Deploy-time Worker bindings for Alchemy's Cloudflare provider. | [alchemy-cloudflare](docs/alchemy-cloudflare.md) |
-| [`@thomasfosterau/effect-connect-domain`](packages/domain) (not yet published) | Sends from the effect-domain outbox: a `Message` aggregate with delivery status, and the outbox consumer. | [README](packages/domain/README.md) |
 
 ## More
 
