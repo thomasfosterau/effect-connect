@@ -7,6 +7,7 @@
     "packages/react-email/src/index.ts",
     "packages/mjml/src/index.ts",
     "packages/alchemy-cloudflare/src/index.ts",
+    "packages/domain/src/index.ts",
     "packages/*/tests/**/*.test.ts",
     "tests/dist-consumer/src/*.ts",
     "tests/workerd/src/*.ts",
@@ -27,6 +28,7 @@
     "@thomasfosterau/effect-connect-react-email",
     "@thomasfosterau/effect-connect-mjml",
     "cheerio",
+    "@thomasfosterau/effect-connect-domain",
     "@thomasfosterau/effect-connect-alchemy-cloudflare",
     "@types/node",
     "@effect/tsgo",
@@ -85,6 +87,10 @@
         "patterns": ["packages/alchemy-cloudflare/src/**"]
       },
       {
+        "name": "domain",
+        "patterns": ["packages/domain/**"]
+      },
+      {
         "name": "alchemy-cloudflare-tests",
         "patterns": ["packages/alchemy-cloudflare/tests/**"]
       },
@@ -121,6 +127,10 @@
       {
         "from": "alchemy-cloudflare",
         "allow": []
+      },
+      {
+        "from": "domain",
+        "allow": ["core"]
       },
       {
         "from": "alchemy-cloudflare-tests",

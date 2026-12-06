@@ -1,0 +1,74 @@
+{
+  "name": "@thomasfosterau/effect-connect-domain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "effect-connect on effect-domain: a Message aggregate recording each send's delivery status, and an outbox consumer that sends email, SMS or WhatsApp for recorded events exactly once per message.",
+  "keywords": [
+    "effect",
+    "effect-domain",
+    "email",
+    "outbox",
+    "sms",
+    "typescript",
+    "whatsapp"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-connect#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-connect/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-connect.git",
+    "directory": "packages/domain"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./Message": "./src/Message.ts",
+    "./Dispatch": "./src/Dispatch.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./Message": {
+        "types": "./dist/Message.d.ts",
+        "default": "./dist/Message.js"
+      },
+      "./Dispatch": {
+        "types": "./dist/Dispatch.d.ts",
+        "default": "./dist/Dispatch.js"
+      }
+    },
+    "access": "public"
+  },
+  "dependencies": {
+    "@thomasfosterau/effect-connect": "workspace:^"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-domain": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@thomasfosterau/effect-domain": "catalog:peers",
+    "effect": "catalog:peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

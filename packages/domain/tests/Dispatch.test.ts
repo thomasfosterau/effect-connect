@@ -1,0 +1,242 @@
+// Each block gets a fresh in-memory backend; channel services are swapped per call.
+
+import { describe, expect, layer } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Match from "effect/Match";
+import * as Option from "effect/Option";
+import { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
+import type { Outbox } from "@thomasfosterau/effect-domain";
+import * as Testing from "@thomasfosterau/effect-domain/Testing";
+import type { EmailMessage } from "@thomasfosterau/effect-connect/Email";
+import { EmailService } from "@thomasfosterau/effect-connect/EmailService";
+import { EmailSendError, SmsSendError } from "@thomasfosterau/effect-connect/Errors";
+import type { SmsMessage } from "@thomasfosterau/effect-connect/Sms";
+import { SmsService } from "@thomasfosterau/effect-connect/SmsService";
+import * as Dispatch from "../src/Dispatch.ts";
+import * as Message from "../src/Message.ts";
+
+const receipt: EmailMessage = {
+  from: { email: "shop@example.test" },
+  to: [{ email: "ada@example.test" }],
+  subject: "Thanks for your order",
+  text: "It ships tomorrow.",
+};
+const shipped: SmsMessage = { to: "+61412345678", body: "Your order has shipped." };
+
+const dispatcher = Dispatch.make((event) =>
+  Effect.succeed(
+    Match.value(event._tag).pipe(
+      Match.when("OrderPlaced", () => [Message.email(receipt), Message.sms(shipped)]),
+      Match.when("OrderShipped", () => [Message.sms(shipped)]),
+      Match.orElse(() => []),
+    ),
+  ),
+);
+
+const entry: Outbox.Entry = {
+  aggregate: "Order",
+  id: "o-1",
+  version: 0n,
+  events: [
+    { _tag: "OrderPlaced", payload: {} },
+    { _tag: "OrderNoted", payload: {} },
+  ],
+};
+const emailId = Dispatch.messageId(entry, 0, 0);
+const smsId = Dispatch.messageId(entry, 0, 1);
+
+const backend = () => Testing.repository(Message.Messages).pipe(Layer.provideMerge(Testing.layer));
+
+const load = (id: string) =>
+  Transaction.atomically(
+    Effect.flatMap(Message.Messages.Repository, (repository) => repository.load(id)),
+  ).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie);
+
+const recordingResult = <M>(sent: Array<M>, message: M) => {
+  sent.push(message);
+  return { id: Option.some(`recorded-${sent.length}`) };
+};
+
+const emailsTo = (sent: Array<EmailMessage>) =>
+  EmailService.of({
+    send: (message) => Effect.sync(() => recordingResult(sent, message)),
+    sendBatch: () => Effect.succeed([]),
+  });
+
+const textsTo = (sent: Array<SmsMessage>) =>
+  SmsService.of({
+    send: (message) => Effect.sync(() => recordingResult(sent, message)),
+    sendBatch: () => Effect.succeed([]),
+  });
+
+const failingEmail = EmailService.of({
+  send: () =>
+    Effect.fail(
+      new EmailSendError({ provider: "stub", message: "upstream 503", status: Option.some(503) }),
+    ),
+  sendBatch: () => Effect.succeed([]),
+});
+
+const failingSms = SmsService.of({
+  send: () =>
+    Effect.fail(
+      new SmsSendError({ provider: "stub", message: "upstream 503", status: Option.some(503) }),
+    ),
+  sendBatch: () => Effect.succeed([]),
+});
+
+describe("Dispatch.handle", () => {
+  layer(backend())((it) => {
+    it.effect("sends each routed message once and records it sent", () =>
+      Effect.gen(function* () {
+        const emails: Array<EmailMessage> = [];
+        const texts: Array<SmsMessage> = [];
+        const handle = dispatcher
+          .handle(entry)
+          .pipe(
+            Effect.provideService(EmailService, emailsTo(emails)),
+            Effect.provideService(SmsService, textsTo(texts)),
+          );
+        expect(yield* handle).toEqual([
+          { id: emailId, channel: "Email", outcome: "sent" },
+          { id: smsId, channel: "Sms", outcome: "sent" },
+        ]);
+        expect(Arr.map(yield* handle, (dispatched) => dispatched.outcome)).toEqual([
+          "skipped",
+          "skipped",
+        ]);
+        expect(emails).toEqual([receipt]);
+        expect(texts).toEqual([shipped]);
+        const { state, version } = yield* load(emailId);
+        expect(state.fields).toEqual({
+          content: Message.email(receipt),
+          status: "sent",
+          accepted: true,
+          attempts: 1,
+          providerId: "recorded-1",
+        });
+        expect(version).toBe(1n);
+        const recorded = yield* Testing.recorded;
+        expect(
+          Arr.flatMap(recorded, ({ id, events }) =>
+            Arr.map(events, (event) => `${id} ${event._tag}`),
+          ),
+        ).toEqual([
+          `${emailId} MessageQueued`,
+          `${emailId} MessageSent`,
+          `${smsId} MessageQueued`,
+          `${smsId} MessageSent`,
+        ]);
+      }),
+    );
+  });
+
+  layer(backend())((it) => {
+    it.effect("records a failed send, stops the entry and retries only what has not gone", () =>
+      Effect.gen(function* () {
+        const emails: Array<EmailMessage> = [];
+        const texts: Array<SmsMessage> = [];
+        const failed = yield* Effect.flip(
+          dispatcher
+            .handle(entry)
+            .pipe(
+              Effect.provideService(EmailService, failingEmail),
+              Effect.provideService(SmsService, textsTo(texts)),
+            ),
+        );
+        expect(failed).toMatchObject({ _tag: "SendFailed", id: emailId, message: "upstream 503" });
+        expect(texts).toEqual([]);
+        expect((yield* load(emailId)).state.fields).toMatchObject({
+          status: "failed",
+          accepted: false,
+          attempts: 1,
+          lastFailure: "upstream 503",
+        });
+        const retried = yield* dispatcher
+          .handle(entry)
+          .pipe(
+            Effect.provideService(EmailService, emailsTo(emails)),
+            Effect.provideService(SmsService, textsTo(texts)),
+          );
+        expect(Arr.map(retried, (dispatched) => dispatched.outcome)).toEqual(["sent", "sent"]);
+        expect(emails).toEqual([receipt]);
+        expect(texts).toEqual([shipped]);
+        expect((yield* load(emailId)).state.fields).toMatchObject({ status: "sent", attempts: 2 });
+      }),
+    );
+  });
+
+  layer(backend())((it) => {
+    it.effect("fails ChannelUnavailable for a channel with no service, after queuing", () =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(dispatcher.handle(entry));
+        expect(error).toMatchObject({ _tag: "ChannelUnavailable", id: emailId, channel: "Email" });
+        expect((yield* load(emailId)).state.fields).toMatchObject({
+          status: "queued",
+          attempts: 0,
+        });
+      }),
+    );
+  });
+
+  layer(backend())((it) => {
+    it.effect("sends the stored content on retry, and nothing for the Message aggregate", () =>
+      Effect.gen(function* () {
+        const texts: Array<SmsMessage> = [];
+        const shippedEntry: Outbox.Entry = {
+          ...entry,
+          version: 3n,
+          events: [{ _tag: "OrderShipped", payload: {} }],
+        };
+        const rerouted = Dispatch.make(() =>
+          Effect.succeed([Message.sms({ ...shipped, body: "Rerouted." })]),
+        );
+        yield* Effect.flip(
+          dispatcher.handle(shippedEntry).pipe(Effect.provideService(SmsService, failingSms)),
+        );
+        yield* rerouted
+          .handle(shippedEntry)
+          .pipe(Effect.provideService(SmsService, textsTo(texts)));
+        expect(texts).toEqual([shipped]);
+        const own = yield* Effect.orDie(Effect.fromOption(Arr.head(yield* Testing.recorded)));
+        expect(own.aggregate).toBe("Message");
+        expect(yield* dispatcher.handle(own)).toEqual([]);
+      }),
+    );
+  });
+});
+
+const execute = (command: Message.RecordDelivery | Message.RecordSendFailed) =>
+  Transaction.atomically(Aggregate.execute(Message.Messages, "m-1", command));
+
+describe("Message.Messages", () => {
+  layer(backend())((it) => {
+    it.effect("records delivery callbacks, idempotently", () =>
+      Effect.gen(function* () {
+        yield* Transaction.atomically(
+          Aggregate.execute(
+            Message.Messages,
+            "m-1",
+            new Message.Queue({ content: Message.sms(shipped) }),
+          ),
+        );
+        const delivered = yield* execute(new Message.RecordDelivery({ outcome: "delivered" }));
+        expect(delivered.state.fields).toMatchObject({ status: "delivered", accepted: true });
+        const repeated = yield* execute(new Message.RecordDelivery({ outcome: "delivered" }));
+        expect(repeated.events).toEqual([]);
+        const bounced = yield* execute(new Message.RecordDelivery({ outcome: "failed" }));
+        expect(bounced.state.fields).toMatchObject({
+          status: "failed",
+          lastFailure: "the provider reported the message undeliverable",
+        });
+        const again = yield* execute(new Message.RecordDelivery({ outcome: "failed" }));
+        expect(again.events).toEqual([]);
+        // A send failure reported after a provider accepted the message changes nothing.
+        const late = yield* execute(new Message.RecordSendFailed({ reason: "timeout" }));
+        expect(late.events).toEqual([]);
+      }),
+    );
+  });
+});
