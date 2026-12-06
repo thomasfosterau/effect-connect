@@ -1,5 +1,16 @@
 # @thomasfosterau/effect-connect-resend
 
+## 0.7.0
+
+### Minor Changes
+
+- [#243](https://github.com/thomasfosterau/effect-connect/pull/243) [`6e5ae68`](https://github.com/thomasfosterau/effect-connect/commit/6e5ae6884140a7d2e024681cf0ae26a3643fc535) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `send` passes an `EmailMessage`'s `idempotencyKey` as Resend's `Idempotency-Key` header, so a retried send within 24 hours goes once. `sendBatch` sends no key.
+
+### Patch Changes
+
+- Updated dependencies [[`6e5ae68`](https://github.com/thomasfosterau/effect-connect/commit/6e5ae6884140a7d2e024681cf0ae26a3643fc535)]:
+  - @thomasfosterau/effect-connect@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes

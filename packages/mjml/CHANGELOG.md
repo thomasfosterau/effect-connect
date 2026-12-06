@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-connect-mjml
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [[`6e5ae68`](https://github.com/thomasfosterau/effect-connect/commit/6e5ae6884140a7d2e024681cf0ae26a3643fc535)]:
+  - @thomasfosterau/effect-connect@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
