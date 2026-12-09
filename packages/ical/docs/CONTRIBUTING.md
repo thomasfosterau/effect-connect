@@ -30,14 +30,14 @@ Fallow is a guide, not dogma: use it to polish your work, but some duplication o
 - `exactOptionalPropertyTypes` is on: optional members are `?: T`, and objects are built without explicit-`undefined` keys.
 - Fix lint findings in code; a rule is relaxed only in `vite.config.ts`, with its reason.
 - Comments: a short file header only where it adds context; doc comments on exports where they add to IntelliSense (description first, then tags); inline comments only for the non-obvious. No references to issues, PRs or history.
-- Tests import from `vite-plus/test` and run Effects through `tests/helpers/effect.ts`. Test logic and edge cases, not what the type system already checks. Don't lower the coverage thresholds; add tests.
+- Tests follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md), import from `vite-plus/test` and run Effects through `tests/helpers/effect.ts`. Test logic and edge cases, not what the type system already checks. Don't lower the coverage thresholds; add tests.
 - `tests/characterisation.test.ts` pins behaviour against `tests/fixtures/corpus.golden.json`. A failure there is a behaviour change: fix the code, or edit that golden entry by hand for a deliberate change. Never regenerate the whole file.
 
 ## Before pushing
 
 Run `vp run ci` (or each of `vp check`, `vp run check`, `vp run test:coverage`, `vp run build`). The pre-commit hook runs `vp staged` (format and lint) and then `vp run fallow:audit`, which blocks the commit on findings the change introduces.
 
-CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `latest`, with no secrets. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
+CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the suites and build) on `latest`, with no secrets; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
 
 ## Dependencies
 
