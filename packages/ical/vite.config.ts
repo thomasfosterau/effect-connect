@@ -99,6 +99,12 @@ export default defineConfig({
           "vp check && vp run check && vp run test:coverage && vp run build && pnpm audit --audit-level high",
         cache: false,
       },
+      // The `latest` CI leg: only what runs on Node, so the Node-independent
+      // gates run once (create's docs/testing.md).
+      "ci:node": {
+        command: "vp run test:coverage && vp run build",
+        cache: false,
+      },
       // Run by the pre-commit hook; reads the coverage map.
       "fallow:audit": {
         command: "vp exec fallow audit --base origin/trunk --quiet",
