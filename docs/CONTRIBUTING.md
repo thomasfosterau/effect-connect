@@ -32,13 +32,13 @@ The main branch is `trunk`. Branch off `trunk`, open a pull request into `trunk`
 - **Lint.** Fix findings in code. A rule is relaxed only by a file-scoped override in `vite.config.ts`, with its reason; no inline disables.
 - **Providers** go through `effect/http` (`HttpClient`), never `globalThis.fetch` or a vendor SDK, and apply the core's `Http` transport rules. A vendor error body is truncated before it reaches a message, and a credential never appears in one.
 - **Comments.** A file-level comment only when it gives real context, in under 50 words. JSDoc where it helps someone reading IntelliSense, adding to the signature rather than restating it; docgen requires `@since` on every export, and runs every `@example`, so an example is a complete program that needs no network. Inline comments only for what the code can't say. Don't reference issues, PRs or CI runs.
-- **Tests** check logic: edge cases, regressions, security properties. Don't test what the type system or a lint enforces. Effect tests use `@effect/vitest` (`it.effect`, `it.layer`); other imports come from `vite-plus/test`, never `vitest`. Stub HTTP at the `HttpClient` seam; nothing reaches a vendor.
+- **Tests** follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md): they check logic (edge cases, regressions, security properties). Don't test what the type system or a lint enforces. Effect tests use `@effect/vitest` (`it.effect`, `it.layer`); other imports come from `vite-plus/test`, never `vitest`. Stub HTTP at the `HttpClient` seam; nothing reaches a vendor.
 
 ## Before pushing
 
 Run `vp run ci`, or the gates one at a time: `vp check`, `vp run check`, `vp run -r test:unit`, `vp run -r build`, `pnpm audit --audit-level high` (network). Say in the PR body which gates couldn't run.
 
-CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `latest`, with a read-only token and no secrets. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
+CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the suites and builds) on `latest`, with a read-only token and no secrets; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
 
 ## Changesets
 
