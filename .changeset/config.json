@@ -8,17 +8,8 @@
   ],
   "commit": false,
   "format": false,
-  "fixed": [],
-  "linked": [
-    [
-      "@thomasfosterau/effect-connect",
-      "@thomasfosterau/effect-connect-resend",
-      "@thomasfosterau/effect-connect-twilio",
-      "@thomasfosterau/effect-connect-react-email",
-      "@thomasfosterau/effect-connect-mjml",
-      "@thomasfosterau/effect-connect-alchemy-cloudflare"
-    ]
-  ],
+  "fixed": [["@thomasfosterau/*"]],
+  "linked": [],
   "access": "public",
   "baseBranch": "trunk",
   "updateInternalDependencies": "patch",
