@@ -43,6 +43,23 @@ describe("Recipient", () => {
     // `name: undefined`, which a provider would serialise as `"name": null`.
     expect(decodeRecipient({ email: "test@example.com" })).toEqual({ email: "test@example.com" });
   });
+
+  it("accepts address-list punctuation and non-ASCII in a display name", () => {
+    const name = 'Zoë "Z" O\'Brien, a <c@d.e>; \\';
+    expect(decodeRecipient({ email: "test@example.com", name }).name).toBe(name);
+  });
+
+  it.each([
+    "a\r\nBcc: x@evil.test",
+    "a\nb",
+    "a\tb",
+    "a\u0000b",
+    "a\u007fb",
+    "a\u0085b",
+    "a\u2028b",
+  ])("rejects a display name with a control character or line break (%j)", (name) => {
+    expect(() => decodeRecipient({ email: "test@example.com", name })).toThrow(Schema.SchemaError);
+  });
 });
 
 describe("EmailMessage", () => {

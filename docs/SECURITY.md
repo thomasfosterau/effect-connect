@@ -10,6 +10,7 @@ Report vulnerabilities privately through GitHub's [Report a vulnerability](https
 - Redirects are refused (`redirect: "manual"`, then any 3xx fails unread), so a hijacked vendor host can't receive the credential.
 - A vendor error body is truncated to 200 characters before it reaches an error message, and a credential never appears in one.
 - The no-op layers log no recipient and no body.
+- A display name can't add a recipient or a header line: the core's `Recipient` rejects control characters in it, and a provider that writes `Name <address>` quotes any name that isn't a plain phrase.
 
 ## Supply chain
 

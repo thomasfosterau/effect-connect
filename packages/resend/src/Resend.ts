@@ -17,6 +17,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -92,15 +93,40 @@ export type ResendSendPayload = typeof ResendSendPayload.Type;
 const SendResponse = Schema.Struct({ id: Schema.String });
 const BatchResponse = Schema.Struct({ data: Schema.Array(SendResponse) });
 
+// An RFC 5322 phrase of `atext` words (RFC 6532 adds non-ASCII), single-spaced.
+const plainPhrase =
+  /^[\w!#$%&'*+\-/=?^`{|}~\u0080-\u{10FFFF}]+(?: [\w!#$%&'*+\-/=?^`{|}~\u0080-\u{10FFFF}]+)*$/u;
+const controlCharacters = /[\p{Cc}\u2028\u2029]/gu;
+
+const formatDisplayName = (name: string): string => {
+  const flat = name.replace(controlCharacters, " ");
+  return plainPhrase.test(flat) ? flat : `"${flat.replace(/[\\"]/g, "\\$&")}"`;
+};
+
 /**
- * `Name <address>` when the recipient has a display name, else the bare address.
+ * `Name <address>` when the recipient has a non-empty display name, else the
+ * bare address. A name that isn't a plain RFC 5322 phrase (letters, digits
+ * and `atext` words) is written as a quoted-string, with `\` and `"`
+ * escaped, so `,`, `<` or `;` in it can't add an address. Control characters
+ * become spaces.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import { Resend } from "@thomasfosterau/effect-connect-resend";
+ *
+ * assert.strictEqual(
+ *   Resend.formatAddress({ email: "ada@example.com", name: "Lovelace, Ada" }),
+ *   '"Lovelace, Ada" <ada@example.com>',
+ * );
+ * ```
  *
  * @since 0.1.0
  */
 export const formatAddress = (recipient: Recipient): string =>
-  Option.match(Option.fromNullishOr(recipient.name), {
+  Option.match(Option.filter(Option.fromNullishOr(recipient.name), Str.isNonEmpty), {
     onNone: () => recipient.email,
-    onSome: (name) => `${name} <${recipient.email}>`,
+    onSome: (name) => `${formatDisplayName(name)} <${recipient.email}>`,
   });
 
 /**

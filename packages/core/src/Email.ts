@@ -33,13 +33,35 @@ export const EmailAddress = Schema.String.pipe(
 export type EmailAddress = typeof EmailAddress.Type;
 
 /**
+ * A display name: any text without control characters (CR, LF, tab and the
+ * rest of Unicode's `Cc`) or line and paragraph separators, so it can't start
+ * a new header line. A provider still quotes it when it writes an address.
+ *
+ * @since 0.8.0
+ */
+export const DisplayName = Schema.String.pipe(
+  Schema.check(
+    Schema.isPattern(/^[^\p{Cc}\u2028\u2029]*$/u, {
+      title: "DisplayName",
+      description: "a display name without control characters or line breaks",
+    }),
+  ),
+);
+/**
+ * The decoded type of the {@link DisplayName} schema.
+ *
+ * @since 0.8.0
+ */
+export type DisplayName = typeof DisplayName.Type;
+
+/**
  * A recipient (or sender): an address with an optional display name.
  *
  * @since 0.1.0
  */
 export const Recipient = Schema.Struct({
   email: EmailAddress,
-  name: Schema.optionalKey(Schema.String),
+  name: Schema.optionalKey(DisplayName),
 });
 /**
  * The decoded type of the {@link Recipient} schema.
