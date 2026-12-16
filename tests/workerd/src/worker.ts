@@ -47,8 +47,8 @@ const expectThat = (holds: boolean, message: string): Effect.Effect<void, Unexpe
 const sendAnswered = (status: number) =>
   Effect.flatMap(EmailService.EmailService, (email) =>
     email.send({
-      from: { email: "noreply@example.test" },
-      to: [{ email: "reader@example.test" }],
+      from: { email: "noreply@example.test", name: "Example, Inc." },
+      to: [{ email: "reader@example.test", name: 'a, b "c" <c@d.e>' }],
       subject: "workerd",
       text: "sent from inside workerd",
     }),

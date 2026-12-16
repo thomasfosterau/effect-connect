@@ -380,6 +380,37 @@ describe("toResendPayload", () => {
   test("formatAddress uses the bare address when there is no display name", () => {
     expect(formatAddress({ email: "a@example.test" })).toBe("a@example.test");
     expect(formatAddress({ email: "a@example.test", name: "A B" })).toBe("A B <a@example.test>");
+    expect(formatAddress({ email: "a@example.test", name: "" })).toBe("a@example.test");
+  });
+
+  test.each([
+    ["Zoë O'Brien-Smith", "Zoë O'Brien-Smith <v@example.test>"],
+    ["a, b <c@d.e>", '"a, b <c@d.e>" <v@example.test>'],
+    ["x <attacker@evil.example>, Bob", '"x <attacker@evil.example>, Bob" <v@example.test>'],
+    ['say "hi"', '"say \\"hi\\"" <v@example.test>'],
+    ["back\\slash", '"back\\\\slash" <v@example.test>'],
+    ["trailing \\", '"trailing \\\\" <v@example.test>'],
+    ["J. Smith", '"J. Smith" <v@example.test>'],
+    ["a;b", '"a;b" <v@example.test>'],
+    [" padded", '" padded" <v@example.test>'],
+    ["a\r\nBcc: x@evil.test", '"a  Bcc: x@evil.test" <v@example.test>'],
+  ])("formatAddress writes %j as a single address", (name, expected) => {
+    expect(formatAddress({ email: "v@example.test", name })).toBe(expected);
+  });
+
+  test("toResendPayload quotes every recipient's display name", () => {
+    const payload = toResendPayload({
+      from: { email: "noreply@example.test", name: "Example, Inc." },
+      to: [{ email: "v@example.test", name: "a, b <c@d.e>" }],
+      cc: [{ email: "c@example.test", name: "C" }],
+      replyTo: { email: "r@example.test", name: "Support <s@evil.test>" },
+      subject: "Welcome",
+      text: "Hi",
+    });
+    expect(payload.from).toBe('"Example, Inc." <noreply@example.test>');
+    expect(payload.to).toEqual(['"a, b <c@d.e>" <v@example.test>']);
+    expect(payload.cc).toEqual(["C <c@example.test>"]);
+    expect(payload.reply_to).toEqual(['"Support <s@evil.test>" <r@example.test>']);
   });
 });
 

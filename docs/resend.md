@@ -79,15 +79,15 @@ export default {
 
 ## Message mapping
 
-| Core `EmailMessage`                  | Resend `POST /emails`                      |
-| ------------------------------------ | ------------------------------------------ |
-| `from`, `to`, `cc`, `bcc`            | `Name <address>` strings (`formatAddress`) |
-| `replyTo`                            | `reply_to: [address]`                      |
-| `subject`, `text`, `html`, `headers` | the same                                   |
-| `attachments`                        | `attachments` (`content_type`)             |
-| `tags`                               | `tags: [{ name: tag, value: tag }]`        |
-| `template`                           | `template: { id, variables }`              |
-| `idempotencyKey`                     | the `Idempotency-Key` header (`send` only) |
+| Core `EmailMessage` | Resend `POST /emails` |
+| --- | --- |
+| `from`, `to`, `cc`, `bcc` | `Name <address>` strings (`formatAddress`); a name that isn't a plain phrase is a quoted-string (`"a, b" <address>`) |
+| `replyTo` | `reply_to: [address]` |
+| `subject`, `text`, `html`, `headers` | the same |
+| `attachments` | `attachments` (`content_type`) |
+| `tags` | `tags: [{ name: tag, value: tag }]` |
+| `template` | `template: { id, variables }` |
+| `idempotencyKey` | the `Idempotency-Key` header (`send` only) |
 
 A message with a `template` sends a published Resend template (by id or alias) instead of a body; its `subject` overrides the template's default, and Resend rejects the send when a variable the template uses is missing.
 
