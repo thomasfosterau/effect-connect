@@ -82,10 +82,14 @@ export type SmsMessage = typeof SmsMessage.Type;
  * when it gives one (Twilio's `SM…` SID). Encodes as an optional `id` key,
  * so a result serialises as plain JSON.
  *
+ * `dropped` (since 0.10.0) marks a send that a no-op transport dropped for
+ * want of a credential: nothing was sent, so a caller that records sends
+ * must not record it as accepted. *
  * @since 0.1.0
  */
 export const SmsSendResult = Schema.Struct({
   id: Schema.OptionFromOptionalKey(Schema.String),
+  dropped: Schema.optionalKey(Schema.Literal(true)),
 });
 /**
  * The decoded type of the {@link SmsSendResult} schema.

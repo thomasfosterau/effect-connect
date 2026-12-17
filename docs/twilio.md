@@ -25,7 +25,7 @@ const program = Effect.gen(function* () {
 });
 ```
 
-`Twilio.layerConfig` reads `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (redacted) and the optional `TWILIO_FROM`, `TWILIO_MESSAGING_SERVICE_SID` and `TWILIO_BASE_URL` through `effect/Config` instead. It fails at layer construction with a `ConfigError` when the SID or token is unset or empty; an empty optional value counts as unset. On a Worker whose stages may lack the credentials, use `Twilio.resolveTransport(env)` below.
+`Twilio.layerConfig` reads `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (redacted) and the optional `TWILIO_FROM` and `TWILIO_MESSAGING_SERVICE_SID` through `effect/Config` instead. It fails at layer construction with a `ConfigError` when the SID or token is unset or empty; an empty optional value counts as unset. On a Worker whose stages may lack the credentials, use `Twilio.resolveTransport(env)` below.
 
 The package root exports two namespaces, `Twilio` (the layers, `noop`, `resolveTransport`, `configFromEnv`, `TwilioEnv` and the payload mapping) and `TwilioConfig`; each is also a subpath (`@thomasfosterau/effect-connect-twilio/Twilio`). Earlier versions exported their members flat from the root: `import * as Twilio from "@thomasfosterau/effect-connect-twilio"` becomes `import { Twilio } from "@thomasfosterau/effect-connect-twilio"`.
 
@@ -54,7 +54,7 @@ export default {
 
 ## What the transport pins
 
-- **A fixed literal host.** `https://api.twilio.com` is a compile-time constant; `baseUrl` exists for a stub server in a test. The account SID is path-encoded.
+- **A fixed literal host.** `https://api.twilio.com` is a compile-time constant, and no environment variable overrides it. `baseUrl` exists for a stub server in a test; the layer dies unless it passes `Http.isSafeBaseUrl` (`https:`, or `http:` on a loopback host). The account SID is path-encoded.
 - **Basic auth** with the account SID and the `Redacted` token, built without any Node global.
 - **Redirects are refused**: `redirect: "manual"` on the underlying fetch, and a 3xx fails as `SmsSendError` (`Twilio was unreachable: redirect refused (302)`, `status: some(302)`) after one request, so the credentials are never replayed elsewhere.
 - **Truncated, redacted error bodies.** A non-2xx becomes an `SmsSendError` with `provider: "twilio"`, `status: some(status)` and at most 200 characters of the response (Twilio's `{ code, message }`), with the token and the Basic credential replaced by `[redacted]`; a transport failure carries `status: none`.

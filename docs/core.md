@@ -239,7 +239,7 @@ const dispatcher = Dispatch.make((event) =>
 const onEntry = dispatcher.handle;
 ```
 
-`handle(entry)` records each message (id `Dispatch.messageId(entry, event, index)`) as a `Message` before sending it and marks it `sent` or `failed` after, so handling an entry again sends only what hasn't gone. An email carries its message id as its `idempotencyKey`, so Resend sends it once even when a crash falls between Resend accepting it and the record. SMS and WhatsApp have no such key at Twilio, so a crash in that window can send one twice. A provider's delivery callback records `delivered` or `failed` with `Message.RecordDelivery` on the message id.
+`handle(entry)` records each message (id `Dispatch.messageId(entry, event, index)`) as a `Message` before sending it and marks it `sent` or `failed` after, so handling an entry again sends only what hasn't gone. An email carries its message id as its `idempotencyKey`, so Resend sends it once even when a crash falls between Resend accepting it and the record. SMS and WhatsApp have no such key at Twilio, so a crash in that window can send one twice. A provider's delivery callback records `delivered` or `failed` with `Message.RecordDelivery` on the message id. A send the provider refuses for good (a 4xx other than 408, 409, 425 and 429, see `Dispatch.isPermanentStatus`) is recorded `rejected` and never tried again, and the entry moves on to its next message; any other failure stops the entry for a retry. A send a no-op transport drops (its result has `dropped: true`) is recorded `failed` and fails `ChannelUnavailable`, so the message goes out once a credential is bound.
 
 | Export | Purpose |
 | --- | --- |

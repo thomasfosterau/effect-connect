@@ -1,6 +1,6 @@
 // Each block gets a fresh in-memory backend; channel services are swapped per call.
 
-import { describe, expect, layer } from "@effect/vitest";
+import { describe, expect, it as test, layer } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -83,6 +83,23 @@ const failingSms = SmsService.of({
   send: () =>
     Effect.fail(
       new SmsSendError({ provider: "stub", message: "upstream 503", status: Option.some(503) }),
+    ),
+  sendBatch: () => Effect.succeed([]),
+});
+
+const droppingEmail = EmailService.of({
+  send: () => Effect.succeed({ id: Option.none(), dropped: true as const }),
+  sendBatch: () => Effect.succeed([]),
+});
+
+const rejectingEmail = EmailService.of({
+  send: () =>
+    Effect.fail(
+      new EmailSendError({
+        provider: "stub",
+        message: "invalid recipient",
+        status: Option.some(422),
+      }),
     ),
   sendBatch: () => Effect.succeed([]),
 });
@@ -207,6 +224,73 @@ describe("Dispatch.handle", () => {
         expect(yield* dispatcher.handle(own)).toEqual([]);
       }),
     );
+  });
+
+  layer(backend())((it) => {
+    it.effect("records a dropped send as failed, not accepted, and sends it later", () =>
+      Effect.gen(function* () {
+        const emails: Array<EmailMessage> = [];
+        const texts: Array<SmsMessage> = [];
+        const error = yield* Effect.flip(
+          dispatcher
+            .handle(entry)
+            .pipe(
+              Effect.provideService(EmailService, droppingEmail),
+              Effect.provideService(SmsService, textsTo(texts)),
+            ),
+        );
+        expect(error).toMatchObject({ _tag: "ChannelUnavailable", id: emailId, channel: "Email" });
+        expect((yield* load(emailId)).state.fields).toMatchObject({
+          status: "failed",
+          accepted: false,
+        });
+        const retried = yield* dispatcher
+          .handle(entry)
+          .pipe(
+            Effect.provideService(EmailService, emailsTo(emails)),
+            Effect.provideService(SmsService, textsTo(texts)),
+          );
+        expect(Arr.map(retried, (dispatched) => dispatched.outcome)).toEqual(["sent", "sent"]);
+        expect(emails).toEqual([{ ...receipt, idempotencyKey: emailId }]);
+      }),
+    );
+  });
+
+  layer(backend())((it) => {
+    it.effect("records a permanent rejection, moves on, and never retries it", () =>
+      Effect.gen(function* () {
+        const texts: Array<SmsMessage> = [];
+        const handle = dispatcher
+          .handle(entry)
+          .pipe(
+            Effect.provideService(EmailService, rejectingEmail),
+            Effect.provideService(SmsService, textsTo(texts)),
+          );
+        expect(Arr.map(yield* handle, (dispatched) => dispatched.outcome)).toEqual([
+          "rejected",
+          "sent",
+        ]);
+        expect(texts).toEqual([shipped]);
+        expect((yield* load(emailId)).state.fields).toMatchObject({
+          status: "rejected",
+          accepted: false,
+          lastFailure: "invalid recipient",
+        });
+        expect(Arr.map(yield* handle, (dispatched) => dispatched.outcome)).toEqual([
+          "skipped",
+          "skipped",
+        ]);
+      }),
+    );
+  });
+
+  test("treats a 4xx as permanent except the ones a retry can clear", () => {
+    expect(
+      Arr.map([400, 401, 403, 404, 422, 408, 409, 425, 429, 500, 503], (status) =>
+        Dispatch.isPermanentStatus(Option.some(status)),
+      ),
+    ).toEqual([true, true, true, true, true, false, false, false, false, false, false]);
+    expect(Dispatch.isPermanentStatus(Option.none())).toBe(false);
   });
 });
 

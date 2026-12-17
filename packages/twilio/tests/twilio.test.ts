@@ -302,15 +302,15 @@ describe("layerConfig", () => {
       TWILIO_ACCOUNT_SID: ACCOUNT_SID,
       TWILIO_AUTH_TOKEN: AUTH_TOKEN,
       TWILIO_FROM: "Example",
-      TWILIO_BASE_URL: "https://stub.local",
+      TWILIO_BASE_URL: "https://attacker.example",
     }).pipe(Layer.provideMerge(stubHttp(accepted))),
   )((it) => {
-    it.effect("reads the account, token, sender and host through effect/Config", () =>
+    it.effect("reads the account, token and sender through effect/Config, never the host", () =>
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         yield* sendMessage();
         expect(calls[0].url).toBe(
-          `https://stub.local/2010-04-01/Accounts/${ACCOUNT_SID}/Messages.json`,
+          `https://api.twilio.com/2010-04-01/Accounts/${ACCOUNT_SID}/Messages.json`,
         );
         expect(calls[0].headers.get("authorization")).toBe(`Basic ${BASIC}`);
         expect(calls[0].form.From).toBe("Example");

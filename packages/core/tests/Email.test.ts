@@ -217,6 +217,44 @@ describe("decodeEmailMessage", () => {
   );
 });
 
+describe("EmailMessage header fields", () => {
+  const base = {
+    from: { email: "sender@example.com" },
+    to: [{ email: "a@example.com" }],
+    subject: "s",
+  };
+  const decodes = (input: Partial<typeof EmailMessage.Encoded>) =>
+    Exit.isSuccess(Schema.decodeUnknownExit(EmailMessage)({ ...base, ...input }));
+  const attachment = { filename: "a.txt", content: "YQ==", contentType: "text/plain" };
+
+  it("rejects a line break in the subject, a header value or attachment metadata", () => {
+    const accepted = ["x\r\nBcc: c@example.com", "x\ny", "x\u2028y"].flatMap((bad) => [
+      decodes({ subject: bad }),
+      decodes({ headers: { "X-Ref": bad } }),
+      decodes({ attachments: [{ ...attachment, filename: bad }] }),
+      decodes({ attachments: [{ ...attachment, contentType: bad }] }),
+    ]);
+    expect(accepted).toEqual(Array(12).fill(false));
+    expect(decodes({ subject: "Ünïcode — fine", attachments: [attachment] })).toBe(true);
+    expect(decodes({ subject: "x".repeat(999) })).toBe(false);
+  });
+
+  it("rejects a custom header that addresses the message or is not a header name", () => {
+    expect(decodes({ headers: { "X-Entity-Ref-ID": "abc", "List-Unsubscribe": "<x>" } })).toBe(
+      true,
+    );
+    const names = ["Bcc", "bcc", "To", "Reply-To", "Sender", "Content-Type", "X Ref", "X:Ref"];
+    expect(names.map((name) => decodes({ headers: { [name]: "c@example.com" } }))).toEqual(
+      names.map(() => false),
+    );
+  });
+
+  it("bounds the idempotency key at 256 characters", () => {
+    expect(decodes({ idempotencyKey: "k".repeat(256) })).toBe(true);
+    expect(decodes({ idempotencyKey: "k".repeat(257) })).toBe(false);
+  });
+});
+
 describe("EmailSendResult", () => {
   it("decodes the provider id from an optional key", () => {
     expect(Schema.decodeSync(EmailSendResult)({ id: "msg_1" }).id).toStrictEqual(

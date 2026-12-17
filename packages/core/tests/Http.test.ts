@@ -15,6 +15,7 @@ import {
   describeHttpErrorWithoutUrl,
   executeWithSecretUrl,
   httpErrorStatus,
+  isSafeBaseUrl,
   isSuccessStatus,
   refuseRedirects,
   redactSecrets,
@@ -446,5 +447,32 @@ describeWrapped("rejectionMessage", (it) => {
     return Effect.gen(function* () {
       expect(yield* rejectionMessage(responseOf(broken, 500), "Vendor")).toBe("Vendor: 500");
     });
+  });
+});
+
+describe("isSafeBaseUrl", () => {
+  test("allows https anywhere and http only on loopback, without extras", () => {
+    expect(
+      [
+        "https://api.example.com",
+        "https://stub.local/api",
+        "http://localhost:8787",
+        "http://127.0.0.1",
+        "http://[::1]:3000",
+      ].every(isSafeBaseUrl),
+    ).toBe(true);
+    expect(
+      [
+        "http://api.example.com",
+        "https://api.example.com/",
+        "https://u:p@api.example.com",
+        "https://api.example.com?x=1",
+        "https://api.example.com#x",
+        "api.example.com",
+        "ftp://api.example.com",
+      ]
+        .map(isSafeBaseUrl)
+        .every((safe) => !safe),
+    ).toBe(true);
   });
 });

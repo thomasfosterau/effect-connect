@@ -29,7 +29,7 @@ const program = Effect.gen(function* () {
 });
 ```
 
-`Resend.layerConfig` reads `RESEND_API_KEY` (and an optional `RESEND_BASE_URL`) through `effect/Config` instead. It fails at layer construction with a `ConfigError` when `RESEND_API_KEY` is unset or empty (an empty variable counts as missing); an empty `RESEND_BASE_URL` falls back to the default host. On a Worker whose stages may lack the key, use `Resend.resolveTransport(env)` below.
+`Resend.layerConfig` reads `RESEND_API_KEY` through `effect/Config` instead. It fails at layer construction with a `ConfigError` when `RESEND_API_KEY` is unset or empty (an empty variable counts as missing). The host is never read from the environment. On a Worker whose stages may lack the key, use `Resend.resolveTransport(env)` below.
 
 ## API
 
@@ -37,7 +37,7 @@ The package root exports two namespaces, `Resend` and `ResendConfig`; each is al
 
 | Export | What it is |
 | --- | --- |
-| `Resend.layer(config)`, `Resend.layerConfig` | The `EmailService` over the `HttpClient` in context, from literal config or from `RESEND_API_KEY` / `RESEND_BASE_URL`. |
+| `Resend.layer(config)`, `Resend.layerConfig` | The `EmailService` over the `HttpClient` in context, from literal config or from `RESEND_API_KEY`. |
 | `Resend.resolveTransport(env)`, `Resend.apiKeyFromEnv(env)`, `Resend.ResendEnv` | Pick the live sender or the no-op from a Worker env; needs no `HttpClient`. |
 | `Resend.noop` | The `EmailService` that succeeds without sending and logs the subject only. |
 | `ResendConfig.ResendConfig`, `ResendConfig.ResendConfigInput`, `ResendConfig.DEFAULT_BASE_URL` | The credential and host as a service. |
@@ -68,7 +68,7 @@ export default {
 
 ## What the transport pins
 
-- **A fixed literal host.** `https://api.resend.com` is a compile-time constant; `baseUrl` exists for a stub server in a test, never for request input.
+- **A fixed literal host.** `https://api.resend.com` is a compile-time constant, and no environment variable overrides it. `baseUrl` exists for a stub server in a test, never for request input; the layer dies unless it is `https:` (or `http:` on a loopback host) with no credentials, query, fragment or trailing slash (`Http.isSafeBaseUrl`).
 - **Redirects are refused**: `redirect: "manual"` on the underlying fetch (layered over your own `FetchHttpClient.RequestInit`), and a 3xx fails as `EmailSendError` (`Resend was unreachable: redirect refused (302)`, `status: some(302)`) after one request. Workers' default (`follow`) replays the request, bearer token included, at whatever host the response names. (`redirect: "error"` is not an option: Workers rejects it on every request.)
 - **Truncated error bodies.** A non-2xx becomes an `EmailSendError` with `provider: "resend"`, `status: some(status)` and at most 200 characters of the response; an unreadable body still fails with the status; a transport failure carries `status: none`. The key never appears in a message.
 - **No retry.** The caller decides the policy (`Effect.retry`).

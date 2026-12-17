@@ -21,6 +21,7 @@ import type {
   TransientFailure,
   VersionConflict,
 } from "@thomasfosterau/effect-domain/Errors";
+import { fitIdempotencyKey } from "./Email.ts";
 import { EmailService } from "./EmailService.ts";
 import { SmsService } from "./SmsService.ts";
 import { WhatsAppService } from "./WhatsAppService.ts";
@@ -28,7 +29,8 @@ import * as Message from "./Message.ts";
 
 /**
  * A send that failed. The message is recorded `failed` first, so handling
- * the entry again retries it.
+ * the entry again retries it. `status` is the provider's HTTP status when it
+ * answered (since 0.10.0).
  *
  * @since 0.7.0
  */
@@ -38,12 +40,39 @@ export class SendFailed extends Schema.TaggedError<SendFailed, { readonly brand:
     id: Schema.String,
     channel: Schema.String,
     message: Schema.String,
+    status: Schema.OptionFromOptionalKey(Schema.Int),
   },
 ) {}
 
 /**
- * A message's channel has no service in the context: provide that channel's
- * provider layer. Nothing is recorded, so handling the entry again retries it.
+ * Whether a provider's answer refuses a send for good: a 4xx other than the
+ * ones a retry can clear (408 timeout, 409 conflict, 425 too early, 429 rate
+ * limited). A transport failure (`none`) and a 5xx are transient.
+ *
+ * @example
+ * ```ts
+ * import * as Option from "effect/Option"
+ * import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch"
+ * import { strictEqual } from "node:assert"
+ *
+ * strictEqual(Dispatch.isPermanentStatus(Option.some(422)), true)
+ * strictEqual(Dispatch.isPermanentStatus(Option.some(429)), false)
+ * strictEqual(Dispatch.isPermanentStatus(Option.none()), false)
+ * ```
+ *
+ * @since 0.10.0
+ */
+export const isPermanentStatus = (status: Option.Option<number>): boolean =>
+  Option.exists(
+    status,
+    (code) => code >= 400 && code < 500 && !Arr.contains([408, 409, 425, 429], code),
+  );
+
+/**
+ * A message's channel has no service in the context, or its service is a
+ * no-op that dropped the message for want of a credential: provide that
+ * channel's provider layer (or bind its credential). The message is not
+ * recorded as accepted, so handling the entry again retries it.
  *
  * @since 0.7.0
  */
@@ -67,15 +96,16 @@ export type Route<E = never, R = never> = (
 ) => Effect.Effect<ReadonlyArray<Message.Content>, E, R>;
 
 /**
- * What handling did with one message: `sent` now, or `skipped` because a
- * provider had already accepted it.
+ * What handling did with one message: `sent` now, `skipped` because a
+ * provider had already accepted it or rejected it for good, or `rejected`
+ * now (since 0.10.0) because the provider refused it for good.
  *
  * @since 0.7.0
  */
 export interface Dispatched {
   readonly id: string;
   readonly channel: Message.Content["_tag"];
-  readonly outcome: "sent" | "skipped";
+  readonly outcome: "sent" | "skipped" | "rejected";
 }
 
 /**
@@ -145,19 +175,29 @@ const queued = (id: string, content: Message.Content) =>
 const record = (id: string, command: Message.RecordSent | Message.RecordSendFailed) =>
   Transaction.atomically(Aggregate.execute(Message.Messages, id, command)).pipe(orDieImpossible);
 
-/** Send through `service` when the context holds it, as `channel`, answering the provider's id. */
+/** What a channel's `send` answers. */
+interface SendResult {
+  readonly id: Option.Option<string>;
+  readonly dropped?: true;
+}
+
+/** Send through `service` when the context holds it, as `channel`. */
 const through = <S>(
   id: string,
   channel: Message.Content["_tag"],
   service: Effect.Effect<Option.Option<S>>,
   sendWith: (
     service: S,
-  ) => Effect.Effect<{ readonly id: Option.Option<string> }, { readonly message: string }>,
+  ) => Effect.Effect<
+    SendResult,
+    { readonly message: string; readonly status: Option.Option<number> }
+  >,
 ) =>
   Effect.flatMap(Effect.flatMap(service, Effect.fromOption), (found) =>
     sendWith(found).pipe(
-      Effect.map((result) => result.id),
-      Effect.mapError((error) => new SendFailed({ id, channel, message: error.message })),
+      Effect.mapError(
+        (error) => new SendFailed({ id, channel, message: error.message, status: error.status }),
+      ),
     ),
   ).pipe(
     Effect.catchTag("NoSuchElementError", () =>
@@ -170,7 +210,9 @@ const send = (id: string, content: Message.Content) =>
   Match.valueTags(content, {
     Email: ({ message }) =>
       through(id, "Email", Effect.serviceOption(EmailService), (service) =>
-        service.send({ idempotencyKey: id, ...message }),
+        Effect.flatMap(fitIdempotencyKey(message.idempotencyKey ?? id), (idempotencyKey) =>
+          service.send({ ...message, idempotencyKey }),
+        ),
       ),
     Sms: ({ message }) =>
       through(id, "Sms", Effect.serviceOption(SmsService), (service) => service.send(message)),
@@ -184,24 +226,46 @@ const send = (id: string, content: Message.Content) =>
 const dispatchOne = Effect.fnUntraced(function* (id: string, content: Message.Content) {
   const message = yield* queued(id, content);
   const stored = message.fields.content;
-  if (message.fields.accepted) {
-    return { id, channel: stored._tag, outcome: "skipped" } satisfies Dispatched;
+  const dispatched = (outcome: Dispatched["outcome"]): Dispatched => ({
+    id,
+    channel: stored._tag,
+    outcome,
+  });
+  if (message.fields.accepted || message.fields.status === "rejected") {
+    return dispatched("skipped");
   }
-  const providerId = yield* send(id, stored).pipe(
-    Effect.catchTag("SendFailed", (failed) =>
-      Effect.andThen(
-        record(id, new Message.RecordSendFailed({ reason: failed.message })),
-        Effect.fail(failed),
-      ),
-    ),
+  const result = yield* send(id, stored).pipe(
+    Effect.map(Option.some<SendResult>),
+    Effect.catchTag("SendFailed", (failed) => {
+      const permanent = isPermanentStatus(failed.status);
+      return Effect.andThen(
+        record(id, new Message.RecordSendFailed({ reason: failed.message, permanent })),
+        permanent ? Effect.succeed(Option.none<SendResult>()) : Effect.fail(failed),
+      );
+    }),
   );
+  if (Option.isNone(result)) {
+    return dispatched("rejected");
+  }
+  if (result.value.dropped === true) {
+    yield* record(
+      id,
+      new Message.RecordSendFailed({
+        reason: "no transport is configured for the channel, so the message was dropped",
+      }),
+    );
+    return yield* new ChannelUnavailable({ id, channel: stored._tag });
+  }
   yield* record(
     id,
     new Message.RecordSent(
-      Option.match(providerId, { onNone: () => ({}), onSome: (sent) => ({ providerId: sent }) }),
+      Option.match(result.value.id, {
+        onNone: () => ({}),
+        onSome: (sent) => ({ providerId: sent }),
+      }),
     ),
   );
-  return { id, channel: stored._tag, outcome: "sent" } satisfies Dispatched;
+  return dispatched("sent");
 });
 
 /**
@@ -215,10 +279,14 @@ export interface Dispatcher<E, R> {
    * as a `Message` before it is sent and updated after (`sent`, or `failed`
    * with the reason). A message a provider has accepted is skipped, so
    * handling the same entry again (after a failure, or a redelivery) sends
-   * only what has not gone; the first failure stops the entry, and handling
-   * it again retries from there. Entries of the `Message` aggregate itself
+   * only what has not gone; the first transient failure stops the entry, and
+   * handling it again retries from there. A permanent rejection
+   * ({@link isPermanentStatus}) is recorded `rejected`, never tried again, and
+   * does not stop the entry. A send a no-op transport drops is recorded as
+   * failed, not accepted, and fails {@link ChannelUnavailable}. Entries of the `Message` aggregate itself
    * send nothing. An email carries the message id as its `idempotencyKey`
-   * (unless it has its own), so a provider that honours keys sends it once
+   * (unless it has its own; either hashed by `Email.fitIdempotencyKey` past
+   * 256 characters), so a provider that honours keys sends it once
    * even when a crash comes between its acceptance and the record. SMS and
    * WhatsApp have no such key at Twilio: a crash in that window can send one
    * of those twice, so they are at least once.
