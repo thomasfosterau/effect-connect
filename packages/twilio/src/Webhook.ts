@@ -25,6 +25,7 @@ import {
   DeliveryEvent,
   WebhookVerificationError,
   fromServerRequest,
+  respond,
   header,
   type VerificationFailure,
   type WebhookRequest,
@@ -240,13 +241,9 @@ export const handler = <E, R>(
   E,
   R | Mac.Mac | Digest.Digest | HttpServerRequest.HttpServerRequest
 > =>
-  fromServerRequest({ provider: PROVIDER, origin: options.origin }).pipe(
-    Effect.flatMap((request) => verify(request, options)),
-    Effect.matchEffect({
-      onFailure: (error) =>
-        Effect.succeed(
-          HttpServerResponse.empty({ status: error.reason === "Malformed" ? 400 : 401 }),
-        ),
-      onSuccess: (events) => Effect.as(record(events), HttpServerResponse.empty({ status: 204 })),
-    }),
+  respond(
+    Effect.flatMap(fromServerRequest({ provider: PROVIDER, origin: options.origin }), (request) =>
+      verify(request, options),
+    ),
+    record,
   );

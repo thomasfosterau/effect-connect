@@ -251,7 +251,7 @@ const onEntry = dispatcher.handle;
 
 ## Delivery webhooks
 
-`./Delivery` is the provider-neutral shape of a delivery report: `DeliveryEvent` (`Delivered`, `Bounced`, `Complained`, `Failed`, each with the provider's message id and a time), and `WebhookVerificationError` with its `reason` (`MissingHeader`, `BadSignature`, `StaleTimestamp`, `Malformed`). Each provider package verifies its own signature scheme and decodes its payloads into these events (`Resend.Webhook`, `Twilio.Webhook`); nothing is decoded before the signature checks out.
+`./Delivery` is the provider-neutral shape of a delivery report: `DeliveryEvent` (`Delivered`, `Bounced`, `Complained`, `Failed`, each with the provider's message id and a time), and `WebhookVerificationError` with its `reason` (`MissingHeader`, `BadSignature`, `StaleTimestamp`, `Malformed`), and `respond`, which turns a verification and a `record` into the 204, 400 or 401 answer. Each provider package verifies its own signature scheme and decodes its payloads into these events (`Resend.Webhook`, `Twilio.Webhook`); nothing is decoded before the signature checks out.
 
 `Dispatch.recordDelivery(event, { messageId })` records an event on the outbox's `Message`: `Delivered` as delivered, `Bounced` and `Failed` as failed with the reason, and a `Complained` is ignored (suppressing the recipient is the application's call). `messageId` maps the provider's id to the message id, since only the application knows where it stored the id `send` returned (the `Message`'s `providerId`). It answers `recorded`, `unknown` (no such message) or `ignored`.
 

@@ -14,6 +14,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { EmailAddress } from "./Email.ts";
 
 /**
@@ -175,4 +176,24 @@ export const fromServerRequest = (options: {
       body,
     };
     return webhook;
+  });
+
+/**
+ * Answer a webhook from the outcome of verifying it: `204` once `record` has
+ * taken the events, `400` for a `Malformed` request and `401` for any other
+ * verification failure, which never reaches `record`. A failure of `record`
+ * fails the response, so the server answers 5xx and the provider retries.
+ *
+ * @since 0.11.0
+ */
+export const respond = <R, E, R2>(
+  verified: Effect.Effect<ReadonlyArray<DeliveryEvent>, WebhookVerificationError, R>,
+  record: (events: ReadonlyArray<DeliveryEvent>) => Effect.Effect<unknown, E, R2>,
+): Effect.Effect<HttpServerResponse.HttpServerResponse, E, R | R2> =>
+  Effect.matchEffect(verified, {
+    onFailure: (error) =>
+      Effect.succeed(
+        HttpServerResponse.empty({ status: error.reason === "Malformed" ? 400 : 401 }),
+      ),
+    onSuccess: (events) => Effect.as(record(events), HttpServerResponse.empty({ status: 204 })),
   });
