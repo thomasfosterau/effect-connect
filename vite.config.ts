@@ -161,7 +161,7 @@ export default defineConfig({
       // needs the network.
       ci: {
         command:
-          "vp check && vp run --concurrency-limit 2 check && vp run -r test:unit && vp run -r build && pnpm audit --audit-level high",
+          "vp check && vp run --concurrency-limit 2 check && vp run test:coverage && vp run --filter ./tests/workerd test:unit && vp run -r build && pnpm audit --audit-level high",
         cache: false,
       },
       // The `latest` CI leg: only what runs on Node, so the Node-independent
@@ -258,6 +258,16 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       include: ["packages/*/src/**/*.ts"],
       exclude: ["**/*.d.ts"],
+      // Floors just under each package's figures; raise them as coverage
+      // grows, never lower one to pass.
+      thresholds: {
+        "packages/core/src/**": { lines: 97, statements: 96, functions: 93, branches: 91 },
+        "packages/resend/src/**": { lines: 98, statements: 98, functions: 95, branches: 99 },
+        "packages/twilio/src/**": { lines: 99, statements: 99, functions: 99, branches: 99 },
+        "packages/mjml/src/**": { lines: 95, statements: 95, functions: 90, branches: 95 },
+        "packages/react-email/src/**": { lines: 93, statements: 94, functions: 88, branches: 94 },
+        "packages/alchemy-cloudflare/src/**": { lines: 99, statements: 99, functions: 99 },
+      },
     },
   },
 });
