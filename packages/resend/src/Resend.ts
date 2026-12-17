@@ -144,11 +144,12 @@ export const formatAddress: (recipient: Recipient) => string = Email.formatAddre
  */
 export const toResendPayload = (message: EmailMessage): ResendSendPayload => ({
   from: formatAddress(message.from),
-  to: [formatAddress(message.to[0]), ...message.to.slice(1).map(formatAddress)],
+  to: Arr.map(message.to, formatAddress),
   cc: message.cc?.map(formatAddress),
   bcc: message.bcc?.map(formatAddress),
-  reply_to: Option.getOrUndefined(
-    Option.map(Option.fromNullishOr(message.replyTo), (replyTo) => [formatAddress(replyTo)]),
+  reply_to: Option.fromUndefinedOr(message.replyTo).pipe(
+    Option.map((replyTo) => Arr.of(formatAddress(replyTo))),
+    Option.getOrUndefined,
   ),
   subject: message.subject,
   text: message.text,
@@ -164,6 +165,18 @@ export const toResendPayload = (message: EmailMessage): ResendSendPayload => ({
 });
 
 const PROVIDER = "resend";
+
+/** What every request span carries: the provider, never a recipient, subject or body. */
+const SPAN = { attributes: { "effect_connect.provider": PROVIDER } };
+
+const failure = (message: string, status: Option.Option<number>): EmailSendError =>
+  new EmailSendError({ provider: PROVIDER, message, status });
+
+const failureCausedBy = (
+  message: string,
+  status: Option.Option<number>,
+  cause: unknown,
+): EmailSendError => new EmailSendError({ provider: PROVIDER, message, status, cause });
 
 /**
  * The core `EmailService` over Resend's REST API and the `HttpClient` in
@@ -186,9 +199,14 @@ export const layerEmailService: Layer.Layer<
   Effect.gen(function* () {
     const config = yield* ResendConfig;
     const http = yield* HttpClient.HttpClient;
+    // An error body that echoes the key has it removed before the message can reach a log line.
+    const secrets = [Redacted.value(config.apiKey)];
 
     /** One `POST` to Resend, decoded with `schema` on a 2xx. */
-    const post = Effect.fn("Resend.post")(function* <A, I>(
+    const post = Effect.fn(
+      "Resend.post",
+      SPAN,
+    )(function* <A, I>(
       path: string,
       body: ResendSendPayload | ReadonlyArray<ResendSendPayload>,
       schema: Schema.Codec<A, I>,
@@ -203,46 +221,38 @@ export const layerEmailService: Layer.Layer<
           onSome: (key) => HttpClientRequest.setHeader("Idempotency-Key", key),
         }),
         HttpClientRequest.bodyJson(body),
-        Effect.mapError(
-          (cause) =>
-            new EmailSendError({
-              provider: PROVIDER,
-              message: "Resend request body could not be encoded as JSON",
-              status: Option.none(),
-              cause,
-            }),
+        Effect.mapError((cause) =>
+          failureCausedBy("Resend request body could not be encoded as JSON", Option.none(), cause),
         ),
       );
       const response = yield* http.execute(request).pipe(
         refuseRedirects,
-        Effect.mapError(
-          (error) =>
-            new EmailSendError({
-              provider: PROVIDER,
-              message: `Resend was unreachable: ${describeHttpError(error)}`,
-              status: httpErrorStatus(error),
-              cause: error,
-            }),
+        Effect.mapError((error) =>
+          failureCausedBy(
+            `Resend was unreachable: ${describeHttpError(error)}`,
+            httpErrorStatus(error),
+            error,
+          ),
         ),
       );
+      yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
+      const status = Option.some(response.status);
       if (!isSuccessStatus(response.status)) {
-        const message = yield* rejectionMessage(response, "Resend rejected the send");
+        const message = yield* rejectionMessage(response, "Resend rejected the send", secrets);
         return yield* new EmailSendError({
           provider: PROVIDER,
           message,
-          status: Option.some(response.status),
+          status,
           ...(yield* rateLimitOf(response)),
         });
       }
       return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(
-        Effect.mapError(
-          (cause) =>
-            new EmailSendError({
-              provider: PROVIDER,
-              message: `Resend answered ${response.status} with an unexpected body`,
-              status: Option.some(response.status),
-              cause,
-            }),
+        Effect.mapError((cause) =>
+          failureCausedBy(
+            `Resend answered ${response.status} with an unexpected body`,
+            status,
+            cause,
+          ),
         ),
       );
     });
@@ -269,23 +279,21 @@ export const layerEmailService: Layer.Layer<
       }
       const keys = Arr.flatMapNullishOr(messages, (message) => message.idempotencyKey);
       if (Arr.isReadonlyArrayNonEmpty(keys) && keys.length !== messages.length) {
-        return yield* new EmailSendError({
-          provider: PROVIDER,
-          message:
-            "Resend keys a whole batch, so every message in it needs an idempotencyKey, or none may have one",
-          status: Option.none(),
-        });
+        return yield* failure(
+          "Resend keys a whole batch, so every message in it needs an idempotencyKey, or none may have one",
+          Option.none(),
+        );
       }
       const batchKey = Arr.isReadonlyArrayNonEmpty(keys)
         ? Option.some(yield* Email.batchIdempotencyKey(keys))
         : Option.none();
       const { data } = yield* post(
         "/emails/batch",
-        messages.map(toResendPayload),
+        Arr.map(messages, toResendPayload),
         BatchResponse,
         batchKey,
       );
-      return data.map((entry): EmailSendResult => ({ id: Option.some(entry.id) }));
+      return Arr.map(data, (entry): EmailSendResult => ({ id: Option.some(entry.id) }));
     });
 
     return { send, sendBatch };

@@ -13,8 +13,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
-import * as Str from "effect/String";
 import { checkedBaseUrl } from "@thomasfosterau/effect-connect/Http";
+import { boundString } from "@thomasfosterau/effect-connect/Transport";
 
 /**
  * Twilio's API host. A literal, so no input can steer where the credential is
@@ -73,8 +73,8 @@ export class TwilioConfig extends Context.Service<
       Effect.map(checkedBaseUrl(config.baseUrl ?? DEFAULT_BASE_URL), (baseUrl) => ({
         accountSid: config.accountSid,
         authToken: config.authToken,
-        from: nonBlank(Option.fromNullishOr(config.from)),
-        messagingServiceSid: nonBlank(Option.fromNullishOr(config.messagingServiceSid)),
+        from: boundString(config.from),
+        messagingServiceSid: boundString(config.messagingServiceSid),
         baseUrl,
       })),
     );
@@ -102,13 +102,10 @@ export class TwilioConfig extends Context.Service<
       return {
         accountSid,
         authToken,
-        from: nonBlank(from),
-        messagingServiceSid: nonBlank(messagingServiceSid),
+        from: Option.flatMap(from, boundString),
+        messagingServiceSid: Option.flatMap(messagingServiceSid, boundString),
         baseUrl: DEFAULT_BASE_URL,
       };
     }),
   );
 }
-
-const nonBlank = (value: Option.Option<string>): Option.Option<string> =>
-  Option.filter(value, (raw) => Str.isNonEmpty(raw.trim()));

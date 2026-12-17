@@ -103,6 +103,9 @@ const SendResponse = Schema.Struct({ sid: Schema.String });
 
 const PROVIDER = "twilio";
 
+/** What every request span carries: the provider, never a recipient or body. */
+const SPAN = { attributes: { "effect_connect.provider": PROVIDER } };
+
 const failure = (message: string, status: Option.Option<number>): SmsSendError =>
   new SmsSendError({ provider: PROVIDER, message, status });
 
@@ -136,7 +139,10 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
       const rejection = (response: HttpClientResponse.HttpClientResponse) =>
         rejectionMessage(response, "Twilio rejected the send", secrets);
 
-      const send = Effect.fn("Twilio.send")(function* (message: SmsMessage) {
+      const send = Effect.fn(
+        "Twilio.send",
+        SPAN,
+      )(function* (message: SmsMessage) {
         const payload = yield* Effect.fromOption(toTwilioPayload(message, config)).pipe(
           Effect.mapError(() =>
             failure(
@@ -159,6 +165,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
             ),
           ),
         );
+        yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
         if (!isSuccessStatus(response.status)) {
           return yield* new SmsSendError({
             provider: PROVIDER,
