@@ -118,7 +118,9 @@ const failureCausedBy = (
 /**
  * The core `SmsService` over Twilio's Messages API and the `HttpClient` in
  * context. Twilio has no batch endpoint, so `sendBatch` sends each message
- * concurrently (at most 10 at once) and fails on the first failure.
+ * concurrently (at most 10 at once) and fails on the first failure. With a
+ * configured `statusCallback`, each send asks Twilio to post its status
+ * changes there (since 0.11.0).
  *
  * @since 0.1.0
  */
@@ -153,7 +155,12 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
         );
         const request = HttpClientRequest.post(url, { acceptJson: true }).pipe(
           HttpClientRequest.basicAuth(config.accountSid, config.authToken),
-          HttpClientRequest.bodyUrlParams(payload),
+          HttpClientRequest.bodyUrlParams(
+            Option.match(config.statusCallback, {
+              onNone: () => payload,
+              onSome: (StatusCallback) => ({ ...payload, StatusCallback }),
+            }),
+          ),
         );
         const response = yield* http.execute(request).pipe(
           refuseRedirects,
@@ -244,6 +251,7 @@ export interface TwilioEnv {
   readonly TWILIO_AUTH_TOKEN?: EnvSecretBinding;
   readonly TWILIO_FROM?: EnvBinding;
   readonly TWILIO_MESSAGING_SERVICE_SID?: EnvBinding;
+  readonly TWILIO_STATUS_CALLBACK?: EnvBinding;
 }
 
 /**
@@ -269,6 +277,10 @@ export const configFromEnv = (env: TwilioEnv): Option.Option<TwilioConfigInput> 
       ...Option.match(boundString(env.TWILIO_MESSAGING_SERVICE_SID), {
         onNone: () => ({}),
         onSome: (messagingServiceSid) => ({ messagingServiceSid }),
+      }),
+      ...Option.match(boundString(env.TWILIO_STATUS_CALLBACK), {
+        onNone: () => ({}),
+        onSome: (statusCallback) => ({ statusCallback }),
       }),
     }),
   );

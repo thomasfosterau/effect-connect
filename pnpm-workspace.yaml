@@ -69,6 +69,10 @@ catalogs:
     effect: ^4.0.0
     # 0.0.0 is the bootstrap release of the code 0.1.0 ships.
     "@thomasfosterau/effect-domain": 0.0.0 || ^0.1.0
+  # effect-connect-resend and -twilio: their webhook verifiers use
+  # `effect/crypto`, which effect 4.1.0 added.
+  crypto-peers:
+    effect: ^4.1.0
   # effect-connect-react-email: React Email's renderer and the React it peers on.
   react-email-peers:
     "@react-email/render": ^2.0.0

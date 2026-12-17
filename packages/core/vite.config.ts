@@ -6,6 +6,7 @@ export default packageConfig([
   "EmailService",
   "EmailTemplate",
   "EmailText",
+  "Delivery",
   "Dispatch",
   "Errors",
   "Http",

@@ -40,6 +40,12 @@ export interface TwilioConfigInput {
   /** A Messaging Service SID (`MG…`), used when neither the message nor `from` names a sender. */
   readonly messagingServiceSid?: string;
   /**
+   * The URL Twilio posts each message's status changes to (`StatusCallback`,
+   * since 0.11.0): an https endpoint serving `Webhook.handler`. Unset, Twilio
+   * reports no delivery outcome.
+   */
+  readonly statusCallback?: string;
+  /**
    * The API host, without a trailing slash. Defaults to {@link DEFAULT_BASE_URL}.
    * Since 0.10.0 it must be `https:` (or `http:` on a loopback host): the
    * layer dies on anything else.
@@ -59,6 +65,7 @@ export class TwilioConfig extends Context.Service<
     readonly authToken: Redacted.Redacted;
     readonly from: Option.Option<string>;
     readonly messagingServiceSid: Option.Option<string>;
+    readonly statusCallback: Option.Option<string>;
     readonly baseUrl: string;
   }
 >()("@thomasfosterau/effect-connect-twilio/TwilioConfig") {
@@ -75,6 +82,7 @@ export class TwilioConfig extends Context.Service<
         authToken: config.authToken,
         from: boundString(config.from),
         messagingServiceSid: boundString(config.messagingServiceSid),
+        statusCallback: boundString(config.statusCallback),
         baseUrl,
       })),
     );
@@ -82,7 +90,7 @@ export class TwilioConfig extends Context.Service<
   /**
    * A configuration read through `effect/Config`: `TWILIO_ACCOUNT_SID` and
    * `TWILIO_AUTH_TOKEN` (required, the token redacted), `TWILIO_FROM`,
-   * `TWILIO_MESSAGING_SERVICE_SID` (optional), sent to
+   * `TWILIO_MESSAGING_SERVICE_SID` and `TWILIO_STATUS_CALLBACK` (optional), sent to
    * {@link DEFAULT_BASE_URL}. Fails with a `ConfigError` when a required value
    * is unset or empty; an empty optional value counts as unset. Since 0.10.0
    * the host is never read from the environment (`TWILIO_BASE_URL` is
@@ -99,11 +107,13 @@ export class TwilioConfig extends Context.Service<
       const messagingServiceSid = yield* Config.option(
         Config.String("TWILIO_MESSAGING_SERVICE_SID"),
       );
+      const statusCallback = yield* Config.option(Config.String("TWILIO_STATUS_CALLBACK"));
       return {
         accountSid,
         authToken,
         from: Option.flatMap(from, boundString),
         messagingServiceSid: Option.flatMap(messagingServiceSid, boundString),
+        statusCallback: Option.flatMap(statusCallback, boundString),
         baseUrl: DEFAULT_BASE_URL,
       };
     }),

@@ -81,3 +81,9 @@ export * as Transport from "./Transport.ts";
  * @since 0.1.0
  */
 export * as Errors from "./Errors.ts";
+/**
+ * Delivery reports normalised across providers, and the types their webhook verifiers share.
+ *
+ * @since 0.11.0
+ */
+export * as Delivery from "./Delivery.ts";

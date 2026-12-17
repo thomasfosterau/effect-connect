@@ -33,7 +33,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./Twilio": "./src/Twilio.ts",
-    "./TwilioConfig": "./src/TwilioConfig.ts"
+    "./TwilioConfig": "./src/TwilioConfig.ts",
+    "./Webhook": "./src/Webhook.ts"
   },
   "publishConfig": {
     "exports": {
@@ -48,6 +49,10 @@
       "./TwilioConfig": {
         "types": "./dist/TwilioConfig.d.ts",
         "default": "./dist/TwilioConfig.js"
+      },
+      "./Webhook": {
+        "types": "./dist/Webhook.d.ts",
+        "default": "./dist/Webhook.js"
       }
     },
     "access": "public"
@@ -63,7 +68,7 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "effect": "catalog:peers"
+    "effect": "catalog:crypto-peers"
   },
   "engines": {
     "node": ">=22"

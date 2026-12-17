@@ -50,7 +50,8 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `Errors` (`*SendError`, `*ValidationError`) | Each channel's errors (`Schema.TaggedError`). |
 | `Http` (the transport rules), `Transport` (`boundSecret`, `selectTransport`, `droppingSender`) | Shared helpers every provider applies. |
 | `EmailService.EmailService.layerRecording(sent)`, and the same on each `*Service` | Test doubles that record what was sent. |
-| `./Message` (`Messages`, `email` / `sms` / `whatsApp`), `./Dispatch` (`make`, `messageId`), subpaths only | Sending from the effect-domain outbox: a `Message` aggregate recording each send's status, and the consumer that sends what an application's events ask for. Needs `@thomasfosterau/effect-domain`. |
+| `Delivery` (`DeliveryEvent`, `WebhookVerificationError`, `WebhookRequest`) | The provider-neutral delivery report each provider's webhook verifier decodes into. |
+| `./Message` (`Messages`, `email` / `sms` / `whatsApp`), `./Dispatch` (`make`, `messageId`, `recordDelivery`), subpaths only | Sending from the effect-domain outbox: a `Message` aggregate recording each send's status, and the consumer that sends what an application's events ask for. Needs `@thomasfosterau/effect-domain`. |
 
 ## Documentation
 

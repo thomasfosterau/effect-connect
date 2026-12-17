@@ -95,6 +95,20 @@ With an `idempotencyKey`, Resend sends a retried message under the same key once
 
 `Resend.toResendPayload(message)` is exported for callers that want to inspect the payload.
 
+## Delivery webhooks
+
+`Webhook.handler({ secret }, record)` is an `HttpServerRequest` handler for Resend's webhooks: it verifies the Svix signature (`svix-id`, `svix-timestamp`, `svix-signature`: HMAC-SHA256 over `id.timestamp.body` with the `whsec_` secret), refuses a timestamp more than `tolerance` (default 5 minutes) from now, decodes the payload, and passes the `DeliveryEvent`s to `record`. It answers 204, 401 for a missing or bad signature or a stale timestamp, and 400 for a body that isn't a Resend event. Every `v1` signature in the header is tried, so a rotated secret keeps working.
+
+| Resend event                       | `DeliveryEvent`                              |
+| ---------------------------------- | -------------------------------------------- |
+| `email.delivered`                  | `Delivered`                                  |
+| `email.bounced`                    | `Bounced` (`permanent` from the bounce type) |
+| `email.complained`                 | `Complained`                                 |
+| `email.failed`, `email.suppressed` | `Failed`                                     |
+| anything else                      | none                                         |
+
+`Webhook.verify(request, options)` is the same over a plain `{ url, headers, body }`, for a framework that isn't `effect/http`. A secret that isn't base64 is a defect, not a failed verification. Both need `Mac` (`effect/crypto`, from effect 4.1). Record with `Dispatch.recordDelivery` ([core](core.md#delivery-webhooks)).
+
 ## Testing a consumer
 
 Provide `EmailService.EmailService.layerRecording(sent)` from the core. To exercise this package's own transport, provide `FetchHttpClient.layer` with a stub `Fetch`:

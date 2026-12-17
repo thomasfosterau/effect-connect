@@ -247,6 +247,30 @@ const onEntry = dispatcher.handle;
 | `Message.email` / `sms` / `whatsApp` | The `Content` a route returns. |
 | `Dispatch.make(route)` | The outbox consumer. Fails `SendFailed` or `ChannelUnavailable`. |
 | `Dispatch.messageId` | The stable id of a message queued for an event. |
+| `Dispatch.recordDelivery(event, { messageId })` | Records a provider's `Delivery.DeliveryEvent` on the message it reports on. |
+
+## Delivery webhooks
+
+`./Delivery` is the provider-neutral shape of a delivery report: `DeliveryEvent` (`Delivered`, `Bounced`, `Complained`, `Failed`, each with the provider's message id and a time), and `WebhookVerificationError` with its `reason` (`MissingHeader`, `BadSignature`, `StaleTimestamp`, `Malformed`), and `respond`, which turns a verification and a `record` into the 204, 400 or 401 answer. Each provider package verifies its own signature scheme and decodes its payloads into these events (`Resend.Webhook`, `Twilio.Webhook`); nothing is decoded before the signature checks out.
+
+`Dispatch.recordDelivery(event, { messageId })` records an event on the outbox's `Message`: `Delivered` as delivered, `Bounced` and `Failed` as failed with the reason, and a `Complained` is ignored (suppressing the recipient is the application's call). `messageId` maps the provider's id to the message id, since only the application knows where it stored the id `send` returned (the `Message`'s `providerId`). It answers `recorded`, `unknown` (no such message) or `ignored`.
+
+```ts
+import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch";
+import { Webhook } from "@thomasfosterau/effect-connect-resend";
+import * as Effect from "effect/Effect";
+import type * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
+
+declare const messageIdFor: (providerId: string) => Effect.Effect<Option.Option<string>>;
+
+// POST /hooks/resend
+const resendHook = Webhook.handler({ secret: Redacted.make("whsec_…") }, (events) =>
+  Effect.forEach(events, (event) => Dispatch.recordDelivery(event, { messageId: messageIdFor }), {
+    concurrency: 1,
+  }),
+);
+```
 
 ## Testing a consumer
 

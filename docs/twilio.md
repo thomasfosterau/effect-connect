@@ -68,6 +68,19 @@ Twilio has no batch endpoint, so `sendBatch(messages)` sends each message, at mo
 
 Twilio's Messages API takes no idempotency key, so a message's retry after a lost response can send it twice: an `EmailMessage`-style `idempotencyKey` has no SMS or WhatsApp counterpart.
 
+## Delivery status callbacks
+
+Set `statusCallback` (`TWILIO_STATUS_CALLBACK`) to your public callback URL and every send asks Twilio to report its status there.
+
+`Webhook.handler({ authToken, origin }, record)` verifies `X-Twilio-Signature` (base64 HMAC-SHA1 with the auth token over the URL and the sorted form parameters), decodes `MessageStatus` into `DeliveryEvent`s and passes them to `record`: `delivered` and `read` become `Delivered`, `failed` and `undelivered` become `Failed` (with Twilio's error code); the rest report nothing. It answers 204, 401 for a missing or bad signature and 400 for a request it can't read.
+
+- **The URL is the one Twilio called.** `origin` is your public origin (`https://example.com`), since a Worker or a proxy may see another host; the path and query are taken exactly as received, because re-encoding them breaks the signature.
+- **JSON bodies** are checked through the `bodySHA256` query parameter (the SHA-256 of the body), which the signature covers.
+- **Shared keys.** When the request carries `X-Twilio-Webhooks-Signature-Settings`, it is signed with that key (HMAC-SHA1 or HMAC-SHA256); pass it as `sharedKey`. Without one, such a request is refused.
+- Twilio's signature has no timestamp, so it can't refuse a replay; recording a status twice changes nothing.
+
+`Webhook.verify(request, options)` is the same over a plain `{ url, headers, body }`. Both need `Mac` and `Digest` (`effect/crypto`, from effect 4.1). Record with `Dispatch.recordDelivery` ([core](core.md#delivery-webhooks)).
+
 ## Testing a consumer
 
 Provide `SmsService.SmsService.layerRecording(sent)` from the core. To exercise this package's own transport, provide `FetchHttpClient.layer` with a stub `Fetch`, as the [Resend reference](./resend.md#testing-a-consumer) shows.
