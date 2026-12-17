@@ -32,3 +32,6 @@ coverage/
 
 # The bundle tests/workerd/run.sh builds for workerd.
 tests/workerd/.build/
+
+# The Release workflow's packed tarballs (vp run release:pack).
+/release/

@@ -62,6 +62,31 @@ export default defineConfig({
       ],
     },
     overrides: [
+      // The Release workflow's script runs no Effect: the `tag` job runs it
+      // under plain Node before any install, so it uses Node built-ins only.
+      {
+        files: ["scripts/release.ts"],
+        rules: {
+          "effect/avoid-direct-json": "off",
+          "effect/avoid-native-fetch": "off",
+          "effect/avoid-native-object-helpers": "off",
+          "effect/avoid-node-imports": "off",
+          "effect/avoid-process-env": "off",
+          "effect/avoid-sync-fs": "off",
+          "effect/avoid-try-catch": "off",
+          "effect/avoid-untagged-errors": "off",
+          "effect/casting-awareness": "off",
+          "effect/imperative-loops": "off",
+          "effect/no-length-comparison": "off",
+          "effect/prefer-arr-match": "off",
+          "effect/prefer-option-over-null": "off",
+          "effect/use-command-executor-service": "off",
+          "effect/use-console-service": "off",
+          "effect/use-filesystem-service": "off",
+          "effect/use-path-service": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
       // `effect/http` and `@effect/vitest` are marked unstable upstream but are
       // this library's contract: off only where they must be imported.
       {
@@ -211,32 +236,13 @@ export default defineConfig({
         command: "changeset version && vp fmt && pnpm install --lockfile-only",
         cache: false,
       },
-      // The publish job's script: pnpm publishes each public package whose
-      // version isn't on npm yet, in dependency order, runs no lifecycle
-      // scripts, and does the OIDC trusted-publishing exchange (with
-      // provenance) itself. Then `changeset git-tag` tags each untagged version
-      // and reports the tags to the Changesets action through
-      // `CHANGESETS_OUTPUT`, which pushes them and creates the GitHub releases.
-      // A failed publish stops before tagging; a re-run publishes only what is
-      // missing. Uncached, so it sees the job's full environment.
-      release: {
-        command: [
-          "vp pm publish -r --access public --no-git-checks -- --ignore-scripts",
-          "changeset git-tag",
-        ],
-        dependsOn: [
-          "@thomasfosterau/effect-connect#build",
-          "@thomasfosterau/effect-connect-resend#build",
-          "@thomasfosterau/effect-connect-twilio#build",
-          "@thomasfosterau/effect-connect-react-email#build",
-          "@thomasfosterau/effect-connect-mjml#build",
-          "@thomasfosterau/effect-connect-alchemy-cloudflare#build",
-        ],
-        cache: false,
-      },
-      // What `release` would publish, without publishing or tagging.
-      "release:dry-run": {
-        command: "vp pm publish -r --access public --dry-run --no-git-checks -- --ignore-scripts",
+      // The Release workflow's `build` job: packs each public package whose
+      // version isn't on npm into `release/` (pnpm rewrites `catalog:` and
+      // `workspace:` specifiers) beside its CycloneDX SBOM, with
+      // `release/manifest.json` listing them in dependency order. It publishes
+      // nothing, so it is also the dry run.
+      "release:pack": {
+        command: "vpx scripts/release.ts pack",
         dependsOn: [
           "@thomasfosterau/effect-connect#build",
           "@thomasfosterau/effect-connect-resend#build",
