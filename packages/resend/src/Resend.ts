@@ -48,6 +48,7 @@ const ResendAttachment = Schema.Struct({
   filename: Schema.String,
   content: Schema.String,
   content_type: Schema.String,
+  content_id: Schema.optional(Schema.String),
 });
 
 const ResendTemplate = Schema.Struct({
@@ -160,6 +161,7 @@ export const toResendPayload = (message: EmailMessage): ResendSendPayload => ({
     filename: attachment.filename,
     content: attachment.content,
     content_type: attachment.contentType,
+    ...(attachment.contentId !== undefined && { content_id: attachment.contentId }),
   })),
   tags: message.tags?.map((tag) => ({ name: tag, value: tag })),
 });

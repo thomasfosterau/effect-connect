@@ -1,0 +1,28 @@
+From: =?UTF-8?B?Wm/DqydzIELDvGNoZXI=?= <noreply@example.com>
+To: "Lovelace, Ada" <reader@example.com>, =?UTF-8?B?55So5oi3?= <用户@例子.广告>
+Subject: =?UTF-8?B?R3LDvMOfZSBhdXMgTcO8bmNoZW4gw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOp?=
+ =?UTF-8?B?w6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6k=?=
+ =?UTF-8?B?w6nDqcOpw6nDqcOp?=
+Date: Thu, 17 Dec 2026 09:30:05 +0000
+Message-ID: <14d4f361255e7863af9eb23cf463a03b@example.com>
+MIME-Version: 1.0
+X-Note: =?UTF-8?B?bmHDr3Zl?=
+Content-Type: multipart/mixed;
+ boundary="=_14d4f361255e7863af9eb23cf463a03b.mixed"
+
+--=_14d4f361255e7863af9eb23cf463a03b.mixed
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Gr=C3=BC=C3=9Fe
+--=_14d4f361255e7863af9eb23cf463a03b.mixed
+Content-Type: application/pdf
+Content-Disposition: attachment;
+ filename*0*=UTF-8''R%C3%A9sum%C3%A9%20%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC;
+ filename*1*=%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC;
+ filename*2*=%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC%C3%BC;
+ filename*3*=%C3%BC%C3%BC%C3%BC%C3%BC.pdf
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgo=
+--=_14d4f361255e7863af9eb23cf463a03b.mixed--

@@ -38,6 +38,8 @@
     "./EmailText": "./src/EmailText.ts",
     "./Errors": "./src/Errors.ts",
     "./Http": "./src/Http.ts",
+    "./Mime": "./src/Mime.ts",
+    "./Preview": "./src/Preview.ts",
     "./Sms": "./src/Sms.ts",
     "./SmsService": "./src/SmsService.ts",
     "./Transport": "./src/Transport.ts",
@@ -82,6 +84,14 @@
       "./Http": {
         "types": "./dist/Http.d.ts",
         "default": "./dist/Http.js"
+      },
+      "./Mime": {
+        "types": "./dist/Mime.d.ts",
+        "default": "./dist/Mime.js"
+      },
+      "./Preview": {
+        "types": "./dist/Preview.d.ts",
+        "default": "./dist/Preview.js"
       },
       "./Sms": {
         "types": "./dist/Sms.d.ts",

@@ -70,6 +70,18 @@ export * as WhatsAppService from "./WhatsAppService.ts";
  */
 export * as Http from "./Http.ts";
 /**
+ * Email messages as RFC 5322 / MIME bytes, for raw-message transports and previews.
+ *
+ * @since 0.11.0
+ */
+export * as Mime from "./Mime.ts";
+/**
+ * A development email transport that writes each message to an `.eml` file.
+ *
+ * @since 0.11.0
+ */
+export * as Preview from "./Preview.ts";
+/**
  * Choosing a transport at a Worker's edge: env bindings, the live-or-no-op switch and the no-op sender.
  *
  * @since 0.1.0

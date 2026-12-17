@@ -13,6 +13,8 @@ export default packageConfig([
   "Errors",
   "Http",
   "Message",
+  "Mime",
+  "Preview",
   "Sms",
   "SmsService",
   "Transport",

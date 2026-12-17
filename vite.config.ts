@@ -95,6 +95,7 @@ export default defineConfig({
           "packages/core/src/Delivery.ts",
           "packages/core/src/Unsubscribe.ts",
           "packages/core/src/Http.ts",
+          "packages/core/src/Preview.ts",
           "packages/core/src/Transport.ts",
           "packages/resend/src/Resend.ts",
           "packages/resend/src/index.ts",

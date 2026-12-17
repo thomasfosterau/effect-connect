@@ -430,7 +430,10 @@ describe("toResendPayload", () => {
         text: "t",
         html: "<p>h</p>",
         headers: { "X-Entity-Ref-ID": "abc" },
-        attachments: [{ filename: "a.txt", content: "YQ==", contentType: "text/plain" }],
+        attachments: [
+          { filename: "a.txt", content: "YQ==", contentType: "text/plain" },
+          { filename: "logo.png", content: "YQ==", contentType: "image/png", contentId: "logo" },
+        ],
         tags: ["welcome"],
       }),
     ).toEqual({
@@ -443,7 +446,10 @@ describe("toResendPayload", () => {
       text: "t",
       html: "<p>h</p>",
       headers: { "X-Entity-Ref-ID": "abc" },
-      attachments: [{ filename: "a.txt", content: "YQ==", content_type: "text/plain" }],
+      attachments: [
+        { filename: "a.txt", content: "YQ==", content_type: "text/plain" },
+        { filename: "logo.png", content: "YQ==", content_type: "image/png", content_id: "logo" },
+      ],
       tags: [{ name: "welcome", value: "welcome" }],
     });
   });
