@@ -92,6 +92,12 @@ const droppingEmail = EmailService.of({
   sendBatch: () => Effect.succeed([]),
 });
 
+const rejectingWith = (status: Option.Option<number>) =>
+  EmailService.of({
+    send: () => Effect.fail(new EmailSendError({ provider: "stub", message: "refused", status })),
+    sendBatch: () => Effect.succeed([]),
+  });
+
 const rejectingEmail = EmailService.of({
   send: () =>
     Effect.fail(
@@ -282,6 +288,43 @@ describe("Dispatch.handle", () => {
         ]);
       }),
     );
+  });
+
+  // How each kind of send failure leaves the message, as a whole: a
+  // permanent rejection is recorded and skipped from then on; anything a
+  // retry can clear fails the entry and leaves the message to send again.
+  const outcomes: ReadonlyArray<readonly [string, EmailService["Service"], "rejected" | "failed"]> =
+    [
+      ["400", rejectingWith(Option.some(400)), "rejected"],
+      ["403", rejectingWith(Option.some(403)), "rejected"],
+      ["422", rejectingWith(Option.some(422)), "rejected"],
+      ["408", rejectingWith(Option.some(408)), "failed"],
+      ["429", rejectingWith(Option.some(429)), "failed"],
+      ["500", rejectingWith(Option.some(500)), "failed"],
+      ["503", rejectingWith(Option.some(503)), "failed"],
+      ["a transport failure", rejectingWith(Option.none()), "failed"],
+      ["a dropped send", droppingEmail, "failed"],
+    ];
+  Arr.forEach(outcomes, ([failure, service, status]) => {
+    layer(backend())((it) => {
+      it.effect(`records ${failure} as ${status}`, () =>
+        Effect.gen(function* () {
+          const texts: Array<SmsMessage> = [];
+          const exit = yield* Effect.exit(
+            dispatcher
+              .handle(entry)
+              .pipe(
+                Effect.provideService(EmailService, service),
+                Effect.provideService(SmsService, textsTo(texts)),
+              ),
+          );
+          expect(exit._tag).toBe(status === "rejected" ? "Success" : "Failure");
+          // A transient failure stops the entry before the next message.
+          expect(texts).toHaveLength(status === "rejected" ? 1 : 0);
+          expect((yield* load(emailId)).state.fields).toMatchObject({ status, accepted: false });
+        }),
+      );
+    });
   });
 
   test("treats a 4xx as permanent except the ones a retry can clear", () => {

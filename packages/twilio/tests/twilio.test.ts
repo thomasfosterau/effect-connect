@@ -1,6 +1,6 @@
 // The network is stubbed at `FetchHttpClient.Fetch`; nothing reaches Twilio.
 
-import { describe, expect, layer, test } from "@effect/vitest";
+import { assert, describe, expect, layer, test } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -43,6 +43,13 @@ interface CapturedRequest {
   /** The form fields the client sent; empty when it sent no body. */
   readonly form: Readonly<Record<string, string>>;
 }
+
+/** The `n`th captured request; the test fails if there is none. */
+const call = (calls: ReadonlyArray<CapturedRequest>, n = 0): CapturedRequest => {
+  const request = calls[n];
+  assert.ok(request, `no request ${String(n)}`);
+  return request;
+};
 
 const textOf = (raw: RequestInit["body"]): string =>
   P.isString(raw)
@@ -118,7 +125,7 @@ describe("SmsService.send", () => {
 
         expect(result.id).toStrictEqual(Option.some("SM123"));
         expect(calls).toHaveLength(1);
-        const [request] = calls;
+        const request = call(calls);
         expect(request.url).toBe(
           `https://api.twilio.com/2010-04-01/Accounts/${ACCOUNT_SID}/Messages.json`,
         );
@@ -137,7 +144,7 @@ describe("SmsService.send", () => {
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         yield* sendMessage({ from: "Example" });
-        expect(calls[0].form.From).toBe("Example");
+        expect(call(calls).form.From).toBe("Example");
       }),
     );
 
@@ -147,8 +154,8 @@ describe("SmsService.send", () => {
         yield* sendMessage().pipe(
           Effect.provideService(FetchHttpClient.RequestInit, { credentials: "omit" }),
         );
-        expect(calls[0].init.redirect).toBe("manual");
-        expect(calls[0].init.credentials).toBe("omit");
+        expect(call(calls).init.redirect).toBe("manual");
+        expect(call(calls).init.credentials).toBe("omit");
       }),
     );
   });
@@ -164,7 +171,7 @@ describe("SmsService.send", () => {
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         yield* sendMessage();
-        expect(calls[0].form).toEqual({
+        expect(call(calls).form).toEqual({
           To: "+61412345678",
           MessagingServiceSid: "MG123",
           Body: `Your verification code: ${CODE}`,
@@ -330,11 +337,11 @@ describe("layerConfig", () => {
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         yield* sendMessage();
-        expect(calls[0].url).toBe(
+        expect(call(calls).url).toBe(
           `https://api.twilio.com/2010-04-01/Accounts/${ACCOUNT_SID}/Messages.json`,
         );
-        expect(calls[0].headers.get("authorization")).toBe(`Basic ${BASIC}`);
-        expect(calls[0].form.From).toBe("Example");
+        expect(call(calls).headers.get("authorization")).toBe(`Basic ${BASIC}`);
+        expect(call(calls).form.From).toBe("Example");
       }),
     );
   });

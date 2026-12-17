@@ -1,6 +1,6 @@
 // The network is stubbed at `FetchHttpClient.Fetch`; nothing reaches Resend.
 
-import { describe, expect, layer, test } from "@effect/vitest";
+import { assert, describe, expect, layer, test } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -52,6 +52,13 @@ interface CapturedRequest {
   /** The JSON the client sent, decoded; `none` when it sent no body. */
   readonly body: Option.Option<Schema.Json>;
 }
+
+/** The `n`th captured request; the test fails if there is none. */
+const call = (calls: ReadonlyArray<CapturedRequest>, n = 0): CapturedRequest => {
+  const request = calls[n];
+  assert.ok(request, `no request ${String(n)}`);
+  return request;
+};
 
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
@@ -144,7 +151,7 @@ describe("EmailService.send", () => {
 
         expect(result.id).toStrictEqual(Option.some("email_1"));
         expect(calls).toHaveLength(1);
-        const [request] = calls;
+        const request = call(calls);
         // A compile-time-constant host: nothing derived from input may steer it.
         expect(request.url).toBe("https://api.resend.com/emails");
         expect(request.init.method).toBe("POST");
@@ -169,7 +176,7 @@ describe("EmailService.send", () => {
         Effect.gen(function* () {
           const calls = yield* StubCalls;
           yield* sendMessage;
-          expect(calls[0].init.redirect).toBe("manual");
+          expect(call(calls).init.redirect).toBe("manual");
         }),
     );
 
@@ -181,7 +188,7 @@ describe("EmailService.send", () => {
           yield* Effect.flatMap(EmailService, (email) =>
             email.send({ ...message(), idempotencyKey: "Order:o-1:0:0:0" }),
           );
-          const [request] = calls;
+          const request = call(calls);
           expect(request.headers.get("idempotency-key")).toBe("Order:o-1:0:0:0");
           expect(Option.getOrUndefined(request.body)).not.toHaveProperty("idempotencyKey");
         }),
@@ -193,8 +200,8 @@ describe("EmailService.send", () => {
         yield* sendMessage.pipe(
           Effect.provideService(FetchHttpClient.RequestInit, { credentials: "omit" }),
         );
-        expect(calls[0].init.redirect).toBe("manual");
-        expect(calls[0].init.credentials).toBe("omit");
+        expect(call(calls).init.redirect).toBe("manual");
+        expect(call(calls).init.credentials).toBe("omit");
       }),
     );
   });
@@ -327,7 +334,7 @@ describe("EmailService.send", () => {
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         yield* sendMessage;
-        expect(calls[0].url).toBe("https://stub.local/api/emails");
+        expect(call(calls).url).toBe("https://stub.local/api/emails");
       }),
     );
   });
@@ -355,10 +362,10 @@ describe("EmailService.sendBatch", () => {
             Option.some("email_2"),
           ]);
           expect(calls).toHaveLength(1);
-          expect(calls[0].url).toBe("https://api.resend.com/emails/batch");
-          expect(calls[0].headers.has("idempotency-key")).toBe(false);
+          expect(call(calls).url).toBe("https://api.resend.com/emails/batch");
+          expect(call(calls).headers.has("idempotency-key")).toBe(false);
           const sent = yield* Schema.decodeUnknownEffect(Subjects)(
-            Option.getOrUndefined(calls[0].body),
+            Option.getOrUndefined(call(calls).body),
           );
           expect(sent.map((entry) => entry.subject)).toEqual(["one", "two"]);
         }),
@@ -369,19 +376,17 @@ describe("EmailService.sendBatch", () => {
     it.effect("sends one stable batch key when every message has a key, and refuses a mix", () =>
       Effect.gen(function* () {
         const calls = yield* StubCalls;
-        const keyed = [
-          { ...message("a@example.test", "one"), idempotencyKey: "a" },
-          { ...message("b@example.test", "two"), idempotencyKey: "b" },
-        ];
+        const one = { ...message("a@example.test", "one"), idempotencyKey: "a" };
+        const keyed = [one, { ...message("b@example.test", "two"), idempotencyKey: "b" }];
         yield* Effect.flatMap(EmailService, (email) => email.sendBatch(keyed));
         yield* Effect.flatMap(EmailService, (email) => email.sendBatch(keyed));
-        const first = calls[0].headers.get("idempotency-key");
+        const first = call(calls).headers.get("idempotency-key");
         expect(first).toMatch(/^batch:[0-9a-f]{64}$/);
-        expect(calls[1].headers.get("idempotency-key")).toBe(first);
+        expect(call(calls, 1).headers.get("idempotency-key")).toBe(first);
 
         const mixed = yield* Effect.flip(
           Effect.flatMap(EmailService, (email) =>
-            email.sendBatch([keyed[0], message("c@example.test", "three")]),
+            email.sendBatch([one, message("c@example.test", "three")]),
           ),
         );
         expect(mixed.message).toContain("every message");
@@ -589,8 +594,8 @@ describe("resolveTransport", () => {
           const calls = yield* StubCalls;
           yield* sendMessage;
           expect(calls).toHaveLength(1);
-          expect(calls[0].headers.get("authorization")).toBe("Bearer re_live_key");
-          expect(calls[0].init.redirect).toBe("manual");
+          expect(call(calls).headers.get("authorization")).toBe("Bearer re_live_key");
+          expect(call(calls).init.redirect).toBe("manual");
         }),
       );
     },
@@ -614,8 +619,8 @@ describe("layerConfig", () => {
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         yield* sendMessage;
-        expect(calls[0].url).toBe("https://api.resend.com/emails");
-        expect(calls[0].headers.get("authorization")).toBe("Bearer re_from_config");
+        expect(call(calls).url).toBe("https://api.resend.com/emails");
+        expect(call(calls).headers.get("authorization")).toBe("Bearer re_from_config");
       }),
     );
   });

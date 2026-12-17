@@ -18,6 +18,7 @@
     "sourceMap": true,
     "strict": true,
     "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
     "noImplicitOverride": true,
     "verbatimModuleSyntax": true,
