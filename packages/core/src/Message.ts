@@ -32,7 +32,10 @@ import { WhatsAppMessage } from "./WhatsApp.ts";
  * @since 0.7.0
  */
 export const Content = Schema.Union([
-  Schema.TaggedStruct("Email", { message: EmailMessage }),
+  Schema.TaggedStruct("Email", {
+    message: EmailMessage,
+    stream: Schema.optionalKey(Schema.String),
+  }),
   Schema.TaggedStruct("Sms", { message: SmsMessage }),
   Schema.TaggedStruct("WhatsApp", { message: WhatsAppMessage }),
 ]);
@@ -45,11 +48,16 @@ export const Content = Schema.Union([
 export type Content = typeof Content.Type;
 
 /**
- * Email {@link Content}.
+ * Email {@link Content}. `stream` (since 0.11.0) names the suppression
+ * stream it is sent on (`transactional`, `marketing`, …); without one it is
+ * `Suppression.defaultStream`.
  *
  * @since 0.7.0
  */
-export const email = (message: EmailMessage): Content => ({ _tag: "Email", message });
+export const email = (message: EmailMessage, options?: { readonly stream?: string }): Content =>
+  options?.stream === undefined
+    ? { _tag: "Email", message }
+    : { _tag: "Email", message, stream: options.stream };
 
 /**
  * SMS {@link Content}.

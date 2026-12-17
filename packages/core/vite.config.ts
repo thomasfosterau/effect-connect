@@ -7,6 +7,8 @@ export default packageConfig([
   "EmailTemplate",
   "EmailText",
   "Delivery",
+  "Suppression",
+  "Unsubscribe",
   "Dispatch",
   "Errors",
   "Http",

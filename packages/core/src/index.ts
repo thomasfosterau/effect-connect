@@ -87,3 +87,18 @@ export * as Errors from "./Errors.ts";
  * @since 0.11.0
  */
 export * as Delivery from "./Delivery.ts";
+
+/**
+ * The suppression list `Dispatch` consults before each email: unsubscribes
+ * per stream, and hard bounces and complaints on every stream.
+ *
+ * @since 0.11.0
+ */
+export * as Suppression from "./Suppression.ts";
+
+/**
+ * RFC 8058 one-click unsubscribe headers and the endpoint that honours them.
+ *
+ * @since 0.11.0
+ */
+export * as Unsubscribe from "./Unsubscribe.ts";

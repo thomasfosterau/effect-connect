@@ -45,7 +45,9 @@
     "./WhatsAppService": "./src/WhatsAppService.ts",
     "./Message": "./src/Message.ts",
     "./Dispatch": "./src/Dispatch.ts",
-    "./Delivery": "./src/Delivery.ts"
+    "./Delivery": "./src/Delivery.ts",
+    "./Suppression": "./src/Suppression.ts",
+    "./Unsubscribe": "./src/Unsubscribe.ts"
   },
   "publishConfig": {
     "exports": {
@@ -112,6 +114,14 @@
       "./Delivery": {
         "types": "./dist/Delivery.d.ts",
         "default": "./dist/Delivery.js"
+      },
+      "./Suppression": {
+        "types": "./dist/Suppression.d.ts",
+        "default": "./dist/Suppression.js"
+      },
+      "./Unsubscribe": {
+        "types": "./dist/Unsubscribe.d.ts",
+        "default": "./dist/Unsubscribe.js"
       }
     },
     "access": "public"
@@ -126,7 +136,7 @@
   },
   "peerDependencies": {
     "@thomasfosterau/effect-domain": "catalog:peers",
-    "effect": "catalog:peers"
+    "effect": "catalog:crypto-peers"
   },
   "peerDependenciesMeta": {
     "@thomasfosterau/effect-domain": {
