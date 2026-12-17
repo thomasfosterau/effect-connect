@@ -1,6 +1,7 @@
 // The network is stubbed at `FetchHttpClient.Fetch`; nothing reaches Resend.
 
 import { describe, expect, layer, test } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -281,6 +282,30 @@ describe("EmailService.send", () => {
         expect(error).toBeInstanceOf(EmailSendError);
         expect(error.status).toStrictEqual(Option.none());
         expect(error.message).toContain("unreachable");
+      }),
+    );
+  });
+
+  layer(resendOver(() => Promise.reject(new StubFailure({ message: "network down" }))))((it) => {
+    it.effect("never carries the key in the error's message, log rendering or encoded form", () =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(sendMessage);
+        // The cause is an HttpClientError whose request holds the Authorization header.
+        expect(P.isNotUndefined(error.cause)).toBe(true);
+        const encoded = yield* Schema.encodeUnknownEffect(
+          Schema.fromJsonString(Schema.toCodecJson(EmailSendError)),
+        )(error);
+        const renderings = [error.message, String(error), Cause.pretty(Cause.fail(error)), encoded];
+        expect(renderings.join("\n")).not.toContain(API_KEY);
+      }),
+    );
+  });
+
+  layer(resendOver(() => new Response(`invalid key ${API_KEY}`, { status: 401 })))((it) => {
+    it.effect("redacts the key from a rejection body that echoes it", () =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(sendMessage);
+        expect(error.message).toBe("Resend rejected the send: 401 invalid key [redacted]");
       }),
     );
   });
