@@ -1,6 +1,6 @@
 // One-click unsubscribe: sealed tokens, the RFC 8058 headers, the POST-only endpoint and the suppression it records.
 
-import { describe, expect, layer } from "@effect/vitest";
+import { describe, expect, layer, test } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -12,7 +12,7 @@ import * as Aead from "effect/crypto/Aead";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Delivery from "../src/Delivery.ts";
-import { SuppressionList, fromDelivery } from "../src/Suppression.ts";
+import { SuppressionList, fromDelivery, suppressionsFor } from "../src/Suppression.ts";
 import * as Unsubscribe from "../src/Unsubscribe.ts";
 
 const SECRET = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
@@ -91,6 +91,7 @@ describe("Unsubscribe.headers", () => {
         expect(Exit.isFailure(yield* build(SECRET, "http://example.com/u"))).toBe(true);
         expect(Exit.isFailure(yield* build(SECRET, "not a url"))).toBe(true);
         expect(Exit.isFailure(yield* build("c2hvcnQ=", "https://example.com/u"))).toBe(true);
+        expect(Exit.isFailure(yield* build("not base64!", "https://example.com/u"))).toBe(true);
         expect(Exit.isSuccess(yield* build(SECRET, "https://example.com/u"))).toBe(true);
       }),
     );
@@ -154,5 +155,19 @@ describe("Suppression", () => {
         expect(yield* list.isSuppressed("gone@example.com", "transactional")).toBe(false);
       }),
     );
+  });
+});
+
+describe("suppressionsFor", () => {
+  test("suppresses nothing for a delivery or a failure", () => {
+    const at = DateTime.makeUnsafe("2026-12-17T00:00:00Z");
+    expect(
+      suppressionsFor(Delivery.DeliveryEvent.cases.Delivered.make({ providerMessageId: "m", at })),
+    ).toStrictEqual([]);
+    expect(
+      suppressionsFor(
+        Delivery.DeliveryEvent.cases.Failed.make({ providerMessageId: "m", at, reason: "x" }),
+      ),
+    ).toStrictEqual([]);
   });
 });
