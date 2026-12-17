@@ -10,6 +10,7 @@
  * @since 0.1.0
  */
 
+import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -26,16 +27,39 @@ import * as Schema from "effect/Schema";
 export const UPSTREAM_BODY_LIMIT = 200;
 
 /**
- * Bound a vendor error body before it can reach a log line.
+ * Bound a vendor error body before it can reach a log line: its first
+ * {@link UPSTREAM_BODY_LIMIT} characters, counted by code point so the cut
+ * never splits a surrogate pair (since 0.11.0; before, by UTF-16 unit).
  *
  * @since 0.1.0
  */
-export const truncateUpstreamBody = (body: string): string => body.slice(0, UPSTREAM_BODY_LIMIT);
+export const truncateUpstreamBody = (body: string): string =>
+  Arr.take(Arr.fromIterable(body), UPSTREAM_BODY_LIMIT).join("");
 
 /** A send error's `retryAfter`: optional when constructed, `none` by default. */
 const RetryAfter = Schema.OptionFromOptionalKey(Schema.DurationFromMillis).pipe(
   Schema.withConstructorDefault(Effect.succeed(Option.none<Duration.Duration>())),
 );
+
+/**
+ * The fields every channel's send error carries. Each channel keeps its own
+ * tag, so a caller can branch on it; the shape is shared, and serialises the
+ * same for every channel.
+ */
+const sendErrorFields = {
+  provider: Schema.String,
+  message: Schema.String,
+  status: Schema.OptionFromOptionalKey(Schema.Int),
+  rateLimited: Schema.optionalKey(Schema.Boolean),
+  retryAfter: RetryAfter,
+  cause: Schema.optionalKey(Schema.Defect()),
+};
+
+/** The fields every boundary decoder's validation error carries. */
+const issuesFields = {
+  message: Schema.String,
+  issues: Schema.Array(Schema.String),
+};
 
 /**
  * A provider failed to send. `provider` names which one; `status` is the
@@ -51,14 +75,7 @@ const RetryAfter = Schema.OptionFromOptionalKey(Schema.DurationFromMillis).pipe(
 export class EmailSendError extends Schema.TaggedError<
   EmailSendError,
   { readonly brand: unique symbol }
->()("EmailSendError", {
-  provider: Schema.String,
-  message: Schema.String,
-  status: Schema.OptionFromOptionalKey(Schema.Int),
-  rateLimited: Schema.optionalKey(Schema.Boolean),
-  retryAfter: RetryAfter,
-  cause: Schema.optionalKey(Schema.Defect()),
-}) {}
+>()("EmailSendError", sendErrorFields) {}
 
 /**
  * An untrusted value did not decode as an `EmailMessage`
@@ -69,10 +86,7 @@ export class EmailSendError extends Schema.TaggedError<
 export class EmailValidationError extends Schema.TaggedError<
   EmailValidationError,
   { readonly brand: unique symbol }
->()("EmailValidationError", {
-  message: Schema.String,
-  issues: Schema.Array(Schema.String),
-}) {}
+>()("EmailValidationError", issuesFields) {}
 
 /**
  * An SMS provider failed to send. The same shape as {@link EmailSendError}:
@@ -89,14 +103,7 @@ export class EmailValidationError extends Schema.TaggedError<
 export class SmsSendError extends Schema.TaggedError<
   SmsSendError,
   { readonly brand: unique symbol }
->()("SmsSendError", {
-  provider: Schema.String,
-  message: Schema.String,
-  status: Schema.OptionFromOptionalKey(Schema.Int),
-  rateLimited: Schema.optionalKey(Schema.Boolean),
-  retryAfter: RetryAfter,
-  cause: Schema.optionalKey(Schema.Defect()),
-}) {}
+>()("SmsSendError", sendErrorFields) {}
 
 /**
  * An untrusted value did not decode as an `SmsMessage`
@@ -107,10 +114,7 @@ export class SmsSendError extends Schema.TaggedError<
 export class SmsValidationError extends Schema.TaggedError<
   SmsValidationError,
   { readonly brand: unique symbol }
->()("SmsValidationError", {
-  message: Schema.String,
-  issues: Schema.Array(Schema.String),
-}) {}
+>()("SmsValidationError", issuesFields) {}
 
 /**
  * A WhatsApp provider failed to send. The same shape as {@link SmsSendError}:
@@ -127,14 +131,7 @@ export class SmsValidationError extends Schema.TaggedError<
 export class WhatsAppSendError extends Schema.TaggedError<
   WhatsAppSendError,
   { readonly brand: unique symbol }
->()("WhatsAppSendError", {
-  provider: Schema.String,
-  message: Schema.String,
-  status: Schema.OptionFromOptionalKey(Schema.Int),
-  rateLimited: Schema.optionalKey(Schema.Boolean),
-  retryAfter: RetryAfter,
-  cause: Schema.optionalKey(Schema.Defect()),
-}) {}
+>()("WhatsAppSendError", sendErrorFields) {}
 
 /**
  * An untrusted value did not decode as a `WhatsAppMessage`
@@ -145,10 +142,7 @@ export class WhatsAppSendError extends Schema.TaggedError<
 export class WhatsAppValidationError extends Schema.TaggedError<
   WhatsAppValidationError,
   { readonly brand: unique symbol }
->()("WhatsAppValidationError", {
-  message: Schema.String,
-  issues: Schema.Array(Schema.String),
-}) {}
+>()("WhatsAppValidationError", issuesFields) {}
 
 /**
  * An email template could not render: its data did not decode against the
@@ -160,10 +154,7 @@ export class WhatsAppValidationError extends Schema.TaggedError<
 export class EmailTemplateError extends Schema.TaggedError<
   EmailTemplateError,
   { readonly brand: unique symbol }
->()("EmailTemplateError", {
-  message: Schema.String,
-  issues: Schema.Array(Schema.String),
-}) {}
+>()("EmailTemplateError", issuesFields) {}
 
 /**
  * A failure of any channel's `send`.

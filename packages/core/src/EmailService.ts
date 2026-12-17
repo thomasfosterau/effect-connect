@@ -75,7 +75,7 @@ export class EmailService extends Context.Service<
 export const send = (
   message: EmailMessage,
 ): Effect.Effect<EmailSendResult, EmailSendError, EmailService> =>
-  Effect.flatMap(EmailService, (service) => service.send(message));
+  EmailService.use((service) => service.send(message));
 
 /**
  * Send several messages through the {@link EmailService} in context.
@@ -85,4 +85,4 @@ export const send = (
 export const sendBatch = (
   messages: ReadonlyArray<EmailMessage>,
 ): Effect.Effect<ReadonlyArray<EmailSendResult>, EmailSendError, EmailService> =>
-  Effect.flatMap(EmailService, (service) => service.sendBatch(messages));
+  EmailService.use((service) => service.sendBatch(messages));

@@ -72,7 +72,7 @@ export class SmsService extends Context.Service<
 export const sendSms = (
   message: SmsMessage,
 ): Effect.Effect<SmsSendResult, SmsSendError, SmsService> =>
-  Effect.flatMap(SmsService, (service) => service.send(message));
+  SmsService.use((service) => service.send(message));
 
 /**
  * Send several SMS through the {@link SmsService} in context.
@@ -82,4 +82,4 @@ export const sendSms = (
 export const sendSmsBatch = (
   messages: ReadonlyArray<SmsMessage>,
 ): Effect.Effect<ReadonlyArray<SmsSendResult>, SmsSendError, SmsService> =>
-  Effect.flatMap(SmsService, (service) => service.sendBatch(messages));
+  SmsService.use((service) => service.sendBatch(messages));

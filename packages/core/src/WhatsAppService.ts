@@ -75,7 +75,7 @@ export class WhatsAppService extends Context.Service<
 export const sendWhatsApp = (
   message: WhatsAppMessage,
 ): Effect.Effect<WhatsAppSendResult, WhatsAppSendError, WhatsAppService> =>
-  Effect.flatMap(WhatsAppService, (service) => service.send(message));
+  WhatsAppService.use((service) => service.send(message));
 
 /**
  * Send several WhatsApp messages through the {@link WhatsAppService} in
@@ -86,4 +86,4 @@ export const sendWhatsApp = (
 export const sendWhatsAppBatch = (
   messages: ReadonlyArray<WhatsAppMessage>,
 ): Effect.Effect<ReadonlyArray<WhatsAppSendResult>, WhatsAppSendError, WhatsAppService> =>
-  Effect.flatMap(WhatsAppService, (service) => service.sendBatch(messages));
+  WhatsAppService.use((service) => service.sendBatch(messages));
