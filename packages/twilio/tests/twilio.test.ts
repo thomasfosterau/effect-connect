@@ -180,6 +180,21 @@ describe("SmsService.send", () => {
     );
   });
 
+  layer(
+    twilioOver(accepted, {
+      ...defaultConfig,
+      statusCallback: "https://example.com/hooks/twilio",
+    }),
+  )((it) => {
+    it.effect("asks for delivery callbacks at the configured status callback", () =>
+      Effect.gen(function* () {
+        const calls = yield* StubCalls;
+        yield* sendMessage();
+        expect(calls[0]?.form.StatusCallback).toBe("https://example.com/hooks/twilio");
+      }),
+    );
+  });
+
   layer(twilioOver(accepted, { accountSid: ACCOUNT_SID, authToken: Redacted.make(AUTH_TOKEN) }))(
     (it) => {
       it.effect("fails before any request when no sender is named anywhere", () =>
@@ -378,6 +393,17 @@ describe("configFromEnv", () => {
     expect(Option.map(config, (value) => "from" in value)).toStrictEqual(Option.some(false));
     expect(Option.map(config, (value) => value.messagingServiceSid)).toStrictEqual(
       Option.some("MG123"),
+    );
+  });
+
+  test("reads the status callback binding", () => {
+    const config = configFromEnv({
+      TWILIO_ACCOUNT_SID: ACCOUNT_SID,
+      TWILIO_AUTH_TOKEN: AUTH_TOKEN,
+      TWILIO_STATUS_CALLBACK: "https://example.com/hooks/twilio",
+    });
+    expect(Option.map(config, (value) => value.statusCallback)).toStrictEqual(
+      Option.some("https://example.com/hooks/twilio"),
     );
   });
 });

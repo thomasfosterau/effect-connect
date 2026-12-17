@@ -23,3 +23,9 @@ export * as Twilio from "./Twilio.ts";
  * @since 0.1.0
  */
 export * as TwilioConfig from "./TwilioConfig.ts";
+/**
+ * Twilio's status callbacks: `X-Twilio-Signature` verification and the core's delivery events.
+ *
+ * @since 0.11.0
+ */
+export * as Webhook from "./Webhook.ts";

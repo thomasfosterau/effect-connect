@@ -82,6 +82,18 @@ export * as PushService from "./PushService.ts";
  */
 export * as Http from "./Http.ts";
 /**
+ * Email messages as RFC 5322 / MIME bytes, for raw-message transports and previews.
+ *
+ * @since 0.11.0
+ */
+export * as Mime from "./Mime.ts";
+/**
+ * A development email transport that writes each message to an `.eml` file.
+ *
+ * @since 0.11.0
+ */
+export * as Preview from "./Preview.ts";
+/**
  * Choosing a transport at a Worker's edge: env bindings, the live-or-no-op switch and the no-op sender.
  *
  * @since 0.1.0
@@ -93,3 +105,24 @@ export * as Transport from "./Transport.ts";
  * @since 0.1.0
  */
 export * as Errors from "./Errors.ts";
+/**
+ * Delivery reports normalised across providers, and the types their webhook verifiers share.
+ *
+ * @since 0.11.0
+ */
+export * as Delivery from "./Delivery.ts";
+
+/**
+ * The suppression list `Dispatch` consults before each email: unsubscribes
+ * per stream, and hard bounces and complaints on every stream.
+ *
+ * @since 0.11.0
+ */
+export * as Suppression from "./Suppression.ts";
+
+/**
+ * RFC 8058 one-click unsubscribe headers and the endpoint that honours them.
+ *
+ * @since 0.11.0
+ */
+export * as Unsubscribe from "./Unsubscribe.ts";

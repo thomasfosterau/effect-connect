@@ -259,6 +259,50 @@ const onEntry = dispatcher.handle;
 | `Message.email` / `sms` / `whatsApp` | The `Content` a route returns. |
 | `Dispatch.make(route)` | The outbox consumer. Fails `SendFailed` or `ChannelUnavailable`. |
 | `Dispatch.messageId` | The stable id of a message queued for an event. |
+| `Dispatch.recordDelivery(event, { messageId })` | Records a provider's `Delivery.DeliveryEvent` on the message it reports on. |
+
+## Delivery webhooks
+
+`./Delivery` is the provider-neutral shape of a delivery report: `DeliveryEvent` (`Delivered`, `Bounced`, `Complained`, `Failed`, each with the provider's message id and a time), and `WebhookVerificationError` with its `reason` (`MissingHeader`, `BadSignature`, `StaleTimestamp`, `Malformed`), and `respond`, which turns a verification and a `record` into the 204, 400 or 401 answer. Each provider package verifies its own signature scheme and decodes its payloads into these events (`Resend.Webhook`, `Twilio.Webhook`); nothing is decoded before the signature checks out.
+
+`Dispatch.recordDelivery(event, { messageId })` records an event on the outbox's `Message`: `Delivered` as delivered, `Bounced` and `Failed` as failed with the reason, and a `Complained` is ignored (suppressing the recipient is the application's call). `messageId` maps the provider's id to the message id, since only the application knows where it stored the id `send` returned (the `Message`'s `providerId`). It answers `recorded`, `unknown` (no such message) or `ignored`.
+
+```ts
+import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch";
+import { Webhook } from "@thomasfosterau/effect-connect-resend";
+import * as Effect from "effect/Effect";
+import type * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
+
+declare const messageIdFor: (providerId: string) => Effect.Effect<Option.Option<string>>;
+
+// POST /hooks/resend
+const resendHook = Webhook.handler({ secret: Redacted.make("whsec_…") }, (events) =>
+  Effect.forEach(events, (event) => Dispatch.recordDelivery(event, { messageId: messageIdFor }), {
+    concurrency: 1,
+  }),
+);
+```
+
+## Suppression and one-click unsubscribe
+
+`Suppression.SuppressionList` holds who must not be mailed, per stream: a `transactional` password reset still reaches someone who unsubscribed from `marketing`. `Suppression.allStreams` (`"*"`) covers every stream. `SuppressionList.layerMemory` is an in-memory list for tests; back a deployed one with your store (three methods: `isSuppressed`, `suppress`, `unsuppress`).
+
+- **Dispatch consults it.** When the context holds a `SuppressionList`, `Dispatch.handle` drops suppressed `cc` and `bcc` recipients, and records an email whose every `to` recipient is suppressed as `rejected` (`suppressed: …`) with outcome `suppressed`, without calling the provider. `Message.email(message, { stream })` names the stream; without one it is `Suppression.defaultStream`.
+- **Bounces and complaints suppress themselves.** `Dispatch.recordDelivery` (or `Suppression.fromDelivery`) suppresses the recipients of a permanent bounce (`HardBounce`) and of a complaint (`Complaint`) on every stream. A temporary bounce suppresses no one.
+
+`Unsubscribe` implements RFC 8058. `Unsubscribe.UnsubscribeKey.layer({ secret, endpoint })` takes 32 random bytes in base64 and your public `https:` endpoint; `Unsubscribe.headers({ recipient, stream })` gives `List-Unsubscribe: <https://…?token=…>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. The token is sealed with AES-256-GCM: it hides the address, and a token the key didn't seal opens to nothing. `Unsubscribe.handler` is the endpoint: a `POST` with a good token suppresses `Unsubscribed` and answers 200, a bad token 400, any other method 405 (so a link scanner's `GET` unsubscribes no one); it never redirects and needs no session. A page that asks "unsubscribe?" on `GET` can open the token itself with `UnsubscribeKey.open`.
+
+```ts
+const headers = yield * Unsubscribe.headers({ recipient: "ada@example.com", stream: "marketing" });
+const message = {
+  ...newsletter,
+  to: [{ email: "ada@example.com" }],
+  headers: { ...newsletter.headers, ...headers },
+};
+```
+
+Send a message carrying these headers to its one recipient. **DKIM must sign both headers**, which RFC 8058 requires: Resend and Cloudflare Email Service sign every header they send for a verified domain, so verify the sending domain there.
 
 ## Testing a consumer
 
@@ -275,6 +319,27 @@ await Effect.runPromise(
   }).pipe(Effect.provide(EmailService.EmailService.layerRecording(sent))),
 );
 // sent[0].to[0].email === "reader@example.test"
+```
+
+## MIME and `.eml` previews
+
+`Mime.serialize(message, { messageIdDomain, date? })` turns an `EmailMessage` into RFC 5322 / MIME bytes, for a transport that takes a raw message (SMTP, Cloudflare's raw `EmailMessage`). `Mime.make` answers the `Message-ID` as well.
+
+- `text` and `html` together become `multipart/alternative`. An attachment with a `contentId` is inline: it goes in a `multipart/related` with the HTML, which shows it as `<img src="cid:…">`. Other attachments make the message `multipart/mixed`.
+- Bodies are UTF-8 quoted-printable, and attachments are base64. Every line ends CRLF and header lines fold at 78 characters.
+- Non-ASCII subjects, display names and custom header values become RFC 2047 encoded words, and non-ASCII filenames RFC 2231 parameters. Addresses are written as they are (RFC 6532).
+- `Bcc` is never written: the transport's envelope carries those recipients.
+- The message is decoded again first, so a hand-built value with a line break in a header or address fails `EmailValidationError` instead of adding a header. A provider `template`, a message with neither `text` nor `html`, and an attachment that isn't base64 fail the same way.
+- The `Message-ID` and the multipart boundaries come from the `Random` service, so `Random.withSeed` makes the output repeatable in a test.
+
+`Preview.layerFiles(directory)` is an `EmailService` for development. It writes each message to `<directory>/<message-id>.eml` instead of sending it, so you can open a template in a real mail client. It needs `FileSystem` and `Path` (from `@effect/platform-node`, for example). Nothing is delivered and a send never answers `dropped`, so don't provide it outside development.
+
+```ts
+import { NodeServices } from "@effect/platform-node";
+import * as Layer from "effect/Layer";
+import { Preview } from "@thomasfosterau/effect-connect";
+
+const EmailDev = Preview.layerFiles("./outbox").pipe(Layer.provide(NodeServices.layer));
 ```
 
 ## Errors

@@ -87,20 +87,29 @@ export default defineConfig({
           "typescript/no-unsafe-type-assertion": "off",
         },
       },
-      // `effect/http` and `@effect/vitest` are marked unstable upstream but are
-      // this library's contract: off only where they must be imported.
+      // `effect/http`, `effect/crypto` and `@effect/vitest` are marked unstable
+      // upstream but are this library's contract: off only where they must be
+      // imported.
       {
         files: [
+          "packages/core/src/Delivery.ts",
+          "packages/core/src/Unsubscribe.ts",
           "packages/core/src/Http.ts",
+          "packages/core/src/Preview.ts",
           "packages/core/src/Transport.ts",
           "packages/resend/src/Resend.ts",
           "packages/resend/src/index.ts",
+          "packages/resend/src/Webhook.ts",
           "packages/twilio/src/Twilio.ts",
           "packages/twilio/src/index.ts",
           "packages/webpush/src/Encryption.ts",
           "packages/webpush/src/Vapid.ts",
           "packages/webpush/src/WebPush.ts",
           "packages/webpush/src/index.ts",
+          "packages/cloudflare-email/src/CloudflareEmail.ts",
+          "packages/cloudflare-email/src/Events.ts",
+          "packages/cloudflare-email/src/index.ts",
+          "packages/twilio/src/Webhook.ts",
           "tests/dist-consumer/src/consumer.ts",
           "**/tests/**/*.ts",
         ],
@@ -140,9 +149,11 @@ export default defineConfig({
         },
       },
       // Each `decode<Channel>Message(input: unknown)` is a boundary decoder:
-      // its parameter is unparsed input by definition.
+      // its parameter is unparsed input by definition. So is a Cloudflare
+      // queue message's body (`Events.decodeEvent`).
       {
         files: [
+          "packages/cloudflare-email/src/Events.ts",
           "packages/core/src/Email.ts",
           "packages/core/src/Sms.ts",
           "packages/core/src/WhatsApp.ts",
@@ -209,6 +220,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-resend#check",
           "@thomasfosterau/effect-connect-twilio#check",
           "@thomasfosterau/effect-connect-webpush#check",
+          "@thomasfosterau/effect-connect-cloudflare-email#check",
           "@thomasfosterau/effect-connect-react-email#check",
           "@thomasfosterau/effect-connect-mjml#check",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#check",
@@ -217,6 +229,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-resend#docgen",
           "@thomasfosterau/effect-connect-twilio#docgen",
           "@thomasfosterau/effect-connect-webpush#docgen",
+          "@thomasfosterau/effect-connect-cloudflare-email#docgen",
           "@thomasfosterau/effect-connect-react-email#docgen",
           "@thomasfosterau/effect-connect-mjml#docgen",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#docgen",
@@ -255,6 +268,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-resend#build",
           "@thomasfosterau/effect-connect-twilio#build",
           "@thomasfosterau/effect-connect-webpush#build",
+          "@thomasfosterau/effect-connect-cloudflare-email#build",
           "@thomasfosterau/effect-connect-react-email#build",
           "@thomasfosterau/effect-connect-mjml#build",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#build",
@@ -279,6 +293,12 @@ export default defineConfig({
         "packages/resend/src/**": { lines: 98, statements: 98, functions: 95, branches: 99 },
         "packages/twilio/src/**": { lines: 99, statements: 99, functions: 99, branches: 99 },
         "packages/webpush/src/**": { lines: 95, statements: 95, functions: 92, branches: 95 },
+        "packages/cloudflare-email/src/**": {
+          lines: 99,
+          statements: 99,
+          functions: 99,
+          branches: 95,
+        },
         "packages/mjml/src/**": { lines: 95, statements: 95, functions: 90, branches: 95 },
         "packages/react-email/src/**": { lines: 93, statements: 94, functions: 88, branches: 94 },
         "packages/alchemy-cloudflare/src/**": { lines: 99, statements: 99, functions: 99 },

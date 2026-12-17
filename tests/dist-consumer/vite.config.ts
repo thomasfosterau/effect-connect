@@ -12,6 +12,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-resend#build",
           "@thomasfosterau/effect-connect-twilio#build",
           "@thomasfosterau/effect-connect-webpush#build",
+          "@thomasfosterau/effect-connect-cloudflare-email#build",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#build",
         ],
         cache: {

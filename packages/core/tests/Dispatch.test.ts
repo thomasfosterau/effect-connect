@@ -2,6 +2,7 @@
 
 import { describe, expect, it as test, layer } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
@@ -14,8 +15,10 @@ import { EmailService } from "../src/EmailService.ts";
 import { EmailSendError, SmsSendError } from "../src/Errors.ts";
 import type { SmsMessage } from "../src/Sms.ts";
 import { SmsService } from "../src/SmsService.ts";
+import * as Delivery from "../src/Delivery.ts";
 import * as Dispatch from "../src/Dispatch.ts";
 import * as Message from "../src/Message.ts";
+import { SuppressionList } from "../src/Suppression.ts";
 
 const receipt: EmailMessage = {
   from: { email: "shop@example.test" },
@@ -365,6 +368,116 @@ describe("Message.Messages", () => {
         // A send failure reported after a provider accepted the message changes nothing.
         const late = yield* execute(new Message.RecordSendFailed({ reason: "timeout" }));
         expect(late.events).toEqual([]);
+      }),
+    );
+  });
+});
+
+describe("Dispatch.recordDelivery", () => {
+  layer(backend())((it) => {
+    it.effect("records a provider's delivery event on the message it sent", () =>
+      Effect.gen(function* () {
+        yield* dispatcher
+          .handle(entry)
+          .pipe(
+            Effect.provideService(EmailService, emailsTo([])),
+            Effect.provideService(SmsService, textsTo([])),
+          );
+        // The application maps provider ids to message ids; here, its only send.
+        const messageId = (providerMessageId: string) =>
+          Effect.succeed(providerMessageId === "recorded-1" ? Option.some(emailId) : Option.none());
+        const at = DateTime.makeUnsafe(0);
+        const bounced = Delivery.DeliveryEvent.cases.Bounced.make({
+          providerMessageId: "recorded-1",
+          at,
+          permanent: true,
+          recipients: [],
+          reason: "mailbox does not exist",
+        });
+        expect(yield* Dispatch.recordDelivery(bounced, { messageId })).toBe("recorded");
+        expect((yield* load(emailId)).state.fields).toMatchObject({
+          status: "failed",
+          lastFailure: "bounced: mailbox does not exist",
+        });
+        const complained = Delivery.DeliveryEvent.cases.Complained.make({
+          providerMessageId: "recorded-1",
+          at,
+          recipients: [],
+        });
+        expect(yield* Dispatch.recordDelivery(complained, { messageId })).toBe("ignored");
+        const stranger = Delivery.DeliveryEvent.cases.Delivered.make({
+          providerMessageId: "elsewhere",
+          at,
+        });
+        expect(yield* Dispatch.recordDelivery(stranger, { messageId })).toBe("unknown");
+        // A message id nothing has queued is unknown too, not a defect.
+        expect(
+          yield* Dispatch.recordDelivery(stranger, {
+            messageId: () => Effect.succeedSome("never-queued"),
+          }),
+        ).toBe("unknown");
+      }),
+    );
+  });
+});
+
+describe("Dispatch.handle with a SuppressionList", () => {
+  layer(Layer.merge(backend(), SuppressionList.layerMemory))((it) => {
+    it.effect("never passes a suppressed recipient to a provider", () =>
+      Effect.gen(function* () {
+        const list = yield* SuppressionList;
+        yield* list.suppress("ada@example.test", "marketing", "Unsubscribed");
+        yield* list.suppress("bea@example.test", "*", "HardBounce");
+        const newsletter: EmailMessage = {
+          ...receipt,
+          to: [{ email: "ada@example.test" }],
+          cc: [{ email: "bea@example.test" }],
+          subject: "News",
+        };
+        const toBoth: EmailMessage = { ...newsletter, to: [{ email: "cy@example.test" }] };
+        const routed = Dispatch.make((event) =>
+          Effect.succeed(
+            Match.value(event._tag).pipe(
+              Match.when("OrderPlaced", () => [
+                Message.email(newsletter, { stream: "marketing" }),
+                Message.email(toBoth, { stream: "marketing" }),
+                Message.email(newsletter, { stream: "transactional" }),
+              ]),
+              Match.orElse(() => []),
+            ),
+          ),
+        );
+        const sent: Array<EmailMessage> = [];
+        const outcomes = yield* routed
+          .handle(entry)
+          .pipe(Effect.provideService(EmailService, emailsTo(sent)));
+        expect(Arr.map(outcomes, ({ outcome }) => outcome)).toEqual(["suppressed", "sent", "sent"]);
+        // The hard bounce holds on every stream; the unsubscribe only on marketing.
+        expect(Arr.map(sent, ({ to, cc }) => [to, cc])).toEqual([
+          [[{ email: "cy@example.test" }], undefined],
+          [[{ email: "ada@example.test" }], undefined],
+        ]);
+        expect((yield* load(Dispatch.messageId(entry, 0, 0))).state.fields).toMatchObject({
+          status: "rejected",
+          lastFailure: "suppressed: every recipient is on the suppression list",
+        });
+      }),
+    );
+
+    it.effect("suppresses the recipients of a permanent bounce it records", () =>
+      Effect.gen(function* () {
+        const list = yield* SuppressionList;
+        const bounced = Delivery.DeliveryEvent.cases.Bounced.make({
+          providerMessageId: "elsewhere",
+          at: DateTime.makeUnsafe(0),
+          permanent: true,
+          recipients: ["dee@example.test"],
+          reason: "no such user",
+        });
+        expect(
+          yield* Dispatch.recordDelivery(bounced, { messageId: () => Effect.succeedNone }),
+        ).toBe("unknown");
+        expect(yield* list.isSuppressed("dee@example.test", "default")).toBe(true);
       }),
     );
   });

@@ -25,7 +25,9 @@ import { fitIdempotencyKey } from "./Email.ts";
 import { EmailService } from "./EmailService.ts";
 import { SmsService } from "./SmsService.ts";
 import { WhatsAppService } from "./WhatsAppService.ts";
+import * as Delivery from "./Delivery.ts";
 import * as Message from "./Message.ts";
+import * as Suppression from "./Suppression.ts";
 
 /**
  * A send that failed. The message is recorded `failed` first, so handling
@@ -97,15 +99,17 @@ export type Route<E = never, R = never> = (
 
 /**
  * What handling did with one message: `sent` now, `skipped` because a
- * provider had already accepted it or rejected it for good, or `rejected`
- * now (since 0.10.0) because the provider refused it for good.
+ * provider had already accepted it or rejected it for good, `rejected`
+ * now (since 0.10.0) because the provider refused it for good, or
+ * `suppressed` (since 0.11.0) because every `to` recipient of an email is on
+ * the suppression list.
  *
  * @since 0.7.0
  */
 export interface Dispatched {
   readonly id: string;
   readonly channel: Message.Content["_tag"];
-  readonly outcome: "sent" | "skipped" | "rejected";
+  readonly outcome: "sent" | "skipped" | "rejected" | "suppressed";
 }
 
 /**
@@ -222,6 +226,52 @@ const send = (id: string, content: Message.Content) =>
       ),
   });
 
+/**
+ * The email without its suppressed recipients, or `none` when every `to`
+ * recipient is suppressed. Other channels, and every message when the
+ * context holds no `SuppressionList`, pass unchanged.
+ */
+const unsuppressedEmail = Effect.fnUntraced(function* (
+  content: Extract<Message.Content, { readonly _tag: "Email" }>,
+  list: Suppression.SuppressionList["Service"],
+) {
+  const stream = content.stream ?? Suppression.defaultStream;
+  const kept = <A extends { readonly email: string }>(recipients: ReadonlyArray<A>) =>
+    Effect.filter(recipients, (recipient) =>
+      Effect.map(list.isSuppressed(recipient.email, stream), (suppressed) => !suppressed),
+    );
+  const { message } = content;
+  const to = yield* kept(message.to);
+  if (!Arr.isArrayNonEmpty(to)) {
+    return Option.none<Message.Content>();
+  }
+  const cc = yield* kept(message.cc ?? []);
+  const bcc = yield* kept(message.bcc ?? []);
+  const { cc: _cc, bcc: _bcc, ...rest } = message;
+  return Option.some<Message.Content>({
+    ...content,
+    message: {
+      ...rest,
+      to,
+      ...(Arr.isArrayNonEmpty(cc) && { cc }),
+      ...(Arr.isArrayNonEmpty(bcc) && { bcc }),
+    },
+  });
+});
+
+const unsuppressed = (content: Message.Content) =>
+  Effect.flatMap(Effect.serviceOption(Suppression.SuppressionList), (list) =>
+    Option.match(list, {
+      onNone: () => Effect.succeedSome(content),
+      onSome: (found) =>
+        Match.valueTags(content, {
+          Email: (email) => unsuppressedEmail(email, found),
+          Sms: () => Effect.succeedSome(content),
+          WhatsApp: () => Effect.succeedSome(content),
+        }),
+    }),
+  );
+
 /** Queue, send and record one message. */
 const dispatchOne = Effect.fnUntraced(function* (id: string, content: Message.Content) {
   const message = yield* queued(id, content);
@@ -234,7 +284,18 @@ const dispatchOne = Effect.fnUntraced(function* (id: string, content: Message.Co
   if (message.fields.accepted || message.fields.status === "rejected") {
     return dispatched("skipped");
   }
-  const result = yield* send(id, stored).pipe(
+  const sendable = yield* unsuppressed(stored);
+  if (Option.isNone(sendable)) {
+    yield* record(
+      id,
+      new Message.RecordSendFailed({
+        reason: "suppressed: every recipient is on the suppression list",
+        permanent: true,
+      }),
+    );
+    return dispatched("suppressed");
+  }
+  const result = yield* send(id, sendable.value).pipe(
     Effect.map(Option.some<SendResult>),
     Effect.catchTag("SendFailed", (failed) => {
       const permanent = isPermanentStatus(failed.status);
@@ -370,4 +431,99 @@ export const make = <E = never, R = never>(route: Route<E, R>): Dispatcher<E, R>
       { concurrency: 1 },
     );
   }),
+});
+
+/**
+ * What {@link recordDelivery} did with an event: `recorded` on its message,
+ * `unknown` when no message has the provider's id, or `ignored` when the
+ * event changes no message's status (a complaint: the message was delivered).
+ *
+ * @since 0.11.0
+ */
+export type DeliveryRecorded = "recorded" | "unknown" | "ignored";
+
+/**
+ * Apply a provider's {@link Delivery.DeliveryEvent} to the `Message` it
+ * reports on: `Delivered` marks it `delivered`; `Bounced` and `Failed` mark it
+ * `failed` with the provider's reason. `messageId` finds the message for the
+ * provider's id (the `providerId` a `Message` records when its send is
+ * accepted); a backend with a query by `providerId` answers it. Delivery
+ * reports can arrive out of order and more than once: each is applied as it
+ * comes, and one that repeats the message's status changes nothing. When the
+ * context holds a `SuppressionList` (since 0.11.0), a permanent bounce and a
+ * complaint also suppress their recipients on every stream
+ * (`Suppression.fromDelivery`).
+ *
+ * @example
+ * ```ts
+ * import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch"
+ * import * as Delivery from "@thomasfosterau/effect-connect/Delivery"
+ * import * as Message from "@thomasfosterau/effect-connect/Message"
+ * import { Aggregate, Transaction } from "@thomasfosterau/effect-domain"
+ * import * as Testing from "@thomasfosterau/effect-domain/Testing"
+ * import * as DateTime from "effect/DateTime"
+ * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
+ * import * as Option from "effect/Option"
+ * import { strictEqual } from "node:assert"
+ *
+ * const content = Message.sms({ to: "+61412345678", body: "Your order has shipped." })
+ * const delivered = Delivery.DeliveryEvent.cases.Delivered.make({
+ *   providerMessageId: "SM1",
+ *   at: DateTime.makeUnsafe(0),
+ * })
+ * const program = Effect.gen(function* () {
+ *   yield* Transaction.atomically(Aggregate.execute(Message.Messages, "m-1", new Message.Queue({ content })))
+ *   return yield* Dispatch.recordDelivery(delivered, {
+ *     messageId: (providerId) => Effect.succeed(providerId === "SM1" ? Option.some("m-1") : Option.none()),
+ *   })
+ * })
+ * const backend = Testing.repository(Message.Messages).pipe(Layer.provideMerge(Testing.layer))
+ * strictEqual(Effect.runSync(program.pipe(Effect.provide(backend))), "recorded")
+ * ```
+ *
+ * @since 0.11.0
+ */
+export const recordDelivery = Effect.fn("Dispatch.recordDelivery")(function* <E = never, R = never>(
+  event: Delivery.DeliveryEvent,
+  options: {
+    readonly messageId: (providerMessageId: string) => Effect.Effect<Option.Option<string>, E, R>;
+  },
+) {
+  const list = yield* Effect.serviceOption(Suppression.SuppressionList);
+  if (Option.isSome(list)) {
+    yield* Suppression.fromDelivery(event).pipe(
+      Effect.provideService(Suppression.SuppressionList, list.value),
+    );
+  }
+  const command = Delivery.DeliveryEvent.match(event, {
+    Delivered: () => Option.some(new Message.RecordDelivery({ outcome: "delivered" })),
+    Bounced: ({ reason, permanent }) =>
+      Option.some(
+        new Message.RecordDelivery({
+          outcome: "failed",
+          reason: `${permanent ? "bounced" : "bounced (temporary)"}: ${reason}`,
+        }),
+      ),
+    Complained: () => Option.none<Message.RecordDelivery>(),
+    Failed: ({ reason }) => Option.some(new Message.RecordDelivery({ outcome: "failed", reason })),
+  });
+  if (Option.isNone(command)) {
+    const ignored: DeliveryRecorded = "ignored";
+    return ignored;
+  }
+  const id = yield* options.messageId(event.providerMessageId);
+  if (Option.isNone(id)) {
+    const unknown: DeliveryRecorded = "unknown";
+    return unknown;
+  }
+  const recorded: DeliveryRecorded = "recorded";
+  const missing: DeliveryRecorded = "unknown";
+  return yield* Transaction.atomically(
+    Aggregate.execute(Message.Messages, id.value, command.value),
+  ).pipe(
+    Effect.as(recorded),
+    Effect.catchTag("AggregateNotFound", () => Effect.succeed(missing)),
+    orDieImpossible,
+  );
 });

@@ -38,6 +38,8 @@
     "./EmailText": "./src/EmailText.ts",
     "./Errors": "./src/Errors.ts",
     "./Http": "./src/Http.ts",
+    "./Mime": "./src/Mime.ts",
+    "./Preview": "./src/Preview.ts",
     "./Push": "./src/Push.ts",
     "./PushService": "./src/PushService.ts",
     "./Sms": "./src/Sms.ts",
@@ -46,7 +48,10 @@
     "./WhatsApp": "./src/WhatsApp.ts",
     "./WhatsAppService": "./src/WhatsAppService.ts",
     "./Message": "./src/Message.ts",
-    "./Dispatch": "./src/Dispatch.ts"
+    "./Dispatch": "./src/Dispatch.ts",
+    "./Delivery": "./src/Delivery.ts",
+    "./Suppression": "./src/Suppression.ts",
+    "./Unsubscribe": "./src/Unsubscribe.ts"
   },
   "publishConfig": {
     "exports": {
@@ -81,6 +86,14 @@
       "./Http": {
         "types": "./dist/Http.d.ts",
         "default": "./dist/Http.js"
+      },
+      "./Mime": {
+        "types": "./dist/Mime.d.ts",
+        "default": "./dist/Mime.js"
+      },
+      "./Preview": {
+        "types": "./dist/Preview.d.ts",
+        "default": "./dist/Preview.js"
       },
       "./Push": {
         "types": "./dist/Push.d.ts",
@@ -117,6 +130,18 @@
       "./Dispatch": {
         "types": "./dist/Dispatch.d.ts",
         "default": "./dist/Dispatch.js"
+      },
+      "./Delivery": {
+        "types": "./dist/Delivery.d.ts",
+        "default": "./dist/Delivery.js"
+      },
+      "./Suppression": {
+        "types": "./dist/Suppression.d.ts",
+        "default": "./dist/Suppression.js"
+      },
+      "./Unsubscribe": {
+        "types": "./dist/Unsubscribe.d.ts",
+        "default": "./dist/Unsubscribe.js"
       }
     },
     "access": "public"
@@ -131,7 +156,7 @@
   },
   "peerDependencies": {
     "@thomasfosterau/effect-domain": "catalog:peers",
-    "effect": "catalog:peers"
+    "effect": "catalog:crypto-peers"
   },
   "peerDependenciesMeta": {
     "@thomasfosterau/effect-domain": {

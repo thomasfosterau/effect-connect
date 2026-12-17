@@ -1,0 +1,72 @@
+{
+  "name": "@thomasfosterau/effect-connect-cloudflare-email",
+  "version": "0.10.0",
+  "description": "Cloudflare Email Service provider for @thomasfosterau/effect-connect: the EmailService over a Worker's send_email binding, with no HTTP or SDK, a no-op layer for unbound stages, and delivery events decoded from Cloudflare Queues.",
+  "keywords": [
+    "cloudflare",
+    "effect",
+    "email",
+    "transactional",
+    "typescript",
+    "workers"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-connect#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-connect/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-connect.git",
+    "directory": "packages/cloudflare-email"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./CloudflareEmail": "./src/CloudflareEmail.ts",
+    "./Events": "./src/Events.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./CloudflareEmail": {
+        "types": "./dist/CloudflareEmail.d.ts",
+        "default": "./dist/CloudflareEmail.js"
+      },
+      "./Events": {
+        "types": "./dist/Events.d.ts",
+        "default": "./dist/Events.js"
+      }
+    },
+    "access": "public"
+  },
+  "dependencies": {
+    "@thomasfosterau/effect-connect": "workspace:^"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "catalog:peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

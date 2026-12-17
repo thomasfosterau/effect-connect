@@ -1,2 +1,4 @@
 * text=auto eol=lf
 pnpm-lock.yaml linguist-generated=true
+# Golden MIME messages: their CRLF line ends are the point.
+*.eml -text

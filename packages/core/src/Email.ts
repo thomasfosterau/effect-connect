@@ -210,8 +210,33 @@ export const HeaderName = Schema.String.pipe(
 export type HeaderName = typeof HeaderName.Type;
 
 /**
+ * A content id (RFC 2392) without its angle brackets: printable ASCII but
+ * `<`, `>` and space, at most 250 characters. An HTML body refers to an
+ * inline attachment as `cid:<contentId>`.
+ *
+ * @since 0.11.0
+ */
+export const ContentId = Schema.String.pipe(
+  Schema.check(
+    Schema.isPattern(/^[!-;=?-~]+$/, {
+      title: "ContentId",
+      description: "a content id of printable ASCII without angle brackets or spaces",
+    }),
+    Schema.isMaxLength(250),
+  ),
+);
+/**
+ * The decoded type of the {@link ContentId} schema.
+ *
+ * @since 0.11.0
+ */
+export type ContentId = typeof ContentId.Type;
+
+/**
  * An attachment. `content` is the file's bytes, base64-encoded; `filename`
- * and `contentType` are {@link HeaderText} (since 0.10.0).
+ * and `contentType` are {@link HeaderText} (since 0.10.0). With a
+ * `contentId` (since 0.11.0) it is inline: an image the HTML body shows as
+ * `<img src="cid:<contentId>">` rather than a file to download.
  *
  * @since 0.1.0
  */
@@ -219,6 +244,7 @@ export const Attachment = Schema.Struct({
   filename: HeaderText,
   content: Schema.String,
   contentType: HeaderText,
+  contentId: Schema.optionalKey(ContentId),
 });
 /**
  * The decoded type of the {@link Attachment} schema.

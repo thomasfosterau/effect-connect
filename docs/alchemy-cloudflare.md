@@ -1,6 +1,6 @@
 # `@thomasfosterau/effect-connect-alchemy-cloudflare`
 
-Detail for the [package README](../packages/alchemy-cloudflare/README.md). Each builder returns the record of Worker `env` bindings one provider reads, under its own keys (`RESEND_API_KEY` for Resend, `TWILIO_*` for Twilio). Secrets are `Redacted`, which Alchemy deploys as secret bindings. Spread the record into your Worker's `env`, and the provider's `Resend.resolveTransport(env)` or `Twilio.resolveTransport(env)` (or `layerConfig`) finds its credentials at runtime.
+Detail for the [package README](../packages/alchemy-cloudflare/README.md). Each builder returns the record of Worker `env` bindings one provider reads, under its own keys (`RESEND_API_KEY` for Resend, `TWILIO_*` for Twilio, `EMAIL` for Cloudflare Email Service). Secrets are `Redacted`, which Alchemy deploys as secret bindings. Spread the record into your Worker's `env`, and the provider's `Resend.resolveTransport(env)` or `Twilio.resolveTransport(env)` (or `layerConfig`) finds its credentials at runtime.
 
 It binds credentials only and provisions nothing on the vendor's side. It runs on the deploy machine, inside your `alchemy.run.ts`, never in the Worker. Its peers `@alchemy.run/cloudflare` and `alchemy` are pinned to one exact beta (the provider peers on that exact `alchemy`), with `effect ^4.1.0`.
 
@@ -58,3 +58,20 @@ The package root exports three namespaces, `Bindings`, `Resend` and `Twilio`, ea
 `Deployed<B>` is the provider's own `Cloudflare.InferEnv<B>`, so a Worker typed with it is checked against the env Alchemy actually deploys.
 
 See also the [Resend](./resend.md) and [Twilio](./twilio.md) providers, whose `resolveTransport(env)` reads these bindings.
+
+## Cloudflare Email Service
+
+`CloudflareEmail.cloudflareEmailBindings({ binding })` binds a `send_email` binding descriptor as `EMAIL`, which `CloudflareEmail.resolveTransport(env)` in [`@thomasfosterau/effect-connect-cloudflare-email`](./cloudflare-email.md) reads. It binds no secret: the binding is the credential, and `Cloudflare.Email.SendEmail`'s options restrict which senders and recipients the Worker may use.
+
+```ts
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Effect from "effect/Effect";
+import { CloudflareEmail } from "@thomasfosterau/effect-connect-alchemy-cloudflare";
+
+export const emailEnv = Effect.gen(function* () {
+  const binding = yield* Cloudflare.Email.SendEmail("Email", {
+    allowedSenderAddresses: ["noreply@example.com"],
+  });
+  return CloudflareEmail.cloudflareEmailBindings({ binding });
+});
+```

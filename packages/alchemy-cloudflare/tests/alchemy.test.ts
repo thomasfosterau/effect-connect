@@ -9,19 +9,24 @@
  */
 
 import { describe, expect, it } from "@effect/vitest";
-import type * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import { CloudflareEmail } from "@thomasfosterau/effect-connect-cloudflare-email";
 import { Resend } from "@thomasfosterau/effect-connect-resend";
 import { Twilio } from "@thomasfosterau/effect-connect-twilio";
 import {
   type Deployed,
   type WorkerBindings,
 } from "@thomasfosterau/effect-connect-alchemy-cloudflare/Bindings";
+import {
+  cloudflareEmailBindings,
+  type CloudflareEmailBindings,
+} from "@thomasfosterau/effect-connect-alchemy-cloudflare/CloudflareEmail";
 import {
   resendBindings,
   resendBindingsConfig,
@@ -111,12 +116,31 @@ export type InferEnvChecks = [
   >,
 ];
 
+// The `send_email` binding: the Worker's runtime binding satisfies the
+// provider's env, and the record is one alchemy accepts.
+export type CloudflareEmailChecks = [
+  Assert<Extends<Deployed<CloudflareEmailBindings>, CloudflareEmail.CloudflareEmailEnv>>,
+  Assert<Equals<WorkerEnv<CloudflareEmailBindings>, Deployed<CloudflareEmailBindings>>>,
+  Assert<Extends<CloudflareEmailBindings, WorkerBindings<CloudflareEmailBindings>>>,
+];
+
 // A record holding something that is not a Worker binding is no
 // `WorkerBindings`, so `Deployed` rejects it.
 type NonBinding = { readonly KEY: () => void };
 export type RejectsNonBinding = Assert<
   Equals<Extends<NonBinding, WorkerBindings<NonBinding>>, false>
 >;
+
+describe("cloudflareEmailBindings", () => {
+  it.effect("binds the send_email descriptor under EMAIL", () =>
+    Effect.gen(function* () {
+      const binding = yield* Cloudflare.Email.SendEmail("Email", {
+        allowedSenderAddresses: ["noreply@example.com"],
+      });
+      expect(cloudflareEmailBindings({ binding })).toStrictEqual({ EMAIL: binding });
+    }),
+  );
+});
 
 describe("resendBindings", () => {
   it("binds the key under RESEND_API_KEY, which the resolver reads once deployed", () => {

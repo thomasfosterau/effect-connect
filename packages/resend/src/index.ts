@@ -22,3 +22,9 @@ export * as Resend from "./Resend.ts";
  * @since 0.1.0
  */
 export * as ResendConfig from "./ResendConfig.ts";
+/**
+ * Resend's delivery webhooks: Svix signature verification and the core's delivery events.
+ *
+ * @since 0.11.0
+ */
+export * as Webhook from "./Webhook.ts";
