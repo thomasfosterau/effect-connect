@@ -33,7 +33,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./Resend": "./src/Resend.ts",
-    "./ResendConfig": "./src/ResendConfig.ts"
+    "./ResendConfig": "./src/ResendConfig.ts",
+    "./Webhook": "./src/Webhook.ts"
   },
   "publishConfig": {
     "exports": {
@@ -48,6 +49,10 @@
       "./ResendConfig": {
         "types": "./dist/ResendConfig.d.ts",
         "default": "./dist/ResendConfig.js"
+      },
+      "./Webhook": {
+        "types": "./dist/Webhook.d.ts",
+        "default": "./dist/Webhook.js"
       }
     },
     "access": "public"
@@ -63,7 +68,7 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "effect": "catalog:peers"
+    "effect": "catalog:crypto-peers"
   },
   "engines": {
     "node": ">=22"

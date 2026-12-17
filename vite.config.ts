@@ -87,16 +87,20 @@ export default defineConfig({
           "typescript/no-unsafe-type-assertion": "off",
         },
       },
-      // `effect/http` and `@effect/vitest` are marked unstable upstream but are
-      // this library's contract: off only where they must be imported.
+      // `effect/http`, `effect/crypto` and `@effect/vitest` are marked unstable
+      // upstream but are this library's contract: off only where they must be
+      // imported.
       {
         files: [
+          "packages/core/src/Delivery.ts",
           "packages/core/src/Http.ts",
           "packages/core/src/Transport.ts",
           "packages/resend/src/Resend.ts",
           "packages/resend/src/index.ts",
+          "packages/resend/src/Webhook.ts",
           "packages/twilio/src/Twilio.ts",
           "packages/twilio/src/index.ts",
+          "packages/twilio/src/Webhook.ts",
           "tests/dist-consumer/src/consumer.ts",
           "**/tests/**/*.ts",
         ],

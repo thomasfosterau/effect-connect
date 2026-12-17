@@ -25,6 +25,7 @@ import { fitIdempotencyKey } from "./Email.ts";
 import { EmailService } from "./EmailService.ts";
 import { SmsService } from "./SmsService.ts";
 import { WhatsAppService } from "./WhatsAppService.ts";
+import * as Delivery from "./Delivery.ts";
 import * as Message from "./Message.ts";
 
 /**
@@ -370,4 +371,90 @@ export const make = <E = never, R = never>(route: Route<E, R>): Dispatcher<E, R>
       { concurrency: 1 },
     );
   }),
+});
+
+/**
+ * What {@link recordDelivery} did with an event: `recorded` on its message,
+ * `unknown` when no message has the provider's id, or `ignored` when the
+ * event changes no message's status (a complaint: the message was delivered).
+ *
+ * @since 0.11.0
+ */
+export type DeliveryRecorded = "recorded" | "unknown" | "ignored";
+
+/**
+ * Apply a provider's {@link Delivery.DeliveryEvent} to the `Message` it
+ * reports on: `Delivered` marks it `delivered`; `Bounced` and `Failed` mark it
+ * `failed` with the provider's reason. `messageId` finds the message for the
+ * provider's id (the `providerId` a `Message` records when its send is
+ * accepted); a backend with a query by `providerId` answers it. Delivery
+ * reports can arrive out of order and more than once: each is applied as it
+ * comes, and one that repeats the message's status changes nothing.
+ *
+ * @example
+ * ```ts
+ * import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch"
+ * import * as Delivery from "@thomasfosterau/effect-connect/Delivery"
+ * import * as Message from "@thomasfosterau/effect-connect/Message"
+ * import { Aggregate, Transaction } from "@thomasfosterau/effect-domain"
+ * import * as Testing from "@thomasfosterau/effect-domain/Testing"
+ * import * as DateTime from "effect/DateTime"
+ * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
+ * import * as Option from "effect/Option"
+ * import { strictEqual } from "node:assert"
+ *
+ * const content = Message.sms({ to: "+61412345678", body: "Your order has shipped." })
+ * const delivered = Delivery.DeliveryEvent.cases.Delivered.make({
+ *   providerMessageId: "SM1",
+ *   at: DateTime.makeUnsafe(0),
+ * })
+ * const program = Effect.gen(function* () {
+ *   yield* Transaction.atomically(Aggregate.execute(Message.Messages, "m-1", new Message.Queue({ content })))
+ *   return yield* Dispatch.recordDelivery(delivered, {
+ *     messageId: (providerId) => Effect.succeed(providerId === "SM1" ? Option.some("m-1") : Option.none()),
+ *   })
+ * })
+ * const backend = Testing.repository(Message.Messages).pipe(Layer.provideMerge(Testing.layer))
+ * strictEqual(Effect.runSync(program.pipe(Effect.provide(backend))), "recorded")
+ * ```
+ *
+ * @since 0.11.0
+ */
+export const recordDelivery = Effect.fn("Dispatch.recordDelivery")(function* <E = never, R = never>(
+  event: Delivery.DeliveryEvent,
+  options: {
+    readonly messageId: (providerMessageId: string) => Effect.Effect<Option.Option<string>, E, R>;
+  },
+) {
+  const command = Delivery.DeliveryEvent.match(event, {
+    Delivered: () => Option.some(new Message.RecordDelivery({ outcome: "delivered" })),
+    Bounced: ({ reason, permanent }) =>
+      Option.some(
+        new Message.RecordDelivery({
+          outcome: "failed",
+          reason: `${permanent ? "bounced" : "bounced (temporary)"}: ${reason}`,
+        }),
+      ),
+    Complained: () => Option.none<Message.RecordDelivery>(),
+    Failed: ({ reason }) => Option.some(new Message.RecordDelivery({ outcome: "failed", reason })),
+  });
+  if (Option.isNone(command)) {
+    const ignored: DeliveryRecorded = "ignored";
+    return ignored;
+  }
+  const id = yield* options.messageId(event.providerMessageId);
+  if (Option.isNone(id)) {
+    const unknown: DeliveryRecorded = "unknown";
+    return unknown;
+  }
+  const recorded: DeliveryRecorded = "recorded";
+  const missing: DeliveryRecorded = "unknown";
+  return yield* Transaction.atomically(
+    Aggregate.execute(Message.Messages, id.value, command.value),
+  ).pipe(
+    Effect.as(recorded),
+    Effect.catchTag("AggregateNotFound", () => Effect.succeed(missing)),
+    orDieImpossible,
+  );
 });

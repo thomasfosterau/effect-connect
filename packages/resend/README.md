@@ -42,7 +42,7 @@ const program = Effect.gen(function* () {
 
 ## Entry points
 
-The entry point `.` exports two namespaces, `Resend` and `ResendConfig`, each also a subpath of its own (`./Resend`, `./ResendConfig`).
+The entry point `.` exports three namespaces, `Resend`, `ResendConfig` and `Webhook`, each also a subpath of its own (`./Resend`, `./ResendConfig`, `./Webhook`).
 
 | Export | Purpose |
 | --- | --- |
@@ -51,6 +51,7 @@ The entry point `.` exports two namespaces, `Resend` and `ResendConfig`, each al
 | `Resend.noop` | The `EmailService` that succeeds without sending. |
 | `ResendConfig.ResendConfig`, `ResendConfig.ResendConfigInput`, `ResendConfig.DEFAULT_BASE_URL` | The credential and host as a service. |
 | `Resend.toResendPayload`, `Resend.formatAddress`, `Resend.ResendSendPayload` | The core-message to `POST /emails` mapping. |
+| `Webhook.handler(options, record)`, `Webhook.verify`, `Webhook.verifySignature` | Verify a Resend (Svix) delivery webhook and decode it into the core's `DeliveryEvent`s. Needs `effect` 4.1 or later (`effect/crypto`). |
 | `Resend.layerEmailService` | The `EmailService` over a `ResendConfig` and `HttpClient` you provide. |
 
 ## Documentation

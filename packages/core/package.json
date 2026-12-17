@@ -44,7 +44,8 @@
     "./WhatsApp": "./src/WhatsApp.ts",
     "./WhatsAppService": "./src/WhatsAppService.ts",
     "./Message": "./src/Message.ts",
-    "./Dispatch": "./src/Dispatch.ts"
+    "./Dispatch": "./src/Dispatch.ts",
+    "./Delivery": "./src/Delivery.ts"
   },
   "publishConfig": {
     "exports": {
@@ -107,6 +108,10 @@
       "./Dispatch": {
         "types": "./dist/Dispatch.d.ts",
         "default": "./dist/Dispatch.js"
+      },
+      "./Delivery": {
+        "types": "./dist/Delivery.d.ts",
+        "default": "./dist/Delivery.js"
       }
     },
     "access": "public"

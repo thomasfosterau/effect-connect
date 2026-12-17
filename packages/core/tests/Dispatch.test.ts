@@ -2,6 +2,7 @@
 
 import { describe, expect, it as test, layer } from "@effect/vitest";
 import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
@@ -14,6 +15,7 @@ import { EmailService } from "../src/EmailService.ts";
 import { EmailSendError, SmsSendError } from "../src/Errors.ts";
 import type { SmsMessage } from "../src/Sms.ts";
 import { SmsService } from "../src/SmsService.ts";
+import * as Delivery from "../src/Delivery.ts";
 import * as Dispatch from "../src/Dispatch.ts";
 import * as Message from "../src/Message.ts";
 
@@ -365,6 +367,54 @@ describe("Message.Messages", () => {
         // A send failure reported after a provider accepted the message changes nothing.
         const late = yield* execute(new Message.RecordSendFailed({ reason: "timeout" }));
         expect(late.events).toEqual([]);
+      }),
+    );
+  });
+});
+
+describe("Dispatch.recordDelivery", () => {
+  layer(backend())((it) => {
+    it.effect("records a provider's delivery event on the message it sent", () =>
+      Effect.gen(function* () {
+        yield* dispatcher
+          .handle(entry)
+          .pipe(
+            Effect.provideService(EmailService, emailsTo([])),
+            Effect.provideService(SmsService, textsTo([])),
+          );
+        // The application maps provider ids to message ids; here, its only send.
+        const messageId = (providerMessageId: string) =>
+          Effect.succeed(providerMessageId === "recorded-1" ? Option.some(emailId) : Option.none());
+        const at = DateTime.makeUnsafe(0);
+        const bounced = Delivery.DeliveryEvent.cases.Bounced.make({
+          providerMessageId: "recorded-1",
+          at,
+          permanent: true,
+          recipients: [],
+          reason: "mailbox does not exist",
+        });
+        expect(yield* Dispatch.recordDelivery(bounced, { messageId })).toBe("recorded");
+        expect((yield* load(emailId)).state.fields).toMatchObject({
+          status: "failed",
+          lastFailure: "bounced: mailbox does not exist",
+        });
+        const complained = Delivery.DeliveryEvent.cases.Complained.make({
+          providerMessageId: "recorded-1",
+          at,
+          recipients: [],
+        });
+        expect(yield* Dispatch.recordDelivery(complained, { messageId })).toBe("ignored");
+        const stranger = Delivery.DeliveryEvent.cases.Delivered.make({
+          providerMessageId: "elsewhere",
+          at,
+        });
+        expect(yield* Dispatch.recordDelivery(stranger, { messageId })).toBe("unknown");
+        // A message id nothing has queued is unknown too, not a defect.
+        expect(
+          yield* Dispatch.recordDelivery(stranger, {
+            messageId: () => Effect.succeedSome("never-queued"),
+          }),
+        ).toBe("unknown");
       }),
     );
   });

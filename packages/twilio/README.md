@@ -35,15 +35,16 @@ const program = Effect.gen(function* () {
 
 ## Entry points
 
-The entry point `.` exports two namespaces, `Twilio` and `TwilioConfig`, each also a subpath of its own (`./Twilio`, `./TwilioConfig`).
+The entry point `.` exports three namespaces, `Twilio`, `TwilioConfig` and `Webhook`, each also a subpath of its own (`./Twilio`, `./TwilioConfig`, `./Webhook`).
 
 | Export | Purpose |
 | --- | --- |
-| `Twilio.layer(config)`, `Twilio.layerConfig` | The `SmsService` over the `HttpClient` in context, from literal config or from `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM` / `TWILIO_MESSAGING_SERVICE_SID` / `TWILIO_BASE_URL`. |
+| `Twilio.layer(config)`, `Twilio.layerConfig` | The `SmsService` over the `HttpClient` in context, from literal config or from `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM` / `TWILIO_MESSAGING_SERVICE_SID` / `TWILIO_STATUS_CALLBACK` / `TWILIO_BASE_URL`. |
 | `Twilio.resolveTransport(env)`, `Twilio.configFromEnv(env)`, `Twilio.TwilioEnv` | Pick the live sender or the no-op from a Worker env. |
 | `Twilio.noop` | The `SmsService` that succeeds without sending. |
 | `TwilioConfig.TwilioConfig`, `TwilioConfig.TwilioConfigInput`, `TwilioConfig.DEFAULT_BASE_URL` | The account, credential, default sender and host as a service. |
 | `Twilio.toTwilioPayload`, `Twilio.TwilioSendPayload` | The core-message to form-fields mapping. |
+| `Webhook.handler(options, record)`, `Webhook.verify`, `Webhook.verifySignature` | Verify an `X-Twilio-Signature` status callback and decode it into the core's `DeliveryEvent`s. Needs `effect` 4.1 or later (`effect/crypto`). |
 | `Twilio.layerSmsService` | The `SmsService` over a `TwilioConfig` and `HttpClient` you provide. |
 
 ## Documentation

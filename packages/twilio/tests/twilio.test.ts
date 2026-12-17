@@ -180,6 +180,21 @@ describe("SmsService.send", () => {
     );
   });
 
+  layer(
+    twilioOver(accepted, {
+      ...defaultConfig,
+      statusCallback: "https://example.com/hooks/twilio",
+    }),
+  )((it) => {
+    it.effect("asks for delivery callbacks at the configured status callback", () =>
+      Effect.gen(function* () {
+        const calls = yield* StubCalls;
+        yield* sendMessage();
+        expect(calls[0].form.StatusCallback).toBe("https://example.com/hooks/twilio");
+      }),
+    );
+  });
+
   layer(twilioOver(accepted, { accountSid: ACCOUNT_SID, authToken: Redacted.make(AUTH_TOKEN) }))(
     (it) => {
       it.effect("fails before any request when no sender is named anywhere", () =>
