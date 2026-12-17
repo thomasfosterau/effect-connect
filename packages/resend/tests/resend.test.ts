@@ -16,7 +16,6 @@ import { EmailService } from "@thomasfosterau/effect-connect/EmailService";
 import { EmailSendError, UPSTREAM_BODY_LIMIT } from "@thomasfosterau/effect-connect/Errors";
 import {
   apiKeyFromEnv,
-  formatAddress,
   layer as resendLayer,
   layerConfig,
   noop,
@@ -375,27 +374,6 @@ describe("toResendPayload", () => {
       subject: "Welcome",
       template: { id: "welcome-fr", variables: { NAME: "Ada", COUNT: 3 } },
     });
-  });
-
-  test("formatAddress uses the bare address when there is no display name", () => {
-    expect(formatAddress({ email: "a@example.test" })).toBe("a@example.test");
-    expect(formatAddress({ email: "a@example.test", name: "A B" })).toBe("A B <a@example.test>");
-    expect(formatAddress({ email: "a@example.test", name: "" })).toBe("a@example.test");
-  });
-
-  test.each([
-    ["Zoë O'Brien-Smith", "Zoë O'Brien-Smith <v@example.test>"],
-    ["a, b <c@d.e>", '"a, b <c@d.e>" <v@example.test>'],
-    ["x <attacker@evil.example>, Bob", '"x <attacker@evil.example>, Bob" <v@example.test>'],
-    ['say "hi"', '"say \\"hi\\"" <v@example.test>'],
-    ["back\\slash", '"back\\\\slash" <v@example.test>'],
-    ["trailing \\", '"trailing \\\\" <v@example.test>'],
-    ["J. Smith", '"J. Smith" <v@example.test>'],
-    ["a;b", '"a;b" <v@example.test>'],
-    [" padded", '" padded" <v@example.test>'],
-    ["a\r\nBcc: x@evil.test", '"a  Bcc: x@evil.test" <v@example.test>'],
-  ])("formatAddress writes %j as a single address", (name, expected) => {
-    expect(formatAddress({ email: "v@example.test", name })).toBe(expected);
   });
 
   test("toResendPayload quotes every recipient's display name", () => {

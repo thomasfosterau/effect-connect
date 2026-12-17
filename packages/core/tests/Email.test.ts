@@ -8,6 +8,7 @@ import {
   EmailAddress,
   EmailMessage,
   EmailSendResult,
+  formatAddress,
   Recipient,
   recipientAddresses,
 } from "../src/Email.ts";
@@ -28,6 +29,69 @@ describe("EmailAddress", () => {
 
   it("rejects whitespace inside the address", () => {
     expect(() => decodeAddress("some one@example.com")).toThrow(Schema.SchemaError);
+  });
+
+  it.each([
+    "first.last+tag@example.com",
+    "o'brien@example.co.uk",
+    "a!#$%&*/=?^_`{|}~-@example.com",
+    "zoë@bücher.example",
+    "用户@例子.广告",
+    "a@xn--bcher-kva.example",
+    "a@sub-domain.example.com",
+  ])("accepts %j", (address) => {
+    expect(decodeAddress(address)).toBe(address);
+  });
+
+  it.each([
+    "<attacker@evil.example>",
+    "a,b@example.com",
+    "a;b@example.com",
+    "a@example.com,b@example.com",
+    "a@exam>ple.com",
+    "a<b@example.com",
+    '"a b"@example.com',
+    "a(b)@example.com",
+    "a\\b@example.com",
+    "a:b@example.com",
+    "a@[192.0.2.1]",
+    "a@example.com\r\nBcc: x@evil.test",
+    "a\u0000@example.com",
+    "a\u0085@example.com",
+    "a\u00a0@example.com",
+    ".a@example.com",
+    "a.@example.com",
+    "a..b@example.com",
+    "a@-example.com",
+    "a@example-.com",
+    "a@example..com",
+    "a@example.com.",
+    "a@example",
+  ])("rejects %j", (address) => {
+    expect(() => decodeAddress(address)).toThrow(Schema.SchemaError);
+  });
+});
+
+describe("formatAddress", () => {
+  it("formatAddress uses the bare address when there is no display name", () => {
+    expect(formatAddress({ email: "a@example.test" })).toBe("a@example.test");
+    expect(formatAddress({ email: "a@example.test", name: "A B" })).toBe("A B <a@example.test>");
+    expect(formatAddress({ email: "a@example.test", name: "" })).toBe("a@example.test");
+  });
+
+  it.each([
+    ["Zoë O'Brien-Smith", "Zoë O'Brien-Smith <v@example.test>"],
+    ["a, b <c@d.e>", '"a, b <c@d.e>" <v@example.test>'],
+    ["x <attacker@evil.example>, Bob", '"x <attacker@evil.example>, Bob" <v@example.test>'],
+    ['say "hi"', '"say \\"hi\\"" <v@example.test>'],
+    ["back\\slash", '"back\\\\slash" <v@example.test>'],
+    ["trailing \\", '"trailing \\\\" <v@example.test>'],
+    ["J. Smith", '"J. Smith" <v@example.test>'],
+    ["a;b", '"a;b" <v@example.test>'],
+    [" padded", '" padded" <v@example.test>'],
+    ["a\r\nBcc: x@evil.test", '"a  Bcc: x@evil.test" <v@example.test>'],
+  ])("formatAddress writes %j as a single address", (name, expected) => {
+    expect(formatAddress({ email: "v@example.test", name })).toBe(expected);
   });
 });
 

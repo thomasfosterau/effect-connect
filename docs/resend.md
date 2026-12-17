@@ -81,7 +81,7 @@ export default {
 
 | Core `EmailMessage` | Resend `POST /emails` |
 | --- | --- |
-| `from`, `to`, `cc`, `bcc` | `Name <address>` strings (`formatAddress`); a name that isn't a plain phrase is a quoted-string (`"a, b" <address>`) |
+| `from`, `to`, `cc`, `bcc` | `Name <address>` strings (the core's `Email.formatAddress`); a name that isn't a plain phrase is a quoted-string (`"a, b" <address>`) |
 | `replyTo` | `reply_to: [address]` |
 | `subject`, `text`, `html`, `headers` | the same |
 | `attachments` | `attachments` (`content_type`) |

@@ -66,16 +66,20 @@ export const text = (
   ...values: ReadonlyArray<Interpolation>
 ): string => {
   const indent = literalIndent(strings);
-  const joined = Arr.zipWith(
-    strings,
-    [...values.map(renderValue), ""],
+  // Only the template's own lines are dedented: an interpolated value is
+  // written as it is, its own indentation included.
+  const lineStart = new RegExp(`\\n[ \\t]{0,${indent}}`, "g");
+  const first = new RegExp(`^[ \\t]{0,${indent}}`);
+  const literals = strings.map((string, i) => {
+    const dedented = string.replace(/\r\n?/g, "\n").replace(lineStart, "\n");
+    return i === 0 ? dedented.replace(first, "") : dedented;
+  });
+  return Arr.zipWith(
+    literals,
+    [...values.map((value) => renderValue(value).replace(/\r\n?/g, "\n")), ""],
     (string, value) => string + value,
   )
     .join("")
-    .replace(/\r\n?/g, "\n");
-  const strip = new RegExp(`^[ \\t]{0,${indent}}`, "gm");
-  return joined
-    .replace(strip, "")
     .replace(/^(?:[ \t]*\n)+/, "")
     .replace(/(?:\n[ \t]*)+$/, "")
     .trimEnd();
@@ -223,12 +227,18 @@ interface ListState {
 
 interface LinkState {
   readonly href: string;
-  readonly start: number;
+  /** Where the label starts; `none` until the line prefix before it is written. */
+  start: Option.Option<number>;
 }
 
-/** The text written so far, and what the next chunk of text needs first. */
+/**
+ * The text written so far, as chunks joined once at the end (re-scanning one
+ * growing string at every break would make the conversion quadratic), and
+ * what the next chunk of text needs first.
+ */
 interface Writer {
-  out: string;
+  readonly parts: Array<string>;
+  length: number;
   breaks: number;
   lineStart: boolean;
   marker: string;
@@ -244,15 +254,54 @@ interface Cursor {
   skipUntil: number;
 }
 
-const trimTrailing = (value: string): string => value.replace(/[ \t]+$/, "");
+const append = (w: Writer, chunk: string) => {
+  if (chunk === "") return;
+  w.parts.push(chunk);
+  w.length += chunk.length;
+};
+
+/** Remove the spaces and tabs the output ends with. */
+const trimTrailing = (w: Writer) => {
+  while (w.parts.length > 0) {
+    const last = w.parts.length - 1;
+    const part = w.parts[last] ?? "";
+    const trimmed = part.replace(/[ \t]+$/, "");
+    w.length -= part.length - trimmed.length;
+    if (trimmed !== "") {
+      w.parts[last] = trimmed;
+      return;
+    }
+    w.parts.pop();
+  }
+};
+
+const endsWithSpace = (w: Writer): boolean =>
+  Arr.last(w.parts)
+    .pipe(Option.getOrElse(() => ""))
+    .endsWith(" ");
+
+/** The output from offset `start` on. */
+const since = (w: Writer, start: number): string => {
+  let i = w.parts.length;
+  let offset = w.length;
+  while (i > 0 && offset > start) {
+    i--;
+    offset -= (w.parts[i] ?? "").length;
+  }
+  return w.parts
+    .slice(i)
+    .join("")
+    .slice(start - offset);
+};
 
 const block = (w: Writer, n: number) => {
-  if (w.out !== "") w.breaks = Math.max(w.breaks, n);
+  if (w.length > 0) w.breaks = Math.max(w.breaks, n);
 };
 
 const flushBreaks = (w: Writer) => {
   if (w.breaks === 0) return;
-  w.out = trimTrailing(w.out) + "\n".repeat(w.breaks);
+  trimTrailing(w);
+  append(w, "\n".repeat(w.breaks));
   w.breaks = 0;
   w.lineStart = true;
 };
@@ -267,9 +316,14 @@ const linePrefix = (w: Writer): string => {
 const startLine = (w: Writer, chunk: string): string => {
   const value = w.preDepth > 0 ? chunk : chunk.replace(/^ +/, "");
   if (value === "") return "";
-  w.out += linePrefix(w);
+  append(w, linePrefix(w));
   w.marker = "";
   w.lineStart = false;
+  // A link opened before the prefix starts after it, so a list marker isn't
+  // read as part of its label.
+  w.links.forEach((link) => {
+    if (Option.isNone(link.start)) link.start = Option.some(w.length);
+  });
   return value;
 };
 
@@ -277,16 +331,16 @@ const write = (w: Writer, chunk: string) => {
   if (chunk === "") return;
   flushBreaks(w);
   if (w.lineStart) {
-    const value = startLine(w, chunk);
-    w.out += value;
+    append(w, startLine(w, chunk));
     return;
   }
-  w.out += w.out.endsWith(" ") && chunk.startsWith(" ") ? chunk.slice(1) : chunk;
+  append(w, endsWithSpace(w) && chunk.startsWith(" ") ? chunk.slice(1) : chunk);
 };
 
 const lineBreak = (w: Writer) => {
-  if (w.out === "") return;
-  w.out = trimTrailing(w.out) + "\n".repeat(w.breaks + 1);
+  if (w.length === 0) return;
+  trimTrailing(w);
+  append(w, "\n".repeat(w.breaks + 1));
   w.breaks = 0;
   w.lineStart = true;
 };
@@ -303,9 +357,15 @@ const writeText = (w: Writer, raw: string) => {
   });
 };
 
+/** HTML's `start`: any integer, 1 when absent or not a number. */
+const listStart = (attributes: ReadonlyMap<string, string>): number => {
+  const start = Number.parseInt(attributes.get("start") ?? "", 10);
+  return Number.isNaN(start) ? 1 : start;
+};
+
 const openList = (ordered: boolean) => (w: Writer, attributes: ReadonlyMap<string, string>) => {
   block(w, w.lists.length === 0 ? 2 : 1);
-  w.lists.push({ ordered, next: Number(attributes.get("start") ?? "1") || 1 });
+  w.lists.push({ ordered, next: listStart(attributes) });
 };
 
 const closeList = (w: Writer) => {
@@ -327,12 +387,23 @@ const openCell = (w: Writer) => {
   w.cellsInRow++;
 };
 
+const openLink = (w: Writer, attributes: ReadonlyMap<string, string>) => {
+  const pending = w.lineStart || w.breaks > 0;
+  w.links.push({
+    href: attributes.get("href")?.trim() ?? "",
+    start: pending ? Option.none() : Option.some(w.length),
+  });
+};
+
 const closeLink = (w: Writer) => {
   const link = w.links.pop();
   if (link === undefined) return;
   const { href } = link;
   if (href === "" || href.startsWith("#") || href === UNSAFE_URL) return;
-  const label = w.out.slice(link.start).trim();
+  const label = Option.match(link.start, {
+    onNone: () => "",
+    onSome: (start) => since(w, start).trim(),
+  });
   const target = bareTarget(href);
   if (label === href || label === target) return;
   write(w, label === "" ? target : ` (${target})`);
@@ -364,12 +435,7 @@ const onOpen: ReadonlyMap<string, OpenHandler> = new Map<string, OpenHandler>([
   ],
   ["td", openCell],
   ["th", openCell],
-  [
-    "a",
-    (w, attributes) => {
-      w.links.push({ href: attributes.get("href")?.trim() ?? "", start: w.out.length });
-    },
-  ],
+  ["a", openLink],
   [
     "img",
     (w, attributes) => {
@@ -454,7 +520,8 @@ const closeTag = (w: Writer, cursor: Cursor, name: string) => {
  */
 export const fromHtml = (markup: string): string => {
   const w: Writer = {
-    out: "",
+    parts: [],
+    length: 0,
     breaks: 0,
     lineStart: true,
     marker: "",
@@ -474,7 +541,8 @@ export const fromHtml = (markup: string): string => {
     else openTag(w, cursor, name, match[3] ?? "");
   }
   if (cursor.skipUntil < 0) writeText(w, markup.slice(last));
-  return w.out
+  return w.parts
+    .join("")
     .split("\n")
     .map((line) => line.trimEnd())
     .join("\n")

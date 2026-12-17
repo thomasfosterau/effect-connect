@@ -7,19 +7,36 @@
  */
 
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { EmailValidationError } from "./Errors.ts";
 import { issueLines } from "./internal/issues.ts";
 
+// RFC 5322 `atext` (RFC 6531 adds non-ASCII, less controls and spaces).
+const atext = String.raw`(?:[\w!#$%&'*+\-/=?^\x60{|}~]|[^\x00-\x7F\p{Cc}\p{Z}\u2028\u2029])`;
+// A letter or digit of a domain label, ASCII or an IDN U-label's.
+const labelChar = String.raw`(?:[A-Za-z0-9]|[^\x00-\x7F\p{Cc}\p{Z}\u2028\u2029])`;
+const label = `${labelChar}(?:(?:${labelChar}|-)*${labelChar})?`;
+const addressPattern = new RegExp(`^${atext}+(?:\\.${atext}+)*@${label}(?:\\.${label})+$`, "u");
+
 /**
- * An email address: a syntactic check only (`local@domain.tld`).
+ * An email address: a syntactic check only, `local@domain.tld`.
  * Deliverability is the provider's verdict.
+ *
+ * The local part is an unquoted RFC 5321 dot-string (`atext` words joined by
+ * single dots, non-ASCII allowed as in RFC 6531), and the domain is dotted
+ * labels of letters, digits and inner hyphens (IDN labels in Unicode
+ * allowed). Quoted local parts, domain literals, whitespace, control
+ * characters and the address-list specials (`<`, `>`, `,`, `;`, `:`, `"`,
+ * `(`, `)`, `[`, `]`, `\`) are rejected, so a decoded address is always a
+ * single address when a provider writes it into a header.
  *
  * @since 0.1.0
  */
 export const EmailAddress = Schema.String.pipe(
   Schema.check(
-    Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, {
+    Schema.isPattern(addressPattern, {
       title: "EmailAddress",
       description: "an email address of the form local@domain.tld",
     }),
@@ -69,6 +86,44 @@ export const Recipient = Schema.Struct({
  * @since 0.1.0
  */
 export type Recipient = typeof Recipient.Type;
+
+// An RFC 5322 phrase of `atext` words (RFC 6532 adds non-ASCII), single-spaced.
+const plainPhrase =
+  /^[\w!#$%&'*+\-/=?^`{|}~\u0080-\u{10FFFF}]+(?: [\w!#$%&'*+\-/=?^`{|}~\u0080-\u{10FFFF}]+)*$/u;
+const controlCharacters = /[\p{Cc}\u2028\u2029]/gu;
+
+const formatDisplayName = (name: string): string => {
+  const flat = name.replace(controlCharacters, " ");
+  return plainPhrase.test(flat) ? flat : `"${flat.replace(/[\\"]/g, "\\$&")}"`;
+};
+
+/**
+ * A recipient as one RFC 5322 address, for a provider to write into a
+ * header or an API field: `Name <address>` when it has a non-empty display
+ * name, else the bare address. A name that isn't a plain phrase (`atext`
+ * words, single-spaced) is written as a quoted-string, with `\` and `"`
+ * escaped, so `,`, `<` or `;` in it can't add an address. Control
+ * characters become spaces.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import { Email } from "@thomasfosterau/effect-connect";
+ *
+ * assert.strictEqual(
+ *   Email.formatAddress({ email: "ada@example.com", name: "Lovelace, Ada" }),
+ *   '"Lovelace, Ada" <ada@example.com>',
+ * );
+ * assert.strictEqual(Email.formatAddress({ email: "ada@example.com" }), "ada@example.com");
+ * ```
+ *
+ * @since 0.9.0
+ */
+export const formatAddress = (recipient: Recipient): string =>
+  Option.match(Option.filter(Option.fromUndefinedOr(recipient.name), Str.isNonEmpty), {
+    onNone: () => recipient.email,
+    onSome: (name) => `${formatDisplayName(name)} <${recipient.email}>`,
+  });
 
 /**
  * An attachment. `content` is the file's bytes, base64-encoded.
