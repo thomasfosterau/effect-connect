@@ -10,6 +10,7 @@
  * @since 0.1.0
  */
 
+import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -37,6 +38,12 @@ const isRedirect = (response: HttpClientResponse.HttpClientResponse): boolean =>
   response.status === 0 ||
   Option.exists(HttpClientResponse.toWeb(response), (web) => web.type === "opaqueredirect");
 
+/** The body could not be read; or cancelling it failed. Never escapes this module: a failed read leaves a message with just the status, and a failed cancel is ignored. */
+class BodyUnreadable extends Schema.TaggedError<
+  BodyUnreadable,
+  { readonly brand: unique symbol }
+>()("BodyUnreadable", {}) {}
+
 /**
  * Release a refused response without reading it: cancel the underlying body
  * when there is one (a `fetch` response), ignoring a cancel that fails.
@@ -48,7 +55,7 @@ const discardBody = (response: HttpClientResponse.HttpClientResponse): Effect.Ef
       onNone: () => Effect.void,
       onSome: (body) =>
         Effect.ignore(
-          Effect.tryPromise({ try: () => body.cancel(), catch: () => "BodyCancelFailed" as const }),
+          Effect.tryPromise({ try: () => body.cancel(), catch: () => new BodyUnreadable() }),
         ),
     },
   );
@@ -235,9 +242,9 @@ const describeStatus = (reason: HttpClientError.StatusCodeError): string =>
  * @since 0.1.0
  */
 export const redactSecrets = (text: string, secrets: ReadonlyArray<string>): string =>
-  secrets
-    .filter(Str.isNonEmpty)
-    .reduce((acc, secret) => acc.split(secret).join("[redacted]"), text);
+  Arr.reduce(Arr.filter(secrets, Str.isNonEmpty), text, (acc, secret) =>
+    Str.replaceAll(secret, "[redacted]")(acc),
+  );
 
 /**
  * A failed request in one line that **never names the request**: the
@@ -277,13 +284,9 @@ export const describeHttpErrorWithoutUrl = (
  * a UTF-8 character can take.
  */
 const bodyReadBound = (secrets: ReadonlyArray<string>): number =>
-  (UPSTREAM_BODY_LIMIT + Math.max(0, ...secrets.map((secret) => secret.length))) * 4;
-
-/** The body could not be read; the message keeps just the status. */
-class BodyUnreadable extends Schema.TaggedError<
-  BodyUnreadable,
-  { readonly brand: unique symbol }
->()("BodyUnreadable", {}) {}
+  (UPSTREAM_BODY_LIMIT +
+    Arr.reduce(secrets, 0, (longest, secret) => Math.max(longest, secret.length))) *
+  4;
 
 /**
  * Read at most `bound` bytes of a `fetch` body, decoding them as UTF-8 (a

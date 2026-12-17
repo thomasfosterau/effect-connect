@@ -9,7 +9,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { UPSTREAM_BODY_LIMIT } from "../src/Errors.ts";
+import { truncateUpstreamBody, UPSTREAM_BODY_LIMIT } from "../src/Errors.ts";
 import {
   describeHttpError,
   describeHttpErrorWithoutUrl,
@@ -223,6 +223,12 @@ describe("redactSecrets / describeHttpErrorWithoutUrl", () => {
   test("replaces every occurrence of each non-empty secret", () => {
     expect(redactSecrets("a s3cr3t b s3cr3t", ["s3cr3t", ""])).toBe("a [redacted] b [redacted]");
     expect(redactSecrets("untouched", [])).toBe("untouched");
+  });
+
+  test("truncates a vendor body by code point, never splitting a surrogate pair", () => {
+    const body = `${"x".repeat(UPSTREAM_BODY_LIMIT - 1)}😀tail`;
+    expect(truncateUpstreamBody(body)).toBe(`${"x".repeat(UPSTREAM_BODY_LIMIT - 1)}😀`);
+    expect(truncateUpstreamBody("short")).toBe("short");
   });
 
   test("never carries the request URL, which Effect's own message does", () => {

@@ -8,6 +8,7 @@
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Hex from "effect/encoding/Hex";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
@@ -275,10 +276,7 @@ const sha256Hex = (text: string): Effect.Effect<string> =>
         catch: (cause) => new DigestFailed({ cause }),
       }),
     ),
-    (digest) =>
-      Arr.map(Arr.fromIterable(new Uint8Array(digest)), (byte) =>
-        byte.toString(16).padStart(2, "0"),
-      ).join(""),
+    (digest) => Hex.encode(new Uint8Array(digest)),
   );
 
 /**
@@ -458,6 +456,7 @@ export const decodeEmailMessage = (
  * @since 0.1.0
  */
 export const recipientAddresses = (message: EmailMessage): ReadonlyArray<EmailAddress> =>
-  [...message.to, ...(message.cc ?? []), ...(message.bcc ?? [])].map(
+  Arr.map(
+    Arr.flatten([message.to, message.cc ?? [], message.bcc ?? []]),
     (recipient) => recipient.email,
   );
