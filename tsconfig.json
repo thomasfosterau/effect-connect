@@ -5,6 +5,7 @@
     { "path": "packages/core" },
     { "path": "packages/resend" },
     { "path": "packages/twilio" },
+    { "path": "packages/cloudflare-email" },
     { "path": "packages/react-email" },
     { "path": "packages/mjml" },
     { "path": "tests/dist-consumer" }

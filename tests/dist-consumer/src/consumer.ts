@@ -26,6 +26,10 @@ import {
 } from "@thomasfosterau/effect-connect";
 import { Resend } from "@thomasfosterau/effect-connect-resend";
 import { Twilio } from "@thomasfosterau/effect-connect-twilio";
+import {
+  CloudflareEmail,
+  Events as CloudflareEvents,
+} from "@thomasfosterau/effect-connect-cloudflare-email";
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "@thomasfosterau/effect-connect-alchemy-cloudflare";
 
@@ -96,6 +100,18 @@ export const twilioPayload: Option.Option<Twilio.TwilioSendPayload> = Twilio.toT
   { from: Option.some("Example"), messagingServiceSid: Option.none() },
 );
 
+// ── cloudflare-email ──────────────────────────────────────────────────────
+
+declare const emailBinding: CloudflareEmail.SendEmailBinding;
+export const cloudflareLayer: Layer.Layer<EmailService.EmailService> =
+  CloudflareEmail.layer(emailBinding);
+export const cloudflareResolved: Layer.Layer<EmailService.EmailService> =
+  CloudflareEmail.resolveTransport({ EMAIL: emailBinding });
+export const cloudflarePayload: CloudflareEmail.CloudflarePayload =
+  CloudflareEmail.toCloudflarePayload(message);
+export const cloudflareViolation: Option.Option<string> = CloudflareEmail.limitViolation(message);
+export const cloudflareEvents = CloudflareEvents.decodeEvents({ messages: [] });
+
 // ── refuseRedirects: every call shape 0.2.0 accepted still compiles ─────────
 
 /** A request as a provider executes it. */
@@ -127,6 +143,10 @@ export const twilioBindings: Alchemy.Twilio.TwilioBindings = Alchemy.Twilio.twil
   authToken: Redacted.make("token"),
   from: "+61400000000",
 });
+
+declare const sendEmail: Cloudflare.Email.SendEmail;
+export const cloudflareEmailBindings: Alchemy.CloudflareEmail.CloudflareEmailBindings =
+  Alchemy.CloudflareEmail.cloudflareEmailBindings({ binding: sendEmail });
 
 /**
  * Every compile-time assertion, exported so `noUnusedLocals` keeps them and a

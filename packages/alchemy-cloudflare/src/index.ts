@@ -42,3 +42,9 @@ export * as Resend from "./Resend.ts";
  * @since 0.4.0
  */
 export * as Twilio from "./Twilio.ts";
+/**
+ * The Cloudflare Email Service binding (`EMAIL`, a `send_email` binding).
+ *
+ * @since 0.11.0
+ */
+export * as CloudflareEmail from "./CloudflareEmail.ts";
