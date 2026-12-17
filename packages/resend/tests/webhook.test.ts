@@ -133,6 +133,17 @@ describe("Webhook.verifySignature", () => {
       }),
     );
 
+    it.effect("accepts the secret without its whsec_ prefix", () =>
+      Effect.gen(function* () {
+        yield* atKatTime;
+        expect(
+          yield* Webhook.verifySignature(request(KAT_SIGNATURE), {
+            secret: Redacted.make(SECRET.slice(6)),
+          }),
+        ).toBe(KAT_BODY);
+      }),
+    );
+
     it.effect("dies on a secret that is not base64", () =>
       Effect.gen(function* () {
         yield* atKatTime;
@@ -195,6 +206,26 @@ describe("Webhook.verify", () => {
           _tag: "Failed",
           reason: "suppressed: OnAccountSuppressionList",
         });
+
+        const [bare] = yield* eventsOf(event("email.bounced"));
+        expect(bare).toMatchObject({
+          _tag: "Bounced",
+          permanent: false,
+          reason: "no reason given",
+        });
+        const [bareFailed] = yield* eventsOf(event("email.failed"));
+        expect(bareFailed).toMatchObject({ _tag: "Failed", reason: "no reason given" });
+        const [bareSuppressed] = yield* eventsOf(event("email.suppressed"));
+        expect(bareSuppressed).toMatchObject({ _tag: "Failed", reason: "suppressed" });
+
+        const [noRecipients] = yield* eventsOf(
+          encodeJson({
+            type: "email.complained",
+            created_at: "2026-12-17T01:02:03.000Z",
+            data: { email_id: providerMessageId },
+          }),
+        );
+        expect(noRecipients).toMatchObject({ _tag: "Complained", recipients: [] });
 
         expect(yield* eventsOf(event("email.opened"))).toEqual([]);
       }),

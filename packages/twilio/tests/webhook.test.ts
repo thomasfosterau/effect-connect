@@ -90,6 +90,18 @@ describe("Webhook.verifySignature", () => {
         expect((yield* Effect.flip(Webhook.verifySignature(unsigned, options))).reason).toBe(
           "MissingHeader",
         );
+        const notBase64 = { ...KAT, headers: { ...KAT.headers, "x-twilio-signature": "%%%" } };
+        expect((yield* Effect.flip(Webhook.verifySignature(notBase64, options))).reason).toBe(
+          "BadSignature",
+        );
+        const badUrl: WebhookRequest = {
+          url: "not a url",
+          headers: { "content-type": "application/json", "x-twilio-signature": "AAAA" },
+          body: "{}",
+        };
+        expect((yield* Effect.flip(Webhook.verifySignature(badUrl, options))).reason).toBe(
+          "Malformed",
+        );
       }),
     );
 
@@ -131,6 +143,16 @@ describe("Webhook.verifySignature", () => {
         });
         const noKey = yield* Effect.flip(Webhook.verifySignature(signed, options));
         expect(noKey.reason).toBe("BadSignature");
+        const sha1 = yield* Effect.flip(
+          Webhook.verifySignature(
+            {
+              ...signed,
+              headers: { ...signed.headers, "x-twilio-webhooks-signature-settings": "key=KS1" },
+            },
+            { ...options, sharedKey: Redacted.make("shared-key") },
+          ),
+        );
+        expect(sha1.reason).toBe("BadSignature");
       }),
     );
   });

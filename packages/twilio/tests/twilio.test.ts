@@ -190,7 +190,7 @@ describe("SmsService.send", () => {
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         yield* sendMessage();
-        expect(calls[0].form.StatusCallback).toBe("https://example.com/hooks/twilio");
+        expect(calls[0]?.form.StatusCallback).toBe("https://example.com/hooks/twilio");
       }),
     );
   });
@@ -393,6 +393,17 @@ describe("configFromEnv", () => {
     expect(Option.map(config, (value) => "from" in value)).toStrictEqual(Option.some(false));
     expect(Option.map(config, (value) => value.messagingServiceSid)).toStrictEqual(
       Option.some("MG123"),
+    );
+  });
+
+  test("reads the status callback binding", () => {
+    const config = configFromEnv({
+      TWILIO_ACCOUNT_SID: ACCOUNT_SID,
+      TWILIO_AUTH_TOKEN: AUTH_TOKEN,
+      TWILIO_STATUS_CALLBACK: "https://example.com/hooks/twilio",
+    });
+    expect(Option.map(config, (value) => value.statusCallback)).toStrictEqual(
+      Option.some("https://example.com/hooks/twilio"),
     );
   });
 });
