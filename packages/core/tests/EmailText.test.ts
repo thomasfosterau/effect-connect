@@ -20,6 +20,16 @@ describe("EmailText.text", () => {
     expect(text`${"<b>&</b>"}${Option.none()}${false}${Option.some(1)}`).toBe("<b>&</b>1");
   });
 
+  it("leaves an interpolated multi-line value's own indentation alone", () => {
+    const code = "if (x) {\n    return y;\n}";
+    const body = text`
+      Code:
+        ${code}
+      Done.
+    `;
+    expect(body).toBe("Code:\n  if (x) {\n    return y;\n}\nDone.");
+  });
+
   it("normalises CRLF line endings", () => {
     expect(text`a\r\nb`).toBe("a\nb");
   });
@@ -44,6 +54,14 @@ describe("EmailText.fromHtml", () => {
     ).toBe("- A\n  - A1\n- B\n\n3. C\n4. D");
   });
 
+  it.each([
+    ['start="0"', "0. a\n1. b"],
+    ['start="-2"', "-2. a\n-1. b"],
+    ['start="x"', "1. a\n2. b"],
+  ])("numbers an ordered list with %s", (start, expected) => {
+    expect(fromHtml(`<ol ${start}><li>a</li><li>b</li></ol>`)).toBe(expected);
+  });
+
   it("writes links as label (url), or the url alone when it is the label", () => {
     expect(fromHtml('<a href="https://example.com/x">Open</a>')).toBe(
       "Open (https://example.com/x)",
@@ -56,6 +74,17 @@ describe("EmailText.fromHtml", () => {
       "Email us (a@example.com)",
     );
     expect(fromHtml('<a href="#top">Top</a>')).toBe("Top");
+  });
+
+  it("writes a url that is its own label once inside a list item", () => {
+    expect(
+      fromHtml(
+        '<ul><li><a href="https://example.com">https://example.com</a></li></ul><ol><li>One<ul><li><a href="mailto:a@example.com">a@example.com</a></li></ul></li></ol>',
+      ),
+    ).toBe("- https://example.com\n\n1. One\n  - a@example.com");
+    expect(fromHtml('<ul><li><a href="https://example.com/x">Open</a></li></ul>')).toBe(
+      "- Open (https://example.com/x)",
+    );
   });
 
   it("writes an image-only link as its url and drops neutralised urls", () => {

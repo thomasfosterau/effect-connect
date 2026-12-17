@@ -40,6 +40,15 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: true
           run-install: true
+      # The package tasks' cache (vite.package.ts), so an unchanged package's
+      # check, tests and build replay instead of running again.
+      - name: Restore the Vite+ task cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: vp-task-v1-${{ runner.os }}-node-${{ matrix.node }}-${{ github.sha }}
+          restore-keys: |
+            vp-task-v1-${{ runner.os }}-node-${{ matrix.node }}-
       - name: CI
         # Format, lint and type checks don't depend on Node: the latest leg runs only ci:node.
         run: vp run ${{ matrix.node == 'lts' && 'ci' || 'ci:node' }}

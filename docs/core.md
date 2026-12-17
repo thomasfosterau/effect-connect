@@ -172,11 +172,12 @@ Each name is listed with its module (`Email.EmailMessage` is `EmailMessage` in t
 
 | Export | What it is |
 | --- | --- |
-| `Email.EmailAddress`, `Email.Recipient`, `Email.Attachment`, `Email.EmailProviderTemplate`, `Email.EmailMessage`, `Email.EmailSendResult` | The message model, as `effect/Schema` schemas with matching types. |
+| `Email.EmailAddress`, `Email.DisplayName`, `Email.Recipient`, `Email.Attachment`, `Email.EmailProviderTemplate`, `Email.EmailMessage`, `Email.EmailSendResult` | The message model, as `effect/Schema` schemas with matching types. |
 | `EmailService.EmailService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `EmailSendError`. `EmailService.EmailService.layerRecording(sent)` is the test double. |
 | `EmailService.send`, `EmailService.sendBatch` | Accessors over the service in context. |
 | `Email.decodeEmailMessage` | Decode untrusted input into a message, failing `EmailValidationError`. |
 | `Email.recipientAddresses` | Every address a message is delivered to (`to`, `cc`, `bcc`). |
+| `Email.formatAddress` | A recipient as one `Name <address>`, quoting a name that isn't a plain phrase; what every provider writes. |
 | `Errors.EmailSendError`, `Errors.EmailValidationError` | The contract's errors (`Schema.TaggedError`). |
 | `EmailTemplate` | Typed, localised templates: `make`, `localised`, `provider`, `fromRenderer`, `render`, `toMessage`, `lookup`, `locale`. Fails `Errors.EmailTemplateError`. |
 | `EmailHtml` | The escaping `html` tag, `unsafeRaw`, `url` / `imageUrl`, the `document` shell, `preheader`, `layout`, `button`, `link`, `image`, `heading`. |
