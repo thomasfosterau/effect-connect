@@ -1,0 +1,49 @@
+From: Example <noreply@example.com>
+To: reader@example.com
+Subject: Your report
+Date: Thu, 17 Dec 2026 09:30:05 +0000
+Message-ID: <14d4f361255e7863af9eb23cf463a03b@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed;
+ boundary="=_14d4f361255e7863af9eb23cf463a03b.mixed"
+
+--=_14d4f361255e7863af9eb23cf463a03b.mixed
+Content-Type: multipart/alternative;
+ boundary="=_14d4f361255e7863af9eb23cf463a03b.alternative"
+
+--=_14d4f361255e7863af9eb23cf463a03b.alternative
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+See attached.
+--=_14d4f361255e7863af9eb23cf463a03b.alternative
+Content-Type: multipart/related;
+ boundary="=_14d4f361255e7863af9eb23cf463a03b.related"
+
+--=_14d4f361255e7863af9eb23cf463a03b.related
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p><img src=3D"cid:logo@example.com"> See attached.</p>
+--=_14d4f361255e7863af9eb23cf463a03b.related
+Content-Type: image/png
+Content-Disposition: inline; filename=logo.png
+Content-ID: <logo@example.com>
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgo=
+--=_14d4f361255e7863af9eb23cf463a03b.related--
+--=_14d4f361255e7863af9eb23cf463a03b.alternative--
+--=_14d4f361255e7863af9eb23cf463a03b.mixed
+Content-Type: application/pdf
+Content-Disposition: attachment; filename=report.pdf
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgo=
+--=_14d4f361255e7863af9eb23cf463a03b.mixed
+Content-Type: text/plain
+Content-Disposition: attachment; filename="Q4 \"final\".txt"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgo=
+--=_14d4f361255e7863af9eb23cf463a03b.mixed--

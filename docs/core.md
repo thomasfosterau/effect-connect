@@ -309,6 +309,27 @@ await Effect.runPromise(
 // sent[0].to[0].email === "reader@example.test"
 ```
 
+## MIME and `.eml` previews
+
+`Mime.serialize(message, { messageIdDomain, date? })` turns an `EmailMessage` into RFC 5322 / MIME bytes, for a transport that takes a raw message (SMTP, Cloudflare's raw `EmailMessage`). `Mime.make` answers the `Message-ID` as well.
+
+- `text` and `html` together become `multipart/alternative`. An attachment with a `contentId` is inline: it goes in a `multipart/related` with the HTML, which shows it as `<img src="cid:…">`. Other attachments make the message `multipart/mixed`.
+- Bodies are UTF-8 quoted-printable, and attachments are base64. Every line ends CRLF and header lines fold at 78 characters.
+- Non-ASCII subjects, display names and custom header values become RFC 2047 encoded words, and non-ASCII filenames RFC 2231 parameters. Addresses are written as they are (RFC 6532).
+- `Bcc` is never written: the transport's envelope carries those recipients.
+- The message is decoded again first, so a hand-built value with a line break in a header or address fails `EmailValidationError` instead of adding a header. A provider `template`, a message with neither `text` nor `html`, and an attachment that isn't base64 fail the same way.
+- The `Message-ID` and the multipart boundaries come from the `Random` service, so `Random.withSeed` makes the output repeatable in a test.
+
+`Preview.layerFiles(directory)` is an `EmailService` for development. It writes each message to `<directory>/<message-id>.eml` instead of sending it, so you can open a template in a real mail client. It needs `FileSystem` and `Path` (from `@effect/platform-node`, for example). Nothing is delivered and a send never answers `dropped`, so don't provide it outside development.
+
+```ts
+import { NodeServices } from "@effect/platform-node";
+import * as Layer from "effect/Layer";
+import { Preview } from "@thomasfosterau/effect-connect";
+
+const EmailDev = Preview.layerFiles("./outbox").pipe(Layer.provide(NodeServices.layer));
+```
+
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, the vendor's HTTP `status` as an `Option` (`none` for transport failures) and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.

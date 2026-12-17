@@ -1,0 +1,16 @@
+From: Example <noreply@example.com>
+Reply-To: help@example.com
+To: reader@example.com
+Cc: copy@example.com
+Subject: Welcome
+Date: Thu, 17 Dec 2026 09:30:05 +0000
+Message-ID: <14d4f361255e7863af9eb23cf463a03b@example.com>
+MIME-Version: 1.0
+X-Campaign: launch
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Hello!
+Trailing space=20
+Long line xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
