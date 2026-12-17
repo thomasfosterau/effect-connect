@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-connect-react-email
 
+## 0.10.0
+
+### Patch Changes
+
+- Updated dependencies [[`5161a6e`](https://github.com/thomasfosterau/effect-connect/commit/5161a6ed7647627821f061949cdad08b99f48d37)]:
+  - @thomasfosterau/effect-connect@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes
