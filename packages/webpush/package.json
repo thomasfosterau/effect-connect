@@ -1,0 +1,76 @@
+{
+  "name": "@thomasfosterau/effect-connect-webpush",
+  "version": "0.10.0",
+  "description": "Web Push provider for @thomasfosterau/effect-connect: the PushService over any push service, with VAPID (RFC 8292) and payload encryption (RFC 8291) on effect/crypto and no SDK, a no-op layer for un-provisioned stages and an env-driven resolver.",
+  "keywords": [
+    "effect",
+    "push",
+    "typescript",
+    "vapid",
+    "web-push"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-connect#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-connect/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-connect.git",
+    "directory": "packages/webpush"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./Encryption": "./src/Encryption.ts",
+    "./Vapid": "./src/Vapid.ts",
+    "./WebPush": "./src/WebPush.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./Encryption": {
+        "types": "./dist/Encryption.d.ts",
+        "default": "./dist/Encryption.js"
+      },
+      "./Vapid": {
+        "types": "./dist/Vapid.d.ts",
+        "default": "./dist/Vapid.js"
+      },
+      "./WebPush": {
+        "types": "./dist/WebPush.d.ts",
+        "default": "./dist/WebPush.js"
+      }
+    },
+    "access": "public"
+  },
+  "dependencies": {
+    "@thomasfosterau/effect-connect": "workspace:^"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "catalog:webpush-peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

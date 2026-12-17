@@ -1,6 +1,7 @@
 /**
  * The Worker under test: each exported `test` handler runs one Resend or
- * Twilio send through that provider's `resolveTransport(env)`, the call a deployed Worker makes, inside
+ * Twilio send, and one Web Push send (WebCrypto ECDH, HKDF, AES-GCM and an
+ * ES256 VAPID token), through that provider's `resolveTransport(env)`, the call a deployed Worker makes, inside
  * workerd. Every outbound `fetch` is routed to the stub origin (`origin.js`),
  * which answers with the status named in the bearer credential and counts
  * the requests it saw for it. One more renders an email template, whose
@@ -17,10 +18,12 @@ import {
   EmailService,
   EmailTemplate,
   Errors,
+  PushService,
   SmsService,
 } from "@thomasfosterau/effect-connect";
 import { Resend } from "@thomasfosterau/effect-connect-resend";
 import { Twilio } from "@thomasfosterau/effect-connect-twilio";
+import { WebPush } from "@thomasfosterau/effect-connect-webpush";
 import { Mjml } from "@thomasfosterau/effect-connect-mjml";
 import { ReactEmail } from "@thomasfosterau/effect-connect-react-email";
 import { createElement } from "react";
@@ -63,6 +66,32 @@ const smsAnswered = (status: number) =>
       Twilio.resolveTransport({
         TWILIO_ACCOUNT_SID: "AC_workerd",
         TWILIO_AUTH_TOKEN: `sms-status-${String(status)}`,
+      }),
+    ),
+  );
+
+/** One Web Push send, to an endpoint whose last segment tells the origin which status to answer. */
+const pushAnswered = (status: number) =>
+  Effect.flatMap(PushService.PushService, (push) =>
+    push.send({
+      subscription: {
+        endpoint: `https://push.example.test/push/push-status-${String(status)}`,
+        keys: {
+          p256dh:
+            "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+          auth: "BTBZMqHH6r4Tts7J_aSIgg",
+        },
+      },
+      payload: "sent from inside workerd",
+      urgency: "high",
+    }),
+  ).pipe(
+    Effect.provide(
+      WebPush.resolveTransport({
+        VAPID_PUBLIC_KEY:
+          "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+        VAPID_PRIVATE_KEY: "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw",
+        VAPID_SUBJECT: "mailto:push@example.test",
       }),
     ),
   );
@@ -151,6 +180,33 @@ const smsRefuses = (env: Env, status: number) =>
     );
     const seen = yield* requestsSeen(env, status, "sms-");
     yield* expectThat(seen === "1", `an SMS ${String(status)} made ${seen} requests, expected 1`);
+  });
+
+const pushSucceedsOn201 = (env: Env) =>
+  Effect.gen(function* () {
+    const result = yield* pushAnswered(201);
+    yield* expectThat(result.dropped !== true, "a 201 push send was dropped");
+    const seen = yield* requestsSeen(env, 201, "push-");
+    yield* expectThat(seen === "1", `a 201 push send made ${seen} requests, expected 1`);
+  });
+
+const pushRefuses = (env: Env, status: number) =>
+  Effect.gen(function* () {
+    const error = yield* Effect.flip(pushAnswered(status)).pipe(
+      Effect.mapError(
+        () => new Unexpected({ message: `a push ${String(status)} was answered as a success` }),
+      ),
+    );
+    yield* expectThat(
+      error instanceof Errors.PushSendError,
+      `a push ${String(status)} did not fail as PushSendError`,
+    );
+    yield* expectThat(
+      error.message === `The push service was unreachable: redirect refused (${String(status)})`,
+      `unexpected message for a push ${String(status)}: ${error.message}`,
+    );
+    const seen = yield* requestsSeen(env, status, "push-");
+    yield* expectThat(seen === "1", `a push ${String(status)} made ${seen} requests, expected 1`);
   });
 
 const Welcome = EmailTemplate.make({
@@ -244,7 +300,11 @@ const scenario = (
     env: Env,
   ) => Effect.Effect<
     void,
-    Unexpected | Errors.EmailSendError | Errors.SmsSendError | Errors.EmailTemplateError
+    | Unexpected
+    | Errors.EmailSendError
+    | Errors.SmsSendError
+    | Errors.PushSendError
+    | Errors.EmailTemplateError
   >,
 ) => ({
   test: (_controller: TestController, env: Env) => Effect.runPromise(run(env)),
@@ -260,6 +320,8 @@ export const hugeErrorBody502 = scenario(boundsHugeErrorBody);
 export const sms201 = scenario(smsSucceedsOn201);
 export const smsRedirect302 = scenario((env) => smsRefuses(env, 302));
 export const smsRedirect307 = scenario((env) => smsRefuses(env, 307));
+export const push201 = scenario(pushSucceedsOn201);
+export const pushRedirect302 = scenario((env) => pushRefuses(env, 302));
 export const template = scenario(rendersTemplate);
 export const providerTemplate = scenario(sendsProviderTemplate);
 export const reactEmail = scenario(rendersReactEmail);

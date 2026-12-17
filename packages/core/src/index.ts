@@ -1,6 +1,6 @@
 /**
  * `@thomasfosterau/effect-connect` — the provider-agnostic core: one message
- * model and one service contract per channel (email, SMS, WhatsApp),
+ * model and one service contract per channel (email, SMS, WhatsApp, Web Push),
  * and their errors. Chat is `effect/chat`, Effect's own. Providers (`@thomasfosterau/effect-connect-resend` for email)
  * implement a channel's service over `effect/http`, through the shared
  * transport rules in `Http`.
@@ -63,6 +63,18 @@ export * as WhatsApp from "./WhatsApp.ts";
  * @since 0.1.0
  */
 export * as WhatsAppService from "./WhatsAppService.ts";
+/**
+ * The Web Push message model: push subscriptions, urgency and topics, the message and the result of a send.
+ *
+ * @since 0.11.0
+ */
+export * as Push from "./Push.ts";
+/**
+ * The `PushService` contract, its accessors and the recording test double.
+ *
+ * @since 0.11.0
+ */
+export * as PushService from "./PushService.ts";
 /**
  * The transport rules every provider applies over `effect/http`: redirect refusal, bounded error bodies.
  *

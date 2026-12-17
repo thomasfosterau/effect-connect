@@ -19,6 +19,8 @@ import {
   EmailService,
   Errors,
   Http,
+  Push,
+  PushService,
   Sms,
   SmsService,
   WhatsApp,
@@ -26,6 +28,7 @@ import {
 } from "@thomasfosterau/effect-connect";
 import { Resend } from "@thomasfosterau/effect-connect-resend";
 import { Twilio } from "@thomasfosterau/effect-connect-twilio";
+import { Vapid, WebPush } from "@thomasfosterau/effect-connect-webpush";
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "@thomasfosterau/effect-connect-alchemy-cloudflare";
 
@@ -95,6 +98,42 @@ export const twilioPayload: Option.Option<Twilio.TwilioSendPayload> = Twilio.toT
   { to: "+61412345678", body: "Your code is 123456" },
   { from: Option.some("Example"), messagingServiceSid: Option.none() },
 );
+
+// ── webpush ───────────────────────────────────────────────────────────────
+
+const pushMessage: Push.PushMessage = {
+  subscription: {
+    endpoint: "https://push.example.net/wpush/v2/token",
+    keys: { p256dh: "BCVx", auth: "BTBZ" },
+  },
+  payload: "Hello",
+  urgency: "high",
+};
+export const pushSent: Effect.Effect<
+  Push.PushSendResult,
+  Errors.PushSendError | Errors.PushValidationError,
+  PushService.PushService
+> = PushService.sendPush(pushMessage);
+export const pushGone: (error: Errors.PushSendError) => boolean = Errors.isGone;
+export const webPushLayer: Layer.Layer<PushService.PushService, never, HttpClient.HttpClient> =
+  WebPush.layer({
+    vapid: {
+      publicKey: "BP4z",
+      privateKey: Redacted.make("yfWP"),
+      subject: "mailto:push@example.net",
+    },
+  });
+export const webPushResolved: Layer.Layer<PushService.PushService> = WebPush.resolveTransport({
+  VAPID_PUBLIC_KEY: "BP4z",
+  VAPID_PRIVATE_KEY: "yfWP",
+  VAPID_SUBJECT: "mailto:push@example.net",
+});
+export const webPushNoop: Layer.Layer<PushService.PushService> = WebPush.noop;
+export const vapidKeys: Vapid.VapidKeys = {
+  publicKey: "BP4z",
+  privateKey: Redacted.make("yfWP"),
+  subject: "https://example.net",
+};
 
 // ── refuseRedirects: every call shape 0.2.0 accepted still compiles ─────────
 

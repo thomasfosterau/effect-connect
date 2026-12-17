@@ -10,6 +10,8 @@ export default packageConfig([
   "Errors",
   "Http",
   "Message",
+  "Push",
+  "PushService",
   "Sms",
   "SmsService",
   "Transport",

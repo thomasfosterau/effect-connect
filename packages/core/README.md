@@ -1,6 +1,6 @@
 # `@thomasfosterau/effect-connect`
 
-An Effect-native messaging abstraction: one message model and one service contract per channel (email, SMS, WhatsApp), and their errors, provider-agnostic. The Resend (email) and Twilio (SMS) providers ship as sibling packages, [`@thomasfosterau/effect-connect-resend`](https://github.com/thomasfosterau/effect-connect/tree/trunk/packages/resend#readme) and [`@thomasfosterau/effect-connect-twilio`](https://github.com/thomasfosterau/effect-connect/tree/trunk/packages/twilio#readme); no first-party provider implements `WhatsAppService` yet. For chat, use Effect's own [`effect/chat`](https://github.com/Effect-TS/effect-smol) with `@effect/chat-slack` or `@effect/chat-discord`.
+An Effect-native messaging abstraction: one message model and one service contract per channel (email, SMS, WhatsApp, Web Push), and their errors, provider-agnostic. The Resend (email), Twilio (SMS) and Web Push providers ship as sibling packages, [`@thomasfosterau/effect-connect-resend`](https://github.com/thomasfosterau/effect-connect/tree/trunk/packages/resend#readme), [`@thomasfosterau/effect-connect-twilio`](https://github.com/thomasfosterau/effect-connect/tree/trunk/packages/twilio#readme) and [`@thomasfosterau/effect-connect-webpush`](https://github.com/thomasfosterau/effect-connect/tree/trunk/packages/webpush#readme); no first-party provider implements `WhatsAppService` yet. For chat, use Effect's own [`effect/chat`](https://github.com/Effect-TS/effect-smol) with `@effect/chat-slack` or `@effect/chat-discord`.
 
 > [!WARNING]
 > Experimental and pre-1.0, largely written with Claude Code; the API may change without notice. Not production-ready.
@@ -47,6 +47,7 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `EmailTemplate`, `EmailHtml`, `EmailText` | Typed, localised email templates rendering accessible HTML and matching plain text. |
 | `SmsService` (`SmsService`, `sendSms`), `Sms` (`SmsMessage`, `decodeSmsMessage`) | The SMS contract, accessors, message model and validation. |
 | `WhatsAppService` (`WhatsAppService`, `sendWhatsApp`), `WhatsApp` (`WhatsAppMessage`, `decodeWhatsAppMessage`) | The WhatsApp contract, accessors, message model (text or template) and validation. |
+| `PushService` (`PushService`, `sendPush`), `Push` (`PushSubscription`, `PushMessage`, `decodePushMessage`) | The Web Push contract, accessors, subscription and message model, and validation. |
 | `Errors` (`*SendError`, `*ValidationError`) | Each channel's errors (`Schema.TaggedError`). |
 | `Http` (the transport rules), `Transport` (`boundSecret`, `selectTransport`, `droppingSender`) | Shared helpers every provider applies. |
 | `EmailService.EmailService.layerRecording(sent)`, and the same on each `*Service` | Test doubles that record what was sent. |
