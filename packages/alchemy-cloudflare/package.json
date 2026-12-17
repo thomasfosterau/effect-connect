@@ -35,6 +35,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./Bindings": "./src/Bindings.ts",
+    "./CloudflareEmail": "./src/CloudflareEmail.ts",
     "./Resend": "./src/Resend.ts",
     "./Twilio": "./src/Twilio.ts"
   },
@@ -47,6 +48,10 @@
       "./Bindings": {
         "types": "./dist/Bindings.d.ts",
         "default": "./dist/Bindings.js"
+      },
+      "./CloudflareEmail": {
+        "types": "./dist/CloudflareEmail.d.ts",
+        "default": "./dist/CloudflareEmail.js"
       },
       "./Resend": {
         "types": "./dist/Resend.d.ts",
@@ -63,6 +68,7 @@
     "@alchemy.run/cloudflare": "catalog:",
     "@effect/language-service": "catalog:",
     "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-connect-cloudflare-email": "workspace:^",
     "@thomasfosterau/effect-connect-resend": "workspace:^",
     "@thomasfosterau/effect-connect-twilio": "workspace:^",
     "@types/node": "catalog:",
