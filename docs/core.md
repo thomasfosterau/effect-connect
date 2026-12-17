@@ -272,6 +272,26 @@ const resendHook = Webhook.handler({ secret: Redacted.make("whsec_…") }, (even
 );
 ```
 
+## Suppression and one-click unsubscribe
+
+`Suppression.SuppressionList` holds who must not be mailed, per stream: a `transactional` password reset still reaches someone who unsubscribed from `marketing`. `Suppression.allStreams` (`"*"`) covers every stream. `SuppressionList.layerMemory` is an in-memory list for tests; back a deployed one with your store (three methods: `isSuppressed`, `suppress`, `unsuppress`).
+
+- **Dispatch consults it.** When the context holds a `SuppressionList`, `Dispatch.handle` drops suppressed `cc` and `bcc` recipients, and records an email whose every `to` recipient is suppressed as `rejected` (`suppressed: …`) with outcome `suppressed`, without calling the provider. `Message.email(message, { stream })` names the stream; without one it is `Suppression.defaultStream`.
+- **Bounces and complaints suppress themselves.** `Dispatch.recordDelivery` (or `Suppression.fromDelivery`) suppresses the recipients of a permanent bounce (`HardBounce`) and of a complaint (`Complaint`) on every stream. A temporary bounce suppresses no one.
+
+`Unsubscribe` implements RFC 8058. `Unsubscribe.UnsubscribeKey.layer({ secret, endpoint })` takes 32 random bytes in base64 and your public `https:` endpoint; `Unsubscribe.headers({ recipient, stream })` gives `List-Unsubscribe: <https://…?token=…>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. The token is sealed with AES-256-GCM: it hides the address, and a token the key didn't seal opens to nothing. `Unsubscribe.handler` is the endpoint: a `POST` with a good token suppresses `Unsubscribed` and answers 200, a bad token 400, any other method 405 (so a link scanner's `GET` unsubscribes no one); it never redirects and needs no session. A page that asks "unsubscribe?" on `GET` can open the token itself with `UnsubscribeKey.open`.
+
+```ts
+const headers = yield * Unsubscribe.headers({ recipient: "ada@example.com", stream: "marketing" });
+const message = {
+  ...newsletter,
+  to: [{ email: "ada@example.com" }],
+  headers: { ...newsletter.headers, ...headers },
+};
+```
+
+Send a message carrying these headers to its one recipient. **DKIM must sign both headers**, which RFC 8058 requires: Resend and Cloudflare Email Service sign every header they send for a verified domain, so verify the sending domain there.
+
 ## Testing a consumer
 
 ```ts

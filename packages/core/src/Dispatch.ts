@@ -27,6 +27,7 @@ import { SmsService } from "./SmsService.ts";
 import { WhatsAppService } from "./WhatsAppService.ts";
 import * as Delivery from "./Delivery.ts";
 import * as Message from "./Message.ts";
+import * as Suppression from "./Suppression.ts";
 
 /**
  * A send that failed. The message is recorded `failed` first, so handling
@@ -98,15 +99,17 @@ export type Route<E = never, R = never> = (
 
 /**
  * What handling did with one message: `sent` now, `skipped` because a
- * provider had already accepted it or rejected it for good, or `rejected`
- * now (since 0.10.0) because the provider refused it for good.
+ * provider had already accepted it or rejected it for good, `rejected`
+ * now (since 0.10.0) because the provider refused it for good, or
+ * `suppressed` (since 0.11.0) because every `to` recipient of an email is on
+ * the suppression list.
  *
  * @since 0.7.0
  */
 export interface Dispatched {
   readonly id: string;
   readonly channel: Message.Content["_tag"];
-  readonly outcome: "sent" | "skipped" | "rejected";
+  readonly outcome: "sent" | "skipped" | "rejected" | "suppressed";
 }
 
 /**
@@ -223,6 +226,52 @@ const send = (id: string, content: Message.Content) =>
       ),
   });
 
+/**
+ * The email without its suppressed recipients, or `none` when every `to`
+ * recipient is suppressed. Other channels, and every message when the
+ * context holds no `SuppressionList`, pass unchanged.
+ */
+const unsuppressedEmail = Effect.fnUntraced(function* (
+  content: Extract<Message.Content, { readonly _tag: "Email" }>,
+  list: Suppression.SuppressionList["Service"],
+) {
+  const stream = content.stream ?? Suppression.defaultStream;
+  const kept = <A extends { readonly email: string }>(recipients: ReadonlyArray<A>) =>
+    Effect.filter(recipients, (recipient) =>
+      Effect.map(list.isSuppressed(recipient.email, stream), (suppressed) => !suppressed),
+    );
+  const { message } = content;
+  const to = yield* kept(message.to);
+  if (!Arr.isArrayNonEmpty(to)) {
+    return Option.none<Message.Content>();
+  }
+  const cc = yield* kept(message.cc ?? []);
+  const bcc = yield* kept(message.bcc ?? []);
+  const { cc: _cc, bcc: _bcc, ...rest } = message;
+  return Option.some<Message.Content>({
+    ...content,
+    message: {
+      ...rest,
+      to,
+      ...(Arr.isArrayNonEmpty(cc) && { cc }),
+      ...(Arr.isArrayNonEmpty(bcc) && { bcc }),
+    },
+  });
+});
+
+const unsuppressed = (content: Message.Content) =>
+  Effect.flatMap(Effect.serviceOption(Suppression.SuppressionList), (list) =>
+    Option.match(list, {
+      onNone: () => Effect.succeedSome(content),
+      onSome: (found) =>
+        Match.valueTags(content, {
+          Email: (email) => unsuppressedEmail(email, found),
+          Sms: () => Effect.succeedSome(content),
+          WhatsApp: () => Effect.succeedSome(content),
+        }),
+    }),
+  );
+
 /** Queue, send and record one message. */
 const dispatchOne = Effect.fnUntraced(function* (id: string, content: Message.Content) {
   const message = yield* queued(id, content);
@@ -235,7 +284,18 @@ const dispatchOne = Effect.fnUntraced(function* (id: string, content: Message.Co
   if (message.fields.accepted || message.fields.status === "rejected") {
     return dispatched("skipped");
   }
-  const result = yield* send(id, stored).pipe(
+  const sendable = yield* unsuppressed(stored);
+  if (Option.isNone(sendable)) {
+    yield* record(
+      id,
+      new Message.RecordSendFailed({
+        reason: "suppressed: every recipient is on the suppression list",
+        permanent: true,
+      }),
+    );
+    return dispatched("suppressed");
+  }
+  const result = yield* send(id, sendable.value).pipe(
     Effect.map(Option.some<SendResult>),
     Effect.catchTag("SendFailed", (failed) => {
       const permanent = isPermanentStatus(failed.status);
@@ -389,7 +449,10 @@ export type DeliveryRecorded = "recorded" | "unknown" | "ignored";
  * provider's id (the `providerId` a `Message` records when its send is
  * accepted); a backend with a query by `providerId` answers it. Delivery
  * reports can arrive out of order and more than once: each is applied as it
- * comes, and one that repeats the message's status changes nothing.
+ * comes, and one that repeats the message's status changes nothing. When the
+ * context holds a `SuppressionList` (since 0.11.0), a permanent bounce and a
+ * complaint also suppress their recipients on every stream
+ * (`Suppression.fromDelivery`).
  *
  * @example
  * ```ts
@@ -427,6 +490,12 @@ export const recordDelivery = Effect.fn("Dispatch.recordDelivery")(function* <E 
     readonly messageId: (providerMessageId: string) => Effect.Effect<Option.Option<string>, E, R>;
   },
 ) {
+  const list = yield* Effect.serviceOption(Suppression.SuppressionList);
+  if (Option.isSome(list)) {
+    yield* Suppression.fromDelivery(event).pipe(
+      Effect.provideService(Suppression.SuppressionList, list.value),
+    );
+  }
   const command = Delivery.DeliveryEvent.match(event, {
     Delivered: () => Option.some(new Message.RecordDelivery({ outcome: "delivered" })),
     Bounced: ({ reason, permanent }) =>

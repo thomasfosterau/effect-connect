@@ -93,6 +93,7 @@ export default defineConfig({
       {
         files: [
           "packages/core/src/Delivery.ts",
+          "packages/core/src/Unsubscribe.ts",
           "packages/core/src/Http.ts",
           "packages/core/src/Transport.ts",
           "packages/resend/src/Resend.ts",
