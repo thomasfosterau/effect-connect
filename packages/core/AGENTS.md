@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-connect
 
-The provider-agnostic core: one message model and one service per channel (`Email`, `Sms`, `WhatsApp` and their `*Service` modules), their errors (`Errors.ts`), email templates and their renderers (`EmailTemplate`, `EmailHtml`, `EmailText`), the transport rules every provider applies (`Http.ts`) and the Worker-edge helpers (`Transport.ts`). Peers: `effect`, and `@thomasfosterau/effect-domain` (optional) for `./Message` and `./Dispatch`.
+The provider-agnostic core: one message model and one service per channel (`Email`, `Sms`, `WhatsApp`, `Push` and their `*Service` modules), their errors (`Errors.ts`), email templates and their renderers (`EmailTemplate`, `EmailHtml`, `EmailText`), the transport rules every provider applies (`Http.ts`) and the Worker-edge helpers (`Transport.ts`). Peers: `effect`, and `@thomasfosterau/effect-domain` (optional) for `./Message` and `./Dispatch`.
 
 ## Boundary
 

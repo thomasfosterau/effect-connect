@@ -3,7 +3,8 @@
 // a Basic password: `Bearer status-302` → 302, with a `Location` a follower
 // would chase) and counts the requests per credential; `GET /seen?key=…`
 // reports the count (`key=pulled`: how many chunks of the huge 502 body were
-// pulled).
+// pulled). A Web Push request names its status in the endpoint's path instead
+// (`/push/push-status-201`).
 const seen = {};
 
 const isRedirect = (status) => status >= 300 && status < 400;
@@ -34,15 +35,17 @@ const answer = (status) =>
       ? new Response(hugeBody(), { status })
       : Response.json({ id: "email_workerd", sid: "SM_workerd" }, { status });
 
-/** The credential a request carries: a bearer token, or a Basic password. */
-const credential = (authorization) =>
-  authorization.startsWith("Basic ")
-    ? atob(authorization.slice("Basic ".length)).split(":").slice(1).join(":")
-    : authorization.replace(/^Bearer /, "");
+/** The credential a request carries: a bearer token, or a Basic password; for Web Push, whose credential is a signed token, the endpoint's last path segment. */
+const credential = (authorization, url) =>
+  authorization.startsWith("vapid ")
+    ? url.pathname.split("/").at(-1)
+    : authorization.startsWith("Basic ")
+      ? atob(authorization.slice("Basic ".length)).split(":").slice(1).join(":")
+      : authorization.replace(/^Bearer /, "");
 
 /** Count one request for the credential, and answer the status it names. */
 const record = (request) => {
-  const key = credential(request.headers.get("authorization") ?? "");
+  const key = credential(request.headers.get("authorization") ?? "", new URL(request.url));
   seen[key] = (seen[key] ?? 0) + 1;
   return answer(Number(key.replace(/^(?:[a-z]+-)?status-/, "")));
 };

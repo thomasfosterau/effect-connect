@@ -1,6 +1,6 @@
 /**
  * The failures the channel contracts (`EmailService`, `SmsService`,
- * `WhatsAppService`) admit, and the vendor-body bound every provider applies
+ * `WhatsAppService`, `PushService`) admit, and the vendor-body bound every provider applies
  * to them.
  *
  * All are schema-backed (`Schema.TaggedError`), so they serialise across a
@@ -145,6 +145,50 @@ export class WhatsAppValidationError extends Schema.TaggedError<
 >()("WhatsAppValidationError", issuesFields) {}
 
 /**
+ * A Web Push provider failed to send. The same shape as {@link SmsSendError}
+ * (never naming the endpoint, which is a capability, nor the payload), plus
+ * `gone`: the push service answered 404 or 410, so the subscription has
+ * expired or been unsubscribed and should be deleted. Read it with
+ * {@link isGone}.
+ *
+ * @since 0.11.0
+ */
+export class PushSendError extends Schema.TaggedError<
+  PushSendError,
+  { readonly brand: unique symbol }
+>()("PushSendError", { ...sendErrorFields, gone: Schema.optionalKey(Schema.Boolean) }) {}
+
+/**
+ * An untrusted value did not decode as a `PushMessage`
+ * (`decodePushMessage`). `issues` lists each schema issue as one line.
+ *
+ * @since 0.11.0
+ */
+export class PushValidationError extends Schema.TaggedError<
+  PushValidationError,
+  { readonly brand: unique symbol }
+>()("PushValidationError", issuesFields) {}
+
+/**
+ * Whether a push failed because its subscription is gone (a 404 or 410
+ * from the push service): delete the subscription rather than retry.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import * as Option from "effect/Option";
+ * import { PushSendError, isGone } from "@thomasfosterau/effect-connect/Errors";
+ *
+ * const error = new PushSendError({ provider: "x", message: "gone", status: Option.some(410) });
+ * assert.strictEqual(isGone(error), true);
+ * ```
+ *
+ * @since 0.11.0
+ */
+export const isGone = (error: PushSendError): boolean =>
+  error.gone === true || Option.contains(error.status, 404) || Option.contains(error.status, 410);
+
+/**
  * An email template could not render: its data did not decode against the
  * template's schema, or no locale it supports matches the one asked for.
  * `issues` lists each problem as one line.
@@ -161,7 +205,7 @@ export class EmailTemplateError extends Schema.TaggedError<
  *
  * @since 0.11.0
  */
-export type SendError = EmailSendError | SmsSendError | WhatsAppSendError;
+export type SendError = EmailSendError | SmsSendError | WhatsAppSendError | PushSendError;
 
 /**
  * Whether a provider refused a send for rate: a 429, or a provider's own

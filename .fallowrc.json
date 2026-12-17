@@ -5,6 +5,7 @@
     "packages/resend/src/index.ts",
     "packages/twilio/src/index.ts",
     "packages/cloudflare-email/src/index.ts",
+    "packages/webpush/src/index.ts",
     "packages/react-email/src/index.ts",
     "packages/mjml/src/index.ts",
     "packages/alchemy-cloudflare/src/index.ts",
@@ -28,6 +29,7 @@
     "@thomasfosterau/effect-connect-resend",
     "@thomasfosterau/effect-connect-twilio",
     "@thomasfosterau/effect-connect-cloudflare-email",
+    "@thomasfosterau/effect-connect-webpush",
     "@thomasfosterau/effect-connect-react-email",
     "@thomasfosterau/effect-connect-mjml",
     "cheerio",
@@ -81,6 +83,10 @@
         "patterns": ["packages/cloudflare-email/**"]
       },
       {
+        "name": "webpush",
+        "patterns": ["packages/webpush/**"]
+      },
+      {
         "name": "react-email",
         "patterns": ["packages/react-email/**"]
       },
@@ -123,6 +129,10 @@
         "allow": ["core"]
       },
       {
+        "from": "webpush",
+        "allow": ["core"]
+      },
+      {
         "from": "react-email",
         "allow": ["core"]
       },
@@ -145,6 +155,7 @@
           "resend",
           "twilio",
           "cloudflare-email",
+          "webpush",
           "react-email",
           "mjml",
           "alchemy-cloudflare"
@@ -152,7 +163,7 @@
       },
       {
         "from": "workerd",
-        "allow": ["core", "resend", "twilio", "react-email", "mjml"]
+        "allow": ["core", "resend", "twilio", "webpush", "react-email", "mjml"]
       }
     ]
   },

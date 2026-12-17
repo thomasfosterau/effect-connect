@@ -45,10 +45,27 @@ class BodyUnreadable extends Schema.TaggedError<
 >()("BodyUnreadable", {}) {}
 
 /**
- * Release a refused response without reading it: cancel the underlying body
- * when there is one (a `fetch` response), ignoring a cancel that fails.
+ * Release a response without reading it: cancel the underlying body when
+ * there is one (a `fetch` response), ignoring a cancel that fails. A
+ * provider that needs nothing from a 2xx body calls it, since under workerd
+ * an unread body holds the request's I/O open.
+ *
+ * @example
+ * ```ts
+ * import * as Effect from "effect/Effect";
+ * import { HttpClientRequest, HttpClientResponse } from "effect/http";
+ * import { Http } from "@thomasfosterau/effect-connect";
+ *
+ * const response = HttpClientResponse.fromWeb(
+ *   HttpClientRequest.post("https://push.example.test/m"),
+ *   new Response("ignored", { status: 201 }),
+ * );
+ * void Effect.runPromise(Http.discardBody(response));
+ * ```
+ *
+ * @since 0.11.0
  */
-const discardBody = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<void> =>
+export const discardBody = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<void> =>
   Option.match(
     Option.flatMapNullishOr(HttpClientResponse.toWeb(response), (web) => web.body),
     {

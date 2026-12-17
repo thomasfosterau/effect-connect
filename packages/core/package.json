@@ -40,6 +40,8 @@
     "./Http": "./src/Http.ts",
     "./Mime": "./src/Mime.ts",
     "./Preview": "./src/Preview.ts",
+    "./Push": "./src/Push.ts",
+    "./PushService": "./src/PushService.ts",
     "./Sms": "./src/Sms.ts",
     "./SmsService": "./src/SmsService.ts",
     "./Transport": "./src/Transport.ts",
@@ -92,6 +94,14 @@
       "./Preview": {
         "types": "./dist/Preview.d.ts",
         "default": "./dist/Preview.js"
+      },
+      "./Push": {
+        "types": "./dist/Push.d.ts",
+        "default": "./dist/Push.js"
+      },
+      "./PushService": {
+        "types": "./dist/PushService.d.ts",
+        "default": "./dist/PushService.js"
       },
       "./Sms": {
         "types": "./dist/Sms.d.ts",

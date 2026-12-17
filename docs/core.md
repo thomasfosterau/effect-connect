@@ -1,6 +1,6 @@
 # `@thomasfosterau/effect-connect`
 
-Detail for the [package README](../packages/core/README.md): one message model and one service per channel (`EmailService`, `SmsService`, `WhatsAppService`), and their errors. [Resend](./resend.md) implements email and [Twilio](./twilio.md) SMS; no provider in this repository implements WhatsApp yet, so provide your own layer for it. Chat is not a channel here: use Effect's own `effect/chat` ([below](#chat)).
+Detail for the [package README](../packages/core/README.md): one message model and one service per channel (`EmailService`, `SmsService`, `WhatsAppService`, `PushService`), and their errors. [Resend](./resend.md) implements email, [Twilio](./twilio.md) SMS and [Web Push](./webpush.md) push; no provider in this repository implements WhatsApp yet, so provide your own layer for it. Chat is not a channel here: use Effect's own `effect/chat` ([below](#chat)).
 
 ## Imports
 
@@ -12,7 +12,7 @@ import { Email, EmailService, Errors } from "@thomasfosterau/effect-connect";
 import { send } from "@thomasfosterau/effect-connect/EmailService";
 ```
 
-The modules are `Email`, `EmailService`, `EmailTemplate`, `EmailHtml`, `EmailText`, `Sms`, `SmsService`, `WhatsApp`, `WhatsAppService`, `Errors`, `Http` and `Transport`. A service module holds its `Context.Service` under the same name, so the tag is `EmailService.EmailService` from the root, or `EmailService` from the `./EmailService` subpath.
+The modules are `Email`, `EmailService`, `EmailTemplate`, `EmailHtml`, `EmailText`, `Sms`, `SmsService`, `WhatsApp`, `WhatsAppService`, `Push`, `PushService`, `Errors`, `Http` and `Transport`. A service module holds its `Context.Service` under the same name, so the tag is `EmailService.EmailService` from the root, or `EmailService` from the `./EmailService` subpath.
 
 Earlier versions of the root re-exported every module's members flat (`import { send, EmailService } from "@thomasfosterau/effect-connect"`). Prefix each name with its module (`EmailService.send`, `EmailService.EmailService`, `Errors.EmailSendError`), or import it from the module's subpath unchanged.
 
@@ -203,12 +203,24 @@ Each name is listed with its module (`Email.EmailMessage` is `EmailMessage` in t
 | `WhatsApp.decodeWhatsAppMessage` | Decode untrusted input into a WhatsApp message, failing `WhatsAppValidationError`. |
 | `Errors.WhatsAppSendError`, `Errors.WhatsAppValidationError` | The contract's errors (`Schema.TaggedError`), the same shape as the SMS ones. |
 
+### Web Push
+
+| Export | What it is |
+| --- | --- |
+| `Push.PushSubscription`, `Push.PushEndpoint`, `Push.PushMessage`, `Push.PushUrgency`, `Push.PushTopic`, `Push.PushSendResult` | The push model, as `effect/Schema` schemas. `PushSubscription` is the browser's `PushSubscription.toJSON()` (`{ endpoint, expirationTime?, keys: { p256dh, auth } }`); the endpoint must be `https`, with no credentials or fragment. `PushMessage` is `{ subscription, payload?, ttl?, urgency?, topic? }`: no payload is a bare wake-up, `ttl` is seconds the push service may hold it, `topic` replaces an undelivered message with the same topic (1 to 32 URL-safe characters). |
+| `PushService.PushService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `PushSendError`. `PushService.PushService.layerRecording(sent)` is the test double. |
+| `PushService.sendPush`, `PushService.sendPushBatch`, `Push.decodePushMessage` | Accessors, and decoding untrusted input (a subscription the browser posted) into a message, failing `PushValidationError`. |
+| `Errors.PushSendError`, `Errors.PushValidationError`, `Errors.isGone` | The errors. `PushSendError` adds `gone`: the push service answered 404 or 410, so the subscription has expired or been revoked; delete it. `isGone(error)` reads it (or the status). |
+
+The endpoint is a URL the browser chose, so a server that sends to stored subscriptions makes requests to whatever host was posted. Validate subscriptions where they arrive (`decodePushMessage` refuses non-`https` URLs) and, where it matters, allow only the push services you expect.
+
 ### Shared
 
 | Export | What it is |
 | --- | --- |
 | `Errors.truncateUpstreamBody`, `Errors.UPSTREAM_BODY_LIMIT` | The bound a provider applies to a vendor error body before it can reach a log line. |
 | `Http.refuseRedirects` | Run a request with redirects refused, so a 3xx never replays the credential to another host: `redirect: "manual"` is pinned on the underlying `fetch`, layered over your own `FetchHttpClient.RequestInit`, and a 3xx (or opaque redirect) answer fails as a `StatusCodeError` described `redirect refused`, after one request, with its body and `Location` unread; the response that error keeps has the status and no headers. Works on Cloudflare Workers, which rejects `redirect: "error"`. |
+| `Http.discardBody(response)` | Cancel a response's body unread: for a 2xx whose body a provider doesn't need, since under workerd an unread body holds the request open. |
 | `Http.rejectionMessage(response, prefix, secrets?)` | A vendor's non-2xx as one loggable line: the status and the body, with each of `secrets` redacted and then truncated (just the status when the body can't be read). Only a bounded prefix of the body is read; the rest is cancelled. |
 | `Http.describeHttpError`, `Http.httpErrorStatus`, `Http.isSuccessStatus` | A failed request's one-line description and its status (`none` for a transport failure); whether a status is 2xx. |
 | `Transport.boundString`, `Transport.boundSecret`, `Transport.EnvBinding`, `Transport.EnvSecretBinding` | Read a Worker `env` binding: `some` when present and non-blank, a secret as `Redacted` whether it arrives plain or already redacted. |
