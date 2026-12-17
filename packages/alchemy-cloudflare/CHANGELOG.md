@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-connect-alchemy-cloudflare
 
+## 0.11.0
+
+### Minor Changes
+
+- [#295](https://github.com/thomasfosterau/effect-connect/pull/295) [`c1b31f9`](https://github.com/thomasfosterau/effect-connect/commit/c1b31f9886d43d564f70d6acdeceede28c7d2de8) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - A new provider, `@thomasfosterau/effect-connect-cloudflare-email`: the `EmailService` over a Worker's Cloudflare Email Service (`send_email`) binding, with its limits checked before sending, every documented error code mapped onto an `EmailSendError` (`rateLimited` for the rate and daily limits), and the service's sending events from a Cloudflare Queue decoded into the core's `DeliveryEvent`s (`Events.decodeEvents`). `@thomasfosterau/effect-connect-alchemy-cloudflare` adds `CloudflareEmail.cloudflareEmailBindings`, which binds a `Cloudflare.Email.SendEmail` as `EMAIL`.
+
 ## 0.10.0
 
 No changes in this release.
