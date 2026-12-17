@@ -3,6 +3,7 @@
 import { describe, expect, layer, test } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -14,7 +15,11 @@ import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { type EmailMessage } from "@thomasfosterau/effect-connect/Email";
 import { EmailService } from "@thomasfosterau/effect-connect/EmailService";
-import { EmailSendError, UPSTREAM_BODY_LIMIT } from "@thomasfosterau/effect-connect/Errors";
+import {
+  EmailSendError,
+  isRateLimited,
+  UPSTREAM_BODY_LIMIT,
+} from "@thomasfosterau/effect-connect/Errors";
 import {
   apiKeyFromEnv,
   layer as resendLayer,
@@ -96,8 +101,11 @@ const stubFetch = (respond: (request: CapturedRequest) => Response | Promise<Res
 const stubHttp = (respond: (request: CapturedRequest) => Response | Promise<Response>) =>
   FetchHttpClient.layer.pipe(Layer.provideMerge(stubFetch(respond)));
 
-const json = (body: Schema.Json, status = 200): Response =>
-  new Response(encodeJson(body), { status, headers: { "content-type": "application/json" } });
+const json = (body: Schema.Json, status = 200, headers: Record<string, string> = {}): Response =>
+  new Response(encodeJson(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
 const accepted = () => json({ id: "email_1" });
 
 const API_KEY = "test-api-key";
@@ -230,6 +238,19 @@ describe("EmailService.send", () => {
       }),
     );
   });
+
+  layer(resendOver(() => json({ message: "Too many requests" }, 429, { "retry-after": "30" })))(
+    (it) => {
+      it.effect("marks a 429 rate limited, with the wait its Retry-After seconds ask for", () =>
+        Effect.gen(function* () {
+          const error = yield* Effect.flip(sendMessage);
+          expect(isRateLimited(error)).toBe(true);
+          expect(error.rateLimited).toBe(true);
+          expect(error.retryAfter).toStrictEqual(Option.some(Duration.seconds(30)));
+        }),
+      );
+    },
+  );
 
   layer(
     resendOver(

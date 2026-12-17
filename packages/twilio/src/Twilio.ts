@@ -26,6 +26,7 @@ import {
   httpErrorStatus,
   isSuccessStatus,
   refuseRedirects,
+  rateLimitOf,
   rejectionMessage,
 } from "@thomasfosterau/effect-connect/Http";
 import { type SmsMessage, type SmsSendResult } from "@thomasfosterau/effect-connect/Sms";
@@ -159,7 +160,12 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
           ),
         );
         if (!isSuccessStatus(response.status)) {
-          return yield* failure(yield* rejection(response), Option.some(response.status));
+          return yield* new SmsSendError({
+            provider: PROVIDER,
+            message: yield* rejection(response),
+            status: Option.some(response.status),
+            ...(yield* rateLimitOf(response)),
+          });
         }
         const { sid } = yield* HttpClientResponse.schemaBodyJson(SendResponse)(response).pipe(
           Effect.mapError((cause) =>

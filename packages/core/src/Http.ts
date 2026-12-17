@@ -10,6 +10,9 @@
  * @since 0.1.0
  */
 
+import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Match from "effect/Match";
@@ -128,6 +131,57 @@ const REDIRECT_REFUSED = "redirect refused";
  * @since 0.1.0
  */
 export const isSuccessStatus = (status: number): boolean => status >= 200 && status < 300;
+
+/**
+ * The wait a `Retry-After` value asks for (RFC 9110 §10.2.3): delay-seconds,
+ * or an HTTP date measured from `now` (epoch milliseconds; a date already
+ * past is no wait). Anything else is `none`.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import * as Duration from "effect/Duration";
+ * import * as Option from "effect/Option";
+ * import { parseRetryAfter } from "@thomasfosterau/effect-connect/Http";
+ *
+ * const now = Date.parse("Wed, 21 Oct 2026 07:28:00 GMT");
+ * assert.deepStrictEqual(parseRetryAfter("120", now), Option.some(Duration.seconds(120)));
+ * assert.deepStrictEqual(
+ *   parseRetryAfter("Wed, 21 Oct 2026 07:28:30 GMT", now),
+ *   Option.some(Duration.millis(30_000)),
+ * );
+ * assert.deepStrictEqual(parseRetryAfter("soon", now), Option.none());
+ * ```
+ *
+ * @since 0.11.0
+ */
+export const parseRetryAfter = (value: string, now: number): Option.Option<Duration.Duration> => {
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Option.some(Duration.seconds(Number(trimmed)));
+  if (!trimmed.endsWith("GMT")) return Option.none();
+  return Option.map(DateTime.make(trimmed), (date) =>
+    Duration.millis(Math.max(0, DateTime.toEpochMillis(date) - now)),
+  );
+};
+
+/**
+ * What a send error records of a refusal's rate limiting: `rateLimited`
+ * for a 429, and the wait its `Retry-After` header asks for.
+ *
+ * @since 0.11.0
+ */
+export const rateLimitOf = (
+  response: HttpClientResponse.HttpClientResponse,
+): Effect.Effect<{
+  readonly rateLimited: boolean;
+  readonly retryAfter: Option.Option<Duration.Duration>;
+}> =>
+  Effect.map(Clock.currentTimeMillis, (now) => ({
+    rateLimited: response.status === 429,
+    retryAfter: Option.flatMap(Option.fromNullishOr(response.headers["retry-after"]), (value) =>
+      parseRetryAfter(value, now),
+    ),
+  }));
 
 /**
  * The vendor's status when it answered at all (a `StatusCodeError`), else

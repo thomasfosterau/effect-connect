@@ -33,6 +33,7 @@ import {
   httpErrorStatus,
   isSuccessStatus,
   refuseRedirects,
+  rateLimitOf,
   rejectionMessage,
 } from "@thomasfosterau/effect-connect/Http";
 import {
@@ -230,6 +231,7 @@ export const layerEmailService: Layer.Layer<
           provider: PROVIDER,
           message,
           status: Option.some(response.status),
+          ...(yield* rateLimitOf(response)),
         });
       }
       return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(
