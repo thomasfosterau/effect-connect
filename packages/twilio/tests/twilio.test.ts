@@ -3,6 +3,7 @@
 import { describe, expect, layer, test } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Layer from "effect/Layer";
@@ -82,8 +83,11 @@ const stubHttp = (respond: (request: CapturedRequest) => Response | Promise<Resp
   FetchHttpClient.layer.pipe(Layer.provideMerge(stubFetch(respond)));
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
-const json = (body: Schema.Json, status = 201): Response =>
-  new Response(encodeJson(body), { status, headers: { "content-type": "application/json" } });
+const json = (body: Schema.Json, status = 201, headers: Record<string, string> = {}): Response =>
+  new Response(encodeJson(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
 const accepted = () => json({ sid: "SM123" });
 
 class StubFailure extends Schema.TaggedError<StubFailure, { readonly brand: unique symbol }>()(
@@ -227,6 +231,23 @@ describe("SmsService.send", () => {
         expect(error.message).not.toContain(AUTH_TOKEN);
         expect(error.message).not.toContain(BASIC);
         expect(error.message).not.toContain(CODE);
+      }),
+    );
+  });
+
+  layer(
+    twilioOver(() =>
+      json({ code: 20429, message: "Too Many Requests" }, 429, {
+        "retry-after": "Thu, 01 Jan 1970 00:01:00 GMT",
+      }),
+    ),
+  )((it) => {
+    it.effect("marks a 429 rate limited, with the wait its Retry-After date asks for", () =>
+      Effect.gen(function* () {
+        // The test clock starts at the epoch, a minute before the date.
+        const error = yield* Effect.flip(sendMessage());
+        expect(error.rateLimited).toBe(true);
+        expect(error.retryAfter).toStrictEqual(Option.some(Duration.millis(60_000)));
       }),
     );
   });
