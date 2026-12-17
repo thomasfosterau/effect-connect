@@ -14,10 +14,12 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
+import { checkedBaseUrl } from "@thomasfosterau/effect-connect/Http";
 
 /**
  * Twilio's API host. A literal, so no input can steer where the credential is
- * sent; `baseUrl` exists for a stub server in a test, never for request input.
+ * sent; `baseUrl` exists for a stub server in a test, never for request input
+ * or the environment, and must pass `Http.isSafeBaseUrl`.
  *
  * @since 0.1.0
  */
@@ -37,7 +39,11 @@ export interface TwilioConfigInput {
   readonly from?: string;
   /** A Messaging Service SID (`MG…`), used when neither the message nor `from` names a sender. */
   readonly messagingServiceSid?: string;
-  /** The API host, without a trailing slash. Defaults to {@link DEFAULT_BASE_URL}. */
+  /**
+   * The API host, without a trailing slash. Defaults to {@link DEFAULT_BASE_URL}.
+   * Since 0.10.0 it must be `https:` (or `http:` on a loopback host): the
+   * layer dies on anything else.
+   */
   readonly baseUrl?: string;
 }
 
@@ -62,20 +68,25 @@ export class TwilioConfig extends Context.Service<
    * @since 0.1.0
    */
   static readonly layer = (config: TwilioConfigInput): Layer.Layer<TwilioConfig> =>
-    Layer.succeed(TwilioConfig, {
-      accountSid: config.accountSid,
-      authToken: config.authToken,
-      from: nonBlank(Option.fromNullishOr(config.from)),
-      messagingServiceSid: nonBlank(Option.fromNullishOr(config.messagingServiceSid)),
-      baseUrl: config.baseUrl ?? DEFAULT_BASE_URL,
-    });
+    Layer.effect(
+      TwilioConfig,
+      Effect.map(checkedBaseUrl(config.baseUrl ?? DEFAULT_BASE_URL), (baseUrl) => ({
+        accountSid: config.accountSid,
+        authToken: config.authToken,
+        from: nonBlank(Option.fromNullishOr(config.from)),
+        messagingServiceSid: nonBlank(Option.fromNullishOr(config.messagingServiceSid)),
+        baseUrl,
+      })),
+    );
 
   /**
    * A configuration read through `effect/Config`: `TWILIO_ACCOUNT_SID` and
    * `TWILIO_AUTH_TOKEN` (required, the token redacted), `TWILIO_FROM`,
-   * `TWILIO_MESSAGING_SERVICE_SID` and `TWILIO_BASE_URL` (optional). Fails
-   * with a `ConfigError` when a required value is unset or empty; an empty
-   * optional value counts as unset.
+   * `TWILIO_MESSAGING_SERVICE_SID` (optional), sent to
+   * {@link DEFAULT_BASE_URL}. Fails with a `ConfigError` when a required value
+   * is unset or empty; an empty optional value counts as unset. Since 0.10.0
+   * the host is never read from the environment (`TWILIO_BASE_URL` is
+   * ignored), so no variable can send the credentials elsewhere.
    *
    * @since 0.1.0
    */
@@ -88,15 +99,12 @@ export class TwilioConfig extends Context.Service<
       const messagingServiceSid = yield* Config.option(
         Config.String("TWILIO_MESSAGING_SERVICE_SID"),
       );
-      const baseUrl = yield* Config.String("TWILIO_BASE_URL").pipe(
-        Config.withDefault(DEFAULT_BASE_URL),
-      );
       return {
         accountSid,
         authToken,
         from: nonBlank(from),
         messagingServiceSid: nonBlank(messagingServiceSid),
-        baseUrl,
+        baseUrl: DEFAULT_BASE_URL,
       };
     }),
   );

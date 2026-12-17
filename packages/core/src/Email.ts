@@ -6,8 +6,11 @@
  * @since 0.1.0
  */
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { EmailValidationError } from "./Errors.ts";
@@ -126,14 +129,95 @@ export const formatAddress = (recipient: Recipient): string =>
   });
 
 /**
- * An attachment. `content` is the file's bytes, base64-encoded.
+ * Text written into a single header line (a subject, a custom header's value,
+ * an attachment's filename or content type): no control characters or line
+ * and paragraph separators, so it can't start a new header line, and at most
+ * 998 characters, RFC 5322's line limit.
+ *
+ * @since 0.10.0
+ */
+export const HeaderText = Schema.String.pipe(
+  Schema.check(
+    Schema.isPattern(/^[^\p{Cc}\u2028\u2029]*$/u, {
+      title: "HeaderText",
+      description: "single-line text without control characters or line breaks",
+    }),
+    Schema.isMaxLength(998),
+  ),
+);
+/**
+ * The decoded type of the {@link HeaderText} schema.
+ *
+ * @since 0.10.0
+ */
+export type HeaderText = typeof HeaderText.Type;
+
+/**
+ * The headers the structured fields of an {@link EmailMessage} own, lower-cased.
+ * A custom header may not set one, so `bcc` and the rest stay the only way to
+ * address a message, and {@link recipientAddresses} names every recipient.
+ *
+ * @since 0.10.0
+ */
+export const reservedHeaderNames: HashSet.HashSet<string> = HashSet.make(
+  "from",
+  "to",
+  "cc",
+  "bcc",
+  "reply-to",
+  "sender",
+  "subject",
+  "date",
+  "message-id",
+  "return-path",
+  "content-type",
+  "content-transfer-encoding",
+  "mime-version",
+);
+
+const headerNamePattern = /^[!-9;-~]+$/;
+
+/**
+ * Whether `name` may name a custom header: RFC 5322 `ftext` (printable ASCII
+ * but `:`), and none of the {@link reservedHeaderNames}, compared
+ * case-insensitively.
+ *
+ * @since 0.10.0
+ */
+export const isHeaderName = (name: string): boolean =>
+  headerNamePattern.test(name) && !HashSet.has(reservedHeaderNames, name.toLowerCase());
+
+/**
+ * A custom header's name, as {@link isHeaderName} allows.
+ *
+ * @since 0.10.0
+ */
+export const HeaderName = Schema.String.pipe(
+  Schema.check(
+    Schema.makeFilter(isHeaderName, {
+      identifier: "HeaderName",
+      title: "HeaderName",
+      description: "a header name of printable ASCII without a colon, not one the message sets",
+    }),
+  ),
+);
+/**
+ * The decoded type of the {@link HeaderName} schema.
+ *
+ * @since 0.10.0
+ */
+export type HeaderName = typeof HeaderName.Type;
+
+/**
+ * An attachment. `content` is the file's bytes, base64-encoded; `filename`
+ * and `contentType` are {@link HeaderText} (since 0.10.0).
  *
  * @since 0.1.0
  */
 export const Attachment = Schema.Struct({
-  filename: Schema.String,
+  filename: HeaderText,
   content: Schema.String,
-  contentType: Schema.String,
+  contentType: HeaderText,
 });
 /**
  * The decoded type of the {@link Attachment} schema.
@@ -163,18 +247,94 @@ export const EmailProviderTemplate = Schema.Struct({
 export type EmailProviderTemplate = typeof EmailProviderTemplate.Type;
 
 /**
+ * An idempotency key: non-empty and at most 256 characters, Resend's limit.
+ *
+ * @since 0.10.0
+ */
+export const IdempotencyKey = Schema.NonEmptyString.pipe(Schema.check(Schema.isMaxLength(256)));
+/**
+ * The decoded type of the {@link IdempotencyKey} schema.
+ *
+ * @since 0.10.0
+ */
+export type IdempotencyKey = typeof IdempotencyKey.Type;
+
+const MAX_IDEMPOTENCY_KEY = 256;
+
+class DigestFailed extends Schema.TaggedError<DigestFailed, { readonly brand: unique symbol }>()(
+  "DigestFailed",
+  { cause: Schema.Defect() },
+) {}
+
+const sha256Hex = (text: string): Effect.Effect<string> =>
+  Effect.map(
+    // WebCrypto's SHA-256 does not reject on a string's bytes.
+    Effect.orDie(
+      Effect.tryPromise({
+        try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
+        catch: (cause) => new DigestFailed({ cause }),
+      }),
+    ),
+    (digest) =>
+      Arr.map(Arr.fromIterable(new Uint8Array(digest)), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join(""),
+  );
+
+/**
+ * `key` as an {@link IdempotencyKey}: unchanged when it fits in 256
+ * characters, else `sha256:` and the hex SHA-256 of it, so a long key stays
+ * stable and distinct instead of failing the send.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import * as Effect from "effect/Effect";
+ * import { Email } from "@thomasfosterau/effect-connect";
+ *
+ * void Effect.runPromise(Email.fitIdempotencyKey("x".repeat(300))).then((key) => {
+ *   assert.strictEqual(key.length, "sha256:".length + 64);
+ * });
+ * ```
+ *
+ * @since 0.10.0
+ */
+export const fitIdempotencyKey = (key: string): Effect.Effect<IdempotencyKey> =>
+  Str.isNonEmpty(key) && key.length <= MAX_IDEMPOTENCY_KEY
+    ? Effect.succeed(key)
+    : Effect.map(sha256Hex(key), (hex) => `sha256:${hex}`);
+
+/**
+ * One idempotency key for a batch whose messages each carry one: `batch:`
+ * and the hex SHA-256 of the keys in order, so a retried batch of the same
+ * messages has the same key and any change to it a different one.
+ *
+ * @since 0.10.0
+ */
+export const batchIdempotencyKey = (
+  keys: Arr.NonEmptyReadonlyArray<string>,
+): Effect.Effect<IdempotencyKey> =>
+  Effect.map(
+    sha256Hex(Arr.map(keys, (key) => `${key.length}:${key}`).join("")),
+    (hex) => `batch:${hex}`,
+  );
+
+/**
  * One message to send: rendered (`text` and / or `html`), or a reference to
  * a `template` the provider renders, which excludes `text` and `html`.
  *
  * Every provider expects one of `text`, `html` or `template`; the schema does
  * not require one, but it does reject a `template` alongside a body. A
  * provider that cannot send provider-side templates fails the send before any
- * request. `headers` are custom headers to set on the outgoing message;
+ * request. `headers` are custom headers to set on the outgoing message,
+ * named by a {@link HeaderName} (so none sets an address) with a
+ * {@link HeaderText} value, as is `subject`;
  * `tags` are provider-side labels for analytics (SendGrid categories, Resend
  * tags). With a `template`, `subject` overrides the template's own default
  * where the provider has one. `idempotencyKey` (since 0.7.0) names the send:
  * a provider that supports keys (Resend, for 24 hours, up to 256 characters)
  * sends a retried message with the same key once; one that doesn't ignores it.
+ * A key is at most 256 characters (since 0.10.0).
  *
  * @since 0.1.0
  */
@@ -184,14 +344,26 @@ export const EmailMessage = Schema.Struct({
   cc: Schema.optionalKey(Schema.Array(Recipient)),
   bcc: Schema.optionalKey(Schema.Array(Recipient)),
   replyTo: Schema.optionalKey(Recipient),
-  subject: Schema.String,
+  subject: HeaderText,
   text: Schema.optionalKey(Schema.String),
   html: Schema.optionalKey(Schema.String),
   template: Schema.optionalKey(EmailProviderTemplate),
   attachments: Schema.optionalKey(Schema.Array(Attachment)),
-  headers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  // Checked on the whole record: a `Record` keyed by `HeaderName` would drop a
+  // refused key silently rather than fail.
+  headers: Schema.optionalKey(
+    Schema.Record(Schema.String, HeaderText).pipe(
+      Schema.check(
+        Schema.makeFilter((headers) => Arr.every(R.keys(headers), isHeaderName), {
+          identifier: "EmailHeaders",
+          title: "EmailHeaders",
+          description: "custom headers named by HeaderName",
+        }),
+      ),
+    ),
+  ),
   tags: Schema.optionalKey(Schema.Array(Schema.String)),
-  idempotencyKey: Schema.optionalKey(Schema.NonEmptyString),
+  idempotencyKey: Schema.optionalKey(IdempotencyKey),
 }).pipe(
   Schema.check(
     Schema.makeFilter(
@@ -219,10 +391,14 @@ export type EmailMessage = typeof EmailMessage.Type;
  * is present on real responses but nothing guarantees it). Encodes as an
  * optional `id` key, so a result serialises as plain JSON.
  *
+ * `dropped` (since 0.10.0) marks a send that a no-op transport dropped for
+ * want of a credential: nothing was sent, so a caller that records sends
+ * must not record it as accepted. *
  * @since 0.1.0
  */
 export const EmailSendResult = Schema.Struct({
   id: Schema.OptionFromOptionalKey(Schema.String),
+  dropped: Schema.optionalKey(Schema.Literal(true)),
 });
 /**
  * The decoded type of the {@link EmailSendResult} schema.

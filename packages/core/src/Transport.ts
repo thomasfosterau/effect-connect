@@ -105,8 +105,9 @@ export const selectTransport = <C, S>(
 
 /**
  * A channel's `send` / `sendBatch` that succeed without sending: each message
- * logs one warning (`line(message)`) and answers `{ id: none }`; a batch is
- * dropped one message at a time. The provider writes the line, and it must
+ * logs one warning (`line(message)`) and answers `{ id: none, dropped: true }`
+ * (`dropped` since 0.10.0, so `Dispatch` and other callers that record sends
+ * can tell it from an acceptance); a batch is dropped one message at a time. The provider writes the line, and it must
  * name neither the recipient (PII) nor the body (a verification URL or a
  * one-time code is the secret): it exists only to answer "is this channel
  * being dropped for want of a credential?".
@@ -123,13 +124,16 @@ export const selectTransport = <C, S>(
  * const result = Effect.runSync(sender.send({ to: "+61412345678", body: "Your code is 123456" }));
  *
  * assert.ok(Option.isNone(result.id));
+ * assert.strictEqual(result.dropped, true);
  * ```
  *
  * @since 0.1.0
  */
 export const droppingSender = <M>(line: (message: M) => string) => {
-  const dropOne = (message: M): Effect.Effect<{ readonly id: Option.Option<string> }> =>
-    Effect.as(Effect.logWarning(line(message)), { id: Option.none() });
+  const dropOne = (
+    message: M,
+  ): Effect.Effect<{ readonly id: Option.Option<string>; readonly dropped: true }> =>
+    Effect.as(Effect.logWarning(line(message)), { id: Option.none(), dropped: true as const });
   return {
     send: dropOne,
     sendBatch: (messages: ReadonlyArray<M>) =>

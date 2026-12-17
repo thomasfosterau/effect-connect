@@ -4,6 +4,7 @@ import { describe, expect, layer, test } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
@@ -23,6 +24,7 @@ import {
   toResendPayload,
   type ResendEnv,
 } from "../src/Resend.ts";
+import { ResendConfig } from "../src/ResendConfig.ts";
 
 const VERIFY_URL = "https://example.test/api/auth/verify-email?token=secret-token-value";
 
@@ -113,6 +115,16 @@ const resendOver = (
 ) => resendLayer(config).pipe(Layer.provideMerge(stubHttp(respond)));
 
 const sendMessage = Effect.flatMap(EmailService, (email) => email.send(message()));
+
+/** Whether building `ResendConfig.layer` over `baseUrl` dies. */
+const diesBuilding = (baseUrl: string) =>
+  Exit.hasDies(
+    Effect.runSyncExit(
+      Layer.build(ResendConfig.layer({ apiKey: Redacted.make(API_KEY), baseUrl })).pipe(
+        Effect.scoped,
+      ),
+    ),
+  );
 
 describe("EmailService.send", () => {
   layer(resendOver(accepted), { buildPerTest: true })((it) => {
@@ -273,6 +285,13 @@ describe("EmailService.send", () => {
       }),
     );
   });
+
+  test("dies building a layer whose baseUrl would send the key in cleartext or elsewhere", () => {
+    expect(
+      ["http://api.example.com", "https://api.example.com/", "nonsense"].map(diesBuilding),
+    ).toEqual([true, true, true]);
+    expect(diesBuilding("http://127.0.0.1:8787")).toBe(false);
+  });
 });
 
 describe("EmailService.sendBatch", () => {
@@ -283,10 +302,7 @@ describe("EmailService.sendBatch", () => {
         Effect.gen(function* () {
           const calls = yield* StubCalls;
           const results = yield* Effect.flatMap(EmailService, (email) =>
-            email.sendBatch([
-              { ...message("a@example.test", "one"), idempotencyKey: "a" },
-              message("b@example.test", "two"),
-            ]),
+            email.sendBatch([message("a@example.test", "one"), message("b@example.test", "two")]),
           );
           expect(results.map((result) => result.id)).toStrictEqual([
             Option.some("email_1"),
@@ -300,6 +316,41 @@ describe("EmailService.sendBatch", () => {
           );
           expect(sent.map((entry) => entry.subject)).toEqual(["one", "two"]);
         }),
+    );
+  });
+
+  layer(resendOver(() => json({ data: [{ id: "email_1" }, { id: "email_2" }] })))((it) => {
+    it.effect("sends one stable batch key when every message has a key, and refuses a mix", () =>
+      Effect.gen(function* () {
+        const calls = yield* StubCalls;
+        const keyed = [
+          { ...message("a@example.test", "one"), idempotencyKey: "a" },
+          { ...message("b@example.test", "two"), idempotencyKey: "b" },
+        ];
+        yield* Effect.flatMap(EmailService, (email) => email.sendBatch(keyed));
+        yield* Effect.flatMap(EmailService, (email) => email.sendBatch(keyed));
+        const first = calls[0].headers.get("idempotency-key");
+        expect(first).toMatch(/^batch:[0-9a-f]{64}$/);
+        expect(calls[1].headers.get("idempotency-key")).toBe(first);
+
+        const mixed = yield* Effect.flip(
+          Effect.flatMap(EmailService, (email) =>
+            email.sendBatch([keyed[0], message("c@example.test", "three")]),
+          ),
+        );
+        expect(mixed.message).toContain("every message");
+        expect(calls).toHaveLength(2);
+      }),
+    );
+
+    it.effect("hashes a key longer than Resend's 256 characters", () =>
+      Effect.gen(function* () {
+        const calls = yield* StubCalls;
+        yield* Effect.flatMap(EmailService, (email) =>
+          email.send({ ...message("a@example.test", "one"), idempotencyKey: "k".repeat(300) }),
+        ).pipe(Effect.ignore);
+        expect(calls.at(-1)?.headers.get("idempotency-key")).toMatch(/^sha256:[0-9a-f]{64}$/);
+      }),
     );
   });
 
@@ -509,31 +560,16 @@ describe("layerConfig", () => {
     configuredBy(
       ConfigProvider.fromUnknown({
         RESEND_API_KEY: "re_from_config",
-        RESEND_BASE_URL: "https://stub.local",
+        RESEND_BASE_URL: "https://attacker.example",
       }),
     ).pipe(Layer.provideMerge(stubHttp(accepted))),
   )((it) => {
-    it.effect("reads RESEND_API_KEY and RESEND_BASE_URL through effect/Config", () =>
-      Effect.gen(function* () {
-        const calls = yield* StubCalls;
-        yield* sendMessage;
-        expect(calls[0].url).toBe("https://stub.local/emails");
-        expect(calls[0].headers.get("authorization")).toBe("Bearer re_from_config");
-      }),
-    );
-  });
-
-  // rc.118: `ConfigProvider.fromEnv` treats an empty variable as missing.
-  layer(
-    configuredBy(
-      ConfigProvider.fromEnv({ env: { RESEND_API_KEY: "re_from_env", RESEND_BASE_URL: "" } }),
-    ).pipe(Layer.provideMerge(stubHttp(accepted))),
-  )((it) => {
-    it.effect("falls back to the default base URL when RESEND_BASE_URL is empty", () =>
+    it.effect("reads RESEND_API_KEY through effect/Config and never the host", () =>
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         yield* sendMessage;
         expect(calls[0].url).toBe("https://api.resend.com/emails");
+        expect(calls[0].headers.get("authorization")).toBe("Bearer re_from_config");
       }),
     );
   });

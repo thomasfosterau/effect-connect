@@ -11,6 +11,7 @@
  */
 
 import * as Effect from "effect/Effect";
+import * as HashSet from "effect/HashSet";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -389,3 +390,52 @@ export const executeWithSecretUrl = <E>(
         ),
     ),
   );
+
+const LOOPBACK_HOSTS = HashSet.make("localhost", "127.0.0.1", "[::1]");
+
+/**
+ * Whether `url` may be a provider's API host, where its credential is sent:
+ * an absolute `https:` URL, or `http:` on a loopback host (a stub server in a
+ * test), with no credentials, query, fragment or trailing slash.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import { Http } from "@thomasfosterau/effect-connect";
+ *
+ * assert.ok(Http.isSafeBaseUrl("https://api.example.com"));
+ * assert.ok(Http.isSafeBaseUrl("http://127.0.0.1:8787"));
+ * assert.ok(!Http.isSafeBaseUrl("http://api.example.com"));
+ * assert.ok(!Http.isSafeBaseUrl("https://api.example.com/"));
+ * ```
+ *
+ * @since 0.10.0
+ */
+export const isSafeBaseUrl = (url: string): boolean => {
+  if (!URL.canParse(url) || url.endsWith("/")) return false;
+  const parsed = new URL(url);
+  const secure =
+    parsed.protocol === "https:" ||
+    (parsed.protocol === "http:" && HashSet.has(LOOPBACK_HOSTS, parsed.hostname));
+  return (
+    secure &&
+    parsed.username === "" &&
+    parsed.password === "" &&
+    parsed.search === "" &&
+    parsed.hash === ""
+  );
+};
+
+/**
+ * A provider's API host, checked by {@link isSafeBaseUrl} when its layer is
+ * built. An unsafe host is a programming error, so it is a defect: the layer
+ * dies naming the URL rather than ever sending the credential there.
+ *
+ * @since 0.10.0
+ */
+export const checkedBaseUrl = (url: string): Effect.Effect<string> =>
+  isSafeBaseUrl(url)
+    ? Effect.succeed(url)
+    : Effect.die(
+        `Refusing provider base URL ${url}: it must be https (or http on a loopback host) with no credentials, query, fragment or trailing slash`,
+      );

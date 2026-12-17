@@ -169,8 +169,10 @@ const PROVIDER = "resend";
  * context. `sendBatch` uses `POST /emails/batch` (one request, up to 100
  * messages per Resend's limit — the caller chunks beyond that). A message's
  * `idempotencyKey` goes in `send`'s `Idempotency-Key` header, so Resend sends
- * a retry within 24 hours once; `sendBatch` sends none, since Resend keys a
- * whole batch, not its messages.
+ * a retry within 24 hours once. Resend keys a whole batch, not its messages,
+ * so `sendBatch` sends `Email.batchIdempotencyKey` of its messages' keys when
+ * every message has one, none when none has, and fails before any request
+ * when only some do (since 0.10.0; before, it dropped them silently).
  *
  * @since 0.1.0
  */
@@ -248,7 +250,9 @@ export const layerEmailService: Layer.Layer<
         "/emails",
         toResendPayload(message),
         SendResponse,
-        Option.fromUndefinedOr(message.idempotencyKey),
+        message.idempotencyKey === undefined
+          ? Option.none()
+          : Option.some(yield* Email.fitIdempotencyKey(message.idempotencyKey)),
       );
       const result: EmailSendResult = { id: Option.some(id) };
       return result;
@@ -261,11 +265,23 @@ export const layerEmailService: Layer.Layer<
         const none: ReadonlyArray<EmailSendResult> = [];
         return none;
       }
+      const keys = Arr.flatMapNullishOr(messages, (message) => message.idempotencyKey);
+      if (Arr.isReadonlyArrayNonEmpty(keys) && keys.length !== messages.length) {
+        return yield* new EmailSendError({
+          provider: PROVIDER,
+          message:
+            "Resend keys a whole batch, so every message in it needs an idempotencyKey, or none may have one",
+          status: Option.none(),
+        });
+      }
+      const batchKey = Arr.isReadonlyArrayNonEmpty(keys)
+        ? Option.some(yield* Email.batchIdempotencyKey(keys))
+        : Option.none();
       const { data } = yield* post(
         "/emails/batch",
         messages.map(toResendPayload),
         BatchResponse,
-        Option.none(),
+        batchKey,
       );
       return data.map((entry): EmailSendResult => ({ id: Option.some(entry.id) }));
     });

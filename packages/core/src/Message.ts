@@ -68,11 +68,13 @@ export const whatsApp = (message: WhatsAppMessage): Content => ({ _tag: "WhatsAp
 /**
  * Where a message is: `queued` until a send is attempted, then `sent` once
  * the provider accepts it or `failed` when the send or the delivery fails, and
- * `delivered` when the provider reports it so.
+ * `delivered` when the provider reports it so. `rejected` (since 0.10.0) is a
+ * send the provider refused for good (an invalid address, an unverified
+ * sender): it is never tried again.
  *
  * @since 0.7.0
  */
-export const Status = Schema.Literals(["queued", "sent", "failed", "delivered"]);
+export const Status = Schema.Literals(["queued", "sent", "failed", "delivered", "rejected"]);
 
 /**
  * The decoded type of the {@link Status} schema.
@@ -184,7 +186,8 @@ export class RecordSent extends Schema.TaggedClass<RecordSent, { readonly brand:
 
 /**
  * Record that a send failed. Unchanged once a provider has accepted the
- * message, so a late failure cannot undo a send.
+ * message, so a late failure cannot undo a send. A `permanent` failure
+ * (since 0.10.0) marks the message `rejected`, so it is never sent again.
  *
  * @since 0.7.0
  */
@@ -193,6 +196,7 @@ export class RecordSendFailed extends Schema.TaggedClass<
   { readonly brand: unique symbol }
 >()("RecordSendFailed", {
   reason: Schema.String,
+  permanent: Schema.optionalKey(Schema.Boolean),
 }) {}
 
 /**
@@ -296,13 +300,13 @@ export const Messages = Aggregate.forRoot(Message, {
       ]),
     );
   })
-  .handles(RecordSendFailed, (message, { reason }) =>
+  .handles(RecordSendFailed, (message, { reason, permanent }) =>
     Effect.succeed(
       message.fields.accepted
         ? Decision.unchanged
         : Decision.accept(
             Type.patch(message, {
-              status: "failed",
+              status: permanent === true ? "rejected" : "failed",
               attempts: message.fields.attempts + 1,
               lastFailure: reason,
             }),

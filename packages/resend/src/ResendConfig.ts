@@ -11,10 +11,12 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Redacted from "effect/Redacted";
+import { checkedBaseUrl } from "@thomasfosterau/effect-connect/Http";
 
 /**
  * Resend's API host. A literal, so no input can steer where the key is sent;
- * `baseUrl` exists for a stub server in a test, never for request input.
+ * `baseUrl` exists for a stub server in a test, never for request input or
+ * the environment, and must pass `Http.isSafeBaseUrl`.
  *
  * @since 0.1.0
  */
@@ -28,7 +30,11 @@ export const DEFAULT_BASE_URL = "https://api.resend.com";
 export interface ResendConfigInput {
   /** The API key. Wrap with `Redacted.make(...)` or read it via `Config.redacted(...)`. */
   readonly apiKey: Redacted.Redacted;
-  /** The API host, without a trailing slash. Defaults to {@link DEFAULT_BASE_URL}. */
+  /**
+   * The API host, without a trailing slash. Defaults to {@link DEFAULT_BASE_URL}.
+   * Since 0.10.0 it must be `https:` (or `http:` on a loopback host): the
+   * layer dies on anything else.
+   */
   readonly baseUrl?: string;
 }
 
@@ -50,16 +56,20 @@ export class ResendConfig extends Context.Service<
    * @since 0.1.0
    */
   static readonly layer = (config: ResendConfigInput): Layer.Layer<ResendConfig> =>
-    Layer.succeed(ResendConfig, {
-      apiKey: config.apiKey,
-      baseUrl: config.baseUrl ?? DEFAULT_BASE_URL,
-    });
+    Layer.effect(
+      ResendConfig,
+      Effect.map(checkedBaseUrl(config.baseUrl ?? DEFAULT_BASE_URL), (baseUrl) => ({
+        apiKey: config.apiKey,
+        baseUrl,
+      })),
+    );
 
   /**
    * A configuration read through `effect/Config`: `RESEND_API_KEY`
-   * (required, redacted) and `RESEND_BASE_URL` (optional). Fails with a
-   * `ConfigError` when `RESEND_API_KEY` is unset or empty; an empty
-   * `RESEND_BASE_URL` falls back to {@link DEFAULT_BASE_URL}.
+   * (required, redacted), sent to {@link DEFAULT_BASE_URL}. Fails with a
+   * `ConfigError` when `RESEND_API_KEY` is unset or empty. Since 0.10.0 the
+   * host is never read from the environment (`RESEND_BASE_URL` is ignored),
+   * so no variable can send the key elsewhere.
    *
    * @since 0.1.0
    */
@@ -67,10 +77,7 @@ export class ResendConfig extends Context.Service<
     ResendConfig,
     Effect.gen(function* () {
       const apiKey = yield* Config.Redacted("RESEND_API_KEY");
-      const baseUrl = yield* Config.String("RESEND_BASE_URL").pipe(
-        Config.withDefault(DEFAULT_BASE_URL),
-      );
-      return { apiKey, baseUrl };
+      return { apiKey, baseUrl: DEFAULT_BASE_URL };
     }),
   );
 }
