@@ -1,7 +1,7 @@
 {
   "name": "effect-connect",
-  // The tag equals the catalog's `vite-plus` pin.
-  "image": "ghcr.io/voidzero-dev/vite-plus:1.8.0",
+  // Tag = the catalog's `vite-plus` pin; moved by hand with it, digest and all.
+  "image": "ghcr.io/voidzero-dev/vite-plus:1.8.0@sha256:648c4e90a1da9f9376ff869e9c1f823faeabc953a0213a67748bbdbdf90b31ae",
   // Pinned: an unpinned feature resolves `latest` through the rate-limited GitHub API.
   "features": {
     "ghcr.io/devcontainers/features/github-cli:1": { "version": "2.89.0" },
