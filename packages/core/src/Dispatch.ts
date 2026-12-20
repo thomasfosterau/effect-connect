@@ -371,8 +371,7 @@ export interface Dispatcher<E, R> {
  * ```ts
  * import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch"
  * import * as Message from "@thomasfosterau/effect-connect/Message"
- * import type { EmailMessage } from "@thomasfosterau/effect-connect/Email"
- * import { EmailService } from "@thomasfosterau/effect-connect/EmailService"
+ * import { EmailService, sent } from "@thomasfosterau/effect-connect/EmailService"
  * import * as Testing from "@thomasfosterau/effect-domain/Testing"
  * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
@@ -394,17 +393,17 @@ export interface Dispatcher<E, R> {
  * )
  *
  * const entry = { aggregate: "Order", id: "o-1", version: 0n, events: [{ _tag: "OrderPlaced", payload: {} }] }
- * const sent: Array<EmailMessage> = []
  * const layer = Layer.mergeAll(
  *   Testing.repository(Message.Messages).pipe(Layer.provideMerge(Testing.layer)),
- *   EmailService.layerRecording(sent),
+ *   EmailService.layerRecording(),
  * )
  * const program = Effect.gen(function* () {
  *   yield* dispatcher.handle(entry)
  *   yield* dispatcher.handle(entry) // a redelivery sends nothing
+ *   const recorded = yield* sent
+ *   strictEqual(recorded.length, 1)
  * })
  * Effect.runSync(program.pipe(Effect.provide(layer)))
- * strictEqual(sent.length, 1)
  * ```
  *
  * @since 0.7.0

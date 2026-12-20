@@ -1,10 +1,10 @@
-import { describe, describeWrapped, expect, layer, test } from "@effect/vitest";
+import { describe, describeWrapped, expect, it as effectIt, test } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { WhatsAppValidationError } from "../src/Errors.ts";
 import { decodeWhatsAppMessage, WhatsAppMessage, WhatsAppSendResult } from "../src/WhatsApp.ts";
-import { sendWhatsApp, sendWhatsAppBatch, WhatsAppService } from "../src/WhatsAppService.ts";
+import { sendWhatsApp, sendWhatsAppBatch, sent, WhatsAppService } from "../src/WhatsAppService.ts";
 
 const decodeMessage = Schema.decodeUnknownSync(WhatsAppMessage);
 const TO = "+61412345678";
@@ -93,9 +93,7 @@ describe("WhatsAppSendResult", () => {
 });
 
 describe("WhatsAppService.layerRecording", () => {
-  const sent: Array<WhatsAppMessage> = [];
-
-  layer(WhatsAppService.layerRecording(sent))((it) => {
+  effectIt.layer(WhatsAppService.layerRecording())((it) => {
     it.effect("records every send and numbers the ids from 1", () =>
       Effect.gen(function* () {
         const first = yield* sendWhatsApp({ _tag: "Text", to: TO, body: "one" });
@@ -104,7 +102,8 @@ describe("WhatsAppService.layerRecording", () => {
           { _tag: "Text", to: TO, body: "three" },
         ]);
         const results = [first, ...rest];
-        expect(sent.map((m) => m._tag)).toEqual(["Text", "Template", "Text"]);
+        const recorded = yield* sent;
+        expect(recorded.map((m) => m._tag)).toEqual(["Text", "Template", "Text"]);
         expect(results.map((r) => r.id)).toStrictEqual([
           Option.some("recorded-1"),
           Option.some("recorded-2"),

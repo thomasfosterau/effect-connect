@@ -84,4 +84,4 @@ Set `statusCallback` (`TWILIO_STATUS_CALLBACK`) to your public callback URL and 
 
 ## Testing a consumer
 
-Provide `SmsService.SmsService.layerRecording(sent)` from the core. To exercise this package's own transport, provide `FetchHttpClient.layer` with a stub `Fetch`, as the [Resend reference](./resend.md#testing-a-consumer) shows.
+Provide `SmsService.SmsService.layerRecording()` and read `SmsService.sent` from the core. To exercise this package's own transport, provide `FetchHttpClient.layer` with a stub `Fetch`, as the [Resend reference](./resend.md#testing-a-consumer) shows.

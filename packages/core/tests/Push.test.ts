@@ -1,10 +1,10 @@
-import { describe, expect, layer, test } from "@effect/vitest";
+import { describe, expect, it as effectIt, layer, test } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { isGone, PushSendError, PushValidationError } from "../src/Errors.ts";
 import { decodePushMessage, PushEndpoint, PushMessage } from "../src/Push.ts";
-import { PushService, sendPush, sendPushBatch } from "../src/PushService.ts";
+import { PushService, sendPush, sendPushBatch, sent } from "../src/PushService.ts";
 
 const decodeEndpoint = Schema.decodeUnknownSync(PushEndpoint);
 const subscription = {
@@ -37,7 +37,7 @@ describe("PushMessage", () => {
 });
 
 describe("decodePushMessage", () => {
-  layer(PushService.layerRecording([]))((it) => {
+  layer(PushService.layerRecording())((it) => {
     it.effect("fails PushValidationError with every issue", () =>
       Effect.gen(function* () {
         const error = yield* Effect.flip(
@@ -53,8 +53,7 @@ describe("decodePushMessage", () => {
 });
 
 describe("PushService.layerRecording", () => {
-  const sent: Array<PushMessage> = [];
-  layer(PushService.layerRecording(sent))((it) => {
+  effectIt.layer(PushService.layerRecording())((it) => {
     it.effect("records sends and batches in order", () =>
       Effect.gen(function* () {
         const one = yield* sendPush({ subscription });
@@ -64,7 +63,7 @@ describe("PushService.layerRecording", () => {
           Option.some("recorded-2"),
           Option.some("recorded-3"),
         ]);
-        expect(sent).toHaveLength(3);
+        expect(yield* sent).toHaveLength(3);
       }),
     );
   });

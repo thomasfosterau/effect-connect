@@ -1,10 +1,10 @@
-import { describe, describeWrapped, expect, layer, test } from "@effect/vitest";
+import { describe, describeWrapped, expect, it as effectIt, test } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { SmsValidationError } from "../src/Errors.ts";
 import { decodeSmsMessage, PhoneNumber, SmsMessage, SmsSender, SmsSendResult } from "../src/Sms.ts";
-import { sendSms, sendSmsBatch, SmsService } from "../src/SmsService.ts";
+import { sendSms, sendSmsBatch, sent, SmsService } from "../src/SmsService.ts";
 
 const decodePhone = Schema.decodeUnknownSync(PhoneNumber);
 const decodeSender = Schema.decodeUnknownSync(SmsSender);
@@ -83,9 +83,7 @@ describe("SmsSendResult", () => {
 });
 
 describe("SmsService.layerRecording", () => {
-  const sent: Array<SmsMessage> = [];
-
-  layer(SmsService.layerRecording(sent))((it) => {
+  effectIt.layer(SmsService.layerRecording())((it) => {
     it.effect("records every send and numbers the ids from 1", () =>
       Effect.gen(function* () {
         const first = yield* sendSms({ to: "+61400000001", body: "one" });
@@ -94,7 +92,8 @@ describe("SmsService.layerRecording", () => {
           { to: "+61400000003", body: "three" },
         ]);
         const results = [first, ...rest];
-        expect(sent.map((m) => m.body)).toEqual(["one", "two", "three"]);
+        const recorded = yield* sent;
+        expect(recorded.map((m) => m.body)).toEqual(["one", "two", "three"]);
         expect(results.map((r) => r.id)).toStrictEqual([
           Option.some("recorded-1"),
           Option.some("recorded-2"),

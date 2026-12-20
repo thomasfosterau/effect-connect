@@ -9,9 +9,19 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { recordingSender } from "./internal/recording.ts";
+import { recordingLayer, recordingSender } from "./internal/recording.ts";
 import type { PushMessage, PushSendResult } from "./Push.ts";
 import type { PushSendError } from "./Errors.ts";
+
+/**
+ * The messages captured by a {@link PushService.layerRecording} layer.
+ *
+ * @since 0.13.0
+ */
+export class PushRecording extends Context.Service<
+  PushRecording,
+  { readonly sent: Effect.Effect<ReadonlyArray<PushMessage>> }
+>()("@thomasfosterau/effect-connect/PushRecording") {}
 
 /**
  * The push sender as an Effect service: the operations a provider implements.
@@ -36,14 +46,39 @@ export class PushService extends Context.Service<
   }
 >()("@thomasfosterau/effect-connect/PushService") {
   /**
-   * A recording double: every send succeeds and is appended to `sent`.
-   * Results carry `recorded-<n>` ids, numbered from 1 in send order.
+   * A Ref-backed recording double: every send succeeds and results carry
+   * `recorded-<n>` ids, numbered from 1 in send order. Read the messages with
+   * {@link sent}; each layer build has independent state.
    *
+   * @since 0.13.0
+   */
+  static layerRecording(): Layer.Layer<PushService | PushRecording>;
+  /**
+   * A recording double that appends every send to a caller-owned array.
+   *
+   * @deprecated Use `layerRecording()` and {@link sent} instead. This overload
+   * remains for one release to ease migration.
    * @since 0.11.0
    */
-  static readonly layerRecording = (sent: Array<PushMessage>): Layer.Layer<PushService> =>
-    Layer.sync(PushService, () => recordingSender(sent));
+  static layerRecording(messages: Array<PushMessage>): Layer.Layer<PushService>;
+  static layerRecording(messages?: Array<PushMessage>) {
+    return messages === undefined
+      ? recordingLayer(PushRecording, (sender) => Layer.succeed(PushService, sender))
+      : Layer.sync(PushService, () => recordingSender(messages));
+  }
 }
+
+/**
+ * The messages recorded by the current {@link PushService.layerRecording}
+ * layer, in send order.
+ *
+ * @since 0.13.0
+ */
+export const sent: Effect.Effect<
+  ReadonlyArray<PushMessage>,
+  never,
+  PushRecording
+> = PushRecording.use((recording) => recording.sent);
 
 /**
  * Send one push message through the {@link PushService} in context.
@@ -52,21 +87,20 @@ export class PushService extends Context.Service<
  * ```ts
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
- * import { Push, PushService } from "@thomasfosterau/effect-connect";
+ * import { PushService } from "@thomasfosterau/effect-connect";
  *
- * const sent: Array<Push.PushMessage> = [];
  * const subscription = {
  *   endpoint: "https://push.example.net/send/abc",
  *   keys: { p256dh: "BCVxsr7N", auth: "BTBZMqHH6r4Tts7J_aSIgg" },
  * };
  *
  * Effect.runSync(
- *   PushService.sendPush({ subscription, payload: '{"title":"Hello"}' }).pipe(
- *     Effect.provide(PushService.PushService.layerRecording(sent)),
- *   ),
+ *   Effect.gen(function* () {
+ *     yield* PushService.sendPush({ subscription, payload: '{"title":"Hello"}' });
+ *     const sent = yield* PushService.sent;
+ *     assert.strictEqual(sent.length, 1);
+ *   }).pipe(Effect.provide(PushService.PushService.layerRecording())),
  * );
- *
- * assert.strictEqual(sent.length, 1);
  * ```
  *
  * @since 0.11.0

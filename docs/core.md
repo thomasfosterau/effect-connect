@@ -98,8 +98,8 @@ const notify = (to: string) =>
 
 Effect.runPromise(
   notify("+61412345678").pipe(
-    Effect.provide(SmsService.SmsService.layerRecording([])),
-    Effect.provide(WhatsAppService.WhatsAppService.layerRecording([])),
+    Effect.provide(SmsService.SmsService.layerRecording()),
+    Effect.provide(WhatsAppService.WhatsAppService.layerRecording()),
   ),
 );
 ```
@@ -173,7 +173,7 @@ Each name is listed with its module (`Email.EmailMessage` is `EmailMessage` in t
 | Export | What it is |
 | --- | --- |
 | `Email.EmailAddress`, `Email.DisplayName`, `Email.Recipient`, `Email.Attachment`, `Email.EmailProviderTemplate`, `Email.EmailMessage`, `Email.EmailSendResult` | The message model, as `effect/Schema` schemas with matching types. |
-| `EmailService.EmailService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `EmailSendError`. `EmailService.EmailService.layerRecording(sent)` is the test double. |
+| `EmailService.EmailService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `EmailSendError`. `EmailService.EmailService.layerRecording()` is the test double; `EmailService.sent` reads its messages. |
 | `EmailService.send`, `EmailService.sendBatch` | Accessors over the service in context. |
 | `Email.decodeEmailMessage` | Decode untrusted input into a message, failing `EmailValidationError`. |
 | `Email.recipientAddresses` | Every address a message is delivered to (`to`, `cc`, `bcc`). |
@@ -188,7 +188,7 @@ Each name is listed with its module (`Email.EmailMessage` is `EmailMessage` in t
 | Export | What it is |
 | --- | --- |
 | `Sms.PhoneNumber`, `Sms.SmsSender`, `Sms.SmsMessage`, `Sms.SmsSendResult` | The SMS model, as `effect/Schema` schemas with matching types. `PhoneNumber` is E.164 (`+61412345678`); `SmsSender` also admits a short code or an alphanumeric sender ID (up to 11 characters). `SmsMessage` is `{ to, from?, body }`: one recipient, a non-empty body, and a `from` that overrides the provider's configured default. |
-| `SmsService.SmsService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `SmsSendError`. `SmsService.SmsService.layerRecording(sent)` is the test double. |
+| `SmsService.SmsService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `SmsSendError`. `SmsService.SmsService.layerRecording()` is the test double; `SmsService.sent` reads its messages. |
 | `SmsService.sendSms`, `SmsService.sendSmsBatch` | Accessors over the service in context. |
 | `Sms.decodeSmsMessage` | Decode untrusted input into an SMS, failing `SmsValidationError`. |
 | `Errors.SmsSendError`, `Errors.SmsValidationError` | The contract's errors (`Schema.TaggedError`), the same shape as the email ones. |
@@ -198,7 +198,7 @@ Each name is listed with its module (`Email.EmailMessage` is `EmailMessage` in t
 | Export | What it is |
 | --- | --- |
 | `WhatsApp.WhatsAppMessage`, `WhatsApp.WhatsAppTextMessage`, `WhatsApp.WhatsAppTemplateMessage`, `WhatsApp.WhatsAppTemplate`, `WhatsApp.WhatsAppSendResult` | The WhatsApp model, as `effect/Schema` schemas with matching types. `WhatsAppMessage` is a union on `_tag`: `"Text"` is `{ to, from?, body }`, valid only inside WhatsApp's 24-hour customer-service window; `"Template"` is `{ to, from?, template: { id, variables? } }`, a pre-approved template (its provider identifier and placeholder values), the only kind allowed outside it. Numbers are `PhoneNumber` (E.164); a provider adds its own channel prefix. |
-| `WhatsAppService.WhatsAppService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `WhatsAppSendError`. `WhatsAppService.WhatsAppService.layerRecording(sent)` is the test double. |
+| `WhatsAppService.WhatsAppService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `WhatsAppSendError`. `WhatsAppService.WhatsAppService.layerRecording()` is the test double; `WhatsAppService.sent` reads its messages. |
 | `WhatsAppService.sendWhatsApp`, `WhatsAppService.sendWhatsAppBatch` | Accessors over the service in context. |
 | `WhatsApp.decodeWhatsAppMessage` | Decode untrusted input into a WhatsApp message, failing `WhatsAppValidationError`. |
 | `Errors.WhatsAppSendError`, `Errors.WhatsAppValidationError` | The contract's errors (`Schema.TaggedError`), the same shape as the SMS ones. |
@@ -208,7 +208,7 @@ Each name is listed with its module (`Email.EmailMessage` is `EmailMessage` in t
 | Export | What it is |
 | --- | --- |
 | `Push.PushSubscription`, `Push.PushEndpoint`, `Push.PushMessage`, `Push.PushUrgency`, `Push.PushTopic`, `Push.PushSendResult` | The push model, as `effect/Schema` schemas. `PushSubscription` is the browser's `PushSubscription.toJSON()` (`{ endpoint, expirationTime?, keys: { p256dh, auth } }`); the endpoint must be `https`, with no credentials or fragment. `PushMessage` is `{ subscription, payload?, ttl?, urgency?, topic? }`: no payload is a bare wake-up, `ttl` is seconds the push service may hold it, `topic` replaces an undelivered message with the same topic (1 to 32 URL-safe characters). |
-| `PushService.PushService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `PushSendError`. `PushService.PushService.layerRecording(sent)` is the test double. |
+| `PushService.PushService` | The `Context.Service`: `send(message)` and `sendBatch(messages)`, failing `PushSendError`. `PushService.PushService.layerRecording()` is the test double; `PushService.sent` reads its messages. |
 | `PushService.sendPush`, `PushService.sendPushBatch`, `Push.decodePushMessage` | Accessors, and decoding untrusted input (a subscription the browser posted) into a message, failing `PushValidationError`. |
 | `Errors.PushSendError`, `Errors.PushValidationError`, `Errors.isGone` | The errors. `PushSendError` adds `gone`: the push service answered 404 or 410, so the subscription has expired or been revoked; delete it. `isGone(error)` reads it (or the status). |
 
@@ -306,19 +306,23 @@ Send a message carrying these headers to its one recipient. **DKIM must sign bot
 
 ## Testing a consumer
 
+`layerRecording()` gives each layer build a fresh `Ref`-backed recorder and provides the channel's recording service alongside its sender. Read messages in send order with the module's `sent` Effect, including inside `it.layer` tests; no caller-owned mutable array is needed. The `layerRecording(array)` overload is deprecated and remains for one release to ease migration.
+
 ```ts
 import * as Effect from "effect/Effect";
-import { type Email, EmailService } from "@thomasfosterau/effect-connect";
+import { EmailService } from "@thomasfosterau/effect-connect";
 
-const sent: Array<Email.EmailMessage> = [];
 await Effect.runPromise(
-  EmailService.send({
-    from: { email: "noreply@example.com" },
-    to: [{ email: "reader@example.test" }],
-    subject: "Welcome",
-  }).pipe(Effect.provide(EmailService.EmailService.layerRecording(sent))),
+  Effect.gen(function* () {
+    yield* EmailService.send({
+      from: { email: "noreply@example.com" },
+      to: [{ email: "reader@example.test" }],
+      subject: "Welcome",
+    });
+    const sent = yield* EmailService.sent;
+    // sent[0].to[0].email === "reader@example.test"
+  }).pipe(Effect.provide(EmailService.EmailService.layerRecording())),
 );
-// sent[0].to[0].email === "reader@example.test"
 ```
 
 ## MIME and `.eml` previews

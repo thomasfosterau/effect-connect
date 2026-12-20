@@ -9,9 +9,19 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { recordingSender } from "./internal/recording.ts";
+import { recordingLayer, recordingSender } from "./internal/recording.ts";
 import type { EmailMessage, EmailSendResult } from "./Email.ts";
 import type { EmailSendError } from "./Errors.ts";
+
+/**
+ * The messages captured by an {@link EmailService.layerRecording} layer.
+ *
+ * @since 0.13.0
+ */
+export class EmailRecording extends Context.Service<
+  EmailRecording,
+  { readonly sent: Effect.Effect<ReadonlyArray<EmailMessage>> }
+>()("@thomasfosterau/effect-connect/EmailRecording") {}
 
 /**
  * The transactional-email sender as an Effect service: the operations a
@@ -35,15 +45,39 @@ export class EmailService extends Context.Service<
   }
 >()("@thomasfosterau/effect-connect/EmailService") {
   /**
-   * A recording double: every send succeeds and is appended to `sent`, so a
-   * test can assert what would have gone out without a network seam at all.
-   * Results carry `recorded-<n>` ids, numbered from 1 in send order.
+   * A Ref-backed recording double: every send succeeds and results carry
+   * `recorded-<n>` ids, numbered from 1 in send order. Read the messages with
+   * {@link sent}; each layer build has independent state.
    *
+   * @since 0.13.0
+   */
+  static layerRecording(): Layer.Layer<EmailService | EmailRecording>;
+  /**
+   * A recording double that appends every send to a caller-owned array.
+   *
+   * @deprecated Use `layerRecording()` and {@link sent} instead. This overload
+   * remains for one release to ease migration.
    * @since 0.1.0
    */
-  static readonly layerRecording = (sent: Array<EmailMessage>): Layer.Layer<EmailService> =>
-    Layer.sync(EmailService, () => recordingSender(sent));
+  static layerRecording(messages: Array<EmailMessage>): Layer.Layer<EmailService>;
+  static layerRecording(messages?: Array<EmailMessage>) {
+    return messages === undefined
+      ? recordingLayer(EmailRecording, (sender) => Layer.succeed(EmailService, sender))
+      : Layer.sync(EmailService, () => recordingSender(messages));
+  }
 }
+
+/**
+ * The messages recorded by the current {@link EmailService.layerRecording}
+ * layer, in send order.
+ *
+ * @since 0.13.0
+ */
+export const sent: Effect.Effect<
+  ReadonlyArray<EmailMessage>,
+  never,
+  EmailRecording
+> = EmailRecording.use((recording) => recording.sent);
 
 /**
  * Send one message through the {@link EmailService} in context.
@@ -53,20 +87,22 @@ export class EmailService extends Context.Service<
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Option from "effect/Option";
- * import { Email, EmailService } from "@thomasfosterau/effect-connect";
- *
- * const sent: Array<Email.EmailMessage> = [];
+ * import { EmailService } from "@thomasfosterau/effect-connect";
  *
  * const result = Effect.runSync(
- *   EmailService.send({
- *     from: { email: "noreply@example.com", name: "Example" },
- *     to: [{ email: "reader@example.com" }],
- *     subject: "Welcome",
- *     text: "Hello!",
- *   }).pipe(Effect.provide(EmailService.EmailService.layerRecording(sent))),
+ *   Effect.gen(function* () {
+ *     const result = yield* EmailService.send({
+ *       from: { email: "noreply@example.com", name: "Example" },
+ *       to: [{ email: "reader@example.com" }],
+ *       subject: "Welcome",
+ *       text: "Hello!",
+ *     });
+ *     const sent = yield* EmailService.sent;
+ *     assert.strictEqual(sent.length, 1);
+ *     return result;
+ *   }).pipe(Effect.provide(EmailService.EmailService.layerRecording())),
  * );
  *
- * assert.strictEqual(sent.length, 1);
  * assert.ok(Option.isSome(result.id));
  * ```
  *

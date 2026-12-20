@@ -1,10 +1,10 @@
-import { describe, expect, layer, test } from "@effect/vitest";
+import { describe, expect, it as effectIt, test } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { type EmailMessage } from "../src/Email.ts";
-import { EmailService, send, sendBatch } from "../src/EmailService.ts";
+import { EmailRecording, EmailService, send, sendBatch, sent } from "../src/EmailService.ts";
 import { truncateUpstreamBody, UPSTREAM_BODY_LIMIT } from "../src/Errors.ts";
 
 const message = (to: string): EmailMessage => ({
@@ -15,15 +15,14 @@ const message = (to: string): EmailMessage => ({
 });
 
 describe("EmailService.layerRecording", () => {
-  const sent: Array<EmailMessage> = [];
-
-  layer(EmailService.layerRecording(sent))((it) => {
+  effectIt.layer(EmailService.layerRecording(), { buildPerTest: true })((it) => {
     it.effect("records every send and numbers the ids from 1", () =>
       Effect.gen(function* () {
         const first = yield* send(message("a@example.com"));
         const rest = yield* sendBatch([message("b@example.com"), message("c@example.com")]);
         const results = [first, ...rest];
-        expect(sent.map((m) => m.to[0].email)).toEqual([
+        const recorded = yield* sent;
+        expect(recorded.map((m) => m.to[0].email)).toEqual([
           "a@example.com",
           "b@example.com",
           "c@example.com",
@@ -36,18 +35,38 @@ describe("EmailService.layerRecording", () => {
       }),
     );
 
-    // Two more recorders, side by side: the harness provides one
-    // `EmailService` per block, so the test builds these itself, in its scope.
-    it.effect("is a fresh recorder per layer build, sharing nothing between arrays", () =>
+    it.effect("is a fresh recorder per layer build, sharing nothing between builds", () =>
       Effect.gen(function* () {
-        const one: Array<EmailMessage> = [];
-        const two: Array<EmailMessage> = [];
-        const first = yield* Layer.build(EmailService.layerRecording(one));
-        const second = yield* Layer.build(EmailService.layerRecording(two));
+        const first = yield* Layer.build(EmailService.layerRecording());
+        const second = yield* Layer.build(EmailService.layerRecording());
         yield* Context.get(first, EmailService).send(message("a@example.com"));
         yield* Context.get(second, EmailService).send(message("b@example.com"));
-        expect(one).toHaveLength(1);
-        expect(two).toHaveLength(1);
+        expect(yield* Context.get(first, EmailRecording).sent).toHaveLength(1);
+        expect(yield* Context.get(second, EmailRecording).sent).toHaveLength(1);
+      }),
+    );
+
+    it.effect("numbers concurrent sends atomically", () =>
+      Effect.gen(function* () {
+        const results = yield* Effect.forEach(
+          ["a@example.com", "b@example.com", "c@example.com"],
+          (to) => send(message(to)),
+          { concurrency: 3 },
+        );
+        expect(yield* sent).toHaveLength(3);
+        expect(new Set(results.map((result) => Option.getOrUndefined(result.id)))).toEqual(
+          new Set(["recorded-1", "recorded-2", "recorded-3"]),
+        );
+      }),
+    );
+
+    it.effect("keeps the deprecated array overload for migration", () =>
+      Effect.gen(function* () {
+        const recorded: Array<EmailMessage> = [];
+        yield* send(message("a@example.com")).pipe(
+          Effect.provide(EmailService.layerRecording(recorded)),
+        );
+        expect(recorded).toHaveLength(1);
       }),
     );
   });

@@ -52,14 +52,28 @@ const message: Email.EmailMessage = {
 
 export const sent = Effect.flatMap(EmailService.EmailService, (email) => email.send(message));
 export const decoded = Email.decodeEmailMessage({});
-export const recording: Layer.Layer<EmailService.EmailService> =
+export const recording: Layer.Layer<EmailService.EmailService | EmailService.EmailRecording> =
+  EmailService.EmailService.layerRecording();
+export const recorded: Effect.Effect<
+  ReadonlyArray<Email.EmailMessage>,
+  never,
+  EmailService.EmailRecording
+> = EmailService.sent;
+export const deprecatedRecording: Layer.Layer<EmailService.EmailService> =
   EmailService.EmailService.layerRecording([]);
 
 const sms: Sms.SmsMessage = { to: "+61412345678", body: "Your code is 123456" };
 
 export const smsSent = SmsService.sendSms(sms);
 export const smsDecoded = Sms.decodeSmsMessage({});
-export const smsRecording: Layer.Layer<SmsService.SmsService> =
+export const smsRecording: Layer.Layer<SmsService.SmsService | SmsService.SmsRecording> =
+  SmsService.SmsService.layerRecording();
+export const smsRecorded: Effect.Effect<
+  ReadonlyArray<Sms.SmsMessage>,
+  never,
+  SmsService.SmsRecording
+> = SmsService.sent;
+export const deprecatedSmsRecording: Layer.Layer<SmsService.SmsService> =
   SmsService.SmsService.layerRecording([]);
 
 const whatsapp: WhatsApp.WhatsAppMessage = {
@@ -70,7 +84,15 @@ const whatsapp: WhatsApp.WhatsAppMessage = {
 
 export const whatsappSent = WhatsAppService.sendWhatsApp(whatsapp);
 export const whatsappDecoded = WhatsApp.decodeWhatsAppMessage({});
-export const whatsappRecording: Layer.Layer<WhatsAppService.WhatsAppService> =
+export const whatsappRecording: Layer.Layer<
+  WhatsAppService.WhatsAppService | WhatsAppService.WhatsAppRecording
+> = WhatsAppService.WhatsAppService.layerRecording();
+export const whatsappRecorded: Effect.Effect<
+  ReadonlyArray<WhatsApp.WhatsAppMessage>,
+  never,
+  WhatsAppService.WhatsAppRecording
+> = WhatsAppService.sent;
+export const deprecatedWhatsappRecording: Layer.Layer<WhatsAppService.WhatsAppService> =
   WhatsAppService.WhatsAppService.layerRecording([]);
 
 // ── resend ────────────────────────────────────────────────────────────────
@@ -120,6 +142,15 @@ export const pushSent: Effect.Effect<
   Errors.PushSendError | Errors.PushValidationError,
   PushService.PushService
 > = PushService.sendPush(pushMessage);
+export const pushRecording: Layer.Layer<PushService.PushService | PushService.PushRecording> =
+  PushService.PushService.layerRecording();
+export const pushRecorded: Effect.Effect<
+  ReadonlyArray<Push.PushMessage>,
+  never,
+  PushService.PushRecording
+> = PushService.sent;
+export const deprecatedPushRecording: Layer.Layer<PushService.PushService> =
+  PushService.PushService.layerRecording([]);
 export const pushGone: (error: Errors.PushSendError) => boolean = Errors.isGone;
 export const webPushLayer: Layer.Layer<PushService.PushService, never, HttpClient.HttpClient> =
   WebPush.layer({

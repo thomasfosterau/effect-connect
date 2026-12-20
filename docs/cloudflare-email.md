@@ -87,6 +87,6 @@ export default {
 
 ## Testing a consumer
 
-Provide `EmailService.EmailService.layerRecording(sent)` from the core. To exercise this package, pass `CloudflareEmail.layer` a stand-in binding: any `{ send(payload) }` that resolves to `{ messageId }` or rejects with `{ code }`.
+Provide `EmailService.EmailService.layerRecording()` and read `EmailService.sent` from the core. To exercise this package, pass `CloudflareEmail.layer` a stand-in binding: any `{ send(payload) }` that resolves to `{ messageId }` or rejects with `{ code }`.
 
 See also the [core](./core.md) and the [Alchemy Cloudflare bindings](./alchemy-cloudflare.md).

@@ -10,9 +10,19 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { recordingSender } from "./internal/recording.ts";
+import { recordingLayer, recordingSender } from "./internal/recording.ts";
 import type { SmsMessage, SmsSendResult } from "./Sms.ts";
 import type { SmsSendError } from "./Errors.ts";
+
+/**
+ * The messages captured by an {@link SmsService.layerRecording} layer.
+ *
+ * @since 0.13.0
+ */
+export class SmsRecording extends Context.Service<
+  SmsRecording,
+  { readonly sent: Effect.Effect<ReadonlyArray<SmsMessage>> }
+>()("@thomasfosterau/effect-connect/SmsRecording") {}
 
 /**
  * The SMS sender as an Effect service: the operations a provider implements.
@@ -35,15 +45,37 @@ export class SmsService extends Context.Service<
   }
 >()("@thomasfosterau/effect-connect/SmsService") {
   /**
-   * A recording double: every send succeeds and is appended to `sent`, so a
-   * test can assert what would have gone out without a network seam at all.
-   * Results carry `recorded-<n>` ids, numbered from 1 in send order.
+   * A Ref-backed recording double: every send succeeds and results carry
+   * `recorded-<n>` ids, numbered from 1 in send order. Read the messages with
+   * {@link sent}; each layer build has independent state.
    *
+   * @since 0.13.0
+   */
+  static layerRecording(): Layer.Layer<SmsService | SmsRecording>;
+  /**
+   * A recording double that appends every send to a caller-owned array.
+   *
+   * @deprecated Use `layerRecording()` and {@link sent} instead. This overload
+   * remains for one release to ease migration.
    * @since 0.1.0
    */
-  static readonly layerRecording = (sent: Array<SmsMessage>): Layer.Layer<SmsService> =>
-    Layer.sync(SmsService, () => recordingSender(sent));
+  static layerRecording(messages: Array<SmsMessage>): Layer.Layer<SmsService>;
+  static layerRecording(messages?: Array<SmsMessage>) {
+    return messages === undefined
+      ? recordingLayer(SmsRecording, (sender) => Layer.succeed(SmsService, sender))
+      : Layer.sync(SmsService, () => recordingSender(messages));
+  }
 }
+
+/**
+ * The messages recorded by the current {@link SmsService.layerRecording}
+ * layer, in send order.
+ *
+ * @since 0.13.0
+ */
+export const sent: Effect.Effect<ReadonlyArray<SmsMessage>, never, SmsRecording> = SmsRecording.use(
+  (recording) => recording.sent,
+);
 
 /**
  * Send one SMS through the {@link SmsService} in context.
@@ -53,17 +85,20 @@ export class SmsService extends Context.Service<
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Option from "effect/Option";
- * import { Sms, SmsService } from "@thomasfosterau/effect-connect";
- *
- * const sent: Array<Sms.SmsMessage> = [];
+ * import { SmsService } from "@thomasfosterau/effect-connect";
  *
  * const result = Effect.runSync(
- *   SmsService.sendSms({ to: "+61412345678", body: "Your code is 123456" }).pipe(
- *     Effect.provide(SmsService.SmsService.layerRecording(sent)),
- *   ),
+ *   Effect.gen(function* () {
+ *     const result = yield* SmsService.sendSms({
+ *       to: "+61412345678",
+ *       body: "Your code is 123456",
+ *     });
+ *     const sent = yield* SmsService.sent;
+ *     assert.strictEqual(sent.length, 1);
+ *     return result;
+ *   }).pipe(Effect.provide(SmsService.SmsService.layerRecording())),
  * );
  *
- * assert.strictEqual(sent.length, 1);
  * assert.ok(Option.isSome(result.id));
  * ```
  *
