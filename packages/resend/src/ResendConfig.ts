@@ -8,8 +8,10 @@
 
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import { checkedBaseUrl } from "@thomasfosterau/effect-connect/Http";
 
@@ -36,6 +38,13 @@ export interface ResendConfigInput {
    * layer dies on anything else.
    */
   readonly baseUrl?: string;
+  /**
+   * The maximum time for the request and its response body read. By default
+   * there is no timeout. The provider never retries: use `Effect.retry` around
+   * the send, or `HttpClient.retryTransient` on the provided client for
+   * transient request failures.
+   */
+  readonly timeout?: Duration.Input;
 }
 
 /**
@@ -48,6 +57,7 @@ export class ResendConfig extends Context.Service<
   {
     readonly apiKey: Redacted.Redacted;
     readonly baseUrl: string;
+    readonly timeout: Option.Option<Duration.Input>;
   }
 >()("@thomasfosterau/effect-connect-resend/ResendConfig") {
   /**
@@ -61,6 +71,7 @@ export class ResendConfig extends Context.Service<
       Effect.map(checkedBaseUrl(config.baseUrl ?? DEFAULT_BASE_URL), (baseUrl) => ({
         apiKey: config.apiKey,
         baseUrl,
+        timeout: Option.fromUndefinedOr(config.timeout),
       })),
     );
 
@@ -77,7 +88,7 @@ export class ResendConfig extends Context.Service<
     ResendConfig,
     Effect.gen(function* () {
       const apiKey = yield* Config.Redacted("RESEND_API_KEY");
-      return { apiKey, baseUrl: DEFAULT_BASE_URL };
+      return { apiKey, baseUrl: DEFAULT_BASE_URL, timeout: Option.none() };
     }),
   );
 }

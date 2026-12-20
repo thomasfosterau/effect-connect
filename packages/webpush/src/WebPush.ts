@@ -10,6 +10,7 @@
  */
 
 import * as Config from "effect/Config";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -33,6 +34,7 @@ import {
   rateLimitOf,
   refuseRedirects,
   rejectionMessage,
+  withTimeout,
 } from "@thomasfosterau/effect-connect/Http";
 import type { PushMessage, PushSendResult } from "@thomasfosterau/effect-connect/Push";
 import { PushService } from "@thomasfosterau/effect-connect/PushService";
@@ -68,6 +70,13 @@ export interface WebPushConfigInput {
   readonly vapid: Vapid.VapidKeys;
   /** The `TTL` a message without its own `ttl` is sent with. Defaults to {@link DEFAULT_TTL_SECONDS}. */
   readonly defaultTtl?: number;
+  /**
+   * The maximum time for the request and its response body read. By default
+   * there is no timeout. The provider never retries: use `Effect.retry` around
+   * the send, or `HttpClient.retryTransient` on the provided client for
+   * transient request failures.
+   */
+  readonly timeout?: Duration.Input;
 }
 
 /**
@@ -220,33 +229,56 @@ export const layerPushService = (
             onSome: (bytes) => HttpClientRequest.bodyUint8Array(bytes, "application/octet-stream"),
           }),
         );
-        const response = yield* http.execute(request).pipe(
-          refuseRedirects,
-          Effect.tapError(() => record("unreachable")),
-          Effect.mapError(
-            (error) =>
-              new PushSendError({
-                provider: PROVIDER,
-                message: `${LABEL} was unreachable: ${describeHttpErrorWithoutUrl(error, secrets)}`,
-                status: httpErrorStatus(error),
-              }),
+        return yield* Effect.fn("WebPush.send.exchange")(function* () {
+          const response = yield* http.execute(request).pipe(
+            refuseRedirects,
+            Effect.tapError(() => record("unreachable")),
+            Effect.mapError(
+              (error) =>
+                new PushSendError({
+                  provider: PROVIDER,
+                  message: `${LABEL} was unreachable: ${describeHttpErrorWithoutUrl(error, secrets)}`,
+                  status: httpErrorStatus(error),
+                }),
+            ),
+          );
+          yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
+          if (!isSuccessStatus(response.status)) {
+            const messageText = yield* rejectionMessage(
+              response,
+              `${LABEL} rejected the push`,
+              secrets,
+            );
+            const rateLimit = yield* rateLimitOf(response);
+            yield* record("rejected");
+            return yield* new PushSendError({
+              provider: PROVIDER,
+              message: messageText,
+              status: Option.some(response.status),
+              gone: response.status === 404 || response.status === 410,
+              ...rateLimit,
+            });
+          }
+          yield* discardBody(response);
+          yield* record("accepted");
+          const result: PushSendResult = { id: locationOf(response) };
+          return result;
+        })().pipe(
+          withTimeout(Option.fromUndefinedOr(config.timeout)),
+          Effect.catchTag("TimeoutError", (cause) =>
+            Effect.andThen(
+              record("unreachable"),
+              Effect.fail(
+                new PushSendError({
+                  provider: PROVIDER,
+                  message: `${LABEL} was unreachable: ${cause.message}`,
+                  status: Option.none(),
+                  cause,
+                }),
+              ),
+            ),
           ),
         );
-        yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
-        if (!isSuccessStatus(response.status)) {
-          yield* record("rejected");
-          return yield* new PushSendError({
-            provider: PROVIDER,
-            message: yield* rejectionMessage(response, `${LABEL} rejected the push`, secrets),
-            status: Option.some(response.status),
-            gone: response.status === 404 || response.status === 410,
-            ...(yield* rateLimitOf(response)),
-          });
-        }
-        yield* record("accepted");
-        yield* discardBody(response);
-        const result: PushSendResult = { id: locationOf(response) };
-        return result;
       }, Effect.provide(services));
 
       const sendBatch = (messages: ReadonlyArray<PushMessage>) =>

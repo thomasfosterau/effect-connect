@@ -35,6 +35,24 @@ const answer = (status) =>
       ? new Response(hugeBody(), { status })
       : Response.json({ id: "email_workerd", sid: "SM_workerd" }, { status });
 
+const TIMEOUT_DELAY = 200;
+
+const delayedAnswer = () =>
+  new Promise((resolve) => setTimeout(() => resolve(answer(200)), TIMEOUT_DELAY));
+
+const delayedBody = () =>
+  new ReadableStream(
+    {
+      pull(controller) {
+        setTimeout(() => {
+          controller.enqueue(new TextEncoder().encode('{"id":"email_workerd","sid":"SM_workerd"}'));
+          controller.close();
+        }, TIMEOUT_DELAY);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+
 /** The credential a request carries: a bearer token, or a Basic password; for Web Push, whose credential is a signed token, the endpoint's last path segment. */
 const credential = (authorization, url) =>
   authorization.startsWith("vapid ")
@@ -47,6 +65,13 @@ const credential = (authorization, url) =>
 const record = (request) => {
   const key = credential(request.headers.get("authorization") ?? "", new URL(request.url));
   seen[key] = (seen[key] ?? 0) + 1;
+  if (key.endsWith("-request-timeout")) return delayedAnswer();
+  if (key.endsWith("-body-timeout")) {
+    return new Response(delayedBody(), {
+      status: key === "resend-body-timeout" ? 502 : 200,
+      headers: { "content-type": "application/json" },
+    });
+  }
   return answer(Number(key.replace(/^(?:[a-z]+-)?status-/, "")));
 };
 

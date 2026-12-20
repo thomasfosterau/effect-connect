@@ -11,14 +11,20 @@
  */
 
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
+  Email,
   EmailHtml,
   EmailService,
   EmailTemplate,
   Errors,
+  Push,
   PushService,
+  Sms,
   SmsService,
 } from "@thomasfosterau/effect-connect";
 import { Resend } from "@thomasfosterau/effect-connect-resend";
@@ -46,22 +52,37 @@ class Unexpected extends Schema.TaggedError<Unexpected, { readonly brand: unique
 const expectThat = (holds: boolean, message: string): Effect.Effect<void, Unexpected> =>
   holds ? Effect.void : Effect.fail(new Unexpected({ message }));
 
+const emailMessage: Email.EmailMessage = {
+  from: { email: "noreply@example.test", name: "Example, Inc." },
+  to: [{ email: "reader@example.test", name: 'a, b "c" <c@d.e>' }],
+  subject: "workerd",
+  text: "sent from inside workerd",
+};
+
 /** One send with a credential that tells the origin which status to answer. */
 const sendAnswered = (status: number) =>
-  Effect.flatMap(EmailService.EmailService, (email) =>
-    email.send({
-      from: { email: "noreply@example.test", name: "Example, Inc." },
-      to: [{ email: "reader@example.test", name: 'a, b "c" <c@d.e>' }],
-      subject: "workerd",
-      text: "sent from inside workerd",
-    }),
-  ).pipe(Effect.provide(Resend.resolveTransport({ RESEND_API_KEY: `status-${String(status)}` })));
+  EmailService.send(emailMessage).pipe(
+    Effect.provide(Resend.resolveTransport({ RESEND_API_KEY: `status-${String(status)}` })),
+  );
+
+const sendResendTimeout = (key: string) =>
+  EmailService.send(emailMessage).pipe(
+    Effect.provide(
+      Resend.layer({ apiKey: Redacted.make(key), timeout: "20 millis" }).pipe(
+        Layer.provide(FetchHttpClient.layer),
+      ),
+    ),
+  );
+
+const smsMessage: Sms.SmsMessage = {
+  to: "+61412345678",
+  from: "workerd",
+  body: "sent from inside workerd",
+};
 
 /** One Twilio send whose auth token tells the origin which status to answer. */
 const smsAnswered = (status: number) =>
-  Effect.flatMap(SmsService.SmsService, (sms) =>
-    sms.send({ to: "+61412345678", from: "workerd", body: "sent from inside workerd" }),
-  ).pipe(
+  SmsService.sendSms(smsMessage).pipe(
     Effect.provide(
       Twilio.resolveTransport({
         TWILIO_ACCOUNT_SID: "AC_workerd",
@@ -70,40 +91,83 @@ const smsAnswered = (status: number) =>
     ),
   );
 
+const sendTwilioTimeout = (key: string) =>
+  SmsService.sendSms(smsMessage).pipe(
+    Effect.provide(
+      Twilio.layer({
+        accountSid: "AC_workerd",
+        authToken: Redacted.make(key),
+        from: "workerd",
+        timeout: "20 millis",
+      }).pipe(Layer.provide(FetchHttpClient.layer)),
+    ),
+  );
+
+const VAPID_PUBLIC_KEY =
+  "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
+const VAPID_PRIVATE_KEY = "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw";
+
+const pushMessage = (endpoint: string): Push.PushMessage => ({
+  subscription: {
+    endpoint,
+    keys: {
+      p256dh:
+        "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      auth: "BTBZMqHH6r4Tts7J_aSIgg",
+    },
+  },
+  payload: "sent from inside workerd",
+  urgency: "high",
+});
+
 /** One Web Push send, to an endpoint whose last segment tells the origin which status to answer. */
 const pushAnswered = (status: number) =>
-  Effect.flatMap(PushService.PushService, (push) =>
-    push.send({
-      subscription: {
-        endpoint: `https://push.example.test/push/push-status-${String(status)}`,
-        keys: {
-          p256dh:
-            "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
-          auth: "BTBZMqHH6r4Tts7J_aSIgg",
-        },
-      },
-      payload: "sent from inside workerd",
-      urgency: "high",
-    }),
+  PushService.sendPush(
+    pushMessage(`https://push.example.test/push/push-status-${String(status)}`),
   ).pipe(
     Effect.provide(
       WebPush.resolveTransport({
-        VAPID_PUBLIC_KEY:
-          "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
-        VAPID_PRIVATE_KEY: "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw",
+        VAPID_PUBLIC_KEY,
+        VAPID_PRIVATE_KEY,
         VAPID_SUBJECT: "mailto:push@example.test",
       }),
     ),
   );
 
-/** How many requests the origin saw for `status`'s credential (`prefix` keeps each provider's counts apart). */
-const requestsSeen = (env: Env, status: number, prefix = "") =>
+const sendPushTimeout = (key: string) =>
+  PushService.sendPush(pushMessage(`https://push.example.test/push/${key}`)).pipe(
+    Effect.provide(
+      WebPush.layer({
+        vapid: {
+          publicKey: VAPID_PUBLIC_KEY,
+          privateKey: Redacted.make(VAPID_PRIVATE_KEY),
+          subject: "mailto:push@example.test",
+        },
+        timeout: "20 millis",
+      }).pipe(Layer.provide(FetchHttpClient.layer)),
+    ),
+  );
+
+const requestsSeenKey = (env: Env, key: string) =>
   Effect.tryPromise({
     try: () =>
-      env.ORIGIN.fetch(`https://origin.test/seen?key=${prefix}status-${String(status)}`).then(
-        (response) => response.text(),
-      ),
+      env.ORIGIN.fetch(`https://origin.test/seen?key=${key}`).then((response) => response.text()),
     catch: () => new Unexpected({ message: "the stub origin could not be asked for its count" }),
+  });
+
+/** How many requests the origin saw for `status`'s credential (`prefix` keeps each provider's counts apart). */
+const requestsSeen = (env: Env, status: number, prefix = "") =>
+  requestsSeenKey(env, `${prefix}status-${String(status)}`);
+
+const timesOut = <A>(env: Env, key: string, send: Effect.Effect<A, Errors.SendError>) =>
+  Effect.gen(function* () {
+    const error = yield* Effect.flip(send).pipe(
+      Effect.mapError(() => new Unexpected({ message: `${key} was answered as a success` })),
+    );
+    yield* expectThat(Option.isNone(error.status), `${key} kept a response status`);
+    yield* expectThat(error.message.includes("timed out"), `${key} did not report a timeout`);
+    const seen = yield* requestsSeenKey(env, key);
+    yield* expectThat(seen === "1", `${key} made ${seen} requests, expected 1`);
   });
 
 const succeedsOn200 = (env: Env) =>
@@ -322,6 +386,21 @@ export const smsRedirect302 = scenario((env) => smsRefuses(env, 302));
 export const smsRedirect307 = scenario((env) => smsRefuses(env, 307));
 export const push201 = scenario(pushSucceedsOn201);
 export const pushRedirect302 = scenario((env) => pushRefuses(env, 302));
+export const resendRequestTimeout = scenario((env) =>
+  timesOut(env, "resend-request-timeout", sendResendTimeout("resend-request-timeout")),
+);
+export const resendBodyTimeout = scenario((env) =>
+  timesOut(env, "resend-body-timeout", sendResendTimeout("resend-body-timeout")),
+);
+export const twilioRequestTimeout = scenario((env) =>
+  timesOut(env, "twilio-request-timeout", sendTwilioTimeout("twilio-request-timeout")),
+);
+export const twilioBodyTimeout = scenario((env) =>
+  timesOut(env, "twilio-body-timeout", sendTwilioTimeout("twilio-body-timeout")),
+);
+export const pushRequestTimeout = scenario((env) =>
+  timesOut(env, "push-request-timeout", sendPushTimeout("push-request-timeout")),
+);
 export const template = scenario(rendersTemplate);
 export const providerTemplate = scenario(sendsProviderTemplate);
 export const reactEmail = scenario(rendersReactEmail);

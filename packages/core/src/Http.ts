@@ -11,6 +11,7 @@
  */
 
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -27,6 +28,23 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { truncateUpstreamBody, UPSTREAM_BODY_LIMIT } from "./Errors.ts";
+
+/**
+ * Apply an optional time limit to a complete HTTP exchange. Wrap the effect
+ * that executes the request **and** reads or cancels its response body: a
+ * client-level timeout alone ends when the response headers arrive. `none`
+ * leaves the effect untouched. Providers translate `TimeoutError` to their
+ * own send error and leave any retry policy to the caller.
+ *
+ * @since 0.12.0
+ */
+export const withTimeout =
+  (timeout: Option.Option<Duration.Input>) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | Cause.TimeoutError, R> =>
+    Option.match(timeout, {
+      onNone: () => effect,
+      onSome: (duration) => Effect.timeout(effect, duration),
+    });
 
 /**
  * Whether a response is a redirect that {@link refuseRedirects} refuses: any

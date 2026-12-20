@@ -35,6 +35,7 @@ import {
   refuseRedirects,
   rateLimitOf,
   rejectionMessage,
+  withTimeout,
 } from "@thomasfosterau/effect-connect/Http";
 import {
   boundSecret,
@@ -234,36 +235,50 @@ export const layerEmailService: Layer.Layer<
           failureCausedBy("Resend request body could not be encoded as JSON", Option.none(), cause),
         ),
       );
-      const response = yield* http.execute(request).pipe(
-        refuseRedirects,
-        Effect.tapError(() => record("unreachable", messageCount)),
-        Effect.mapError((error) =>
-          failureCausedBy(
-            `Resend was unreachable: ${describeHttpError(error)}`,
-            httpErrorStatus(error),
-            error,
+      return yield* Effect.fn("Resend.post.exchange")(function* () {
+        const response = yield* http.execute(request).pipe(
+          refuseRedirects,
+          Effect.tapError(() => record("unreachable", messageCount)),
+          Effect.mapError((error) =>
+            failureCausedBy(
+              `Resend was unreachable: ${describeHttpError(error)}`,
+              httpErrorStatus(error),
+              error,
+            ),
           ),
-        ),
-      );
-      yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
-      const status = Option.some(response.status);
-      if (!isSuccessStatus(response.status)) {
-        yield* record("rejected", messageCount);
-        const message = yield* rejectionMessage(response, "Resend rejected the send", secrets);
-        return yield* new EmailSendError({
-          provider: PROVIDER,
-          message,
-          status,
-          ...(yield* rateLimitOf(response)),
-        });
-      }
-      yield* record("accepted", messageCount);
-      return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(
-        Effect.mapError((cause) =>
-          failureCausedBy(
-            `Resend answered ${response.status} with an unexpected body`,
+        );
+        yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
+        const status = Option.some(response.status);
+        if (!isSuccessStatus(response.status)) {
+          const message = yield* rejectionMessage(response, "Resend rejected the send", secrets);
+          const rateLimit = yield* rateLimitOf(response);
+          yield* record("rejected", messageCount);
+          return yield* new EmailSendError({
+            provider: PROVIDER,
+            message,
             status,
-            cause,
+            ...rateLimit,
+          });
+        }
+        return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(
+          Effect.mapError((cause) =>
+            failureCausedBy(
+              `Resend answered ${response.status} with an unexpected body`,
+              status,
+              cause,
+            ),
+          ),
+          Effect.tapError(() => record("accepted", messageCount)),
+          Effect.tap(() => record("accepted", messageCount)),
+        );
+      })().pipe(
+        withTimeout(config.timeout),
+        Effect.catchTag("TimeoutError", (cause) =>
+          Effect.andThen(
+            record("unreachable", messageCount),
+            Effect.fail(
+              failureCausedBy(`Resend was unreachable: ${cause.message}`, Option.none(), cause),
+            ),
           ),
         ),
       );
