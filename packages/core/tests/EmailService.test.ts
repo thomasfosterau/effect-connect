@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { type EmailMessage } from "../src/Email.ts";
-import { EmailService, send, sendBatch } from "../src/EmailService.ts";
+import { EmailService, Recording, send, sendBatch } from "../src/EmailService.ts";
 import { truncateUpstreamBody, UPSTREAM_BODY_LIMIT } from "../src/Errors.ts";
 
 const message = (to: string): EmailMessage => ({
@@ -15,14 +15,14 @@ const message = (to: string): EmailMessage => ({
 });
 
 describe("EmailService.layerRecording", () => {
-  const sent: Array<EmailMessage> = [];
-
-  layer(EmailService.layerRecording(sent))((it) => {
+  layer(EmailService.layerRecording())((it) => {
     it.effect("records every send and numbers the ids from 1", () =>
       Effect.gen(function* () {
         const first = yield* send(message("a@example.com"));
         const rest = yield* sendBatch([message("b@example.com"), message("c@example.com")]);
         const results = [first, ...rest];
+        const recording = yield* Recording;
+        const sent = yield* recording.sent;
         expect(sent.map((m) => m.to[0].email)).toEqual([
           "a@example.com",
           "b@example.com",
@@ -36,18 +36,34 @@ describe("EmailService.layerRecording", () => {
       }),
     );
 
-    // Two more recorders, side by side: the harness provides one
-    // `EmailService` per block, so the test builds these itself, in its scope.
-    it.effect("is a fresh recorder per layer build, sharing nothing between arrays", () =>
+    it.effect("is a fresh recorder per layer build", () =>
       Effect.gen(function* () {
-        const one: Array<EmailMessage> = [];
-        const two: Array<EmailMessage> = [];
-        const first = yield* Layer.build(EmailService.layerRecording(one));
-        const second = yield* Layer.build(EmailService.layerRecording(two));
-        yield* Context.get(first, EmailService).send(message("a@example.com"));
-        yield* Context.get(second, EmailService).send(message("b@example.com"));
-        expect(one).toHaveLength(1);
-        expect(two).toHaveLength(1);
+        const recordingLayer = EmailService.layerRecording();
+        const first = yield* Layer.build(recordingLayer);
+        const second = yield* Layer.build(recordingLayer);
+        const firstResult = yield* Context.get(first, EmailService).send(message("a@example.com"));
+        const secondResult = yield* Context.get(second, EmailService).send(
+          message("b@example.com"),
+        );
+        const firstSent = yield* Context.get(first, Recording).sent;
+        const secondSent = yield* Context.get(second, Recording).sent;
+        expect(firstSent.map((m) => m.to[0].email)).toEqual(["a@example.com"]);
+        expect(secondSent.map((m) => m.to[0].email)).toEqual(["b@example.com"]);
+        expect(firstResult.id).toStrictEqual(Option.some("recorded-1"));
+        expect(secondResult.id).toStrictEqual(Option.some("recorded-1"));
+      }),
+    );
+  });
+});
+
+describe("EmailService.layerRecording array compatibility", () => {
+  const sent: Array<EmailMessage> = [];
+
+  layer(EmailService.layerRecording(sent))((it) => {
+    it.effect("keeps the deprecated array overload for one release", () =>
+      Effect.gen(function* () {
+        yield* send(message("a@example.com"));
+        expect(sent.map((m) => m.to[0].email)).toEqual(["a@example.com"]);
       }),
     );
   });

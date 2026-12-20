@@ -50,7 +50,7 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `PushService` (`PushService`, `sendPush`), `Push` (`PushSubscription`, `PushMessage`, `decodePushMessage`) | The Web Push contract, accessors, subscription and message model, and validation. |
 | `Errors` (`*SendError`, `*ValidationError`) | Each channel's errors (`Schema.TaggedError`). |
 | `Http` (the transport rules), `Transport` (`boundSecret`, `selectTransport`, `droppingSender`) | Shared helpers every provider applies. |
-| `EmailService.EmailService.layerRecording(sent)`, and the same on each `*Service` | Test doubles that record what was sent. |
+| `EmailService.EmailService.layerRecording()` and `EmailService.Recording.sent`, and the same on each `*Service` | Test doubles that record what was sent, with the messages read as an Effect. |
 | `Delivery` (`DeliveryEvent`, `WebhookVerificationError`, `WebhookRequest`) | The provider-neutral delivery report each provider's webhook verifier decodes into. |
 | `Suppression` (`SuppressionList`, `fromDelivery`), `Unsubscribe` (`UnsubscribeKey`, `headers`, `handler`) | A suppression list `Dispatch` honours, and RFC 8058 one-click unsubscribe headers and endpoint. |
 | `Mime` (`serialize`, `make`), `Preview` (`layerFiles`) | A message as RFC 5322 / MIME bytes, and a development `EmailService` that writes each message to an `.eml` file. |

@@ -13,7 +13,7 @@ pnpm add @thomasfosterau/effect-connect @thomasfosterau/effect-connect-resend ef
 
 ## Usage
 
-Code sends through a channel's service; the edge provides one provider's layer per channel (or `EmailService.EmailService.layerRecording` in a test).
+Code sends through a channel's service; the edge provides one provider's layer per channel (or `EmailService.EmailService.layerRecording()` in a test).
 
 ```ts
 import * as Effect from "effect/Effect";

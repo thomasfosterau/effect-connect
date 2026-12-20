@@ -4,7 +4,12 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { WhatsAppValidationError } from "../src/Errors.ts";
 import { decodeWhatsAppMessage, WhatsAppMessage, WhatsAppSendResult } from "../src/WhatsApp.ts";
-import { sendWhatsApp, sendWhatsAppBatch, WhatsAppService } from "../src/WhatsAppService.ts";
+import {
+  Recording,
+  sendWhatsApp,
+  sendWhatsAppBatch,
+  WhatsAppService,
+} from "../src/WhatsAppService.ts";
 
 const decodeMessage = Schema.decodeUnknownSync(WhatsAppMessage);
 const TO = "+61412345678";
@@ -93,9 +98,7 @@ describe("WhatsAppSendResult", () => {
 });
 
 describe("WhatsAppService.layerRecording", () => {
-  const sent: Array<WhatsAppMessage> = [];
-
-  layer(WhatsAppService.layerRecording(sent))((it) => {
+  layer(WhatsAppService.layerRecording())((it) => {
     it.effect("records every send and numbers the ids from 1", () =>
       Effect.gen(function* () {
         const first = yield* sendWhatsApp({ _tag: "Text", to: TO, body: "one" });
@@ -104,6 +107,8 @@ describe("WhatsAppService.layerRecording", () => {
           { _tag: "Text", to: TO, body: "three" },
         ]);
         const results = [first, ...rest];
+        const recording = yield* Recording;
+        const sent = yield* recording.sent;
         expect(sent.map((m) => m._tag)).toEqual(["Text", "Template", "Text"]);
         expect(results.map((r) => r.id)).toStrictEqual([
           Option.some("recorded-1"),
