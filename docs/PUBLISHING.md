@@ -18,8 +18,57 @@ Provenance is left to pnpm: under trusted publishing it attaches provenance to a
 ## One-time setup
 
 - **Settings → Actions → General**: allow GitHub Actions to create pull requests (for the version PR).
-- **npm**: trusted publishing can only be set up on a package that already exists, so a package's first version is published by hand. Before merging a version PR that would release a never-published package, run `bash scripts/first-publish.sh` from the repository root. It finds the public packages npm doesn't have, builds them from the latest version-packages commit on `trunk` in a throwaway worktree, shows the tarballs, publishes only those with your npm login (`vp pm login` as `thomasfosterau`), then walks you through adding each package's trusted publisher (GitHub Actions, repository `thomasfosterau/effect-connect`, workflow `release.yml`, environment `release`) and merging the version PR. Never publish anything else by hand: every later version goes through the workflow and OIDC.
 - **Settings → Environments → `release`**: deployments from `trunk` only, with the owner as a required reviewer and "Prevent self-review" off. Merging a PR is not enough on its own: any credential that can merge a PR could otherwise publish, so approving the publish job is the human step between `trunk` and npm.
 - **Settings → Rules**: a branch ruleset on the default branch (pull request required, the `ci (node lts)` / `ci (node latest)` checks required, no force pushes or deletions, no bypass actors), and a tag ruleset over `@thomasfosterau/*` that blocks updates and deletions.
 - **Settings → General → Releases**: immutable releases, so a published version's tag, notes and SBOM can't be changed afterwards.
 - **Settings → Security**: private vulnerability reporting, and secret scanning with push protection.
+
+### First publish of a new package
+
+Trusted publishing can only be set up on a package that already exists, so a package's first version is published by hand. Before merging a version PR that would release a never-published package, publish only the unpublished package versions manually, then configure their trusted publishers. Never publish anything else by hand: every later version goes through the workflow and OIDC. Do not push local git tags: the Release workflow creates the signed tags and GitHub releases.
+
+1. Start from a clean checkout at the latest version-packages merge commit on `trunk`, or use a detached worktree at that commit so the versions match their changelogs. Ensure `git status --short` produces no output, then run:
+
+   ```bash
+   git fetch origin trunk
+   PUBLISH_REF=$(git log origin/trunk --merges -1 --format=%H --grep='changeset-release/trunk')
+   git worktree add --detach /tmp/effect-connect-manual-publish "$PUBLISH_REF"
+   cd /tmp/effect-connect-manual-publish
+   ```
+
+   If the clean checkout is already at that commit, use it directly instead of creating the worktree. Install and build from the repository root:
+
+   ```bash
+   vp install --frozen-lockfile && vp run -r build
+   ```
+
+2. For each public package, compare its `package.json` name and version with npm (`npm view <name>@<version> version`; a 404 means that version is unpublished). Pack **only** the unpublished packages, from each package's own directory, with the pnpm version pinned by the root `package.json` `packageManager` field:
+
+   ```bash
+   cd packages/<package>
+   pnpm pack --pack-destination /tmp/effect-connect-manual-publish
+   ```
+
+   Using the pinned pnpm is important: packing rewrites `workspace:` and `catalog:` specifiers and applies `publishConfig`. Inspect each tarball and its packed `package.json` before continuing; do not pack or publish packages whose versions are already on npm.
+
+3. Log in to npm as `thomasfosterau`, publish each new tarball, and log out immediately afterwards so the login token does not remain on the machine:
+
+   ```bash
+   cd /tmp/effect-connect-manual-publish
+   npm login
+   npm publish <tarball> --access public
+   npm logout
+   ```
+
+   Repeat the publish command for each unpublished package's tarball before logging out. A published version cannot be reused, even after unpublishing. **Do not push local git tags.**
+
+4. On [npmjs.com](https://www.npmjs.com/), open each newly published package's **Package Settings → Trusted Publisher → GitHub Actions** and configure:
+
+   - **Owner:** `thomasfosterau`
+   - **Repository:** `effect-connect`
+   - **Workflow filename:** `release.yml`
+   - **Environment name:** `release`
+
+   Under **Allowed actions**, enable **Allow `npm publish`** / **Direct publishing**. New Trusted Publishers default to staged publishing only; if direct publishing is not enabled, the Release workflow fails with `403 OIDC permission denied for this action`.
+
+   Unused Trusted Publishers expire after **2 days**, so configure them immediately before merging the version PR or re-running the Release workflow. Then merge that PR (or re-run its failed Release jobs), approve the `release` environment's publish job, and wait for the workflow to finish.
