@@ -159,7 +159,7 @@ const requestsSeenKey = (env: Env, key: string) =>
 const requestsSeen = (env: Env, status: number, prefix = "") =>
   requestsSeenKey(env, `${prefix}status-${String(status)}`);
 
-const timesOut = (env: Env, key: string, send: Effect.Effect<unknown, Errors.SendError>) =>
+const timesOut = <A>(env: Env, key: string, send: Effect.Effect<A, Errors.SendError>) =>
   Effect.gen(function* () {
     const error = yield* Effect.flip(send).pipe(
       Effect.mapError(() => new Unexpected({ message: `${key} was answered as a success` })),

@@ -169,7 +169,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
             }),
           ),
         );
-        return yield* Effect.gen(function* () {
+        return yield* Effect.fn("Twilio.send.exchange")(function* () {
           const response = yield* http.execute(request).pipe(
             refuseRedirects,
             Effect.tapError(() => record("unreachable")),
@@ -183,12 +183,12 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
           );
           yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
           if (!isSuccessStatus(response.status)) {
-            const message = yield* rejection(response);
+            const messageText = yield* rejection(response);
             const rateLimit = yield* rateLimitOf(response);
             yield* record("rejected");
             return yield* new SmsSendError({
               provider: PROVIDER,
-              message,
+              message: messageText,
               status: Option.some(response.status),
               ...rateLimit,
             });
@@ -206,17 +206,15 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
           );
           const result: SmsSendResult = { id: Option.some(sid) };
           return result;
-        }).pipe(
+        })().pipe(
           withTimeout(config.timeout),
           Effect.catchTag("TimeoutError", (cause) =>
-            Effect.gen(function* () {
-              yield* record("unreachable");
-              return yield* failureCausedBy(
-                `Twilio was unreachable: ${cause.message}`,
-                Option.none(),
-                cause,
-              );
-            }),
+            Effect.andThen(
+              record("unreachable"),
+              Effect.fail(
+                failureCausedBy(`Twilio was unreachable: ${cause.message}`, Option.none(), cause),
+              ),
+            ),
           ),
         );
       });

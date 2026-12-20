@@ -229,7 +229,7 @@ export const layerPushService = (
             onSome: (bytes) => HttpClientRequest.bodyUint8Array(bytes, "application/octet-stream"),
           }),
         );
-        return yield* Effect.gen(function* () {
+        return yield* Effect.fn("WebPush.send.exchange")(function* () {
           const response = yield* http.execute(request).pipe(
             refuseRedirects,
             Effect.tapError(() => record("unreachable")),
@@ -244,7 +244,7 @@ export const layerPushService = (
           );
           yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
           if (!isSuccessStatus(response.status)) {
-            const message = yield* rejectionMessage(
+            const messageText = yield* rejectionMessage(
               response,
               `${LABEL} rejected the push`,
               secrets,
@@ -253,7 +253,7 @@ export const layerPushService = (
             yield* record("rejected");
             return yield* new PushSendError({
               provider: PROVIDER,
-              message,
+              message: messageText,
               status: Option.some(response.status),
               gone: response.status === 404 || response.status === 410,
               ...rateLimit,
@@ -263,18 +263,20 @@ export const layerPushService = (
           yield* record("accepted");
           const result: PushSendResult = { id: locationOf(response) };
           return result;
-        }).pipe(
+        })().pipe(
           withTimeout(Option.fromUndefinedOr(config.timeout)),
           Effect.catchTag("TimeoutError", (cause) =>
-            Effect.gen(function* () {
-              yield* record("unreachable");
-              return yield* new PushSendError({
-                provider: PROVIDER,
-                message: `${LABEL} was unreachable: ${cause.message}`,
-                status: Option.none(),
-                cause,
-              });
-            }),
+            Effect.andThen(
+              record("unreachable"),
+              Effect.fail(
+                new PushSendError({
+                  provider: PROVIDER,
+                  message: `${LABEL} was unreachable: ${cause.message}`,
+                  status: Option.none(),
+                  cause,
+                }),
+              ),
+            ),
           ),
         );
       }, Effect.provide(services));
