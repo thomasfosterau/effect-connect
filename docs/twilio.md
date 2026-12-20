@@ -58,7 +58,8 @@ export default {
 - **Basic auth** with the account SID and the `Redacted` token, built without any Node global.
 - **Redirects are refused**: `redirect: "manual"` on the underlying fetch, and a 3xx fails as `SmsSendError` (`Twilio was unreachable: redirect refused (302)`, `status: some(302)`) after one request, so the credentials are never replayed elsewhere.
 - **Truncated, redacted error bodies.** A non-2xx becomes an `SmsSendError` with `provider: "twilio"`, `status: some(status)` and at most 200 characters of the response (Twilio's `{ code, message }`), with the token and the Basic credential replaced by `[redacted]`; a transport failure carries `status: none`.
-- **No retry.** The caller decides the policy (`Effect.retry`).
+- **Optional timeout.** Set `timeout` (a `Duration.Input`, such as `"5 seconds"`) on `Twilio.layer`'s literal config to bound the request and the success or error response body read. A timeout fails as `SmsSendError` with `status: none`; there is no timeout by default.
+- **No retry.** The caller decides the policy. Use `Effect.retry` around the send to retry a timeout or another send failure, or wrap the provided client with `HttpClient.retryTransient` to retry transient request failures.
 
 ## Batches
 

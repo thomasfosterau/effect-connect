@@ -28,6 +28,7 @@ import {
   refuseRedirects,
   rateLimitOf,
   rejectionMessage,
+  withTimeout,
 } from "@thomasfosterau/effect-connect/Http";
 import { type SmsMessage, type SmsSendResult } from "@thomasfosterau/effect-connect/Sms";
 import { SmsService } from "@thomasfosterau/effect-connect/SmsService";
@@ -168,39 +169,56 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
             }),
           ),
         );
-        const response = yield* http.execute(request).pipe(
-          refuseRedirects,
-          Effect.tapError(() => record("unreachable")),
-          Effect.mapError((error) =>
-            failureCausedBy(
-              `Twilio was unreachable: ${describeHttpError(error)}`,
-              httpErrorStatus(error),
-              error,
+        return yield* Effect.gen(function* () {
+          const response = yield* http.execute(request).pipe(
+            refuseRedirects,
+            Effect.tapError(() => record("unreachable")),
+            Effect.mapError((error) =>
+              failureCausedBy(
+                `Twilio was unreachable: ${describeHttpError(error)}`,
+                httpErrorStatus(error),
+                error,
+              ),
             ),
+          );
+          yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
+          if (!isSuccessStatus(response.status)) {
+            const message = yield* rejection(response);
+            const rateLimit = yield* rateLimitOf(response);
+            yield* record("rejected");
+            return yield* new SmsSendError({
+              provider: PROVIDER,
+              message,
+              status: Option.some(response.status),
+              ...rateLimit,
+            });
+          }
+          const { sid } = yield* HttpClientResponse.schemaBodyJson(SendResponse)(response).pipe(
+            Effect.mapError((cause) =>
+              failureCausedBy(
+                `Twilio answered ${response.status} with an unexpected body`,
+                Option.some(response.status),
+                cause,
+              ),
+            ),
+            Effect.tapError(() => record("accepted")),
+            Effect.tap(() => record("accepted")),
+          );
+          const result: SmsSendResult = { id: Option.some(sid) };
+          return result;
+        }).pipe(
+          withTimeout(config.timeout),
+          Effect.catchTag("TimeoutError", (cause) =>
+            Effect.gen(function* () {
+              yield* record("unreachable");
+              return yield* failureCausedBy(
+                `Twilio was unreachable: ${cause.message}`,
+                Option.none(),
+                cause,
+              );
+            }),
           ),
         );
-        yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
-        if (!isSuccessStatus(response.status)) {
-          yield* record("rejected");
-          return yield* new SmsSendError({
-            provider: PROVIDER,
-            message: yield* rejection(response),
-            status: Option.some(response.status),
-            ...(yield* rateLimitOf(response)),
-          });
-        }
-        yield* record("accepted");
-        const { sid } = yield* HttpClientResponse.schemaBodyJson(SendResponse)(response).pipe(
-          Effect.mapError((cause) =>
-            failureCausedBy(
-              `Twilio answered ${response.status} with an unexpected body`,
-              Option.some(response.status),
-              cause,
-            ),
-          ),
-        );
-        const result: SmsSendResult = { id: Option.some(sid) };
-        return result;
       });
 
       const sendBatch = (messages: ReadonlyArray<SmsMessage>) =>

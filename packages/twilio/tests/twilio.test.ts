@@ -6,6 +6,7 @@ import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
@@ -13,6 +14,7 @@ import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { SmsSendError, UPSTREAM_BODY_LIMIT } from "@thomasfosterau/effect-connect/Errors";
 import { type SmsMessage } from "@thomasfosterau/effect-connect/Sms";
@@ -116,6 +118,24 @@ const twilioOver = (
 
 const sendMessage = (overrides: Partial<SmsMessage> = {}) =>
   Effect.flatMap(SmsService, (sms) => sms.send(message(overrides)));
+
+const flipAfterTimeout = <A, E, R>(effect: Effect.Effect<A, E, R>, calls: ReadonlyArray<unknown>) =>
+  Effect.gen(function* () {
+    const fiber = yield* Effect.forkChild(effect);
+    yield* Effect.whileLoop({
+      while: () => calls[0] === undefined,
+      body: () => Effect.yieldNow,
+      step: () => undefined,
+    });
+    yield* TestClock.adjust("1 second");
+    return yield* Fiber.join(fiber).pipe(Effect.flip);
+  });
+
+const pendingBody = (status: number) =>
+  new Response(new ReadableStream({ pull: () => new Promise<void>(() => {}) }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
 
 describe("SmsService.send", () => {
   layer(twilioOver(accepted), { buildPerTest: true })((it) => {
@@ -295,6 +315,42 @@ describe("SmsService.send", () => {
         const error = yield* Effect.flip(sendMessage());
         expect(error.status).toStrictEqual(Option.none());
         expect(error.message).toContain("unreachable");
+      }),
+    );
+  });
+
+  layer(
+    twilioOver(() => new Promise<Response>(() => {}), {
+      ...defaultConfig,
+      timeout: "1 second",
+    }),
+  )((it) => {
+    it.effect("times out a stalled request once, with no status", () =>
+      Effect.gen(function* () {
+        const calls = yield* StubCalls;
+        const error = yield* flipAfterTimeout(sendMessage(), calls);
+        expect(error).toBeInstanceOf(SmsSendError);
+        expect(error.status).toStrictEqual(Option.none());
+        expect(error.message).toContain("timed out");
+        expect(calls).toHaveLength(1);
+      }),
+    );
+  });
+
+  layer(
+    twilioOver(() => pendingBody(201), {
+      ...defaultConfig,
+      timeout: "1 second",
+    }),
+  )((it) => {
+    it.effect("includes the response body read in the timeout", () =>
+      Effect.gen(function* () {
+        const calls = yield* StubCalls;
+        const error = yield* flipAfterTimeout(sendMessage(), calls);
+        expect(error).toBeInstanceOf(SmsSendError);
+        expect(error.status).toStrictEqual(Option.none());
+        expect(error.message).toContain("timed out");
+        expect(calls).toHaveLength(1);
       }),
     );
   });

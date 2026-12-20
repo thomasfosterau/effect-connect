@@ -78,6 +78,7 @@ export const whatsappRecording: Layer.Layer<WhatsAppService.WhatsAppService> =
 export const resendLayer: Layer.Layer<EmailService.EmailService, never, HttpClient.HttpClient> =
   Resend.layer({
     apiKey: Redacted.make("re_key"),
+    timeout: "5 seconds",
   });
 export const resolved: Layer.Layer<EmailService.EmailService> = Resend.resolveTransport({
   RESEND_API_KEY: "re_key",
@@ -92,6 +93,7 @@ export const twilioLayer: Layer.Layer<SmsService.SmsService, never, HttpClient.H
     accountSid: "AC123",
     authToken: Redacted.make("token"),
     from: "Example",
+    timeout: "5 seconds",
   });
 export const twilioResolved: Layer.Layer<SmsService.SmsService> = Twilio.resolveTransport({
   TWILIO_ACCOUNT_SID: "AC123",
@@ -126,6 +128,7 @@ export const webPushLayer: Layer.Layer<PushService.PushService, never, HttpClien
       privateKey: Redacted.make("yfWP"),
       subject: "mailto:push@example.net",
     },
+    timeout: "5 seconds",
   });
 export const webPushResolved: Layer.Layer<PushService.PushService> = WebPush.resolveTransport({
   VAPID_PUBLIC_KEY: "BP4z",

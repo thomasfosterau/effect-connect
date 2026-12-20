@@ -7,6 +7,7 @@ import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -77,7 +78,7 @@ const call = (calls: ReadonlyArray<CapturedRequest>, n = 0): CapturedRequest => 
   return request;
 };
 
-const stubHttp = (respond: (request: CapturedRequest) => Response) =>
+const stubHttp = (respond: (request: CapturedRequest) => Response | Promise<Response>) =>
   FetchHttpClient.layer.pipe(
     Layer.provideMerge(
       Layer.unwrap(
@@ -106,14 +107,38 @@ const stubHttp = (respond: (request: CapturedRequest) => Response) =>
 const created = () =>
   new Response(null, { status: 201, headers: { location: "https://push.example.net/m/42" } });
 
-const pushOver = (respond: (request: CapturedRequest) => Response, defaultTtl?: number) =>
-  WebPush.layer({ vapid, ...(defaultTtl !== undefined && { defaultTtl }) }).pipe(
+const pendingBody = (status: number) =>
+  new Response(
+    new ReadableStream({
+      pull: () => new Promise<void>(() => {}),
+      cancel: () => new Promise<void>(() => {}),
+    }),
+    { status },
+  );
+
+const pushOver = (
+  respond: (request: CapturedRequest) => Response | Promise<Response>,
+  config: { readonly defaultTtl?: number; readonly timeout?: Duration.Input } = {},
+) =>
+  WebPush.layer({ vapid, ...config }).pipe(
     Layer.provideMerge(stubHttp(respond)),
     Layer.provideMerge(WebPush.layerWebCrypto),
   );
 
 const send = (overrides: Partial<PushMessage> = {}) =>
   Effect.flatMap(PushService, (push) => push.send(message(overrides)));
+
+const flipAfterTimeout = <A, E, R>(effect: Effect.Effect<A, E, R>, calls: ReadonlyArray<unknown>) =>
+  Effect.gen(function* () {
+    const fiber = yield* Effect.forkChild(effect);
+    yield* Effect.whileLoop({
+      while: () => calls[0] === undefined,
+      body: () => Effect.yieldNow,
+      step: () => undefined,
+    });
+    yield* TestClock.adjust("1 second");
+    return yield* Fiber.join(fiber).pipe(Effect.flip);
+  });
 
 const concat = (parts: ReadonlyArray<Uint8Array>): Uint8Array =>
   Uint8Array.from(parts.flatMap((part) => [...part]));
@@ -329,7 +354,7 @@ describe("PushService.send", () => {
     );
   });
 
-  layer(pushOver(created, 600), { buildPerTest: true })((it) => {
+  layer(pushOver(created, { defaultTtl: 600 }), { buildPerTest: true })((it) => {
     it.effect("uses the configured default TTL", () =>
       Effect.gen(function* () {
         const calls = yield* StubCalls;
@@ -395,6 +420,40 @@ describe("PushService.send", () => {
         const calls = yield* StubCalls;
         const error = yield* Effect.flip(send());
         expect(error.message).toBe("The push service was unreachable: redirect refused (302)");
+        expect(calls).toHaveLength(1);
+      }),
+    );
+  });
+
+  layer(
+    pushOver(() => new Promise<Response>(() => {}), { timeout: "1 second" }),
+    { buildPerTest: true },
+  )((it) => {
+    it.effect("times out a stalled request once, with no status", () =>
+      Effect.gen(function* () {
+        const calls = yield* StubCalls;
+        const error = yield* flipAfterTimeout(send(), calls);
+        expect(error).toBeInstanceOf(PushSendError);
+        expect(error.status).toStrictEqual(Option.none());
+        expect(error.message).toContain("timed out");
+        expect(error.message).not.toContain("capability-token");
+        expect(calls).toHaveLength(1);
+      }),
+    );
+  });
+
+  layer(
+    pushOver(() => pendingBody(201), { timeout: "1 second" }),
+    { buildPerTest: true },
+  )((it) => {
+    it.effect("includes the response body cancellation in the timeout", () =>
+      Effect.gen(function* () {
+        const calls = yield* StubCalls;
+        const error = yield* flipAfterTimeout(send(), calls);
+        expect(error).toBeInstanceOf(PushSendError);
+        expect(error.status).toStrictEqual(Option.none());
+        expect(error.message).toContain("timed out");
+        expect(error.message).not.toContain("capability-token");
         expect(calls).toHaveLength(1);
       }),
     );

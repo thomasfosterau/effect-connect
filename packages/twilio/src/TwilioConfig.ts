@@ -9,6 +9,7 @@
 
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -51,6 +52,13 @@ export interface TwilioConfigInput {
    * layer dies on anything else.
    */
   readonly baseUrl?: string;
+  /**
+   * The maximum time for the request and its response body read. By default
+   * there is no timeout. The provider never retries: use `Effect.retry` around
+   * the send, or `HttpClient.retryTransient` on the provided client for
+   * transient request failures.
+   */
+  readonly timeout?: Duration.Input;
 }
 
 /**
@@ -67,6 +75,7 @@ export class TwilioConfig extends Context.Service<
     readonly messagingServiceSid: Option.Option<string>;
     readonly statusCallback: Option.Option<string>;
     readonly baseUrl: string;
+    readonly timeout: Option.Option<Duration.Input>;
   }
 >()("@thomasfosterau/effect-connect-twilio/TwilioConfig") {
   /**
@@ -84,6 +93,7 @@ export class TwilioConfig extends Context.Service<
         messagingServiceSid: boundString(config.messagingServiceSid),
         statusCallback: boundString(config.statusCallback),
         baseUrl,
+        timeout: Option.fromUndefinedOr(config.timeout),
       })),
     );
 
@@ -115,6 +125,7 @@ export class TwilioConfig extends Context.Service<
         messagingServiceSid: Option.flatMap(messagingServiceSid, boundString),
         statusCallback: Option.flatMap(statusCallback, boundString),
         baseUrl: DEFAULT_BASE_URL,
+        timeout: Option.none(),
       };
     }),
   );
