@@ -1,6 +1,6 @@
 // The network is stubbed at `FetchHttpClient.Fetch`; nothing reaches Resend.
 
-import { assert, describe, expect, layer, test } from "@effect/vitest";
+import { assert, describe, expect, it, layer, test } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -31,6 +31,7 @@ import {
   type ResendEnv,
 } from "../src/Resend.ts";
 import { ResendConfig } from "../src/ResendConfig.ts";
+import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
 
 const VERIFY_URL = "https://example.test/api/auth/verify-email?token=secret-token-value";
 
@@ -415,6 +416,47 @@ describe("EmailService.sendBatch", () => {
       }),
     );
   });
+});
+
+describe("send metrics", () => {
+  it.effect("counts each message by outcome, including a batch and dropped sends", () =>
+    withFreshMetricRegistry(
+      Effect.gen(function* () {
+        yield* sendMessage.pipe(Effect.provide(resendOver(accepted)));
+        yield* Effect.flatMap(EmailService, (email) =>
+          email.sendBatch([message("a@example.test", "one"), message("b@example.test", "two")]),
+        ).pipe(
+          Effect.provide(resendOver(() => json({ data: [{ id: "email_1" }, { id: "email_2" }] }))),
+        );
+        const circular = message();
+        Object.defineProperty(circular, "headers", { value: circular, enumerable: true });
+        const encodingError = yield* Effect.flip(
+          Effect.flatMap(EmailService, (email) => email.send(circular)).pipe(
+            Effect.provide(resendOver(accepted)),
+          ),
+        );
+        expect(encodingError.message).toContain("could not be encoded as JSON");
+        yield* Effect.flip(
+          sendMessage.pipe(Effect.provide(resendOver(() => json({ message: "no" }, 422)))),
+        );
+        yield* Effect.flip(
+          sendMessage.pipe(
+            Effect.provide(
+              resendOver(() => Promise.reject(new StubFailure({ message: "network down" }))),
+            ),
+          ),
+        );
+        yield* Effect.flatMap(EmailService, (email) =>
+          email.sendBatch([message("a@example.test", "one"), message("b@example.test", "two")]),
+        ).pipe(Effect.provide(noop));
+
+        expect(yield* sendCount("email", "resend", "accepted")).toBe(3);
+        expect(yield* sendCount("email", "resend", "rejected")).toBe(2);
+        expect(yield* sendCount("email", "resend", "unreachable")).toBe(1);
+        expect(yield* sendCount("email", "resend", "dropped")).toBe(2);
+      }),
+    ),
+  );
 });
 
 describe("toResendPayload", () => {

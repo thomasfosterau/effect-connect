@@ -1,6 +1,6 @@
 // The network is stubbed at `FetchHttpClient.Fetch`; nothing reaches a push service.
 
-import { assert, describe, expect, layer, test } from "@effect/vitest";
+import { assert, describe, expect, it, layer, test } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -25,6 +25,7 @@ import { PushSendError, isGone } from "@thomasfosterau/effect-connect/Errors";
 import type { PushMessage } from "@thomasfosterau/effect-connect/Push";
 import { PushService } from "@thomasfosterau/effect-connect/PushService";
 import { Vapid, WebPush } from "../src/index.ts";
+import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
 
 /** RFC 8291 Appendix A's application server key pair, as the known VAPID keys. */
 const VAPID_PUBLIC =
@@ -430,6 +431,51 @@ describe("PushService.send", () => {
       }),
     );
   });
+});
+
+describe("send metrics", () => {
+  it.effect("counts accepted, rejected, unreachable and dropped sends", () =>
+    withFreshMetricRegistry(
+      Effect.gen(function* () {
+        yield* send().pipe(Effect.provide(pushOver(created)));
+        yield* Effect.flip(
+          send().pipe(Effect.provide(pushOver(() => new Response("no", { status: 400 })))),
+        );
+        yield* Effect.flip(
+          send().pipe(
+            Effect.provide(
+              pushOver(() => {
+                throw new StubFailure({ message: "network down" });
+              }),
+            ),
+          ),
+        );
+        const offCurve = Base64Url.encode(Uint8Array.from([0x04, ...new Uint8Array(64)]));
+        yield* Effect.flip(
+          send({
+            subscription: {
+              endpoint: ENDPOINT,
+              keys: { p256dh: offCurve, auth: AUTH },
+            },
+          }).pipe(Effect.provide(pushOver(created))),
+        );
+        yield* Effect.flip(
+          send({
+            subscription: {
+              endpoint: ENDPOINT,
+              keys: { p256dh: "a", auth: AUTH },
+            },
+          }).pipe(Effect.provide(pushOver(created))),
+        );
+        yield* send().pipe(Effect.provide(WebPush.resolveTransport({})));
+
+        expect(yield* sendCount("push", "webpush", "accepted")).toBe(1);
+        expect(yield* sendCount("push", "webpush", "rejected")).toBe(3);
+        expect(yield* sendCount("push", "webpush", "unreachable")).toBe(1);
+        expect(yield* sendCount("push", "webpush", "dropped")).toBe(1);
+      }),
+    ),
+  );
 });
 
 describe("transports", () => {

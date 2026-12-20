@@ -1,6 +1,6 @@
 // A stand-in `send_email` binding records each payload; nothing reaches Cloudflare.
 
-import { assert, describe, expect, layer, test } from "@effect/vitest";
+import { assert, describe, expect, it, layer, test } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -20,6 +20,7 @@ import {
   type CloudflarePayload,
   type SendEmailBinding,
 } from "../src/CloudflareEmail.ts";
+import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
 
 const message = (overrides: Partial<EmailMessage> = {}): EmailMessage => ({
   from: { email: "noreply@example.test", name: "Example" },
@@ -153,6 +154,55 @@ describe("error codes", () => {
     expect(toSendError(new TypeError("bad")).message).toContain("shape");
     expect(toSendError("boom").message).toBe("Cloudflare Email failed to send");
   });
+});
+
+describe("send metrics", () => {
+  it.effect("counts accepted, rejected, unreachable and dropped sends", () =>
+    withFreshMetricRegistry(
+      Effect.gen(function* () {
+        const accepted: SendEmailBinding = {
+          send: () => Promise.resolve({ messageId: "msg-1" }),
+        };
+        const rejected: SendEmailBinding = {
+          send: () => Promise.reject(coded("E_RECIPIENT_SUPPRESSED")),
+        };
+        const unreachable: SendEmailBinding = {
+          send: () => Promise.reject(coded("E_INTERNAL_SERVER_ERROR")),
+        };
+        const wrongShape: SendEmailBinding = {
+          send: () => Promise.reject(new TypeError("bad shape")),
+        };
+        const failed: SendEmailBinding = {
+          send: () => Promise.reject("boom"),
+        };
+
+        yield* EmailService.send(message()).pipe(Effect.provide(cloudflareLayer(accepted)));
+        yield* Effect.flip(
+          EmailService.send(message()).pipe(Effect.provide(cloudflareLayer(rejected))),
+        );
+        yield* Effect.flip(
+          EmailService.send(message()).pipe(Effect.provide(cloudflareLayer(unreachable))),
+        );
+        yield* Effect.flip(
+          EmailService.send(message()).pipe(Effect.provide(cloudflareLayer(wrongShape))),
+        );
+        yield* Effect.flip(
+          EmailService.send(message()).pipe(Effect.provide(cloudflareLayer(failed))),
+        );
+        yield* Effect.flip(
+          EmailService.send(message({ template: { id: "welcome" } })).pipe(
+            Effect.provide(cloudflareLayer(accepted)),
+          ),
+        );
+        yield* EmailService.send(message()).pipe(Effect.provide(resolveTransport({})));
+
+        expect(yield* sendCount("email", "cloudflare-email", "accepted")).toBe(1);
+        expect(yield* sendCount("email", "cloudflare-email", "rejected")).toBe(3);
+        expect(yield* sendCount("email", "cloudflare-email", "unreachable")).toBe(2);
+        expect(yield* sendCount("email", "cloudflare-email", "dropped")).toBe(1);
+      }),
+    ),
+  );
 });
 
 describe("layer", () => {

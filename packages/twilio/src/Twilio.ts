@@ -35,9 +35,11 @@ import {
   boundSecret,
   boundString,
   droppingSender,
+  recordSend,
   selectTransport,
   type EnvBinding,
   type EnvSecretBinding,
+  type SendOutcome,
 } from "@thomasfosterau/effect-connect/Transport";
 import { TwilioConfig, type TwilioConfigInput } from "./TwilioConfig.ts";
 
@@ -115,6 +117,9 @@ const failureCausedBy = (
   cause: unknown,
 ): SmsSendError => new SmsSendError({ provider: PROVIDER, message, status, cause });
 
+const record = (outcome: SendOutcome): Effect.Effect<void> =>
+  recordSend({ channel: "sms", provider: PROVIDER, outcome });
+
 /**
  * The core `SmsService` over Twilio's Messages API and the `HttpClient` in
  * context. Twilio has no batch endpoint, so `sendBatch` sends each message
@@ -146,6 +151,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
         SPAN,
       )(function* (message: SmsMessage) {
         const payload = yield* Effect.fromOption(toTwilioPayload(message, config)).pipe(
+          Effect.tapError(() => record("rejected")),
           Effect.mapError(() =>
             failure(
               "Twilio needs a sender: set `from` on the message, or `from` or `messagingServiceSid` on the configuration",
@@ -164,6 +170,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
         );
         const response = yield* http.execute(request).pipe(
           refuseRedirects,
+          Effect.tapError(() => record("unreachable")),
           Effect.mapError((error) =>
             failureCausedBy(
               `Twilio was unreachable: ${describeHttpError(error)}`,
@@ -174,6 +181,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
         );
         yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
         if (!isSuccessStatus(response.status)) {
+          yield* record("rejected");
           return yield* new SmsSendError({
             provider: PROVIDER,
             message: yield* rejection(response),
@@ -181,6 +189,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
             ...(yield* rateLimitOf(response)),
           });
         }
+        yield* record("accepted");
         const { sid } = yield* HttpClientResponse.schemaBodyJson(SendResponse)(response).pipe(
           Effect.mapError((cause) =>
             failureCausedBy(
@@ -215,6 +224,7 @@ export const noop: Layer.Layer<SmsService> = Layer.succeed(
   SmsService,
   droppingSender<SmsMessage>(
     () => "[effect-connect-twilio] no Twilio credentials configured; dropping an SMS",
+    { channel: "sms", provider: PROVIDER },
   ),
 );
 

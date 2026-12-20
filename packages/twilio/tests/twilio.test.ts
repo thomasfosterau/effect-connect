@@ -1,6 +1,6 @@
 // The network is stubbed at `FetchHttpClient.Fetch`; nothing reaches Twilio.
 
-import { assert, describe, expect, layer, test } from "@effect/vitest";
+import { assert, describe, expect, it, layer, test } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -24,6 +24,7 @@ import {
   resolveTransport,
   toTwilioPayload,
 } from "../src/Twilio.ts";
+import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
 
 const ACCOUNT_SID = "AC_test_account";
 const AUTH_TOKEN = "test-auth-token";
@@ -325,6 +326,42 @@ describe("SmsService.sendBatch", () => {
       }),
     );
   });
+});
+
+describe("send metrics", () => {
+  it.effect("counts accepted, rejected, unreachable and dropped sends", () =>
+    withFreshMetricRegistry(
+      Effect.gen(function* () {
+        yield* sendMessage().pipe(Effect.provide(twilioOver(accepted)));
+        yield* Effect.flip(
+          sendMessage().pipe(Effect.provide(twilioOver(() => json({ message: "no" }, 400)))),
+        );
+        yield* Effect.flip(
+          sendMessage().pipe(
+            Effect.provide(
+              twilioOver(() => Promise.reject(new StubFailure({ message: "network down" }))),
+            ),
+          ),
+        );
+        yield* Effect.flip(
+          sendMessage().pipe(
+            Effect.provide(
+              twilioOver(accepted, {
+                accountSid: ACCOUNT_SID,
+                authToken: Redacted.make(AUTH_TOKEN),
+              }),
+            ),
+          ),
+        );
+        yield* sendMessage().pipe(Effect.provide(resolveTransport({})));
+
+        expect(yield* sendCount("sms", "twilio", "accepted")).toBe(1);
+        expect(yield* sendCount("sms", "twilio", "rejected")).toBe(2);
+        expect(yield* sendCount("sms", "twilio", "unreachable")).toBe(1);
+        expect(yield* sendCount("sms", "twilio", "dropped")).toBe(1);
+      }),
+    ),
+  );
 });
 
 describe("toTwilioPayload", () => {

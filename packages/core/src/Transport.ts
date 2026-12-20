@@ -19,6 +19,7 @@
 
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
@@ -104,13 +105,58 @@ export const selectTransport = <C, S>(
   });
 
 /**
+ * The outcome of one message send.
+ *
+ * @since 0.12.0
+ */
+export type SendOutcome = "accepted" | "rejected" | "unreachable" | "dropped";
+
+/**
+ * The only attributes recorded for a send. Message content and recipients are
+ * deliberately absent.
+ *
+ * @since 0.12.0
+ */
+export type SendMetricAttributes = {
+  readonly channel: string;
+  readonly provider: string;
+  readonly outcome: SendOutcome;
+};
+
+/**
+ * The number of message sends, partitioned by channel, provider and outcome.
+ *
+ * @since 0.12.0
+ */
+export const sendsTotal = Metric.counter("effect_connect_sends_total", {
+  description: "Total message sends by channel, provider and outcome",
+  incremental: true,
+});
+
+/**
+ * Increment {@link sendsTotal} for one outcome, without recording message data.
+ *
+ * @since 0.12.0
+ */
+export const recordSend = (attributes: SendMetricAttributes, count = 1): Effect.Effect<void> =>
+  Metric.update(
+    Metric.withAttributes(sendsTotal, {
+      channel: attributes.channel,
+      provider: attributes.provider,
+      outcome: attributes.outcome,
+    }),
+    count,
+  );
+
+/**
  * A channel's `send` / `sendBatch` that succeed without sending: each message
  * logs one warning (`line(message)`) and answers `{ id: none, dropped: true }`
  * (`dropped` since 0.10.0, so `Dispatch` and other callers that record sends
  * can tell it from an acceptance); a batch is dropped one message at a time. The provider writes the line, and it must
  * name neither the recipient (PII) nor the body (a verification URL or a
  * one-time code is the secret): it exists only to answer "is this channel
- * being dropped for want of a credential?".
+ * being dropped for want of a credential?". When `attributes` names the
+ * channel and provider, each dropped message also increments {@link sendsTotal}.
  *
  * @example
  * ```ts
@@ -129,11 +175,20 @@ export const selectTransport = <C, S>(
  *
  * @since 0.1.0
  */
-export const droppingSender = <M>(line: (message: M) => string) => {
+export const droppingSender = <M>(
+  line: (message: M) => string,
+  attributes?: { readonly channel: string; readonly provider: string },
+) => {
   const dropOne = (
     message: M,
   ): Effect.Effect<{ readonly id: Option.Option<string>; readonly dropped: true }> =>
-    Effect.as(Effect.logWarning(line(message)), { id: Option.none(), dropped: true as const });
+    Effect.gen(function* () {
+      yield* Effect.logWarning(line(message));
+      if (attributes !== undefined) {
+        yield* recordSend({ ...attributes, outcome: "dropped" });
+      }
+      return { id: Option.none<string>(), dropped: true as const };
+    });
   return {
     send: dropOne,
     sendBatch: (messages: ReadonlyArray<M>) =>
