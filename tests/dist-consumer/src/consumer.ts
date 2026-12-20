@@ -58,7 +58,7 @@ export const recorded: Effect.Effect<
   ReadonlyArray<Email.EmailMessage>,
   never,
   EmailService.Recording
-> = Effect.flatMap(EmailService.Recording, (recording) => recording.sent);
+> = Effect.flatMap(EmailService.Recording, (accessor) => accessor.sent);
 export const legacyRecording: Layer.Layer<EmailService.EmailService> =
   EmailService.EmailService.layerRecording([]);
 
@@ -72,7 +72,7 @@ export const smsRecorded: Effect.Effect<
   ReadonlyArray<Sms.SmsMessage>,
   never,
   SmsService.Recording
-> = Effect.flatMap(SmsService.Recording, (recording) => recording.sent);
+> = Effect.flatMap(SmsService.Recording, (accessor) => accessor.sent);
 
 const whatsapp: WhatsApp.WhatsAppMessage = {
   _tag: "Template",
@@ -89,7 +89,7 @@ export const whatsappRecorded: Effect.Effect<
   ReadonlyArray<WhatsApp.WhatsAppMessage>,
   never,
   WhatsAppService.Recording
-> = Effect.flatMap(WhatsAppService.Recording, (recording) => recording.sent);
+> = Effect.flatMap(WhatsAppService.Recording, (accessor) => accessor.sent);
 
 export const pushRecording: Layer.Layer<PushService.PushService | PushService.Recording> =
   PushService.PushService.layerRecording();
@@ -97,7 +97,7 @@ export const pushRecorded: Effect.Effect<
   ReadonlyArray<Push.PushMessage>,
   never,
   PushService.Recording
-> = Effect.flatMap(PushService.Recording, (recording) => recording.sent);
+> = Effect.flatMap(PushService.Recording, (accessor) => accessor.sent);
 
 // ── resend ────────────────────────────────────────────────────────────────
 
