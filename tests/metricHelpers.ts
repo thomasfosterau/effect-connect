@@ -4,7 +4,8 @@ import { sendsTotal, type SendOutcome } from "@thomasfosterau/effect-connect/Tra
 
 export const withFreshMetricRegistry = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E, R> => Effect.provideService(effect, Metric.MetricRegistry, new Map());
+): Effect.Effect<A, E, R> =>
+  Effect.provideService(effect, Metric.MetricRegistry, Metric.MetricRegistry.defaultValue());
 
 export const sendCount = (
   channel: string,

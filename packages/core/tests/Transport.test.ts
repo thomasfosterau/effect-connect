@@ -1,4 +1,4 @@
-import { describe, expect, it, layer, test } from "@effect/vitest";
+import { describe, effect, expect, layer, test } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -86,7 +86,7 @@ describe("selectTransport", () => {
 });
 
 describe("recordSend", () => {
-  it.effect("increments every outcome with only channel, provider and outcome attributes", () =>
+  effect("increments every outcome with only channel, provider and outcome attributes", () =>
     withFreshMetricRegistry(
       Effect.gen(function* () {
         const identity = { channel: "sms", provider: "example" } as const;

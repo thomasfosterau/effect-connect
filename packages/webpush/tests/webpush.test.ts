@@ -1,6 +1,6 @@
 // The network is stubbed at `FetchHttpClient.Fetch`; nothing reaches a push service.
 
-import { assert, describe, expect, it, layer, test } from "@effect/vitest";
+import { assert, describe, expect, layer, test } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -434,48 +434,78 @@ describe("PushService.send", () => {
 });
 
 describe("send metrics", () => {
-  it.effect("counts accepted, rejected, unreachable and dropped sends", () =>
-    withFreshMetricRegistry(
-      Effect.gen(function* () {
-        yield* send().pipe(Effect.provide(pushOver(created)));
-        yield* Effect.flip(
-          send().pipe(Effect.provide(pushOver(() => new Response("no", { status: 400 })))),
-        );
-        yield* Effect.flip(
-          send().pipe(
-            Effect.provide(
-              pushOver(() => {
-                throw new StubFailure({ message: "network down" });
-              }),
-            ),
-          ),
-        );
-        const offCurve = Base64Url.encode(Uint8Array.from([0x04, ...new Uint8Array(64)]));
-        yield* Effect.flip(
-          send({
-            subscription: {
-              endpoint: ENDPOINT,
-              keys: { p256dh: offCurve, auth: AUTH },
-            },
-          }).pipe(Effect.provide(pushOver(created))),
-        );
-        yield* Effect.flip(
-          send({
-            subscription: {
-              endpoint: ENDPOINT,
-              keys: { p256dh: "a", auth: AUTH },
-            },
-          }).pipe(Effect.provide(pushOver(created))),
-        );
-        yield* send().pipe(Effect.provide(WebPush.resolveTransport({})));
+  layer(pushOver(created))("accepted sends and local rejections", (it) => {
+    it.effect("counts an accepted send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* send();
+          expect(yield* sendCount("push", "webpush", "accepted")).toBe(1);
+        }),
+      ),
+    );
 
-        expect(yield* sendCount("push", "webpush", "accepted")).toBe(1);
-        expect(yield* sendCount("push", "webpush", "rejected")).toBe(3);
-        expect(yield* sendCount("push", "webpush", "unreachable")).toBe(1);
-        expect(yield* sendCount("push", "webpush", "dropped")).toBe(1);
-      }),
-    ),
-  );
+    it.effect("counts local rejections", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          const offCurve = Base64Url.encode(Uint8Array.from([0x04, ...new Uint8Array(64)]));
+          yield* Effect.flip(
+            send({
+              subscription: {
+                endpoint: ENDPOINT,
+                keys: { p256dh: offCurve, auth: AUTH },
+              },
+            }),
+          );
+          yield* Effect.flip(
+            send({
+              subscription: {
+                endpoint: ENDPOINT,
+                keys: { p256dh: "a", auth: AUTH },
+              },
+            }),
+          );
+          expect(yield* sendCount("push", "webpush", "rejected")).toBe(2);
+        }),
+      ),
+    );
+  });
+
+  layer(pushOver(() => new Response("no", { status: 400 })))("rejected sends", (it) => {
+    it.effect("counts a rejected send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(send());
+          expect(yield* sendCount("push", "webpush", "rejected")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(
+    pushOver(() => {
+      throw new StubFailure({ message: "network down" });
+    }),
+  )("unreachable sends", (it) => {
+    it.effect("counts an unreachable send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(send());
+          expect(yield* sendCount("push", "webpush", "unreachable")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(WebPush.resolveTransport({}))("dropped sends", (it) => {
+    it.effect("counts a dropped send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* send();
+          expect(yield* sendCount("push", "webpush", "dropped")).toBe(1);
+        }),
+      ),
+    );
+  });
 });
 
 describe("transports", () => {

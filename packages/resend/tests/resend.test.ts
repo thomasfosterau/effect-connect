@@ -1,6 +1,6 @@
 // The network is stubbed at `FetchHttpClient.Fetch`; nothing reaches Resend.
 
-import { assert, describe, expect, it, layer, test } from "@effect/vitest";
+import { assert, describe, expect, layer, test } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -419,44 +419,84 @@ describe("EmailService.sendBatch", () => {
 });
 
 describe("send metrics", () => {
-  it.effect("counts each message by outcome, including a batch and dropped sends", () =>
-    withFreshMetricRegistry(
-      Effect.gen(function* () {
-        yield* sendMessage.pipe(Effect.provide(resendOver(accepted)));
-        yield* Effect.flatMap(EmailService, (email) =>
-          email.sendBatch([message("a@example.test", "one"), message("b@example.test", "two")]),
-        ).pipe(
-          Effect.provide(resendOver(() => json({ data: [{ id: "email_1" }, { id: "email_2" }] }))),
-        );
-        const circular = message();
-        Object.defineProperty(circular, "headers", { value: circular, enumerable: true });
-        const encodingError = yield* Effect.flip(
-          Effect.flatMap(EmailService, (email) => email.send(circular)).pipe(
-            Effect.provide(resendOver(accepted)),
-          ),
-        );
-        expect(encodingError.message).toContain("could not be encoded as JSON");
-        yield* Effect.flip(
-          sendMessage.pipe(Effect.provide(resendOver(() => json({ message: "no" }, 422)))),
-        );
-        yield* Effect.flip(
-          sendMessage.pipe(
-            Effect.provide(
-              resendOver(() => Promise.reject(new StubFailure({ message: "network down" }))),
-            ),
-          ),
-        );
-        yield* Effect.flatMap(EmailService, (email) =>
-          email.sendBatch([message("a@example.test", "one"), message("b@example.test", "two")]),
-        ).pipe(Effect.provide(noop));
+  layer(resendOver(accepted))("accepted sends and request encoding", (it) => {
+    it.effect("counts an accepted send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* sendMessage;
+          expect(yield* sendCount("email", "resend", "accepted")).toBe(1);
+        }),
+      ),
+    );
 
-        expect(yield* sendCount("email", "resend", "accepted")).toBe(3);
-        expect(yield* sendCount("email", "resend", "rejected")).toBe(2);
-        expect(yield* sendCount("email", "resend", "unreachable")).toBe(1);
-        expect(yield* sendCount("email", "resend", "dropped")).toBe(2);
-      }),
-    ),
+    it.effect("counts a request encoding failure as rejected", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          const circular = message();
+          Object.defineProperty(circular, "headers", { value: circular, enumerable: true });
+          const encodingError = yield* Effect.flip(
+            Effect.flatMap(EmailService, (email) => email.send(circular)),
+          );
+          expect(encodingError.message).toContain("could not be encoded as JSON");
+          expect(yield* sendCount("email", "resend", "rejected")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(resendOver(() => json({ data: [{ id: "email_1" }, { id: "email_2" }] })))(
+    "accepted batches",
+    (it) => {
+      it.effect("counts every message in an accepted batch", () =>
+        withFreshMetricRegistry(
+          Effect.gen(function* () {
+            yield* Effect.flatMap(EmailService, (email) =>
+              email.sendBatch([message("a@example.test", "one"), message("b@example.test", "two")]),
+            );
+            expect(yield* sendCount("email", "resend", "accepted")).toBe(2);
+          }),
+        ),
+      );
+    },
   );
+
+  layer(resendOver(() => json({ message: "no" }, 422)))("rejected sends", (it) => {
+    it.effect("counts a rejected send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(sendMessage);
+          expect(yield* sendCount("email", "resend", "rejected")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(resendOver(() => Promise.reject(new StubFailure({ message: "network down" }))))(
+    "unreachable sends",
+    (it) => {
+      it.effect("counts an unreachable send", () =>
+        withFreshMetricRegistry(
+          Effect.gen(function* () {
+            yield* Effect.flip(sendMessage);
+            expect(yield* sendCount("email", "resend", "unreachable")).toBe(1);
+          }),
+        ),
+      );
+    },
+  );
+
+  layer(noop)("dropped sends", (it) => {
+    it.effect("counts every dropped message", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flatMap(EmailService, (email) =>
+            email.sendBatch([message("a@example.test", "one"), message("b@example.test", "two")]),
+          );
+          expect(yield* sendCount("email", "resend", "dropped")).toBe(2);
+        }),
+      ),
+    );
+  });
 });
 
 describe("toResendPayload", () => {
