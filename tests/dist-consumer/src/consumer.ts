@@ -52,15 +52,27 @@ const message: Email.EmailMessage = {
 
 export const sent = Effect.flatMap(EmailService.EmailService, (email) => email.send(message));
 export const decoded = Email.decodeEmailMessage({});
-export const recording: Layer.Layer<EmailService.EmailService> =
+export const recording: Layer.Layer<EmailService.EmailService | EmailService.Recording> =
+  EmailService.EmailService.layerRecording();
+export const recorded: Effect.Effect<
+  ReadonlyArray<Email.EmailMessage>,
+  never,
+  EmailService.Recording
+> = Effect.flatMap(EmailService.Recording, (recording) => recording.sent);
+export const legacyRecording: Layer.Layer<EmailService.EmailService> =
   EmailService.EmailService.layerRecording([]);
 
 const sms: Sms.SmsMessage = { to: "+61412345678", body: "Your code is 123456" };
 
 export const smsSent = SmsService.sendSms(sms);
 export const smsDecoded = Sms.decodeSmsMessage({});
-export const smsRecording: Layer.Layer<SmsService.SmsService> =
-  SmsService.SmsService.layerRecording([]);
+export const smsRecording: Layer.Layer<SmsService.SmsService | SmsService.Recording> =
+  SmsService.SmsService.layerRecording();
+export const smsRecorded: Effect.Effect<
+  ReadonlyArray<Sms.SmsMessage>,
+  never,
+  SmsService.Recording
+> = Effect.flatMap(SmsService.Recording, (recording) => recording.sent);
 
 const whatsapp: WhatsApp.WhatsAppMessage = {
   _tag: "Template",
@@ -70,8 +82,22 @@ const whatsapp: WhatsApp.WhatsAppMessage = {
 
 export const whatsappSent = WhatsAppService.sendWhatsApp(whatsapp);
 export const whatsappDecoded = WhatsApp.decodeWhatsAppMessage({});
-export const whatsappRecording: Layer.Layer<WhatsAppService.WhatsAppService> =
-  WhatsAppService.WhatsAppService.layerRecording([]);
+export const whatsappRecording: Layer.Layer<
+  WhatsAppService.WhatsAppService | WhatsAppService.Recording
+> = WhatsAppService.WhatsAppService.layerRecording();
+export const whatsappRecorded: Effect.Effect<
+  ReadonlyArray<WhatsApp.WhatsAppMessage>,
+  never,
+  WhatsAppService.Recording
+> = Effect.flatMap(WhatsAppService.Recording, (recording) => recording.sent);
+
+export const pushRecording: Layer.Layer<PushService.PushService | PushService.Recording> =
+  PushService.PushService.layerRecording();
+export const pushRecorded: Effect.Effect<
+  ReadonlyArray<Push.PushMessage>,
+  never,
+  PushService.Recording
+> = Effect.flatMap(PushService.Recording, (recording) => recording.sent);
 
 // ── resend ────────────────────────────────────────────────────────────────
 

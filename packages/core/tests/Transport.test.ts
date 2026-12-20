@@ -59,7 +59,7 @@ const live = (host: string) =>
   );
 
 describe("selectTransport", () => {
-  const fallback = SmsService.layerRecording([]);
+  const fallback = SmsService.layerRecording();
 
   const urls: Array<string> = [];
   const fetch: typeof globalThis.fetch = async (input) => {

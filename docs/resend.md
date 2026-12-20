@@ -112,7 +112,7 @@ With an `idempotencyKey`, Resend sends a retried message under the same key once
 
 ## Testing a consumer
 
-Provide `EmailService.EmailService.layerRecording(sent)` from the core. To exercise this package's own transport, provide `FetchHttpClient.layer` with a stub `Fetch`:
+Provide `EmailService.EmailService.layerRecording()` from the core and read the messages through `EmailService.Recording`'s `sent` effect. To exercise this package's own transport, provide `FetchHttpClient.layer` with a stub `Fetch`:
 
 ```ts
 import * as Layer from "effect/Layer";

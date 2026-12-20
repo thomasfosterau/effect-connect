@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { isGone, PushSendError, PushValidationError } from "../src/Errors.ts";
 import { decodePushMessage, PushEndpoint, PushMessage } from "../src/Push.ts";
-import { PushService, sendPush, sendPushBatch } from "../src/PushService.ts";
+import { PushService, Recording, sendPush, sendPushBatch } from "../src/PushService.ts";
 
 const decodeEndpoint = Schema.decodeUnknownSync(PushEndpoint);
 const subscription = {
@@ -37,7 +37,7 @@ describe("PushMessage", () => {
 });
 
 describe("decodePushMessage", () => {
-  layer(PushService.layerRecording([]))((it) => {
+  layer(PushService.layerRecording())((it) => {
     it.effect("fails PushValidationError with every issue", () =>
       Effect.gen(function* () {
         const error = yield* Effect.flip(
@@ -53,12 +53,13 @@ describe("decodePushMessage", () => {
 });
 
 describe("PushService.layerRecording", () => {
-  const sent: Array<PushMessage> = [];
-  layer(PushService.layerRecording(sent))((it) => {
+  layer(PushService.layerRecording())((it) => {
     it.effect("records sends and batches in order", () =>
       Effect.gen(function* () {
         const one = yield* sendPush({ subscription });
         const batch = yield* sendPushBatch([{ subscription }, { subscription, payload: "x" }]);
+        const recording = yield* Recording;
+        const sent = yield* recording.sent;
         expect(one.id).toStrictEqual(Option.some("recorded-1"));
         expect(batch.map((result) => result.id)).toStrictEqual([
           Option.some("recorded-2"),
