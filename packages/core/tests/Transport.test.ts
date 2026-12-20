@@ -1,4 +1,4 @@
-import { describe, effect, expect, layer, test } from "@effect/vitest";
+import { describe, expect, layer, test } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -86,31 +86,33 @@ describe("selectTransport", () => {
 });
 
 describe("recordSend", () => {
-  effect("increments every outcome with only channel, provider and outcome attributes", () =>
-    withFreshMetricRegistry(
-      Effect.gen(function* () {
-        const identity = { channel: "sms", provider: "example" } as const;
-        yield* recordSend({ ...identity, outcome: "accepted" });
-        yield* recordSend({ ...identity, outcome: "rejected" });
-        yield* recordSend({ ...identity, outcome: "unreachable" }, 2);
-        yield* recordSend({ ...identity, outcome: "dropped" });
+  layer(Layer.empty)((it) => {
+    it.effect("increments every outcome with only channel, provider and outcome attributes", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          const identity = { channel: "sms", provider: "example" } as const;
+          yield* recordSend({ ...identity, outcome: "accepted" });
+          yield* recordSend({ ...identity, outcome: "rejected" });
+          yield* recordSend({ ...identity, outcome: "unreachable" }, 2);
+          yield* recordSend({ ...identity, outcome: "dropped" });
 
-        expect(yield* sendCount("sms", "example", "accepted")).toBe(1);
-        expect(yield* sendCount("sms", "example", "rejected")).toBe(1);
-        expect(yield* sendCount("sms", "example", "unreachable")).toBe(2);
-        expect(yield* sendCount("sms", "example", "dropped")).toBe(1);
+          expect(yield* sendCount("sms", "example", "accepted")).toBe(1);
+          expect(yield* sendCount("sms", "example", "rejected")).toBe(1);
+          expect(yield* sendCount("sms", "example", "unreachable")).toBe(2);
+          expect(yield* sendCount("sms", "example", "dropped")).toBe(1);
 
-        const snapshots = yield* Metric.snapshot;
-        expect(snapshots).toHaveLength(4);
-        expect(snapshots.map((snapshot) => snapshot.attributes)).toStrictEqual([
-          { channel: "sms", provider: "example", outcome: "accepted" },
-          { channel: "sms", provider: "example", outcome: "rejected" },
-          { channel: "sms", provider: "example", outcome: "unreachable" },
-          { channel: "sms", provider: "example", outcome: "dropped" },
-        ]);
-      }),
-    ),
-  );
+          const snapshots = yield* Metric.snapshot;
+          expect(snapshots).toHaveLength(4);
+          expect(snapshots.map((snapshot) => snapshot.attributes)).toStrictEqual([
+            { channel: "sms", provider: "example", outcome: "accepted" },
+            { channel: "sms", provider: "example", outcome: "rejected" },
+            { channel: "sms", provider: "example", outcome: "unreachable" },
+            { channel: "sms", provider: "example", outcome: "dropped" },
+          ]);
+        }),
+      ),
+    );
+  });
 });
 
 describe("droppingSender", () => {
