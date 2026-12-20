@@ -229,7 +229,7 @@ export const layerPushService = (
             onSome: (bytes) => HttpClientRequest.bodyUint8Array(bytes, "application/octet-stream"),
           }),
         );
-        return yield* Effect.gen(function* () {
+        const exchange = Effect.fn("WebPush.send.exchange")(function* () {
           const response = yield* http.execute(request).pipe(
             refuseRedirects,
             Effect.tapError(() => record("unreachable")),
@@ -263,8 +263,8 @@ export const layerPushService = (
           yield* record("accepted");
           const result: PushSendResult = { id: locationOf(response) };
           return result;
-        }).pipe(
-          Effect.withSpan("WebPush.send.exchange"),
+        });
+        return yield* exchange().pipe(
           withTimeout(Option.fromUndefinedOr(config.timeout)),
           Effect.catchTag("TimeoutError", (cause) =>
             Effect.andThen(
