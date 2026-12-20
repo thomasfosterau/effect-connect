@@ -25,7 +25,11 @@ import {
 } from "@thomasfosterau/effect-connect/Email";
 import { EmailService } from "@thomasfosterau/effect-connect/EmailService";
 import { EmailSendError } from "@thomasfosterau/effect-connect/Errors";
-import { droppingSender } from "@thomasfosterau/effect-connect/Transport";
+import {
+  droppingSender,
+  recordSend,
+  type SendOutcome,
+} from "@thomasfosterau/effect-connect/Transport";
 
 /**
  * An address as the binding takes it: a bare address, or `{ email, name }`
@@ -165,6 +169,9 @@ export const errorKind = (code: string): ErrorKind =>
   Option.getOrElse(R.get(errorCodes, code), (): ErrorKind => "Transport");
 
 const PROVIDER = "cloudflare-email";
+
+const record = (outcome: SendOutcome): Effect.Effect<void> =>
+  recordSend({ channel: "email", provider: PROVIDER, outcome });
 
 const address = (recipient: Recipient): CloudflareAddress =>
   P.isString(recipient.name) && Str.isNonEmpty(recipient.name)
@@ -334,6 +341,12 @@ export const toSendError = (cause: unknown): EmailSendError =>
     },
   });
 
+const outcomeOf = (error: EmailSendError): "rejected" | "unreachable" =>
+  Option.match(codeOf(error.cause), {
+    onNone: () => (error.cause instanceof TypeError ? "rejected" : "unreachable"),
+    onSome: (code) => (errorKind(code) === "Transport" ? "unreachable" : "rejected"),
+  });
+
 const refusal = (message: string): EmailSendError =>
   new EmailSendError({ provider: PROVIDER, message, status: Option.none() });
 
@@ -380,17 +393,20 @@ export const layer = (binding: SendEmailBinding): Layer.Layer<EmailService> => {
     SPAN,
   )(function* (message: EmailMessage) {
     if (message.template !== undefined) {
+      yield* record("rejected");
       return yield* refusal("Cloudflare Email has no stored templates; render the message first");
     }
     const violation = limitViolation(message);
     if (Option.isSome(violation)) {
+      yield* record("rejected");
       return yield* refusal(violation.value);
     }
     const payload = toCloudflarePayload(message);
     const { messageId } = yield* Effect.tryPromise({
       try: () => binding.send(payload),
       catch: toSendError,
-    });
+    }).pipe(Effect.tapError((error) => record(outcomeOf(error))));
+    yield* record("accepted");
     const result: EmailSendResult = { id: Option.some(messageId) };
     return result;
   });
@@ -412,6 +428,7 @@ export const noop: Layer.Layer<EmailService> = Layer.succeed(
   droppingSender<EmailMessage>(
     (message) =>
       `[effect-connect-cloudflare-email] no EMAIL binding; dropping "${message.subject}"`,
+    { channel: "email", provider: PROVIDER },
   ),
 );
 

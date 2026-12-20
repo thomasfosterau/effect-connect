@@ -25,6 +25,7 @@ import { PushSendError, isGone } from "@thomasfosterau/effect-connect/Errors";
 import type { PushMessage } from "@thomasfosterau/effect-connect/Push";
 import { PushService } from "@thomasfosterau/effect-connect/PushService";
 import { Vapid, WebPush } from "../src/index.ts";
+import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
 
 /** RFC 8291 Appendix A's application server key pair, as the known VAPID keys. */
 const VAPID_PUBLIC =
@@ -428,6 +429,81 @@ describe("PushService.send", () => {
         expect(Exit.hasDies(exit)).toBe(true);
         expect(Cause.pretty(exit.cause)).not.toContain(UA_PRIVATE);
       }),
+    );
+  });
+});
+
+describe("send metrics", () => {
+  layer(pushOver(created))("accepted sends and local rejections", (it) => {
+    it.effect("counts an accepted send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* send();
+          expect(yield* sendCount("push", "webpush", "accepted")).toBe(1);
+        }),
+      ),
+    );
+
+    it.effect("counts local rejections", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          const offCurve = Base64Url.encode(Uint8Array.from([0x04, ...new Uint8Array(64)]));
+          yield* Effect.flip(
+            send({
+              subscription: {
+                endpoint: ENDPOINT,
+                keys: { p256dh: offCurve, auth: AUTH },
+              },
+            }),
+          );
+          yield* Effect.flip(
+            send({
+              subscription: {
+                endpoint: ENDPOINT,
+                keys: { p256dh: "a", auth: AUTH },
+              },
+            }),
+          );
+          expect(yield* sendCount("push", "webpush", "rejected")).toBe(2);
+        }),
+      ),
+    );
+  });
+
+  layer(pushOver(() => new Response("no", { status: 400 })))("rejected sends", (it) => {
+    it.effect("counts a rejected send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(send());
+          expect(yield* sendCount("push", "webpush", "rejected")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(
+    pushOver(() => {
+      throw new StubFailure({ message: "network down" });
+    }),
+  )("unreachable sends", (it) => {
+    it.effect("counts an unreachable send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(send());
+          expect(yield* sendCount("push", "webpush", "unreachable")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(WebPush.resolveTransport({}))("dropped sends", (it) => {
+    it.effect("counts a dropped send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* send();
+          expect(yield* sendCount("push", "webpush", "dropped")).toBe(1);
+        }),
+      ),
     );
   });
 });

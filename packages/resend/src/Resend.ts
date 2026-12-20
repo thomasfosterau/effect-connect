@@ -39,8 +39,10 @@ import {
 import {
   boundSecret,
   droppingSender,
+  recordSend,
   selectTransport,
   type EnvSecretBinding,
+  type SendOutcome,
 } from "@thomasfosterau/effect-connect/Transport";
 import { ResendConfig, type ResendConfigInput } from "./ResendConfig.ts";
 
@@ -180,6 +182,9 @@ const failureCausedBy = (
   cause: unknown,
 ): EmailSendError => new EmailSendError({ provider: PROVIDER, message, status, cause });
 
+const record = (outcome: SendOutcome, count: number): Effect.Effect<void> =>
+  recordSend({ channel: "email", provider: PROVIDER, outcome }, count);
+
 /**
  * The core `EmailService` over Resend's REST API and the `HttpClient` in
  * context. `sendBatch` uses `POST /emails/batch` (one request, up to 100
@@ -213,6 +218,7 @@ export const layerEmailService: Layer.Layer<
       body: ResendSendPayload | ReadonlyArray<ResendSendPayload>,
       schema: Schema.Codec<A, I>,
       idempotencyKey: Option.Option<string>,
+      messageCount: number,
     ) {
       const request = yield* HttpClientRequest.post(`${config.baseUrl}${path}`, {
         acceptJson: true,
@@ -223,12 +229,14 @@ export const layerEmailService: Layer.Layer<
           onSome: (key) => HttpClientRequest.setHeader("Idempotency-Key", key),
         }),
         HttpClientRequest.bodyJson(body),
+        Effect.tapError(() => record("rejected", messageCount)),
         Effect.mapError((cause) =>
           failureCausedBy("Resend request body could not be encoded as JSON", Option.none(), cause),
         ),
       );
       const response = yield* http.execute(request).pipe(
         refuseRedirects,
+        Effect.tapError(() => record("unreachable", messageCount)),
         Effect.mapError((error) =>
           failureCausedBy(
             `Resend was unreachable: ${describeHttpError(error)}`,
@@ -240,6 +248,7 @@ export const layerEmailService: Layer.Layer<
       yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
       const status = Option.some(response.status);
       if (!isSuccessStatus(response.status)) {
+        yield* record("rejected", messageCount);
         const message = yield* rejectionMessage(response, "Resend rejected the send", secrets);
         return yield* new EmailSendError({
           provider: PROVIDER,
@@ -248,6 +257,7 @@ export const layerEmailService: Layer.Layer<
           ...(yield* rateLimitOf(response)),
         });
       }
+      yield* record("accepted", messageCount);
       return yield* HttpClientResponse.schemaBodyJson(schema)(response).pipe(
         Effect.mapError((cause) =>
           failureCausedBy(
@@ -267,6 +277,7 @@ export const layerEmailService: Layer.Layer<
         message.idempotencyKey === undefined
           ? Option.none()
           : Option.some(yield* Email.fitIdempotencyKey(message.idempotencyKey)),
+        1,
       );
       const result: EmailSendResult = { id: Option.some(id) };
       return result;
@@ -281,6 +292,7 @@ export const layerEmailService: Layer.Layer<
       }
       const keys = Arr.flatMapNullishOr(messages, (message) => message.idempotencyKey);
       if (Arr.isReadonlyArrayNonEmpty(keys) && keys.length !== messages.length) {
+        yield* record("rejected", messages.length);
         return yield* failure(
           "Resend keys a whole batch, so every message in it needs an idempotencyKey, or none may have one",
           Option.none(),
@@ -294,6 +306,7 @@ export const layerEmailService: Layer.Layer<
         Arr.map(messages, toResendPayload),
         BatchResponse,
         batchKey,
+        messages.length,
       );
       return Arr.map(data, (entry): EmailSendResult => ({ id: Option.some(entry.id) }));
     });
@@ -318,6 +331,7 @@ export const noop: Layer.Layer<EmailService> = Layer.succeed(
   droppingSender<EmailMessage>(
     (message) =>
       `[effect-connect-resend] no RESEND_API_KEY configured; dropping "${message.subject}"`,
+    { channel: "email", provider: PROVIDER },
   ),
 );
 

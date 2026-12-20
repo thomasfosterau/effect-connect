@@ -24,6 +24,7 @@ import {
   resolveTransport,
   toTwilioPayload,
 } from "../src/Twilio.ts";
+import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
 
 const ACCOUNT_SID = "AC_test_account";
 const AUTH_TOKEN = "test-auth-token";
@@ -323,6 +324,71 @@ describe("SmsService.sendBatch", () => {
         ]);
         expect(calls).toHaveLength(2);
       }),
+    );
+  });
+});
+
+describe("send metrics", () => {
+  layer(twilioOver(accepted))("accepted sends", (it) => {
+    it.effect("counts an accepted send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* sendMessage();
+          expect(yield* sendCount("sms", "twilio", "accepted")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(twilioOver(() => json({ message: "no" }, 400)))("rejected sends", (it) => {
+    it.effect("counts a rejected send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(sendMessage());
+          expect(yield* sendCount("sms", "twilio", "rejected")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(
+    twilioOver(accepted, {
+      accountSid: ACCOUNT_SID,
+      authToken: Redacted.make(AUTH_TOKEN),
+    }),
+  )("local rejections", (it) => {
+    it.effect("counts a send refused before a request", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(sendMessage());
+          expect(yield* sendCount("sms", "twilio", "rejected")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(twilioOver(() => Promise.reject(new StubFailure({ message: "network down" }))))(
+    "unreachable sends",
+    (it) => {
+      it.effect("counts an unreachable send", () =>
+        withFreshMetricRegistry(
+          Effect.gen(function* () {
+            yield* Effect.flip(sendMessage());
+            expect(yield* sendCount("sms", "twilio", "unreachable")).toBe(1);
+          }),
+        ),
+      );
+    },
+  );
+
+  layer(resolveTransport({}))("dropped sends", (it) => {
+    it.effect("counts a dropped send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* sendMessage();
+          expect(yield* sendCount("sms", "twilio", "dropped")).toBe(1);
+        }),
+      ),
     );
   });
 });

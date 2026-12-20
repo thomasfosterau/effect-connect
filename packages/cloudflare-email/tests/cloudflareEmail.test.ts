@@ -20,6 +20,7 @@ import {
   type CloudflarePayload,
   type SendEmailBinding,
 } from "../src/CloudflareEmail.ts";
+import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
 
 const message = (overrides: Partial<EmailMessage> = {}): EmailMessage => ({
   from: { email: "noreply@example.test", name: "Example" },
@@ -152,6 +153,99 @@ describe("error codes", () => {
   test("a TypeError is a refused shape, and anything else a failure", () => {
     expect(toSendError(new TypeError("bad")).message).toContain("shape");
     expect(toSendError("boom").message).toBe("Cloudflare Email failed to send");
+  });
+});
+
+describe("send metrics", () => {
+  const accepted: SendEmailBinding = {
+    send: () => Promise.resolve({ messageId: "msg-1" }),
+  };
+  const rejected: SendEmailBinding = {
+    send: () => Promise.reject(coded("E_RECIPIENT_SUPPRESSED")),
+  };
+  const unreachable: SendEmailBinding = {
+    send: () => Promise.reject(coded("E_INTERNAL_SERVER_ERROR")),
+  };
+  const malformedBinding: SendEmailBinding = {
+    send: () => Promise.reject(new TypeError("bad shape")),
+  };
+  const failed: SendEmailBinding = {
+    send: () => Promise.reject("boom"),
+  };
+
+  layer(cloudflareLayer(accepted))("accepted sends and local rejections", (it) => {
+    it.effect("counts an accepted send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* EmailService.send(message());
+          expect(yield* sendCount("email", "cloudflare-email", "accepted")).toBe(1);
+        }),
+      ),
+    );
+
+    it.effect("counts a local rejection", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(EmailService.send(message({ template: { id: "welcome" } })));
+          expect(yield* sendCount("email", "cloudflare-email", "rejected")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(cloudflareLayer(rejected))("rejected sends", (it) => {
+    it.effect("counts a rejected send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(EmailService.send(message()));
+          expect(yield* sendCount("email", "cloudflare-email", "rejected")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(cloudflareLayer(unreachable))("unreachable sends", (it) => {
+    it.effect("counts an unreachable send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(EmailService.send(message()));
+          expect(yield* sendCount("email", "cloudflare-email", "unreachable")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(cloudflareLayer(malformedBinding))("malformed binding rejections", (it) => {
+    it.effect("counts a malformed binding rejection", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(EmailService.send(message()));
+          expect(yield* sendCount("email", "cloudflare-email", "rejected")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(cloudflareLayer(failed))("binding failures without a code", (it) => {
+    it.effect("counts a binding failure as unreachable", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* Effect.flip(EmailService.send(message()));
+          expect(yield* sendCount("email", "cloudflare-email", "unreachable")).toBe(1);
+        }),
+      ),
+    );
+  });
+
+  layer(resolveTransport({}))("dropped sends", (it) => {
+    it.effect("counts a dropped send", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          yield* EmailService.send(message());
+          expect(yield* sendCount("email", "cloudflare-email", "dropped")).toBe(1);
+        }),
+      ),
+    );
   });
 });
 

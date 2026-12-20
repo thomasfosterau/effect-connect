@@ -40,9 +40,11 @@ import {
   boundSecret,
   boundString,
   droppingSender,
+  recordSend,
   selectTransport,
   type EnvBinding,
   type EnvSecretBinding,
+  type SendOutcome,
 } from "@thomasfosterau/effect-connect/Transport";
 import * as Encryption from "./Encryption.ts";
 import * as Vapid from "./Vapid.ts";
@@ -92,6 +94,9 @@ const SPAN = { attributes: { "effect_connect.provider": PROVIDER } };
 const refused = (message: string): PushSendError =>
   new PushSendError({ provider: PROVIDER, message, status: Option.none() });
 
+const record = (outcome: SendOutcome): Effect.Effect<void> =>
+  recordSend({ channel: "push", provider: PROVIDER, outcome });
+
 /** A subscription's base64url keys as bytes, or `none` if either is not base64url. */
 const receiverKeys = (message: PushMessage): Option.Option<Encryption.ReceiverKeys> =>
   Option.all({
@@ -110,7 +115,14 @@ const locationOf = (response: HttpClientResponse.HttpClientResponse): Option.Opt
   Option.fromNullishOr(response.headers["location"]);
 
 /** The encrypted request body, or `none` for a bare wake-up. */
-const encryptedBody = (message: PushMessage, keys: Encryption.ReceiverKeys) =>
+const encryptedBody = (
+  message: PushMessage,
+  keys: Encryption.ReceiverKeys,
+): Effect.Effect<
+  Option.Option<Uint8Array>,
+  PushSendError,
+  KeyAgreement.KeyAgreement | Kdf.Kdf | Aead.Aead | SecureRandom.SecureRandom
+> =>
   Option.match(Option.fromNullishOr(message.payload), {
     onNone: () => Effect.succeed(Option.none<Uint8Array>()),
     onSome: (payload) =>
@@ -174,10 +186,14 @@ export const layerPushService = (
         const endpoint = message.subscription.endpoint;
         const secrets = endpointSecrets(endpoint);
         const keys = yield* Effect.fromOption(receiverKeys(message)).pipe(
+          Effect.tapError(() => record("rejected")),
           Effect.mapError(() => refused("The subscription's keys are not base64url")),
         );
-        const encrypted = yield* encryptedBody(message, keys);
+        const encrypted = yield* encryptedBody(message, keys).pipe(
+          Effect.tapError(() => record("rejected")),
+        );
         const auth = yield* Vapid.authorization(signer, endpoint).pipe(
+          Effect.tapError(() => record("rejected")),
           Effect.mapError(
             (cause) =>
               new PushSendError({
@@ -206,6 +222,7 @@ export const layerPushService = (
         );
         const response = yield* http.execute(request).pipe(
           refuseRedirects,
+          Effect.tapError(() => record("unreachable")),
           Effect.mapError(
             (error) =>
               new PushSendError({
@@ -217,6 +234,7 @@ export const layerPushService = (
         );
         yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
         if (!isSuccessStatus(response.status)) {
+          yield* record("rejected");
           return yield* new PushSendError({
             provider: PROVIDER,
             message: yield* rejectionMessage(response, `${LABEL} rejected the push`, secrets),
@@ -225,6 +243,7 @@ export const layerPushService = (
             ...(yield* rateLimitOf(response)),
           });
         }
+        yield* record("accepted");
         yield* discardBody(response);
         const result: PushSendResult = { id: locationOf(response) };
         return result;
@@ -278,6 +297,7 @@ export const noop: Layer.Layer<PushService> = Layer.succeed(
   PushService,
   droppingSender<PushMessage>(
     () => "[effect-connect-webpush] no VAPID keys configured; dropping a push message",
+    { channel: "push", provider: PROVIDER },
   ),
 );
 

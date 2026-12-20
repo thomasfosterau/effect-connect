@@ -2,6 +2,7 @@ import { describe, expect, layer, test } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
+import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -9,7 +10,14 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { type SmsMessage } from "../src/Sms.ts";
 import { SmsService } from "../src/SmsService.ts";
-import { boundSecret, boundString, droppingSender, selectTransport } from "../src/Transport.ts";
+import {
+  boundSecret,
+  boundString,
+  droppingSender,
+  recordSend,
+  selectTransport,
+} from "../src/Transport.ts";
+import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
 
 describe("boundString", () => {
   test("is some for a non-blank value, none for absent, null, empty or blank", () => {
@@ -77,6 +85,36 @@ describe("selectTransport", () => {
   });
 });
 
+describe("recordSend", () => {
+  layer(Layer.empty)((it) => {
+    it.effect("increments every outcome with only channel, provider and outcome attributes", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          const identity = { channel: "sms", provider: "example" } as const;
+          yield* recordSend({ ...identity, outcome: "accepted" });
+          yield* recordSend({ ...identity, outcome: "rejected" });
+          yield* recordSend({ ...identity, outcome: "unreachable" }, 2);
+          yield* recordSend({ ...identity, outcome: "dropped" });
+
+          expect(yield* sendCount("sms", "example", "accepted")).toBe(1);
+          expect(yield* sendCount("sms", "example", "rejected")).toBe(1);
+          expect(yield* sendCount("sms", "example", "unreachable")).toBe(2);
+          expect(yield* sendCount("sms", "example", "dropped")).toBe(1);
+
+          const snapshots = yield* Metric.snapshot;
+          expect(snapshots).toHaveLength(4);
+          expect(snapshots.map((snapshot) => snapshot.attributes)).toStrictEqual([
+            { channel: "sms", provider: "example", outcome: "accepted" },
+            { channel: "sms", provider: "example", outcome: "rejected" },
+            { channel: "sms", provider: "example", outcome: "unreachable" },
+            { channel: "sms", provider: "example", outcome: "dropped" },
+          ]);
+        }),
+      ),
+    );
+  });
+});
+
 describe("droppingSender", () => {
   const lines: Array<string> = [];
   const logger = Logger.make(({ message }) => {
@@ -84,16 +122,27 @@ describe("droppingSender", () => {
   });
 
   layer(Logger.layer([logger]))((it) => {
-    it.effect("succeeds with no id and logs the provider's line, once per message", () =>
-      Effect.gen(function* () {
-        const sender = droppingSender<SmsMessage>((message) => `dropping ${message.to.length}`);
-        const results = yield* sender.sendBatch([
-          { to: "+61400000001", body: "one" },
-          { to: "+61400000002", body: "two" },
-        ]);
-        expect(results.map((result) => result.id)).toStrictEqual([Option.none(), Option.none()]);
-        expect(lines).toEqual(["dropping 12", "dropping 12"]);
-      }),
+    it.effect("logs once per message and counts drops only when attributes are given", () =>
+      withFreshMetricRegistry(
+        Effect.gen(function* () {
+          const sender = droppingSender<SmsMessage>((message) => `dropping ${message.to.length}`, {
+            channel: "sms",
+            provider: "example",
+          });
+          const results = yield* sender.sendBatch([
+            { to: "+61400000001", body: "one" },
+            { to: "+61400000002", body: "two" },
+          ]);
+          expect(results.map((result) => result.id)).toStrictEqual([Option.none(), Option.none()]);
+          expect(lines).toEqual(["dropping 12", "dropping 12"]);
+          expect(yield* sendCount("sms", "example", "dropped")).toBe(2);
+
+          const withoutAttributes = droppingSender<SmsMessage>(() => "dropping without attributes");
+          yield* withoutAttributes.send({ to: "+61400000003", body: "three" });
+          expect(lines).toEqual(["dropping 12", "dropping 12", "dropping without attributes"]);
+          expect(yield* sendCount("sms", "example", "dropped")).toBe(2);
+        }),
+      ),
     );
   });
 });
