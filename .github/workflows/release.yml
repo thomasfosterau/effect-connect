@@ -18,6 +18,9 @@ jobs:
     if: github.repository == 'thomasfosterau/effect-connect' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: release-select-${{ github.ref }}
+      cancel-in-progress: true
     permissions:
       contents: read
     outputs:
@@ -86,6 +89,9 @@ jobs:
     if: needs.select.outputs.mode == 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: release-publish-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: read
@@ -237,6 +243,9 @@ jobs:
     needs: [build, publish]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: release-publish-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: write
       id-token: write
