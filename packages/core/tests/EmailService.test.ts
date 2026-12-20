@@ -1,8 +1,10 @@
 import { describe, expect, it as effectIt, test } from "@effect/vitest";
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
 import { type EmailMessage } from "../src/Email.ts";
 import { EmailRecording, EmailService, send, sendBatch, sent } from "../src/EmailService.ts";
 import { truncateUpstreamBody, UPSTREAM_BODY_LIMIT } from "../src/Errors.ts";
@@ -54,18 +56,20 @@ describe("EmailService.layerRecording", () => {
           { concurrency: 3 },
         );
         expect(yield* sent).toHaveLength(3);
-        expect(new Set(results.map((result) => Option.getOrUndefined(result.id)))).toEqual(
-          new Set(["recorded-1", "recorded-2", "recorded-3"]),
-        );
+        expect(
+          Arr.sort(
+            results.map((result) => Option.getOrElse(result.id, () => "")),
+            Order.String,
+          ),
+        ).toEqual(["recorded-1", "recorded-2", "recorded-3"]);
       }),
     );
 
     it.effect("keeps the deprecated array overload for migration", () =>
       Effect.gen(function* () {
         const recorded: Array<EmailMessage> = [];
-        yield* send(message("a@example.com")).pipe(
-          Effect.provide(EmailService.layerRecording(recorded)),
-        );
+        const context = yield* Layer.build(EmailService.layerRecording(recorded));
+        yield* send(message("a@example.com")).pipe(Effect.provideContext(context));
         expect(recorded).toHaveLength(1);
       }),
     );

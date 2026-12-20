@@ -39,7 +39,7 @@ const refRecordingSender = <M>(sent: Ref.Ref<Array<M>>): RecordingSender<M> => {
     );
   return {
     send: record,
-    sendBatch: (messages: ReadonlyArray<M>) => Effect.forEach(messages, record),
+    sendBatch: (messages: ReadonlyArray<M>) => Effect.forEach(messages, record, { concurrency: 1 }),
   };
 };
 
