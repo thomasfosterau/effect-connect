@@ -169,7 +169,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
             }),
           ),
         );
-        return yield* Effect.fn("Twilio.send.exchange")(function* () {
+        return yield* Effect.gen(function* () {
           const response = yield* http.execute(request).pipe(
             refuseRedirects,
             Effect.tapError(() => record("unreachable")),
@@ -206,7 +206,8 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
           );
           const result: SmsSendResult = { id: Option.some(sid) };
           return result;
-        })().pipe(
+        }).pipe(
+          Effect.withSpan("Twilio.send.exchange"),
           withTimeout(config.timeout),
           Effect.catchTag("TimeoutError", (cause) =>
             Effect.andThen(

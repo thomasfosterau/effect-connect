@@ -235,7 +235,7 @@ export const layerEmailService: Layer.Layer<
           failureCausedBy("Resend request body could not be encoded as JSON", Option.none(), cause),
         ),
       );
-      return yield* Effect.fn("Resend.post.exchange")(function* () {
+      return yield* Effect.gen(function* () {
         const response = yield* http.execute(request).pipe(
           refuseRedirects,
           Effect.tapError(() => record("unreachable", messageCount)),
@@ -271,7 +271,8 @@ export const layerEmailService: Layer.Layer<
           Effect.tapError(() => record("accepted", messageCount)),
           Effect.tap(() => record("accepted", messageCount)),
         );
-      })().pipe(
+      }).pipe(
+        Effect.withSpan("Resend.post.exchange"),
         withTimeout(config.timeout),
         Effect.catchTag("TimeoutError", (cause) =>
           Effect.andThen(
