@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-connect-webpush",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Web Push provider for @thomasfosterau/effect-connect: the PushService over any push service, with VAPID (RFC 8292) and payload encryption (RFC 8291) on effect/crypto and no SDK, a no-op layer for un-provisioned stages and an env-driven resolver.",
   "keywords": [
     "effect",
