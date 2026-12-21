@@ -18,6 +18,8 @@
     "packages/core/src/WebDavServer.ts",
     "packages/core/src/ICalendar.ts",
     "packages/core/src/CalDav.ts",
+    "packages/core/src/Jmap.ts",
+    "packages/core/src/JmapMail.ts",
     "packages/*/tests/**/*.test.ts",
     "tests/dist-consumer/src/*.ts",
     "tests/workerd/src/*.ts",

@@ -501,6 +501,31 @@ const thisMonth = Effect.gen(function* () {
 - **New calendars** are made with an extended `MKCOL` (RFC 5689) by default. `{ method: "MKCALENDAR" }` uses the older method instead, for servers without extended `MKCOL`, but Workers' `fetch` refuses that method, so it fails there.
 - **Changes**: a calendar is a WebDAV collection, so the client's `sync` and `changes` follow it by sync token.
 
+## Mail over JMAP
+
+`./Jmap` is the JMAP core (RFC 8620): it reads the session resource, sends batched method calls (with result references through `Jmap.ref`) and uploads and downloads blobs. The session's API, upload and download URLs must be on the session's own origin, so the credential never leaves it. `./JmapMail` adds JMAP for Mail (RFC 8621): `mailboxes`, `query` (`Email/query` and `Email/get` in one request), `getEmails`, `getBodies`, `changes` and `identities`. Both need only `effect`.
+
+```ts
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import * as Jmap from "@thomasfosterau/effect-connect/Jmap";
+import * as JmapMail from "@thomasfosterau/effect-connect/JmapMail";
+
+const unread = Effect.gen(function* () {
+  const client = yield* Jmap.makeClient({
+    sessionUrl: "https://api.fastmail.com/jmap/session",
+    authorization: Jmap.bearer(Effect.succeed(Redacted.make("fmu1-…"))),
+  });
+  return yield* JmapMail.query(client, {
+    filter: { notKeyword: "$seen" },
+    sort: [{ property: "receivedAt" }],
+    limit: 20,
+  });
+});
+```
+
+`JmapMail.layerEmailService()` is an `EmailService` over `Jmap.JmapClient`: it serialises each message with `Mime.make`, uploads it, imports it into Drafts and submits it in one request, and moves it to Sent once the server accepts it. The envelope carries the `bcc` recipients, which never reach the headers. The sender must match one of the account's identities (a `*@domain` identity covers its domain). JMAP has no idempotency key, so a retried send may arrive twice.
+
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, a `reason` saying why the send failed, and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.

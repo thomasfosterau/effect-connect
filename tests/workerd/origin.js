@@ -109,13 +109,57 @@ const dav = (request, url) => {
   return new Response(null, { status: 405 });
 };
 
+/** One JMAP response per method call, enough for a submission: an identity for the sender's domain, Drafts and Sent, the import and the submission. */
+const jmapMethod = ([name, , id]) =>
+  ({
+    "Identity/get": [name, { list: [{ id: "i1", name: "Sender", email: "*@example.com" }] }, id],
+    "Mailbox/get": [
+      name,
+      {
+        list: [
+          { id: "drafts", role: "drafts" },
+          { id: "sent", role: "sent" },
+        ],
+      },
+      id,
+    ],
+    "Email/import": [name, { created: { draft: { id: "e1" } } }, id],
+    "EmailSubmission/set": [name, { created: { submission: { id: "sub_workerd" } } }, id],
+  })[name] ?? ["error", { type: "unknownMethod" }, id];
+
+/** A JMAP server at `/jmap/`: the session, an upload and the API, each counted under `jmap-<kind>`. */
+const jmap = async (request, url) => {
+  const kind = url.pathname.split("/")[2];
+  seen[`jmap-${kind}`] = (seen[`jmap-${kind}`] ?? 0) + 1;
+  if (kind === "session")
+    return Response.json({
+      capabilities: {},
+      accounts: { a1: { name: "a", isPersonal: true, isReadOnly: false, accountCapabilities: {} } },
+      primaryAccounts: { "urn:ietf:params:jmap:submission": "a1" },
+      username: "a",
+      apiUrl: `${url.origin}/jmap/api/`,
+      downloadUrl: `${url.origin}/jmap/download/{accountId}/{blobId}/{name}`,
+      uploadUrl: `${url.origin}/jmap/upload/{accountId}/`,
+      eventSourceUrl: `${url.origin}/jmap/events/`,
+      state: "s",
+    });
+  if (kind === "upload") {
+    const size = (await request.arrayBuffer()).byteLength;
+    return Response.json({ accountId: "a1", blobId: "b1", type: "message/rfc822", size });
+  }
+  const { methodCalls } = await request.json();
+  return Response.json({ sessionState: "s", methodResponses: methodCalls.map(jmapMethod) });
+};
+
 export default {
   fetch(request) {
     const url = new URL(request.url);
     return url.pathname === "/seen"
       ? new Response(String(seen[url.searchParams.get("key") ?? ""] ?? 0))
-      : url.pathname.startsWith("/dav/")
-        ? dav(request, url)
-        : record(request);
+      : url.pathname.startsWith("/jmap/")
+        ? jmap(request, url)
+        : url.pathname.startsWith("/dav/")
+          ? dav(request, url)
+          : record(request);
   },
 };

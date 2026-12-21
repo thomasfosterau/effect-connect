@@ -28,4 +28,6 @@ export default packageConfig([
   "WebDavServer",
   "ICalendar",
   "CalDav",
+  "Jmap",
+  "JmapMail",
 ]);
