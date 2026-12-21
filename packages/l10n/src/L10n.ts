@@ -4,7 +4,7 @@
  * mapped to tags, or as plain text for a subject or a written text part.
  *
  * @module L10n
- * @since 0.13.0
+ * @since 0.14.0
  */
 
 import * as R from "effect/Record";
@@ -17,7 +17,7 @@ import * as EmailTemplate from "@thomasfosterau/effect-connect/EmailTemplate";
 /**
  * A markup element's options, as the message's markup gives them.
  *
- * @since 0.13.0
+ * @since 0.14.0
  */
 export type MarkupOptions = Extract<Rich.Node, { readonly type: "markup" }>["options"];
 
@@ -26,7 +26,7 @@ export type MarkupOptions = Extract<Rich.Node, { readonly type: "markup" }>["opt
  * element's rendered children and its options. An element without one
  * renders its children alone, so unknown markup never reaches the email.
  *
- * @since 0.13.0
+ * @since 0.14.0
  */
 export type Markup<M extends string> = {
   readonly [K in M]?: (children: EmailHtml.Html, options: MarkupOptions) => EmailHtml.Html;
@@ -38,7 +38,7 @@ export type Markup<M extends string> = {
  * content kept), for a subject or a written text part; `html` formats it as
  * escaped `Html`, with markup rendered by `markup`.
  *
- * @since 0.13.0
+ * @since 0.14.0
  */
 export interface Translator {
   readonly locale: string;
@@ -55,7 +55,7 @@ export interface Translator {
  * generates: its locales and base locale. Pass the generated `runtime.js`
  * module itself.
  *
- * @since 0.13.0
+ * @since 0.14.0
  */
 export type RuntimeLocales = Pick<Runtime.Runtime<string>, "locales" | "baseLocale">;
 
@@ -109,7 +109,7 @@ const rendered = <M extends string>(
  * );
  * ```
  *
- * @since 0.13.0
+ * @since 0.14.0
  */
 export const translator = (locale: string): Translator => ({
   locale,
@@ -122,7 +122,7 @@ export const translator = (locale: string): Translator => ({
  * A {@link Translator} for each of the runtime's locales, to be a template's
  * `messages`.
  *
- * @since 0.13.0
+ * @since 0.14.0
  */
 export const messages = (runtime: RuntimeLocales): { readonly [locale: string]: Translator } =>
   R.fromIterableWith(runtime.locales, (locale) => [locale, translator(locale)]);
@@ -160,7 +160,7 @@ export const messages = (runtime: RuntimeLocales): { readonly [locale: string]: 
  * assert.ok(content.html.includes('<html lang="ar" dir="rtl">'));
  * ```
  *
- * @since 0.13.0
+ * @since 0.14.0
  */
 export const make = <S extends Schema.Top, E = never, R = never>(
   runtime: RuntimeLocales,
