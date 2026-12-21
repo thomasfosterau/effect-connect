@@ -75,11 +75,30 @@ const record = (request) => {
   return answer(Number(key.replace(/^(?:[a-z]+-)?status-/, "")));
 };
 
-/** A WebDAV collection at `/dav/`: counts each method under `dav-<METHOD>`, makes a collection and lists one file in it. */
+const CALENDAR = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "PRODID:-//origin//EN",
+  "BEGIN:VEVENT",
+  "UID:1",
+  "DTSTAMP:20260101T000000Z",
+  "DTSTART;VALUE=DATE:20260310",
+  "SUMMARY:Sow beans",
+  "END:VEVENT",
+  "END:VCALENDAR",
+  "",
+].join("\r\n");
+
+/** A WebDAV collection at `/dav/`: counts each method under `dav-<METHOD>` (`dav-cal-<METHOD>` under `/dav/cal/`), makes a collection, lists one file in it, and answers a calendar-query with one event. */
 const dav = (request, url) => {
-  const key = `dav-${request.method}`;
+  const key = `dav-${url.pathname.startsWith("/dav/cal/") ? "cal-" : ""}${request.method}`;
   seen[key] = (seen[key] ?? 0) + 1;
   if (request.method === "MKCOL") return new Response(null, { status: 201 });
+  if (request.method === "REPORT")
+    return new Response(
+      `<?xml version="1.0"?><D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:response><D:href>${url.pathname}1.ics</D:href><D:propstat><D:prop><D:getetag>"1"</D:getetag><C:calendar-data>${CALENDAR}</C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`,
+      { status: 207, headers: { "content-type": "application/xml" } },
+    );
   if (request.method === "PROPFIND") {
     const file = `<D:response><D:href>${url.pathname}a.txt</D:href><D:propstat><D:prop><D:resourcetype/><D:getetag>"1"</D:getetag></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`;
     return new Response(

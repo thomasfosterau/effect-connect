@@ -131,6 +131,18 @@ export interface WriteOptions {
 }
 
 /**
+ * How {@link Client.mkcol} creates a collection: with an XML `body` (an
+ * extended `MKCOL`'s `mkcol`, or a `MKCALENDAR`'s `mkcalendar`), and by
+ * `method`.
+ *
+ * @since 0.14.0
+ */
+export interface MkcolOptions {
+  readonly method?: "MKCOL" | "MKCALENDAR";
+  readonly body?: string;
+}
+
+/**
  * The operations of a {@link WebDavClient}. Every path is relative to the
  * base URL; a collection's path ends in `/`.
  *
@@ -155,8 +167,29 @@ export interface Client {
     options?: WriteOptions & { readonly contentType?: string },
   ) => Effect.Effect<Option.Option<string>, WebDavError>;
   readonly delete: (path: string, options?: WriteOptions) => Effect.Effect<void, WebDavError>;
-  /** Creates a collection; its parent must exist. */
-  readonly mkcol: (path: string) => Effect.Effect<void, WebDavError>;
+  /**
+   * Creates a collection; its parent must exist. `body` makes it an extended
+   * `MKCOL` (RFC 5689), and `method` sends another method that creates one,
+   * such as CalDAV's `MKCALENDAR`.
+   */
+  readonly mkcol: (path: string, options?: MkcolOptions) => Effect.Effect<void, WebDavError>;
+  /**
+   * A `REPORT` with an XML `body`, answering the response body as text: a
+   * multistatus for most reports (read it with `WebDav.parseMultistatus`),
+   * or another type, such as CalDAV's free-busy iCalendar.
+   */
+  readonly report: (
+    path: string,
+    body: string,
+    depth: WebDav.Depth,
+  ) => Effect.Effect<string, WebDavError>;
+  /**
+   * A server's href as a path relative to the base URL, decoded; none for one
+   * on another origin or outside the base URL.
+   */
+  readonly resolve: (href: string) => Option.Option<string>;
+  /** The absolute URL of a path, as a request body names a resource (a multiget's `href`). */
+  readonly url: (path: string) => Effect.Effect<string, WebDavError>;
   readonly copy: (
     from: string,
     to: string,
@@ -495,11 +528,27 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
         execute("DELETE", path, (r) => HttpClientRequest.setHeaders(r, guards(deleteOptions))),
         discardBody,
       ),
-    mkcol: (path) =>
+    mkcol: (path, mkcolOptions) =>
       Effect.flatMap(
-        execute("MKCOL", path, (r) => r),
+        execute(mkcolOptions?.method ?? "MKCOL", path, (r) =>
+          mkcolOptions?.body === undefined
+            ? r
+            : HttpClientRequest.bodyText(r, mkcolOptions.body, XML),
+        ),
         discardBody,
       ),
+    report: (path, body, depth) =>
+      Effect.flatMap(
+        execute("REPORT", path, (r) =>
+          r.pipe(
+            HttpClientRequest.setHeaders(WebDav.depthHeader(depth)),
+            HttpClientRequest.bodyText(body, XML),
+          ),
+        ),
+        (response) => readBody(`WebDAV REPORT ${path}`, response),
+      ),
+    resolve: (href) => pathOf(base, href),
+    url: (path) => urlOf(base, path),
     copy: transfer("COPY"),
     move: transfer("MOVE"),
     lock: (path, request) =>

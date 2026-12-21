@@ -11,7 +11,7 @@ An Effect-native messaging abstraction: one message model and one service contra
 pnpm add @thomasfosterau/effect-connect effect
 ```
 
-`effect` (`^4.0.0`) is a required peer dependency. `@thomasfosterau/effect-domain` is an optional peer, needed only by `./Message` and `./Dispatch`; `@thomasfosterau/effect-xml` (with its peer `@thomasfosterau/effect-parse`) is one too, needed only by `./WebDav`, `./WebDavClient` and `./WebDavServer`. Node.js 22 or newer.
+`effect` (`^4.0.0`) is a required peer dependency. `@thomasfosterau/effect-domain` is an optional peer, needed only by `./Message` and `./Dispatch`; `@thomasfosterau/effect-xml` (with its peer `@thomasfosterau/effect-parse`) is one too, needed only by `./WebDav`, `./WebDavClient`, `./WebDavServer` and `./CalDav`. Node.js 22 or newer.
 
 ## Example
 
@@ -59,6 +59,8 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `./WebDavClient` (`WebDavClient`, `basic`, `bearer`, `WebDavError`), subpath only | A WebDAV client for one collection over `effect/http`: files, collections, copy, move, locks and collection sync. Needs `@thomasfosterau/effect-xml`. |
 | `./WebDavServer` (`layer`, `makeHandler`, `DavAccessDenied`), subpath only | A WebDAV server over a `DavStore` as `HttpRouter` routes: class 1, locks (class 2) and collection sync when the store keeps them, and an authorization hook. Needs `@thomasfosterau/effect-xml`. |
 | `./DavStore` (`DavStore`, `makeMemory`, `DavStoreError`, `normalizePath`), subpath only | The filesystem-shaped storage a WebDAV server serves: files, collections, dead properties, and optional locks and change log; an in-memory store. |
+| `./ICalendar` (`parse`, `print`, `ComponentFromString`, `text`, `timeOf`, `event`, …), subpath only | iCalendar (RFC 5545) as a component tree, with a total codec and typed TEXT and DATE / DATE-TIME readers. Needs only `effect`. |
+| `./CalDav` (`discover`, `calendars`, `query`, `multiget`, `makeCalendar`, `freeBusy`, …), subpath only | CalDAV over a `WebDavClient`: principal and calendar-home discovery, calendar listing, `calendar-query` (time ranges, server-side expansion) and `calendar-multiget` reports, free-busy, and calendar objects as `ICalendar` components. Needs `@thomasfosterau/effect-xml`. |
 
 ## Documentation
 

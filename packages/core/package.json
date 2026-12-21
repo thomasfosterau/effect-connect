@@ -55,7 +55,9 @@
     "./WebDav": "./src/WebDav.ts",
     "./WebDavClient": "./src/WebDavClient.ts",
     "./WebDavServer": "./src/WebDavServer.ts",
-    "./DavStore": "./src/DavStore.ts"
+    "./DavStore": "./src/DavStore.ts",
+    "./ICalendar": "./src/ICalendar.ts",
+    "./CalDav": "./src/CalDav.ts"
   },
   "publishConfig": {
     "exports": {
@@ -162,6 +164,14 @@
       "./DavStore": {
         "types": "./dist/DavStore.d.ts",
         "default": "./dist/DavStore.js"
+      },
+      "./ICalendar": {
+        "types": "./dist/ICalendar.d.ts",
+        "default": "./dist/ICalendar.js"
+      },
+      "./CalDav": {
+        "types": "./dist/CalDav.d.ts",
+        "default": "./dist/CalDav.js"
       }
     },
     "access": "public"

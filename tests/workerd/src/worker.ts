@@ -10,10 +10,12 @@
  * one compiles MJML through mjml-browser.
  */
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
@@ -35,6 +37,8 @@ import { Mjml } from "@thomasfosterau/effect-connect-mjml";
 import { ReactEmail } from "@thomasfosterau/effect-connect-react-email";
 import * as DavStore from "@thomasfosterau/effect-connect/DavStore";
 import * as WebDavClient from "@thomasfosterau/effect-connect/WebDavClient";
+import * as CalDav from "@thomasfosterau/effect-connect/CalDav";
+import * as ICalendar from "@thomasfosterau/effect-connect/ICalendar";
 import * as WebDavServer from "@thomasfosterau/effect-connect/WebDavServer";
 import * as HttpRouter from "effect/http/HttpRouter";
 import { createElement } from "react";
@@ -407,6 +411,36 @@ const listsWebDav = (env: Env) =>
     );
   }).pipe(Effect.provide(FetchHttpClient.layer));
 
+/** A calendar made by extended MKCOL (workerd refuses the MKCALENDAR method) and a calendar-query REPORT through workerd's `fetch`, the event parsed as iCalendar. */
+const queriesCalDav = (env: Env) =>
+  Effect.gen(function* () {
+    const client = yield* WebDavClient.makeClient({
+      baseUrl: "https://dav.example.test/dav/",
+      authorization: WebDavClient.bearer(Effect.succeed(Redacted.make("dav"))),
+    });
+    yield* CalDav.makeCalendar(client, "cal/garden/", { displayName: "Garden" });
+    const objects = yield* CalDav.query(client, "cal/garden/");
+    const summary = Option.flatMap(Arr.head(objects), (object) =>
+      Result.match(object.calendar, {
+        onFailure: () => Option.none<string>(),
+        onSuccess: (calendar) =>
+          Option.flatMap(Arr.head(ICalendar.components(calendar, "VEVENT")), (event) =>
+            ICalendar.text(event, "SUMMARY"),
+          ),
+      }),
+    );
+    yield* expectThat(
+      Option.contains(summary, "Sow beans"),
+      "the calendar-query should answer one event, Sow beans",
+    );
+    const made = yield* requestsSeenKey(env, "dav-cal-MKCOL");
+    const reported = yield* requestsSeenKey(env, "dav-cal-REPORT");
+    yield* expectThat(
+      made === "1" && reported === "1",
+      "one MKCOL and one REPORT should reach the origin",
+    );
+  }).pipe(Effect.provide(FetchHttpClient.layer));
+
 /**
  * The WebDAV server answering inside the Worker, over the in-memory store,
  * driven by the WebDAV client: request and response bodies stream through
@@ -506,3 +540,4 @@ export const mjml = scenario(compilesMjml);
 export const l10n = scenario(rendersL10n);
 export const webDav = scenario(listsWebDav);
 export const webDavServer = scenario(servesWebDav);
+export const calDav = scenario(queriesCalDav);
