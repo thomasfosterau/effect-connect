@@ -51,6 +51,8 @@ catalog:
   "@types/react": ^19.3.3
   react: ^19.3.1
   react-dom: ^19.3.1
+  # effect-connect-l10n's message runtime (its `adapter` entry).
+  "@thomasfosterau/effect-l10n": ^0.1.0
   # `vite` (vite-plus's core under an alias) and `vitest` must equal what
   # vite-plus itself depends on (`npm view vite-plus@<v> dependencies`);
   # `vite` no longer equals vite-plus.
@@ -73,6 +75,10 @@ catalogs:
   # tokens use `effect/crypto`, which effect 4.1.0 added.
   crypto-peers:
     effect: ^4.1.0
+  # effect-connect-l10n: effect-l10n 0.1 peers on effect ^4.1.2.
+  l10n-peers:
+    effect: ^4.1.2
+    "@thomasfosterau/effect-l10n": ^0.1.0
   # effect-connect-react-email: React Email's renderer and the React it peers on.
   react-email-peers:
     "@react-email/render": ^2.0.0

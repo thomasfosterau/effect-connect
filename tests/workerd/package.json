@@ -9,6 +9,7 @@
   },
   "devDependencies": {
     "@thomasfosterau/effect-connect": "workspace:*",
+    "@thomasfosterau/effect-connect-l10n": "workspace:*",
     "@thomasfosterau/effect-connect-mjml": "workspace:*",
     "@thomasfosterau/effect-connect-react-email": "workspace:*",
     "@thomasfosterau/effect-connect-resend": "workspace:*",

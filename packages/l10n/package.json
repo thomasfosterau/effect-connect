@@ -1,0 +1,70 @@
+{
+  "name": "@thomasfosterau/effect-connect-l10n",
+  "version": "0.13.0",
+  "description": "effect-l10n messages for @thomasfosterau/effect-connect email templates: compiled MessageFormat 2 messages as each locale's `t`, rendered to escaped HTML with markup mapped to tags, or to plain text for subjects.",
+  "keywords": [
+    "effect",
+    "email",
+    "i18n",
+    "l10n",
+    "messageformat",
+    "templates",
+    "typescript"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-connect#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-connect/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-connect.git",
+    "directory": "packages/l10n"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./L10n": "./src/L10n.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./L10n": {
+        "types": "./dist/L10n.d.ts",
+        "default": "./dist/L10n.js"
+      }
+    },
+    "access": "public"
+  },
+  "dependencies": {
+    "@thomasfosterau/effect-connect": "workspace:^"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-l10n": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@thomasfosterau/effect-l10n": "catalog:l10n-peers",
+    "effect": "catalog:l10n-peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
