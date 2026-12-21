@@ -1,0 +1,69 @@
+{
+  "name": "@thomasfosterau/effect-connect-node",
+  "version": "0.13.0",
+  "description": "Node.js (and Bun and Deno) transports for @thomasfosterau/effect-connect: the TcpConnector that SMTP needs, over node:net and node:tls.",
+  "keywords": [
+    "effect",
+    "email",
+    "node",
+    "smtp",
+    "tcp",
+    "tls",
+    "typescript"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-connect#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-connect/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-connect.git",
+    "directory": "packages/node"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./NodeTcpConnector": "./src/NodeTcpConnector.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./NodeTcpConnector": {
+        "types": "./dist/NodeTcpConnector.d.ts",
+        "default": "./dist/NodeTcpConnector.js"
+      }
+    },
+    "access": "public"
+  },
+  "dependencies": {
+    "@effect/platform-node-shared": "catalog:",
+    "@thomasfosterau/effect-connect": "workspace:^"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "catalog:node-peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -28,6 +28,9 @@ catalog:
   "@vitest/coverage-istanbul": 5.1.1
   # Pinned exact at the `effect` version.
   "@effect/vitest": 4.1.6
+  # effect-connect-node's sockets. Pinned exact at the `effect` version, which
+  # it peers on.
+  "@effect/platform-node-shared": 4.1.6
   # Exact, and moved together: the provider peers on that exact `alchemy`.
   # Move `catalogs.alchemy-peers` with them.
   "@alchemy.run/cloudflare": 2.0.0-beta.87
@@ -84,6 +87,9 @@ catalogs:
   l10n-peers:
     effect: ^4.1.2
     "@thomasfosterau/effect-l10n": ^0.1.0
+  # effect-connect-node: @effect/platform-node-shared 4.1.6 peers on effect ^4.1.6.
+  node-peers:
+    effect: ^4.1.6
   # effect-connect-react-email: React Email's renderer and the React it peers on.
   react-email-peers:
     "@react-email/render": ^2.0.0

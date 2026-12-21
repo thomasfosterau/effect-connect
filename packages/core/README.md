@@ -64,6 +64,8 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `./Jmap` (`makeClient`, `JmapClient`, `invocation`, `ref`, `response`, `bearer`, …), subpath only | The JMAP core (RFC 8620): the session, batched method calls with result references, and blob upload and download, with the credential kept on the session's origin. Needs only `effect`. |
 | `./JmapMail` (`mailboxes`, `query`, `getEmails`, `getBodies`, `changes`, `layerEmailService`, …), subpath only | JMAP for Mail (RFC 8621) over a `Jmap` client: mailboxes, email queries, bodies and changes, and an `EmailService` that submits the core's MIME. Needs only `effect`. |
 | `./VCard` (`parse`, `parseCard`, `print`, `CardFromString`, `text`, `structured`, `card`, …), subpath only | vCard (RFC 6350, and 3.0) as a list of properties with groups, with a total codec and TEXT and structured (`N`, `ADR`) readers. Needs only `effect`. |
+| `./TcpConnector` (`TcpConnector`, `layerTest`, `isLoopback`), subpath only | The port SMTP opens TCP connections through, over `effect/socket`; `effect-connect-node` implements it. Needs only `effect`. |
+| `./Smtp` (`send`, `layerEmailService`, `dotStuff`, `SmtpError`), subpath only | An SMTP submission client (RFC 5321, STARTTLS, `AUTH PLAIN` / `LOGIN` / `XOAUTH2`) over a `TcpConnector`, and an `EmailService` that submits the core's MIME. Needs only `effect`. |
 | `./CardDav` (`discover`, `addressBooks`, `query`, `multiget`, `makeAddressBook`, …), subpath only | CardDAV over a `WebDavClient`: principal and address-book-home discovery, address book listing, `addressbook-query` (property text matches) and `addressbook-multiget` reports, and contacts as `VCard` cards. Needs `@thomasfosterau/effect-xml`. |
 
 ## Documentation

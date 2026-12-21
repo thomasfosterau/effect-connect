@@ -13,6 +13,7 @@
         "../../packages/cloudflare-email/dist/index.d.ts"
       ],
       "@thomasfosterau/effect-connect-webpush": ["../../packages/webpush/dist/index.d.ts"],
+      "@thomasfosterau/effect-connect-node": ["../../packages/node/dist/index.d.ts"],
       "@thomasfosterau/effect-connect-alchemy-cloudflare": [
         "../../packages/alchemy-cloudflare/dist/index.d.ts"
       ]

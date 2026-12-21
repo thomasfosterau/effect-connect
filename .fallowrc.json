@@ -9,6 +9,7 @@
     "packages/react-email/src/index.ts",
     "packages/mjml/src/index.ts",
     "packages/l10n/src/index.ts",
+    "packages/node/src/index.ts",
     "packages/alchemy-cloudflare/src/index.ts",
     "packages/core/src/Message.ts",
     "packages/core/src/Dispatch.ts",
@@ -22,6 +23,8 @@
     "packages/core/src/JmapMail.ts",
     "packages/core/src/VCard.ts",
     "packages/core/src/CardDav.ts",
+    "packages/core/src/TcpConnector.ts",
+    "packages/core/src/Smtp.ts",
     "packages/*/tests/**/*.test.ts",
     "tests/dist-consumer/src/*.ts",
     "tests/workerd/src/*.ts",
@@ -44,6 +47,7 @@
     "@thomasfosterau/effect-connect-react-email",
     "@thomasfosterau/effect-connect-mjml",
     "@thomasfosterau/effect-connect-l10n",
+    "@thomasfosterau/effect-connect-node",
     "cheerio",
     "@thomasfosterau/effect-connect-alchemy-cloudflare",
     "@types/node",
@@ -111,6 +115,10 @@
         "patterns": ["packages/l10n/**"]
       },
       {
+        "name": "node",
+        "patterns": ["packages/node/**"]
+      },
+      {
         "name": "alchemy-cloudflare",
         "patterns": ["packages/alchemy-cloudflare/src/**"]
       },
@@ -161,6 +169,10 @@
         "allow": ["core"]
       },
       {
+        "from": "node",
+        "allow": ["core"]
+      },
+      {
         "from": "alchemy-cloudflare",
         "allow": []
       },
@@ -179,6 +191,7 @@
           "react-email",
           "mjml",
           "l10n",
+          "node",
           "alchemy-cloudflare"
         ]
       },
