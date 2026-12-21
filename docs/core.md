@@ -404,6 +404,34 @@ const backup = Effect.gen(function* () {
 - **Writes are guarded**: `ifMatch` sends the entity tag `put` returned, `createOnly` refuses an existing file, and `lockToken` writes under a lock from `lock`.
 - **Sync pages**: `sync(path, token)` returns the changed entries, the removed paths, the next token and whether the server truncated the page (`limit` asks for one); `changes` is the same as a `Stream` that follows truncated pages to the end.
 
+## A WebDAV store
+
+`./DavStore` is the storage a WebDAV server serves, shaped like a filesystem: collections hold files and other collections, and each resource has an entity tag, a content type, times and the dead properties clients set with `PROPPATCH`. It needs only `effect`. `DavStore.layerMemory` (or `makeMemory()` for a value) keeps one in memory, for tests and small servers; a backend such as R2 or a database is a layer of the same `DavStore` service.
+
+```ts
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import { DavStore } from "@thomasfosterau/effect-connect/DavStore";
+
+const program = Effect.gen(function* () {
+  const store = yield* DavStore;
+  yield* store.makeCollection("/notes");
+  const { entry } = yield* store.write(
+    "/notes/today.md",
+    Stream.make(new TextEncoder().encode("# Today")),
+    {
+      contentType: "text/markdown",
+    },
+  );
+  return entry.etag;
+}).pipe(Effect.provide(DavStore.layerMemory));
+```
+
+- **Paths** are normalised (`normalizePath`): `/` and segments, no trailing slash; `.` and `..` fail `InvalidPath`. The root `/` is a collection that always exists.
+- **Failures** are a `DavStoreError` whose `reason` maps onto a WebDAV status: `NotFound` (404), `Conflict` (409: a missing parent), `AlreadyExists` (405 for `MKCOL`), `PreconditionFailed` (412), `NotACollection` / `IsACollection`, `LockConflict` (423), `InvalidSyncToken`, `InvalidPath`, `Unavailable`.
+- **Writes** take a `Stream` of bytes, are guarded by `ifMatch` (quoted or bare) and `createOnly`, and say whether they `created` the resource. `copy` and `move` refuse an existing destination unless `overwrite`, never put a collection inside itself, and carry dead properties; `move` keeps entity tags, `copy` makes new ones. `remove` takes a collection and everything in it.
+- **Locks and sync are optional.** `locks` (exclusive and shared, depth `0` or `infinity`, with expiry) is present when the store keeps them, and a server then offers WebDAV class 2. `changes` (RFC 6578 tokens, pages with `limit`, members only or every depth) is present when the store keeps a change log. The memory store has both.
+
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, the vendor's HTTP `status` as an `Option` (`none` for transport failures) and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.
