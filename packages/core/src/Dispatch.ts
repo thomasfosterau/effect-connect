@@ -22,6 +22,7 @@ import type {
   VersionConflict,
 } from "@thomasfosterau/effect-domain/Errors";
 import { fitIdempotencyKey } from "./Email.ts";
+import { statusOf, type SendError } from "./Errors.ts";
 import { EmailService } from "./EmailService.ts";
 import { SmsService } from "./SmsService.ts";
 import { WhatsAppService } from "./WhatsAppService.ts";
@@ -190,17 +191,12 @@ const through = <S>(
   id: string,
   channel: Message.Content["_tag"],
   service: Effect.Effect<Option.Option<S>>,
-  sendWith: (
-    service: S,
-  ) => Effect.Effect<
-    SendResult,
-    { readonly message: string; readonly status: Option.Option<number> }
-  >,
+  sendWith: (service: S) => Effect.Effect<SendResult, SendError>,
 ) =>
   Effect.flatMap(Effect.flatMap(service, Effect.fromOption), (found) =>
     sendWith(found).pipe(
       Effect.mapError(
-        (error) => new SendFailed({ id, channel, message: error.message, status: error.status }),
+        (error) => new SendFailed({ id, channel, message: error.message, status: statusOf(error) }),
       ),
     ),
   ).pipe(

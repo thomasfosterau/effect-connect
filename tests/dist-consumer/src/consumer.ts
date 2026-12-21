@@ -242,7 +242,8 @@ export type Checks = [
     Equals<Effect.Error<typeof decoded>, Errors.EmailValidationError>
   >,
   /** _sendErrorTag */ Assert<Equals<Errors.EmailSendError["_tag"], "EmailSendError">>,
-  /** _sendErrorStatus */ Assert<Equals<Errors.EmailSendError["status"], Option.Option<number>>>,
+  /** _sendErrorReason */ Assert<Equals<Errors.EmailSendError["reason"], Errors.SendFailureReason>>,
+  /** _sendErrorRejectedStatus */ Assert<Equals<Errors.Rejected["status"], Option.Option<number>>>,
   /** _smsResultIdIsOption */ Assert<Equals<Sms.SmsSendResult["id"], Option.Option<string>>>,
   /** _smsSendSucceedsWithResult */ Assert<
     Equals<Effect.Success<typeof smsSent>, Sms.SmsSendResult>

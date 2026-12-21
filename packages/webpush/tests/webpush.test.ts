@@ -22,7 +22,7 @@ import * as Base64Url from "effect/encoding/Base64Url";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Jwk from "effect/jose/Jwk";
 import * as Jwt from "effect/jose/Jwt";
-import { PushSendError, isGone } from "@thomasfosterau/effect-connect/Errors";
+import { PushSendError, isGone, statusOf } from "@thomasfosterau/effect-connect/Errors";
 import type { PushMessage } from "@thomasfosterau/effect-connect/Push";
 import { PushService } from "@thomasfosterau/effect-connect/PushService";
 import { Vapid, WebPush } from "../src/index.ts";
@@ -320,7 +320,7 @@ describe("PushService.send", () => {
         const calls = yield* StubCalls;
         const error = yield* Effect.flip(send({ payload: "x".repeat(3994) }));
         expect(error.message).toBe("The payload is 3994 bytes; Web Push carries at most 3993");
-        expect(Option.isNone(error.status)).toBe(true);
+        expect(error.reason._tag).toBe("Refused");
         expect(calls).toHaveLength(0);
         yield* send({ payload: "x".repeat(3993) });
         expect(calls).toHaveLength(1);
@@ -389,7 +389,7 @@ describe("PushService.send", () => {
             expect(error).toBeInstanceOf(PushSendError);
             expect(isGone(error)).toBe(true);
             expect(error.gone).toBe(true);
-            expect(error.status).toStrictEqual(Option.some(status));
+            expect(statusOf(error)).toStrictEqual(Option.some(status));
             expect(error.message).not.toContain("capability-token");
           }),
         { concurrency: 1 },
@@ -404,8 +404,11 @@ describe("PushService.send", () => {
     it.effect("carries a 429's Retry-After", () =>
       Effect.gen(function* () {
         const error = yield* Effect.flip(send());
-        expect(error.rateLimited).toBe(true);
-        expect(error.retryAfter).toStrictEqual(Option.some(Duration.seconds(30)));
+        expect(error.reason).toMatchObject({
+          _tag: "Rejected",
+          rateLimited: true,
+          retryAfter: Option.some(Duration.seconds(30)),
+        });
         expect(isGone(error)).toBe(false);
       }),
     );
@@ -434,7 +437,7 @@ describe("PushService.send", () => {
         const calls = yield* StubCalls;
         const error = yield* flipAfterTimeout(send(), calls);
         expect(error).toBeInstanceOf(PushSendError);
-        expect(error.status).toStrictEqual(Option.none());
+        expect(error.reason._tag).toBe("TransportFailure");
         expect(error.message).toContain("timed out");
         expect(error.message).not.toContain("capability-token");
         expect(calls).toHaveLength(1);
@@ -451,7 +454,7 @@ describe("PushService.send", () => {
         const calls = yield* StubCalls;
         const error = yield* flipAfterTimeout(send(), calls);
         expect(error).toBeInstanceOf(PushSendError);
-        expect(error.status).toStrictEqual(Option.none());
+        expect(error.reason._tag).toBe("TransportFailure");
         expect(error.message).toContain("timed out");
         expect(error.message).not.toContain("capability-token");
         expect(calls).toHaveLength(1);
@@ -469,7 +472,7 @@ describe("PushService.send", () => {
         const error = yield* Effect.flip(send());
         expect(error.message.startsWith("The push service was unreachable")).toBe(true);
         expect(error.message).not.toContain("capability-token");
-        expect(Option.isNone(error.status)).toBe(true);
+        expect(error.reason._tag).toBe("TransportFailure");
       }),
     );
   });

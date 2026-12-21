@@ -25,13 +25,18 @@ import * as Base64Url from "effect/encoding/Base64Url";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { PushSendError } from "@thomasfosterau/effect-connect/Errors";
+import {
+  EncodeFailure,
+  PushSendError,
+  Refused,
+  TransportFailure,
+} from "@thomasfosterau/effect-connect/Errors";
 import {
   describeHttpErrorWithoutUrl,
   discardBody,
-  httpErrorStatus,
   isSuccessStatus,
-  rateLimitOf,
+  rejectedReason,
+  requestFailureReason,
   refuseRedirects,
   rejectionMessage,
   withTimeout,
@@ -101,7 +106,7 @@ const LABEL = "The push service";
 const SPAN = { attributes: { "effect_connect.provider": PROVIDER } };
 
 const refused = (message: string): PushSendError =>
-  new PushSendError({ provider: PROVIDER, message, status: Option.none() });
+  new PushSendError({ provider: PROVIDER, message, reason: new Refused() });
 
 const record = (outcome: SendOutcome): Effect.Effect<void> =>
   recordSend({ channel: "push", provider: PROVIDER, outcome });
@@ -144,7 +149,7 @@ const encryptedBody = (
               new PushSendError({
                 provider: PROVIDER,
                 message: "The payload could not be encrypted for the subscription",
-                status: Option.none(),
+                reason: new EncodeFailure(),
                 cause,
               }),
             ),
@@ -208,7 +213,7 @@ export const layerPushService = (
               new PushSendError({
                 provider: PROVIDER,
                 message: "The VAPID token could not be signed",
-                status: Option.none(),
+                reason: new EncodeFailure(),
                 cause,
               }),
           ),
@@ -238,7 +243,7 @@ export const layerPushService = (
                 new PushSendError({
                   provider: PROVIDER,
                   message: `${LABEL} was unreachable: ${describeHttpErrorWithoutUrl(error, secrets)}`,
-                  status: httpErrorStatus(error),
+                  reason: requestFailureReason(error),
                 }),
             ),
           );
@@ -249,14 +254,13 @@ export const layerPushService = (
               `${LABEL} rejected the push`,
               secrets,
             );
-            const rateLimit = yield* rateLimitOf(response);
+            const reason = yield* rejectedReason(response);
             yield* record("rejected");
             return yield* new PushSendError({
               provider: PROVIDER,
               message: messageText,
-              status: Option.some(response.status),
+              reason,
               gone: response.status === 404 || response.status === 410,
-              ...rateLimit,
             });
           }
           yield* discardBody(response);
@@ -273,7 +277,7 @@ export const layerPushService = (
                 new PushSendError({
                   provider: PROVIDER,
                   message: `${LABEL} was unreachable: ${cause.message}`,
-                  status: Option.none(),
+                  reason: new TransportFailure(),
                   cause,
                 }),
               ),

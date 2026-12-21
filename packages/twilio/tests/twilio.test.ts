@@ -16,7 +16,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { SmsSendError, UPSTREAM_BODY_LIMIT } from "@thomasfosterau/effect-connect/Errors";
+import { SmsSendError, statusOf, UPSTREAM_BODY_LIMIT } from "@thomasfosterau/effect-connect/Errors";
 import { type SmsMessage } from "@thomasfosterau/effect-connect/Sms";
 import { SmsService } from "@thomasfosterau/effect-connect/SmsService";
 import {
@@ -223,7 +223,7 @@ describe("SmsService.send", () => {
           const calls = yield* StubCalls;
           const error = yield* Effect.flip(sendMessage());
           expect(error).toBeInstanceOf(SmsSendError);
-          expect(error.status).toStrictEqual(Option.none());
+          expect(error.reason._tag).toBe("Refused");
           expect(error.message).toContain("needs a sender");
           expect(calls).toHaveLength(0);
         }),
@@ -244,7 +244,8 @@ describe("SmsService.send", () => {
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         const error = yield* Effect.flip(sendMessage());
-        expect(error.status).toStrictEqual(Option.some(307));
+        expect(error.reason._tag).toBe("UnexpectedResponse");
+        expect(statusOf(error)).toStrictEqual(Option.some(307));
         expect(error.message).toBe("Twilio was unreachable: redirect refused (307)");
         expect(calls).toHaveLength(1);
       }),
@@ -268,7 +269,8 @@ describe("SmsService.send", () => {
         const error = yield* Effect.flip(sendMessage());
         expect(error).toBeInstanceOf(SmsSendError);
         expect(error.provider).toBe("twilio");
-        expect(error.status).toStrictEqual(Option.some(400));
+        expect(error.reason._tag).toBe("Rejected");
+        expect(statusOf(error)).toStrictEqual(Option.some(400));
         expect(error.message).toContain("21211");
         expect(error.message.length).toBeLessThan(UPSTREAM_BODY_LIMIT + 100);
         expect(error.message).not.toContain(AUTH_TOKEN);
@@ -289,8 +291,11 @@ describe("SmsService.send", () => {
       Effect.gen(function* () {
         // The test clock starts at the epoch, a minute before the date.
         const error = yield* Effect.flip(sendMessage());
-        expect(error.rateLimited).toBe(true);
-        expect(error.retryAfter).toStrictEqual(Option.some(Duration.millis(60_000)));
+        expect(error.reason).toMatchObject({
+          _tag: "Rejected",
+          rateLimited: true,
+          retryAfter: Option.some(Duration.millis(60_000)),
+        });
       }),
     );
   });
@@ -313,7 +318,7 @@ describe("SmsService.send", () => {
     it.effect("fails with no status when Twilio is unreachable", () =>
       Effect.gen(function* () {
         const error = yield* Effect.flip(sendMessage());
-        expect(error.status).toStrictEqual(Option.none());
+        expect(error.reason._tag).toBe("TransportFailure");
         expect(error.message).toContain("unreachable");
       }),
     );
@@ -330,7 +335,7 @@ describe("SmsService.send", () => {
         const calls = yield* StubCalls;
         const error = yield* flipAfterTimeout(sendMessage(), calls);
         expect(error).toBeInstanceOf(SmsSendError);
-        expect(error.status).toStrictEqual(Option.none());
+        expect(error.reason._tag).toBe("TransportFailure");
         expect(error.message).toContain("timed out");
         expect(calls).toHaveLength(1);
       }),
@@ -348,7 +353,7 @@ describe("SmsService.send", () => {
         const calls = yield* StubCalls;
         const error = yield* flipAfterTimeout(sendMessage(), calls);
         expect(error).toBeInstanceOf(SmsSendError);
-        expect(error.status).toStrictEqual(Option.none());
+        expect(error.reason._tag).toBe("TransportFailure");
         expect(error.message).toContain("timed out");
         expect(calls).toHaveLength(1);
       }),
@@ -359,7 +364,8 @@ describe("SmsService.send", () => {
     it.effect("fails when a 2xx body is not the shape Twilio documents", () =>
       Effect.gen(function* () {
         const error = yield* Effect.flip(sendMessage());
-        expect(error.status).toStrictEqual(Option.some(201));
+        expect(error.reason._tag).toBe("UnexpectedResponse");
+        expect(statusOf(error)).toStrictEqual(Option.some(201));
         expect(error.message).toContain("unexpected body");
       }),
     );

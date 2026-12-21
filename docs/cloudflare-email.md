@@ -46,9 +46,9 @@ The binding rejects with an `Error` whose `code` names why. Each documented code
 
 | Kind | Codes | `EmailSendError` |
 | --- | --- | --- |
-| `Rejected` | validation (`E_VALIDATION_ERROR`, `E_FIELD_MISSING`), limits (`E_TOO_MANY_*`, `E_CONTENT_TOO_LARGE`), headers (`E_HEADER*`), sender and recipient (`E_SENDER_*`, `E_RECIPIENT_*`, including `E_RECIPIENT_SUPPRESSED`), `E_ACCOUNT_SUSPENDED` | resending it unchanged fails again |
-| `RateLimited` | `E_RATE_LIMIT_EXCEEDED`, `E_DAILY_LIMIT_EXCEEDED` | `rateLimited: true`, so `Errors.isRateLimited` and `retryAfterSchedule` see it |
-| `Transport` | `E_EMAIL_SENDING_NOT_READY`, `E_DELIVERY_FAILED`, `E_INTERNAL_SERVER_ERROR`, and any code not in the table | the service failed |
+| `Rejected` (reason `Rejected`) | validation (`E_VALIDATION_ERROR`, `E_FIELD_MISSING`), limits (`E_TOO_MANY_*`, `E_CONTENT_TOO_LARGE`), headers (`E_HEADER*`), sender and recipient (`E_SENDER_*`, `E_RECIPIENT_*`, including `E_RECIPIENT_SUPPRESSED`), `E_ACCOUNT_SUSPENDED` | resending it unchanged fails again |
+| `RateLimited` | `E_RATE_LIMIT_EXCEEDED`, `E_DAILY_LIMIT_EXCEEDED` | a `Rejected` reason with `rateLimited: true`, so `Errors.isRateLimited` and `retryAfterSchedule` see it |
+| `Transport` | `E_EMAIL_SENDING_NOT_READY`, `E_DELIVERY_FAILED`, `E_INTERNAL_SERVER_ERROR`, and any code not in the table | a `TransportFailure` reason: the service failed |
 
 A `TypeError` without a code is the binding refusing the message's shape.
 

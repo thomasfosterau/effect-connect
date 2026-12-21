@@ -20,13 +20,19 @@ import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { SmsSendError } from "@thomasfosterau/effect-connect/Errors";
+import {
+  Refused,
+  type SendFailureReason,
+  SmsSendError,
+  TransportFailure,
+  UnexpectedResponse,
+} from "@thomasfosterau/effect-connect/Errors";
 import {
   describeHttpError,
-  httpErrorStatus,
   isSuccessStatus,
   refuseRedirects,
-  rateLimitOf,
+  requestFailureReason,
+  rejectedReason,
   rejectionMessage,
   withTimeout,
 } from "@thomasfosterau/effect-connect/Http";
@@ -109,14 +115,14 @@ const PROVIDER = "twilio";
 /** What every request span carries: the provider, never a recipient or body. */
 const SPAN = { attributes: { "effect_connect.provider": PROVIDER } };
 
-const failure = (message: string, status: Option.Option<number>): SmsSendError =>
-  new SmsSendError({ provider: PROVIDER, message, status });
+const failure = (message: string, reason: SendFailureReason): SmsSendError =>
+  new SmsSendError({ provider: PROVIDER, message, reason });
 
 const failureCausedBy = (
   message: string,
-  status: Option.Option<number>,
+  reason: SendFailureReason,
   cause: unknown,
-): SmsSendError => new SmsSendError({ provider: PROVIDER, message, status, cause });
+): SmsSendError => new SmsSendError({ provider: PROVIDER, message, reason, cause });
 
 const record = (outcome: SendOutcome): Effect.Effect<void> =>
   recordSend({ channel: "sms", provider: PROVIDER, outcome });
@@ -156,7 +162,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
           Effect.mapError(() =>
             failure(
               "Twilio needs a sender: set `from` on the message, or `from` or `messagingServiceSid` on the configuration",
-              Option.none(),
+              new Refused(),
             ),
           ),
         );
@@ -176,7 +182,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
             Effect.mapError((error) =>
               failureCausedBy(
                 `Twilio was unreachable: ${describeHttpError(error)}`,
-                httpErrorStatus(error),
+                requestFailureReason(error),
                 error,
               ),
             ),
@@ -184,20 +190,15 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
           yield* Effect.annotateCurrentSpan("http.response.status_code", response.status);
           if (!isSuccessStatus(response.status)) {
             const messageText = yield* rejection(response);
-            const rateLimit = yield* rateLimitOf(response);
+            const reason = yield* rejectedReason(response);
             yield* record("rejected");
-            return yield* new SmsSendError({
-              provider: PROVIDER,
-              message: messageText,
-              status: Option.some(response.status),
-              ...rateLimit,
-            });
+            return yield* failure(messageText, reason);
           }
           const { sid } = yield* HttpClientResponse.schemaBodyJson(SendResponse)(response).pipe(
             Effect.mapError((cause) =>
               failureCausedBy(
                 `Twilio answered ${response.status} with an unexpected body`,
-                Option.some(response.status),
+                new UnexpectedResponse({ status: response.status }),
                 cause,
               ),
             ),
@@ -213,7 +214,11 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
             Effect.andThen(
               record("unreachable"),
               Effect.fail(
-                failureCausedBy(`Twilio was unreachable: ${cause.message}`, Option.none(), cause),
+                failureCausedBy(
+                  `Twilio was unreachable: ${cause.message}`,
+                  new TransportFailure(),
+                  cause,
+                ),
               ),
             ),
           ),

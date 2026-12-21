@@ -21,6 +21,7 @@ import { EmailService } from "@thomasfosterau/effect-connect/EmailService";
 import {
   EmailSendError,
   isRateLimited,
+  statusOf,
   UPSTREAM_BODY_LIMIT,
 } from "@thomasfosterau/effect-connect/Errors";
 import {
@@ -242,7 +243,8 @@ describe("EmailService.send", () => {
         const error = yield* Effect.flip(sendMessage);
 
         expect(error).toBeInstanceOf(EmailSendError);
-        expect(error.status).toStrictEqual(Option.some(302));
+        expect(error.reason._tag).toBe("UnexpectedResponse");
+        expect(statusOf(error)).toStrictEqual(Option.some(302));
         expect(error.message).toBe("Resend was unreachable: redirect refused (302)");
         expect(error.message).not.toContain("elsewhere.example.test");
         expect(error.message).not.toContain(API_KEY);
@@ -258,7 +260,8 @@ describe("EmailService.send", () => {
 
         expect(error).toBeInstanceOf(EmailSendError);
         expect(error.provider).toBe("resend");
-        expect(error.status).toStrictEqual(Option.some(422));
+        expect(error.reason._tag).toBe("Rejected");
+        expect(statusOf(error)).toStrictEqual(Option.some(422));
         expect(error.message).toMatch(/422/);
         // Bounded: a vendor error body can echo request context back, so it
         // must never be embedded raw and unbounded in an error message.
@@ -274,8 +277,11 @@ describe("EmailService.send", () => {
         Effect.gen(function* () {
           const error = yield* Effect.flip(sendMessage);
           expect(isRateLimited(error)).toBe(true);
-          expect(error.rateLimited).toBe(true);
-          expect(error.retryAfter).toStrictEqual(Option.some(Duration.seconds(30)));
+          expect(error.reason).toMatchObject({
+            _tag: "Rejected",
+            rateLimited: true,
+            retryAfter: Option.some(Duration.seconds(30)),
+          });
         }),
       );
     },
@@ -297,7 +303,8 @@ describe("EmailService.send", () => {
     it.effect("still fails with the status when the error body cannot be read", () =>
       Effect.gen(function* () {
         const error = yield* Effect.flip(sendMessage);
-        expect(error.status).toStrictEqual(Option.some(500));
+        expect(error.reason._tag).toBe("Rejected");
+        expect(statusOf(error)).toStrictEqual(Option.some(500));
         expect(error.message).toMatch(/500/);
       }),
     );
@@ -308,7 +315,7 @@ describe("EmailService.send", () => {
       Effect.gen(function* () {
         const error = yield* Effect.flip(sendMessage);
         expect(error).toBeInstanceOf(EmailSendError);
-        expect(error.status).toStrictEqual(Option.none());
+        expect(error.reason._tag).toBe("TransportFailure");
         expect(error.message).toContain("unreachable");
       }),
     );
@@ -326,7 +333,7 @@ describe("EmailService.send", () => {
           const calls = yield* StubCalls;
           const error = yield* flipAfterTimeout(sendMessage, calls);
           expect(error).toBeInstanceOf(EmailSendError);
-          expect(error.status).toStrictEqual(Option.none());
+          expect(error.reason._tag).toBe("TransportFailure");
           expect(error.message).toContain("timed out");
           expect(calls).toHaveLength(1);
           expect(yield* sendCount("email", "resend", "unreachable")).toBe(1);
@@ -349,7 +356,7 @@ describe("EmailService.send", () => {
           const calls = yield* StubCalls;
           const error = yield* flipAfterTimeout(sendMessage, calls);
           expect(error).toBeInstanceOf(EmailSendError);
-          expect(error.status).toStrictEqual(Option.none());
+          expect(error.reason._tag).toBe("TransportFailure");
           expect(error.message).toContain("timed out");
           expect(calls).toHaveLength(1);
           expect(yield* sendCount("email", "resend", "unreachable")).toBe(1);
@@ -388,7 +395,8 @@ describe("EmailService.send", () => {
     it.effect("fails when a 2xx body is not the shape Resend documents", () =>
       Effect.gen(function* () {
         const error = yield* Effect.flip(sendMessage);
-        expect(error.status).toStrictEqual(Option.some(200));
+        expect(error.reason._tag).toBe("UnexpectedResponse");
+        expect(statusOf(error)).toStrictEqual(Option.some(200));
         expect(error.message).toContain("unexpected body");
       }),
     );

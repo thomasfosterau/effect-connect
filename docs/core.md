@@ -222,11 +222,13 @@ The endpoint is a URL the browser chose, so a server that sends to stored subscr
 
 | Export | What it is |
 | --- | --- |
+| `Errors.SendFailureReason`, `Errors.statusOf` | Why a send failed (`TransportFailure`, `Rejected`, `UnexpectedResponse`, `EncodeFailure`, `Refused`), and the vendor's status when it answered with one. |
 | `Errors.truncateUpstreamBody`, `Errors.UPSTREAM_BODY_LIMIT` | The bound a provider applies to a vendor error body before it can reach a log line. |
 | `Http.refuseRedirects` | Run a request with redirects refused, so a 3xx never replays the credential to another host: `redirect: "manual"` is pinned on the underlying `fetch`, layered over your own `FetchHttpClient.RequestInit`, and a 3xx (or opaque redirect) answer fails as a `StatusCodeError` described `redirect refused`, after one request, with its body and `Location` unread; the response that error keeps has the status and no headers. Works on Cloudflare Workers, which rejects `redirect: "error"`. |
 | `Http.discardBody(response)` | Cancel a response's body unread: for a 2xx whose body a provider doesn't need, since under workerd an unread body holds the request open. |
 | `Http.rejectionMessage(response, prefix, secrets?)` | A vendor's non-2xx as one loggable line: the status and the body, with each of `secrets` redacted and then truncated (just the status when the body can't be read). Only a bounded prefix of the body is read; the rest is cancelled. |
 | `Http.describeHttpError`, `Http.httpErrorStatus`, `Http.isSuccessStatus` | A failed request's one-line description and its status (`none` for a transport failure); whether a status is 2xx. |
+| `Http.requestFailureReason`, `Http.rejectedReason` | A send error's reason for a failed request (`UnexpectedResponse` for a refused redirect, else `TransportFailure`), and for a non-2xx answer (`Rejected`, with its rate limiting). |
 | `Transport.boundString`, `Transport.boundSecret`, `Transport.EnvBinding`, `Transport.EnvSecretBinding` | Read a Worker `env` binding: `some` when present and non-blank, a secret as `Redacted` whether it arrives plain or already redacted. |
 | `Transport.selectTransport(config, live, fallback)` | The live layer on the platform `fetch` when `config` is `some`, else the fallback (a provider's no-op): the body of every provider's `resolveTransport(env)`. |
 | `Transport.droppingSender(line)` | A `send` / `sendBatch` pair that succeeds without sending and logs `line(message)` once per message: the body of every provider's `noop`. |
@@ -501,7 +503,21 @@ const thisMonth = Effect.gen(function* () {
 
 ## Errors
 
-The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, the vendor's HTTP `status` as an `Option` (`none` for transport failures) and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.
+The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, a `reason` saying why the send failed, and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.
+
+Every channel's send error has the same `reason`, a tagged `SendFailureReason`:
+
+| Reason | When | Retry? |
+| --- | --- | --- |
+| `TransportFailure` | No answer: the connection failed or the send timed out. | Yes |
+| `Rejected` | The vendor refused: its `status` (`none` where it has no HTTP status), `rateLimited` and `retryAfter`. | Only when `isRateLimited`; `retryAfterSchedule` waits what it asked |
+| `UnexpectedResponse` | The vendor answered with what the provider couldn't use: a 2xx with an unexpected body, or a refused redirect. The send may have happened. | With care |
+| `EncodeFailure` | The provider couldn't build the request (encoding, signing, encrypting). | No |
+| `Refused` | The provider refused before any request: a missing sender, a documented limit, a feature the vendor lacks. | No |
+
+Branch on it with `Effect.catchReason("EmailSendError", "Rejected", …)` or `Effect.catchReasons`, and read the status with `Errors.statusOf(error)`.
+
+Before 0.14.0, a send error carried `status`, `rateLimited` and `retryAfter` itself. `error.status` is now `Errors.statusOf(error)`; `error.rateLimited` and `error.retryAfter` are fields of a `Rejected` reason, and `Errors.isRateLimited` and `Errors.retryAfterSchedule` read them as before. A provider error built by hand takes `reason: new Errors.Rejected({ status: Option.some(503) })` (or another reason) in place of `status`.
 
 `EmailValidationError` is what `Email.decodeEmailMessage` fails with; `issues` lists each schema issue as one line.
 

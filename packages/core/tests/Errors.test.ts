@@ -9,7 +9,15 @@ import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import { EmailSendError, isRateLimited, retryAfterSchedule, SmsSendError } from "../src/Errors.ts";
+import {
+  EmailSendError,
+  isRateLimited,
+  Rejected,
+  retryAfterSchedule,
+  SmsSendError,
+  statusOf,
+  TransportFailure,
+} from "../src/Errors.ts";
 import { parseRetryAfter } from "../src/Http.ts";
 
 const NOW = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-10-21T07:28:00Z"));
@@ -33,26 +41,34 @@ describe("parseRetryAfter", () => {
 describe("isRateLimited", () => {
   it("is a 429, or a provider's own rate-limit code", () => {
     const base = { provider: "x", message: "m" };
-    expect(isRateLimited(new EmailSendError({ ...base, status: Option.some(429) }))).toBe(true);
-    expect(
-      isRateLimited(new SmsSendError({ ...base, status: Option.none(), rateLimited: true })),
-    ).toBe(true);
-    expect(isRateLimited(new SmsSendError({ ...base, status: Option.some(503) }))).toBe(false);
+    const rejected = (fields: ConstructorParameters<typeof Rejected>[0]) =>
+      new SmsSendError({ ...base, reason: new Rejected(fields) });
+    expect(isRateLimited(rejected({ status: Option.some(429) }))).toBe(true);
+    expect(isRateLimited(rejected({ status: Option.none(), rateLimited: true }))).toBe(true);
+    expect(isRateLimited(rejected({ status: Option.some(503) }))).toBe(false);
+    expect(isRateLimited(new SmsSendError({ ...base, reason: new TransportFailure() }))).toBe(
+      false,
+    );
   });
 
   it("round-trips through the error's schema", () => {
     const error = new EmailSendError({
       provider: "x",
       message: "m",
-      status: Option.some(429),
-      rateLimited: true,
-      retryAfter: Option.some(Duration.seconds(5)),
+      reason: new Rejected({
+        status: Option.some(429),
+        rateLimited: true,
+        retryAfter: Option.some(Duration.seconds(5)),
+      }),
     });
     const codec = Schema.fromJsonString(Schema.toCodecJson(EmailSendError));
     const json = Schema.encodeSync(codec)(error);
-    expect(json).toContain('"retryAfter":5000');
+    expect(json).toContain(
+      '"reason":{"_tag":"Rejected","status":429,"rateLimited":true,"retryAfter":5000}',
+    );
     const decoded = Schema.decodeSync(codec)(json);
-    expect(decoded.retryAfter).toStrictEqual(Option.some(Duration.seconds(5)));
+    expect(decoded).toStrictEqual(error);
+    expect(statusOf(decoded)).toStrictEqual(Option.some(429));
   });
 });
 
@@ -64,10 +80,16 @@ describe("retryAfterSchedule", () => {
         new EmailSendError({
           provider: "x",
           message: "slow down",
-          status: Option.some(429),
-          retryAfter: Option.some(Duration.seconds(10)),
+          reason: new Rejected({
+            status: Option.some(429),
+            retryAfter: Option.some(Duration.seconds(10)),
+          }),
         }),
-        new EmailSendError({ provider: "x", message: "busy", status: Option.some(503) }),
+        new EmailSendError({
+          provider: "x",
+          message: "busy",
+          reason: new Rejected({ status: Option.some(503) }),
+        }),
       ];
       const fiber = yield* Ref.getAndUpdate(attempts, (n) => n + 1).pipe(
         Effect.flatMap((n) =>

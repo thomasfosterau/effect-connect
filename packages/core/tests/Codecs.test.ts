@@ -4,7 +4,12 @@
 
 import { assert, describe, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
-import { EmailSendError, SmsSendError, WhatsAppSendError } from "../src/Errors.ts";
+import {
+  EmailSendError,
+  SendFailureReason,
+  SmsSendError,
+  WhatsAppSendError,
+} from "../src/Errors.ts";
 import { SmsMessage } from "../src/Sms.ts";
 import { WhatsAppMessage } from "../src/WhatsApp.ts";
 
@@ -24,7 +29,7 @@ describe("send errors", () => {
   const SendErrorFields = Schema.Struct({
     provider: Schema.String,
     message: Schema.String,
-    status: Schema.OptionFromOptionalKey(Schema.Int),
+    reason: SendFailureReason,
   });
 
   it.prop("every channel's send error encodes to the same shape", [SendErrorFields], ([fields]) => {
@@ -36,4 +41,8 @@ describe("send errors", () => {
     assert.deepStrictEqual(encoded[1], encoded[0]);
     assert.deepStrictEqual(encoded[2], encoded[0]);
   });
+
+  it.prop("a send error survives JSON, reason and all", [SendErrorFields], ([fields]) =>
+    roundTrips(Schema.toCodecJson(EmailSendError))([new EmailSendError(fields)]),
+  );
 });

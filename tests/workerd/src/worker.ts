@@ -173,7 +173,10 @@ const timesOut = <A>(env: Env, key: string, send: Effect.Effect<A, Errors.SendEr
     const error = yield* Effect.flip(send).pipe(
       Effect.mapError(() => new Unexpected({ message: `${key} was answered as a success` })),
     );
-    yield* expectThat(Option.isNone(error.status), `${key} kept a response status`);
+    yield* expectThat(
+      error.reason._tag === "TransportFailure",
+      `${key} failed for a reason other than the transport: ${error.reason._tag}`,
+    );
     yield* expectThat(error.message.includes("timed out"), `${key} did not report a timeout`);
     const seen = yield* requestsSeenKey(env, key);
     yield* expectThat(seen === "1", `${key} made ${seen} requests, expected 1`);
