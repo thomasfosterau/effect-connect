@@ -25,4 +25,5 @@ export default packageConfig([
   "DavStore",
   "WebDav",
   "WebDavClient",
+  "WebDavServer",
 ]);
