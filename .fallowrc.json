@@ -16,6 +16,8 @@
     "packages/core/src/WebDav.ts",
     "packages/core/src/WebDavClient.ts",
     "packages/core/src/WebDavServer.ts",
+    "packages/core/src/ICalendar.ts",
+    "packages/core/src/CalDav.ts",
     "packages/*/tests/**/*.test.ts",
     "tests/dist-consumer/src/*.ts",
     "tests/workerd/src/*.ts",

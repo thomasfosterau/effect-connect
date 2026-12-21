@@ -460,6 +460,45 @@ const { handler } = HttpRouter.toWebHandler(Dav);
 - **Refusals**: a destination on another host or outside the mount is `502`, `Depth: infinity` on `PROPFIND` is `403` with `propfind-finite-depth`, a `DAV:` property in `PROPPATCH` is `403` with `cannot-modify-protected-property`, and a request body over `maxXmlBytes` (1 MiB) is `413`. A path that decodes to `.`, `..` or an embedded `/` never reaches the store.
 - **Store errors** map onto statuses: `NotFound` 404, `Conflict` 409, `AlreadyExists` 405, `PreconditionFailed` 412, `LockConflict` 423, `InvalidSyncToken` 403 with `valid-sync-token`, `Unavailable` 503.
 
+## Calendars: iCalendar and CalDAV
+
+`./ICalendar` reads and writes iCalendar (RFC 5545) as a tree of components (`VCALENDAR`, `VEVENT`, `VTIMEZONE`, …), each a list of properties with their parameters. It needs only `effect`. `parse` is total: text that is not one well-formed `VCALENDAR` fails with `ICalendarError`, naming the line and never quoting the text. `print` writes CRLF lines folded at 75 octets (never inside a character), quoting parameter values where they must be and escaping quotes and newlines in them with RFC 6868 carets. `ComponentFromString` is the same codec as a `Schema`.
+
+A property keeps its value as written: `text(component, "SUMMARY")` unescapes a TEXT value, `textList` splits a multi-valued one (`CATEGORIES`), and `timeOf(property)` reads a DATE or DATE-TIME as a `Time`: an all-day `Date`, a `Utc` instant, a `Floating` wall-clock time, or a `Zoned` time with its `TZID`. `toDateTime` turns a `Time` into a `DateTime` where it can (a zoned time needs an IANA zone name). `event` and `calendar` build the common case; recurrence rules are left to the server.
+
+`./CalDav` speaks CalDAV (RFC 4791) through a `WebDavClient` value, so every request goes through the same transport rules (no redirects, an `Authorization` per request). It needs `@thomasfosterau/effect-xml`.
+
+```ts
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import { FetchHttpClient } from "effect/http";
+import * as CalDav from "@thomasfosterau/effect-connect/CalDav";
+import * as WebDavClient from "@thomasfosterau/effect-connect/WebDavClient";
+
+const thisMonth = Effect.gen(function* () {
+  const client = yield* WebDavClient.makeClient({
+    baseUrl: "https://caldav.fastmail.com",
+    authorization: WebDavClient.basic("ada@fastmail.com", Redacted.make("app-password")),
+  });
+  const { homes } = yield* CalDav.discover(client);
+  const [calendar] = yield* CalDav.calendars(client, homes[0]!);
+  return yield* CalDav.query(client, calendar!.path, {
+    timeRange: {
+      start: DateTime.makeUnsafe("2026-03-01T00:00:00Z"),
+      end: DateTime.makeUnsafe("2026-04-01T00:00:00Z"),
+    },
+    expand: true,
+  });
+}).pipe(Effect.provide(FetchHttpClient.layer));
+```
+
+- **Discovery** asks the base URL for `current-user-principal`, then the principal for `calendar-home-set`. Give the client the server's origin as its base URL, so every href it answers with is a path under it. The client refuses redirects, so `/.well-known/caldav` is not followed.
+- **Reports**: `query` sends a `calendar-query` for one component type, optionally within a time range; with `expand`, the server answers each recurring event as its instances in the range. `multiget` fetches several objects by path in one request. `freeBusy` answers the server's `VFREEBUSY`.
+- **Objects**: each `CalendarObject` holds its path, entity tag, the text the server sent and that text parsed as a `Result`, so one object another client wrote badly doesn't hide the rest. `putObject` writes `text/calendar`, guarded by `ifMatch` or `createOnly`; delete through the client's `delete`.
+- **New calendars** are made with an extended `MKCOL` (RFC 5689) by default. `{ method: "MKCALENDAR" }` uses the older method instead, for servers without extended `MKCOL`, but Workers' `fetch` refuses that method, so it fails there.
+- **Changes**: a calendar is a WebDAV collection, so the client's `sync` and `changes` follow it by sync token.
+
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, the vendor's HTTP `status` as an `Option` (`none` for transport failures) and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.

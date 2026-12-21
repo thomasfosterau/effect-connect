@@ -26,4 +26,6 @@ export default packageConfig([
   "WebDav",
   "WebDavClient",
   "WebDavServer",
+  "ICalendar",
+  "CalDav",
 ]);

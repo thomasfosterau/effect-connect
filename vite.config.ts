@@ -151,6 +151,16 @@ export default defineConfig({
           "effect/prefer-match-over-switch": "off",
         },
       },
+      // The content-line codec (iCalendar, vCard) scans text a character at a
+      // time with a cursor and a component stack, like `EmailText`.
+      {
+        files: ["packages/core/src/internal/contentLine.ts"],
+        rules: {
+          "effect/imperative-loops": "off",
+          "effect/no-length-comparison": "off",
+          "effect/prefer-arr-match": "off",
+        },
+      },
       // Each `decode<Channel>Message(input: unknown)` is a boundary decoder:
       // its parameter is unparsed input by definition. So is a Cloudflare
       // queue message's body (`Events.decodeEvent`).
