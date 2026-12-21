@@ -53,7 +53,8 @@
     "./Suppression": "./src/Suppression.ts",
     "./Unsubscribe": "./src/Unsubscribe.ts",
     "./WebDav": "./src/WebDav.ts",
-    "./WebDavClient": "./src/WebDavClient.ts"
+    "./WebDavClient": "./src/WebDavClient.ts",
+    "./DavStore": "./src/DavStore.ts"
   },
   "publishConfig": {
     "exports": {
@@ -152,6 +153,10 @@
       "./WebDavClient": {
         "types": "./dist/WebDavClient.d.ts",
         "default": "./dist/WebDavClient.js"
+      },
+      "./DavStore": {
+        "types": "./dist/DavStore.d.ts",
+        "default": "./dist/DavStore.js"
       }
     },
     "access": "public"

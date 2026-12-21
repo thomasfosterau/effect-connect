@@ -12,6 +12,7 @@
     "packages/alchemy-cloudflare/src/index.ts",
     "packages/core/src/Message.ts",
     "packages/core/src/Dispatch.ts",
+    "packages/core/src/DavStore.ts",
     "packages/core/src/WebDav.ts",
     "packages/core/src/WebDavClient.ts",
     "packages/*/tests/**/*.test.ts",
