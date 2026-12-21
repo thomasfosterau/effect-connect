@@ -30,6 +30,7 @@ import {
 import { Resend } from "@thomasfosterau/effect-connect-resend";
 import { Twilio } from "@thomasfosterau/effect-connect-twilio";
 import { WebPush } from "@thomasfosterau/effect-connect-webpush";
+import { L10n } from "@thomasfosterau/effect-connect-l10n";
 import { Mjml } from "@thomasfosterau/effect-connect-mjml";
 import { ReactEmail } from "@thomasfosterau/effect-connect-react-email";
 import { createElement } from "react";
@@ -351,6 +352,36 @@ const compilesMjml = () =>
     yield* expectThat(content.text === "مرحبا <Ada>", `unexpected derived text: ${content.text}`);
   });
 
+/** Stands in for a message `effect-l10n compile` generates. */
+const l10nGreeting = {
+  parts: (params: { readonly name: string }, options?: { readonly locale?: string }) => [
+    { type: "text" as const, value: options?.locale === "ar" ? "مرحبا " : "Hello " },
+    { type: "markup" as const, kind: "open" as const, name: "b" as const, options: {} },
+    { type: "string" as const, value: params.name, parts: [], locale: options?.locale ?? "en" },
+    { type: "markup" as const, kind: "close" as const, name: "b" as const, options: {} },
+  ],
+};
+
+const L10nWelcome = L10n.make(
+  { locales: ["en", "ar"], baseLocale: "en" },
+  {
+    data: Schema.Struct({ name: Schema.String }),
+    subject: ({ name }, { t }) => t.text(l10nGreeting, { name }),
+    html: ({ name }, { t }) =>
+      t.html(l10nGreeting, { name }, { b: (children) => EmailHtml.html`<b>${children}</b>` }),
+  },
+);
+
+const rendersL10n = () =>
+  Effect.gen(function* () {
+    const content = yield* EmailTemplate.render(L10nWelcome, { name: "<Ada>" }, { locale: "ar" });
+    yield* expectThat(
+      content.html.includes('<html lang="ar" dir="rtl">') &&
+        content.html.includes("مرحبا <b>&lt;Ada&gt;</b>"),
+      "the effect-l10n template did not render an escaped, right-to-left document",
+    );
+  });
+
 /** workerd's test controller, which no scenario uses. */
 type TestController = Readonly<Record<string, never>>;
 
@@ -405,3 +436,4 @@ export const template = scenario(rendersTemplate);
 export const providerTemplate = scenario(sendsProviderTemplate);
 export const reactEmail = scenario(rendersReactEmail);
 export const mjml = scenario(compilesMjml);
+export const l10n = scenario(rendersL10n);
