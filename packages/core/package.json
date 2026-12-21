@@ -51,7 +51,8 @@
     "./Dispatch": "./src/Dispatch.ts",
     "./Delivery": "./src/Delivery.ts",
     "./Suppression": "./src/Suppression.ts",
-    "./Unsubscribe": "./src/Unsubscribe.ts"
+    "./Unsubscribe": "./src/Unsubscribe.ts",
+    "./WebDav": "./src/WebDav.ts"
   },
   "publishConfig": {
     "exports": {
@@ -142,6 +143,10 @@
       "./Unsubscribe": {
         "types": "./dist/Unsubscribe.d.ts",
         "default": "./dist/Unsubscribe.js"
+      },
+      "./WebDav": {
+        "types": "./dist/WebDav.d.ts",
+        "default": "./dist/WebDav.js"
       }
     },
     "access": "public"
@@ -150,16 +155,22 @@
     "@effect/language-service": "catalog:",
     "@effect/vitest": "catalog:",
     "@thomasfosterau/effect-domain": "catalog:",
+    "@thomasfosterau/effect-parse": "catalog:",
+    "@thomasfosterau/effect-xml": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
     "@thomasfosterau/effect-domain": "catalog:peers",
+    "@thomasfosterau/effect-xml": "catalog:peers",
     "effect": "catalog:crypto-peers"
   },
   "peerDependenciesMeta": {
     "@thomasfosterau/effect-domain": {
+      "optional": true
+    },
+    "@thomasfosterau/effect-xml": {
       "optional": true
     }
   },

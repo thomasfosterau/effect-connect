@@ -36,6 +36,10 @@ catalog:
   # The core's ./Message and ./Dispatch kernel (an optional peer). Exact while it is pre-0.1.
   "@thomasfosterau/effect-domain": 0.0.0
   fallow: 3.48.0
+  # The core's ./WebDav and ./WebDavClient parse DAV XML with effect-xml (an
+  # optional peer); effect-parse is its own peer, in the range it accepts.
+  "@thomasfosterau/effect-xml": ^0.6.0
+  "@thomasfosterau/effect-parse": ^0.6.2
   # TS7 ships no JS API, so `typescript` is the TS6 compiler (bin `tsc6`) for
   # JS-API consumers, and `@typescript/native` is TS7 (bin `tsc`), the type
   # gate. Exact: its gitHead must match @effect/tsgo's bundled binary.
@@ -71,6 +75,7 @@ catalogs:
     effect: ^4.0.0
     # 0.0.0 is the bootstrap release of the code 0.1.0 ships.
     "@thomasfosterau/effect-domain": 0.0.0 || ^0.1.0
+    "@thomasfosterau/effect-xml": ^0.6.0
   # effect-connect, -resend and -twilio: webhook verification and unsubscribe
   # tokens use `effect/crypto`, which effect 4.1.0 added.
   crypto-peers:
