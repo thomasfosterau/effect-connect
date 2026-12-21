@@ -57,7 +57,9 @@
     "./WebDavServer": "./src/WebDavServer.ts",
     "./DavStore": "./src/DavStore.ts",
     "./ICalendar": "./src/ICalendar.ts",
-    "./CalDav": "./src/CalDav.ts"
+    "./CalDav": "./src/CalDav.ts",
+    "./Jmap": "./src/Jmap.ts",
+    "./JmapMail": "./src/JmapMail.ts"
   },
   "publishConfig": {
     "exports": {
@@ -172,6 +174,14 @@
       "./CalDav": {
         "types": "./dist/CalDav.d.ts",
         "default": "./dist/CalDav.js"
+      },
+      "./Jmap": {
+        "types": "./dist/Jmap.d.ts",
+        "default": "./dist/Jmap.js"
+      },
+      "./JmapMail": {
+        "types": "./dist/JmapMail.d.ts",
+        "default": "./dist/JmapMail.js"
       }
     },
     "access": "public"

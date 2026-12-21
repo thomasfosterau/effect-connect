@@ -38,6 +38,8 @@ import { ReactEmail } from "@thomasfosterau/effect-connect-react-email";
 import * as DavStore from "@thomasfosterau/effect-connect/DavStore";
 import * as WebDavClient from "@thomasfosterau/effect-connect/WebDavClient";
 import * as CalDav from "@thomasfosterau/effect-connect/CalDav";
+import * as Jmap from "@thomasfosterau/effect-connect/Jmap";
+import * as JmapMail from "@thomasfosterau/effect-connect/JmapMail";
 import * as ICalendar from "@thomasfosterau/effect-connect/ICalendar";
 import * as WebDavServer from "@thomasfosterau/effect-connect/WebDavServer";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -488,6 +490,39 @@ const servesWebDav = () =>
 /** workerd's test controller, which no scenario uses. */
 type TestController = Readonly<Record<string, never>>;
 
+/** A JMAP submission through workerd's `fetch`: the session, the MIME upload, then one request that sets up and one that imports and submits. */
+const sendsJmap = (env: Env) =>
+  Effect.gen(function* () {
+    const result = yield* EmailService.send({
+      from: { email: "noreply@example.com" },
+      to: [{ email: "reader@example.com" }],
+      subject: "Hello",
+      text: "Hello from workerd",
+    });
+    yield* expectThat(
+      Option.contains(result.id, "sub_workerd"),
+      "the submission's id should be the send's id",
+    );
+    const uploads = yield* requestsSeenKey(env, "jmap-upload");
+    const calls = yield* requestsSeenKey(env, "jmap-api");
+    yield* expectThat(
+      uploads === "1" && calls === "2",
+      "one upload and two API requests should reach the origin",
+    );
+  }).pipe(
+    Effect.provide(
+      JmapMail.layerEmailService().pipe(
+        Layer.provide(
+          Jmap.JmapClient.layer({
+            sessionUrl: "https://jmap.example.test/jmap/session",
+            authorization: Jmap.bearer(Effect.succeed(Redacted.make("jmap"))),
+          }),
+        ),
+        Layer.provide(FetchHttpClient.layer),
+      ),
+    ),
+  );
+
 /**
  * A scenario as a `test` handler `workerd test` runs. This is the Worker's
  * entry point: the one place the effect is run, with the transport provided
@@ -504,6 +539,7 @@ const scenario = (
     | Errors.PushSendError
     | Errors.EmailTemplateError
     | WebDavClient.WebDavError
+    | Jmap.JmapError
   >,
 ) => ({
   test: (_controller: TestController, env: Env) => Effect.runPromise(run(env)),
@@ -544,3 +580,4 @@ export const l10n = scenario(rendersL10n);
 export const webDav = scenario(listsWebDav);
 export const webDavServer = scenario(servesWebDav);
 export const calDav = scenario(queriesCalDav);
+export const jmap = scenario(sendsJmap);

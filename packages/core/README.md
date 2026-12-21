@@ -61,6 +61,8 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `./DavStore` (`DavStore`, `makeMemory`, `DavStoreError`, `normalizePath`), subpath only | The filesystem-shaped storage a WebDAV server serves: files, collections, dead properties, and optional locks and change log; an in-memory store. |
 | `./ICalendar` (`parse`, `print`, `ComponentFromString`, `text`, `timeOf`, `event`, …), subpath only | iCalendar (RFC 5545) as a component tree, with a total codec and typed TEXT and DATE / DATE-TIME readers. Needs only `effect`. |
 | `./CalDav` (`discover`, `calendars`, `query`, `multiget`, `makeCalendar`, `freeBusy`, …), subpath only | CalDAV over a `WebDavClient`: principal and calendar-home discovery, calendar listing, `calendar-query` (time ranges, server-side expansion) and `calendar-multiget` reports, free-busy, and calendar objects as `ICalendar` components. Needs `@thomasfosterau/effect-xml`. |
+| `./Jmap` (`makeClient`, `JmapClient`, `invocation`, `ref`, `response`, `bearer`, …), subpath only | The JMAP core (RFC 8620): the session, batched method calls with result references, and blob upload and download, with the credential kept on the session's origin. Needs only `effect`. |
+| `./JmapMail` (`mailboxes`, `query`, `getEmails`, `getBodies`, `changes`, `layerEmailService`, …), subpath only | JMAP for Mail (RFC 8621) over a `Jmap` client: mailboxes, email queries, bodies and changes, and an `EmailService` that submits the core's MIME. Needs only `effect`. |
 
 ## Documentation
 

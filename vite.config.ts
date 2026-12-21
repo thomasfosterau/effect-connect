@@ -93,6 +93,7 @@ export default defineConfig({
       {
         files: [
           "packages/core/src/Delivery.ts",
+          "packages/core/src/Jmap.ts",
           "packages/core/src/WebDavClient.ts",
           "packages/core/src/WebDavServer.ts",
           "packages/core/src/internal/davMethod.ts",
