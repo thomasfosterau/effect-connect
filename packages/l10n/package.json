@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-connect-l10n",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "effect-l10n messages for @thomasfosterau/effect-connect email templates: compiled MessageFormat 2 messages as each locale's `t`, rendered to escaped HTML with markup mapped to tags, or to plain text for subjects.",
   "keywords": [
     "effect",

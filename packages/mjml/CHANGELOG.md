@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-connect-mjml
 
+## 0.14.0
+
+### Patch Changes
+
+- Updated dependencies [[`d0a6f8f`](https://github.com/thomasfosterau/effect-connect/commit/d0a6f8f88e7aa3fd57b5d105f10c6bca85cd6864), [`4555e6e`](https://github.com/thomasfosterau/effect-connect/commit/4555e6ea2e1547e4a65aee6814bba411dc0057a4), [`9a1b799`](https://github.com/thomasfosterau/effect-connect/commit/9a1b79988cbf550507afd50f2d799e19804f202a), [`17d0840`](https://github.com/thomasfosterau/effect-connect/commit/17d08409abdc405ac8652c7b6441caaeec4b3fbc), [`78e7ca7`](https://github.com/thomasfosterau/effect-connect/commit/78e7ca7bc84183fdc2992421781776ea36215500), [`e6519de`](https://github.com/thomasfosterau/effect-connect/commit/e6519de19ed78f96559c3fbbfab1132d9d465099), [`12c76cb`](https://github.com/thomasfosterau/effect-connect/commit/12c76cb496d18181070a7f7f865bd6f6291986db), [`01e887e`](https://github.com/thomasfosterau/effect-connect/commit/01e887e1ebfdc9461a2eb23a31bbd6f9a7f2ec4f), [`25c6cb0`](https://github.com/thomasfosterau/effect-connect/commit/25c6cb0f6751e88a367a25a71ab6f0b889d50dc4), [`4e533cb`](https://github.com/thomasfosterau/effect-connect/commit/4e533cbb7725fdd9daf2be64e14346647048a4fa)]:
+  - @thomasfosterau/effect-connect@0.14.0
+
 ## 0.13.0
 
 ### Patch Changes

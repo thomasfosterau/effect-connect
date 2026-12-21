@@ -1,5 +1,45 @@
 # @thomasfosterau/effect-connect
 
+## 0.14.0
+
+### Minor Changes
+
+- [#317](https://github.com/thomasfosterau/effect-connect/pull/317) [`d0a6f8f`](https://github.com/thomasfosterau/effect-connect/commit/d0a6f8f88e7aa3fd57b5d105f10c6bca85cd6864) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./ICalendar`, an iCalendar (RFC 5545) codec with typed TEXT and DATE / DATE-TIME readers, and `./CalDav`, a CalDAV client over `WebDavClient`: discovery, calendar listing, `calendar-query` and `calendar-multiget` reports, free-busy, new calendars by extended `MKCOL` (or `MKCALENDAR`), and calendar objects as iCalendar. `WebDavClient`'s `Client` gains `report`, `resolve` and `url`, and `mkcol` takes a body and a method.
+
+- [#318](https://github.com/thomasfosterau/effect-connect/pull/318) [`4555e6e`](https://github.com/thomasfosterau/effect-connect/commit/4555e6ea2e1547e4a65aee6814bba411dc0057a4) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./VCard`, a vCard (RFC 6350 and 3.0) codec with groups and TEXT and structured readers, and `./CardDav`, a CardDAV client over `WebDavClient`: discovery, address book listing, `addressbook-query` and `addressbook-multiget` reports, new address books by extended `MKCOL`, and contacts as vCard cards.
+
+- [#315](https://github.com/thomasfosterau/effect-connect/pull/315) [`9a1b799`](https://github.com/thomasfosterau/effect-connect/commit/9a1b79988cbf550507afd50f2d799e19804f202a) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./DavStore`: the filesystem-shaped storage a WebDAV server serves (files, collections, entity tags, dead properties, optional locks and RFC 6578 change log), with an in-memory store.
+
+- [#320](https://github.com/thomasfosterau/effect-connect/pull/320) [`17d0840`](https://github.com/thomasfosterau/effect-connect/commit/17d08409abdc405ac8652c7b6441caaeec4b3fbc) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./Jmap`, a JMAP client (RFC 8620: session, batched method calls with result references, blob upload and download), and `./JmapMail`, JMAP for Mail (RFC 8621): mailboxes, email queries, bodies and changes, and `layerEmailService`, an `EmailService` that uploads the core's MIME and submits it.
+
+- [#309](https://github.com/thomasfosterau/effect-connect/pull/309) [`78e7ca7`](https://github.com/thomasfosterau/effect-connect/commit/78e7ca7bc84183fdc2992421781776ea36215500) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Send errors say why they failed. `EmailSendError`, `SmsSendError`, `WhatsAppSendError` and `PushSendError` keep their tags and gain a tagged `reason`: `TransportFailure` (no answer, or a timeout), `Rejected` (the vendor refused: `status`, `rateLimited`, `retryAfter`), `UnexpectedResponse` (an answer the provider could not use, or a refused redirect), `EncodeFailure` (the request could not be built) or `Refused` (refused before any request). Handle one with `Effect.catchReason("EmailSendError", "Rejected", …)`.
+  
+  Breaking: the errors' own `status`, `rateLimited` and `retryAfter` fields are gone, and the encoded error changes with them.
+  
+  - `error.status` → `Errors.statusOf(error)`.
+  - `error.rateLimited` / `error.retryAfter` → the `Rejected` reason's fields; `Errors.isRateLimited`, `Errors.retryAfterSchedule` and `Errors.isGone` read them as before.
+  - `new EmailSendError({ provider, message, status })` → `new EmailSendError({ provider, message, reason: new Errors.Rejected({ status }) })`, or `new Errors.TransportFailure()` where `status` was `none` for want of an answer.
+  - An encoded error queued by an earlier version no longer decodes: drain queues that carry send errors before upgrading.
+  
+  `Http.requestFailureReason` and `Http.rejectedReason` build the reasons for a provider.
+
+- [#321](https://github.com/thomasfosterau/effect-connect/pull/321) [`e6519de`](https://github.com/thomasfosterau/effect-connect/commit/e6519de19ed78f96559c3fbbfab1132d9d465099) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./TcpConnector`, the port the core's TCP protocols open connections through, and `./Smtp`, an SMTP submission client (RFC 5321, STARTTLS, `AUTH PLAIN` / `LOGIN` / `XOAUTH2`) with `layerEmailService`, an `EmailService` that submits the core's MIME. Add `@thomasfosterau/effect-connect-node`, whose `NodeTcpConnector.layer()` implements the port over `node:net` and `node:tls`.
+
+- [#323](https://github.com/thomasfosterau/effect-connect/pull/323) [`12c76cb`](https://github.com/thomasfosterau/effect-connect/commit/12c76cb496d18181070a7f7f865bd6f6291986db) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Typed message models. `EmailMessage`, `SmsMessage` and `PushMessage` are now `Schema.Class`es, the WhatsApp messages are `Schema.TaggedClass`es (`WhatsAppTextMessage`, `WhatsAppTemplateMessage`), and `EmailAddress`, `PhoneNumber` and `SmsSender` are branded strings, so a message that reaches a provider has been checked. The JSON wire format is unchanged: a message stored in a queue or an outbox decodes as before.
+  
+  Migrating:
+  
+  - Build messages with their constructors instead of object literals: `new Email.EmailMessage({ ... })`, `new Sms.SmsMessage({ ... })`, `new Push.PushMessage({ ... })`, `new WhatsApp.WhatsAppTemplateMessage({ to, template })` (no `_tag`). A constructor throws on an invalid message; `EmailMessage.makeEffect` fails instead. Untrusted input still goes through `decodeEmailMessage` and the other decoders.
+  - Wrap addresses: `Email.EmailAddress.make("ada@example.com")`, `Sms.PhoneNumber.make("+61412345678")`. `Suppression`, `Unsubscribe.headers`, `Delivery` recipients and `EmailTemplate`'s envelope take the branded types too.
+  - `Attachment.content` is a `Uint8Array` in code (still base64 on the wire). Pass the bytes, not base64 text.
+  - `EmailTemplate.toMessage` now fails `EmailTemplateError` when the rendered message is invalid (an address or header the schema refuses), rather than handing the provider an unchecked message.
+
+- [#314](https://github.com/thomasfosterau/effect-connect/pull/314) [`01e887e`](https://github.com/thomasfosterau/effect-connect/commit/01e887e1ebfdc9461a2eb23a31bbd6f9a7f2ec4f) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./WebDavClient`: a WebDAV client for one collection over `effect/http`, with guarded writes, copy, move, locks and collection sync (`sync`, and `changes` as a stream), failing with a `WebDavError` whose `reason` says what went wrong.
+
+- [#316](https://github.com/thomasfosterau/effect-connect/pull/316) [`25c6cb0`](https://github.com/thomasfosterau/effect-connect/commit/25c6cb0f6751e88a367a25a71ab6f0b889d50dc4) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./WebDavServer`: a WebDAV server over a `DavStore`, as `HttpRouter` routes or a request handler. It serves class 1, locks (class 2) and collection sync when the store keeps them, enforces lock tokens, and runs an authorization hook before every store call. `./WebDav` gains the server-side codecs (PROPFIND, PROPPATCH, LOCK and sync-collection bodies, multistatus and error bodies, the `If` and `Timeout` headers).
+
+- [#312](https://github.com/thomasfosterau/effect-connect/pull/312) [`4e533cb`](https://github.com/thomasfosterau/effect-connect/commit/4e533cbb7725fdd9daf2be64e14346647048a4fa) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./WebDav`: WebDAV and collection-sync request bodies and headers, and total parsers for multistatus, error and lock answers. It needs the new optional peer `@thomasfosterau/effect-xml`, and is a subpath only, so nothing else requires it.
+
 ## 0.13.0
 
 ### Minor Changes
