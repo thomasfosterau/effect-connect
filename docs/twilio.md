@@ -31,7 +31,7 @@ The package root exports two namespaces, `Twilio` (the layers, `noop`, `resolveT
 
 ## Senders
 
-A send goes out from the message's own `from`, else the configured `from`, else the configured Messaging Service (`MessagingServiceSid`). With none of the three, it fails with an `SmsSendError` (`status: none`) before any request is made.
+A send goes out from the message's own `from`, else the configured `from`, else the configured Messaging Service (`MessagingServiceSid`). With none of the three, it fails with an `SmsSendError` (reason `Refused`) before any request is made.
 
 ## On a Worker: `Twilio.resolveTransport(env)`
 
@@ -56,9 +56,9 @@ export default {
 
 - **A fixed literal host.** `https://api.twilio.com` is a compile-time constant, and no environment variable overrides it. `baseUrl` exists for a stub server in a test; the layer dies unless it passes `Http.isSafeBaseUrl` (`https:`, or `http:` on a loopback host). The account SID is path-encoded.
 - **Basic auth** with the account SID and the `Redacted` token, built without any Node global.
-- **Redirects are refused**: `redirect: "manual"` on the underlying fetch, and a 3xx fails as `SmsSendError` (`Twilio was unreachable: redirect refused (302)`, `status: some(302)`) after one request, so the credentials are never replayed elsewhere.
-- **Truncated, redacted error bodies.** A non-2xx becomes an `SmsSendError` with `provider: "twilio"`, `status: some(status)` and at most 200 characters of the response (Twilio's `{ code, message }`), with the token and the Basic credential replaced by `[redacted]`; a transport failure carries `status: none`.
-- **Optional timeout.** Set `timeout` (a `Duration.Input`, such as `"5 seconds"`) on `Twilio.layer`'s literal config to bound the request and the success or error response body read. A timeout fails as `SmsSendError` with `status: none`; there is no timeout by default.
+- **Redirects are refused**: `redirect: "manual"` on the underlying fetch, and a 3xx fails as `SmsSendError` (`Twilio was unreachable: redirect refused (302)`, reason `UnexpectedResponse` with status 302) after one request, so the credentials are never replayed elsewhere.
+- **Truncated, redacted error bodies.** A non-2xx becomes an `SmsSendError` with `provider: "twilio"`, a `Rejected` reason with the status, and at most 200 characters of the response (Twilio's `{ code, message }`), with the token and the Basic credential replaced by `[redacted]`; a transport failure's reason is `TransportFailure`.
+- **Optional timeout.** Set `timeout` (a `Duration.Input`, such as `"5 seconds"`) on `Twilio.layer`'s literal config to bound the request and the success or error response body read. A timeout fails as `SmsSendError` with reason `TransportFailure`; there is no timeout by default.
 - **No retry.** The caller decides the policy. Use `Effect.retry` around the send to retry a timeout or another send failure, or wrap the provided client with `HttpClient.retryTransient` to retry transient request failures.
 
 ## Batches

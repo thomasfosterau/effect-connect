@@ -41,7 +41,7 @@ PushService.sendPush({
 
 ## Expiry and failures
 
-A `PushSendError` with `gone: true` (`Errors.isGone`) means the push service answered 404 or 410: the subscription expired or the user revoked it. Delete it. A 429 sets `rateLimited` and `retryAfter`; `Errors.retryAfterSchedule` waits what the push service asked.
+A `PushSendError` with `gone: true` (`Errors.isGone`) means the push service answered 404 or 410: the subscription expired or the user revoked it. Delete it. A 429 is a `Rejected` reason with `rateLimited` and `retryAfter`; `Errors.retryAfterSchedule` waits what the push service asked.
 
 Set `timeout` (a `Duration.Input`, such as `"5 seconds"`) on `WebPush.layer`'s literal config to bound the request and response body cancellation. A timeout fails as `PushSendError` with `status: none` and without naming the endpoint; there is no timeout by default. Nothing is retried for you: use `Effect.retry` around the send to retry a timeout or another send failure, or wrap the provided client with `HttpClient.retryTransient` to retry transient request failures.
 

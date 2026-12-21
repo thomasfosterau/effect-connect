@@ -24,7 +24,12 @@ import {
   type Recipient,
 } from "@thomasfosterau/effect-connect/Email";
 import { EmailService } from "@thomasfosterau/effect-connect/EmailService";
-import { EmailSendError } from "@thomasfosterau/effect-connect/Errors";
+import {
+  EmailSendError,
+  Rejected,
+  Refused,
+  TransportFailure,
+} from "@thomasfosterau/effect-connect/Errors";
 import {
   droppingSender,
   recordSend,
@@ -298,10 +303,12 @@ const codeOf = (cause: unknown): Option.Option<string> =>
 
 /**
  * The `EmailSendError` for what the binding's `send` rejected with: its
- * `code` and {@link ErrorKind} in the message, `rateLimited` for the rate and
- * daily limits, and the rejection as `cause`. The binding's own message is
- * left out of `message`, since it can name the recipient. A `TypeError`
- * without a code is the binding refusing the message's shape.
+ * `code` and {@link ErrorKind} in the message, and the rejection as `cause`.
+ * A `Transport` code (or a rejection with no code) is a `TransportFailure`;
+ * any other code is `Rejected`, with no HTTP status and `rateLimited` for the
+ * rate and daily limits. A `TypeError` without a code is the binding
+ * refusing the message's shape, so `Rejected` too. The binding's own message
+ * is left out of `message`, since it can name the recipient.
  *
  * @example
  * ```ts
@@ -320,35 +327,38 @@ const codeOf = (cause: unknown): Option.Option<string> =>
 export const toSendError = (cause: unknown): EmailSendError =>
   Option.match(codeOf(cause), {
     onNone: () =>
-      new EmailSendError({
-        provider: PROVIDER,
-        message:
-          cause instanceof TypeError
-            ? "Cloudflare Email refused the message's shape"
-            : "Cloudflare Email failed to send",
-        status: Option.none(),
-        cause,
-      }),
+      cause instanceof TypeError
+        ? new EmailSendError({
+            provider: PROVIDER,
+            message: "Cloudflare Email refused the message's shape",
+            reason: new Rejected({ status: Option.none() }),
+            cause,
+          })
+        : new EmailSendError({
+            provider: PROVIDER,
+            message: "Cloudflare Email failed to send",
+            reason: new TransportFailure(),
+            cause,
+          }),
     onSome: (code) => {
       const kind = errorKind(code);
       return new EmailSendError({
         provider: PROVIDER,
         message: `Cloudflare Email ${kind === "Transport" ? "failed" : "refused"} the send (${code}, ${kind})`,
-        status: Option.none(),
+        reason:
+          kind === "Transport"
+            ? new TransportFailure()
+            : new Rejected({ status: Option.none(), rateLimited: kind === "RateLimited" }),
         cause,
-        rateLimited: kind === "RateLimited",
       });
     },
   });
 
 const outcomeOf = (error: EmailSendError): "rejected" | "unreachable" =>
-  Option.match(codeOf(error.cause), {
-    onNone: () => (error.cause instanceof TypeError ? "rejected" : "unreachable"),
-    onSome: (code) => (errorKind(code) === "Transport" ? "unreachable" : "rejected"),
-  });
+  error.reason._tag === "TransportFailure" ? "unreachable" : "rejected";
 
 const refusal = (message: string): EmailSendError =>
-  new EmailSendError({ provider: PROVIDER, message, status: Option.none() });
+  new EmailSendError({ provider: PROVIDER, message, reason: new Refused() });
 
 /** What every send span carries: the provider, never a recipient, subject or body. */
 const SPAN = { attributes: { "effect_connect.provider": PROVIDER } };

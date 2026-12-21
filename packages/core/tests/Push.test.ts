@@ -2,7 +2,7 @@ import { describe, expect, layer, test } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { isGone, PushSendError, PushValidationError } from "../src/Errors.ts";
+import { isGone, PushSendError, PushValidationError, Rejected } from "../src/Errors.ts";
 import { decodePushMessage, PushEndpoint, PushMessage } from "../src/Push.ts";
 import { PushService, Recording, sendPush, sendPushBatch } from "../src/PushService.ts";
 
@@ -72,7 +72,12 @@ describe("PushService.layerRecording", () => {
 });
 
 const sendError = (status: Option.Option<number>, gone?: boolean) =>
-  new PushSendError({ provider: "x", message: "m", status, ...(gone === true && { gone }) });
+  new PushSendError({
+    provider: "x",
+    message: "m",
+    reason: new Rejected({ status }),
+    ...(gone === true && { gone }),
+  });
 
 describe("isGone", () => {
   test("reads the flag or a 404 or 410 status", () => {

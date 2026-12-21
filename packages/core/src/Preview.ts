@@ -13,7 +13,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type { EmailMessage } from "./Email.ts";
 import { EmailService } from "./EmailService.ts";
-import { EmailSendError } from "./Errors.ts";
+import { EmailSendError, Refused, TransportFailure } from "./Errors.ts";
 import * as Mime from "./Mime.ts";
 
 const PROVIDER = "preview";
@@ -91,7 +91,7 @@ export const layerFiles = (
             new EmailSendError({
               provider: PROVIDER,
               message: `Preview refused the message: ${cause.issues.join("; ")}`,
-              status: Option.none(),
+              reason: new Refused(),
               cause,
             }),
         );
@@ -105,7 +105,7 @@ export const layerFiles = (
             new EmailSendError({
               provider: PROVIDER,
               message: `Preview could not write ${file}`,
-              status: Option.none(),
+              reason: new TransportFailure(),
               cause,
             }),
         );

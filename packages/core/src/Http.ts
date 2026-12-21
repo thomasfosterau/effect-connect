@@ -27,7 +27,13 @@ import type * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import { truncateUpstreamBody, UPSTREAM_BODY_LIMIT } from "./Errors.ts";
+import {
+  Rejected,
+  TransportFailure,
+  truncateUpstreamBody,
+  UnexpectedResponse,
+  UPSTREAM_BODY_LIMIT,
+} from "./Errors.ts";
 
 /**
  * Apply an optional time limit to a complete HTTP exchange. Wrap the effect
@@ -224,6 +230,34 @@ export const rateLimitOf = (
       parseRetryAfter(value, now),
     ),
   }));
+
+/**
+ * A send error's {@link Rejected} reason for a vendor's non-2xx
+ * answer: its status, and the rate limiting {@link rateLimitOf} reads.
+ *
+ * @since 0.14.0
+ */
+export const rejectedReason = (
+  response: HttpClientResponse.HttpClientResponse,
+): Effect.Effect<Rejected> =>
+  Effect.map(
+    rateLimitOf(response),
+    (rateLimit) => new Rejected({ status: Option.some(response.status), ...rateLimit }),
+  );
+
+/**
+ * A send error's reason for a failed request: an
+ * {@link UnexpectedResponse} when the vendor answered (a refused
+ * redirect, as a `StatusCodeError`), else a {@link TransportFailure}.
+ *
+ * @since 0.14.0
+ */
+export const requestFailureReason = (
+  error: HttpClientError.HttpClientError,
+): TransportFailure | UnexpectedResponse =>
+  error.reason._tag === "StatusCodeError"
+    ? new UnexpectedResponse({ status: error.reason.response.status })
+    : new TransportFailure();
 
 /**
  * The vendor's status when it answered at all (a `StatusCodeError`), else

@@ -13,6 +13,7 @@
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -36,10 +37,95 @@ export const UPSTREAM_BODY_LIMIT = 200;
 export const truncateUpstreamBody = (body: string): string =>
   Arr.take(Arr.fromIterable(body), UPSTREAM_BODY_LIMIT).join("");
 
-/** A send error's `retryAfter`: optional when constructed, `none` by default. */
+/** A rejection's `retryAfter`: optional when constructed, `none` by default. */
 const RetryAfter = Schema.OptionFromOptionalKey(Schema.DurationFromMillis).pipe(
   Schema.withConstructorDefault(Effect.succeed(Option.none<Duration.Duration>())),
 );
+
+/**
+ * The provider got no answer: the connection failed or the send timed out.
+ * Worth retrying.
+ *
+ * @since 0.14.0
+ */
+export class TransportFailure extends Schema.TaggedError<
+  TransportFailure,
+  { readonly brand: unique symbol }
+>()("TransportFailure", {}) {}
+
+/**
+ * The vendor answered and refused the send: a non-2xx `status` (`none` where
+ * the vendor has no HTTP status, as a Worker binding), `rateLimited` for a
+ * refusal for rate (also implied by a 429), and `retryAfter`, the wait its
+ * `Retry-After` asked for when it sent one.
+ *
+ * @since 0.14.0
+ */
+export class Rejected extends Schema.TaggedError<Rejected, { readonly brand: unique symbol }>()(
+  "Rejected",
+  {
+    status: Schema.OptionFromOptionalKey(Schema.Int),
+    rateLimited: Schema.optionalKey(Schema.Boolean),
+    retryAfter: RetryAfter,
+  },
+) {}
+
+/**
+ * The vendor answered with something the provider could not use: a 2xx with
+ * a body it could not decode, or a redirect, which providers refuse. The
+ * send may have happened.
+ *
+ * @since 0.14.0
+ */
+export class UnexpectedResponse extends Schema.TaggedError<
+  UnexpectedResponse,
+  { readonly brand: unique symbol }
+>()("UnexpectedResponse", { status: Schema.Int }) {}
+
+/**
+ * The provider could not build the request: the body would not encode, or
+ * signing or encrypting it failed. No request was made.
+ *
+ * @since 0.14.0
+ */
+export class EncodeFailure extends Schema.TaggedError<
+  EncodeFailure,
+  { readonly brand: unique symbol }
+>()("EncodeFailure", {}) {}
+
+/**
+ * The provider refused the message before any request: a missing sender, a
+ * limit the vendor documents, a feature it lacks. Retrying the same message
+ * fails the same way.
+ *
+ * @since 0.14.0
+ */
+export class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()(
+  "Refused",
+  {},
+) {}
+
+/**
+ * Why a send failed, as a send error's `reason`. Handle one with
+ * `Effect.catchReason("EmailSendError", "Rejected", …)`.
+ *
+ * @since 0.14.0
+ */
+export const SendFailureReason = Schema.Union([
+  TransportFailure,
+  Rejected,
+  UnexpectedResponse,
+  EncodeFailure,
+  Refused,
+]);
+
+/**
+ * Why a send failed: {@link TransportFailure}, {@link Rejected},
+ * {@link UnexpectedResponse}, {@link EncodeFailure} or {@link Refused}.
+ *
+ * @since 0.14.0
+ */
+export type SendFailureReason = typeof SendFailureReason.Type;
 
 /**
  * The fields every channel's send error carries. Each channel keeps its own
@@ -49,9 +135,7 @@ const RetryAfter = Schema.OptionFromOptionalKey(Schema.DurationFromMillis).pipe(
 const sendErrorFields = {
   provider: Schema.String,
   message: Schema.String,
-  status: Schema.OptionFromOptionalKey(Schema.Int),
-  rateLimited: Schema.optionalKey(Schema.Boolean),
-  retryAfter: RetryAfter,
+  reason: SendFailureReason,
   cause: Schema.optionalKey(Schema.Defect()),
 };
 
@@ -62,13 +146,14 @@ const issuesFields = {
 };
 
 /**
- * A provider failed to send. `provider` names which one; `status` is the
- * vendor's HTTP status when it answered at all (transport failures carry
- * `none`; it encodes as an optional key, so the error serialises as plain
- * JSON); `message` is a one-line summary safe to log; `cause` is the
- * underlying error for diagnostics. The vendor refused for rate: `rateLimited` (also implied by a 429; read
- * it with {@link isRateLimited}), and `retryAfter` is the wait its
- * `Retry-After` asked for, when it sent one.
+ * A provider failed to send. `provider` names which one; `reason` says why
+ * ({@link SendFailureReason}: no answer, a refusal with its status and rate
+ * limit, an answer it could not use, a request it could not build, or a
+ * message refused before any request); `message` is a one-line summary safe
+ * to log; `cause` is the underlying error for diagnostics. Read the status
+ * with {@link statusOf}, and the rate limit with {@link isRateLimited}.
+ * Before 0.14.0, `status`, `rateLimited` and `retryAfter` were fields of the
+ * error itself.
  *
  * @since 0.1.0
  */
@@ -89,14 +174,8 @@ export class EmailValidationError extends Schema.TaggedError<
 >()("EmailValidationError", issuesFields) {}
 
 /**
- * An SMS provider failed to send. The same shape as {@link EmailSendError}:
- * `provider` names which one; `status` is the vendor's HTTP status when it
- * answered at all (`none` for transport failures, and for a send refused
- * before any request was made); `message` is a one-line summary safe to log
- * (never the message body, which is often a one-time code); `cause` is the
- * underlying error for diagnostics. The vendor refused for rate: `rateLimited` (also implied by a 429; read
- * it with {@link isRateLimited}), and `retryAfter` is the wait its
- * `Retry-After` asked for, when it sent one.
+ * An SMS provider failed to send. The same shape as {@link EmailSendError};
+ * `message` never carries the message body, which is often a one-time code.
  *
  * @since 0.1.0
  */
@@ -117,14 +196,9 @@ export class SmsValidationError extends Schema.TaggedError<
 >()("SmsValidationError", issuesFields) {}
 
 /**
- * A WhatsApp provider failed to send. The same shape as {@link SmsSendError}:
- * `provider` names which one; `status` is the vendor's HTTP status when it
- * answered at all (`none` for transport failures, and for a send refused
- * before any request was made); `message` is a one-line summary safe to log
- * (never the message body nor a template's variables, either of which can
- * carry a one-time code); `cause` is the underlying error for diagnostics. The vendor refused for rate: `rateLimited` (also implied by a 429; read
- * it with {@link isRateLimited}), and `retryAfter` is the wait its
- * `Retry-After` asked for, when it sent one.
+ * A WhatsApp provider failed to send. The same shape as {@link EmailSendError};
+ * `message` never carries the message body nor a template's variables,
+ * either of which can carry a one-time code.
  *
  * @since 0.1.0
  */
@@ -177,16 +251,21 @@ export class PushValidationError extends Schema.TaggedError<
  * ```ts
  * import * as assert from "node:assert";
  * import * as Option from "effect/Option";
- * import { PushSendError, isGone } from "@thomasfosterau/effect-connect/Errors";
+ * import { PushSendError, Rejected, isGone } from "@thomasfosterau/effect-connect/Errors";
  *
- * const error = new PushSendError({ provider: "x", message: "gone", status: Option.some(410) });
+ * const error = new PushSendError({
+ *   provider: "x",
+ *   message: "gone",
+ *   reason: new Rejected({ status: Option.some(410) }),
+ * });
  * assert.strictEqual(isGone(error), true);
  * ```
  *
  * @since 0.11.0
  */
 export const isGone = (error: PushSendError): boolean =>
-  error.gone === true || Option.contains(error.status, 404) || Option.contains(error.status, 410);
+  error.gone === true ||
+  Option.exists(statusOf(error), (status) => status === 404 || status === 410);
 
 /**
  * An email template could not render: its data did not decode against the
@@ -215,16 +294,44 @@ export type SendError = EmailSendError | SmsSendError | WhatsAppSendError | Push
  * ```ts
  * import * as assert from "node:assert";
  * import * as Option from "effect/Option";
- * import { EmailSendError, isRateLimited } from "@thomasfosterau/effect-connect/Errors";
+ * import { EmailSendError, Rejected, isRateLimited } from "@thomasfosterau/effect-connect/Errors";
  *
- * const error = new EmailSendError({ provider: "x", message: "slow down", status: Option.some(429) });
+ * const error = new EmailSendError({
+ *   provider: "x",
+ *   message: "slow down",
+ *   reason: new Rejected({ status: Option.some(429) }),
+ * });
  * assert.strictEqual(isRateLimited(error), true);
  * ```
  *
  * @since 0.11.0
  */
 export const isRateLimited = (error: SendError): boolean =>
-  error.rateLimited === true || Option.contains(error.status, 429);
+  error.reason._tag === "Rejected" &&
+  (error.reason.rateLimited === true || Option.contains(error.reason.status, 429));
+
+/**
+ * The vendor's HTTP status, when it answered with one: a {@link Rejected}'s
+ * or an {@link UnexpectedResponse}'s, else `none`.
+ *
+ * @example
+ * ```ts
+ * import * as assert from "node:assert";
+ * import * as Option from "effect/Option";
+ * import { SmsSendError, TransportFailure, statusOf } from "@thomasfosterau/effect-connect/Errors";
+ *
+ * const error = new SmsSendError({ provider: "x", message: "down", reason: new TransportFailure() });
+ * assert.ok(Option.isNone(statusOf(error)));
+ * ```
+ *
+ * @since 0.14.0
+ */
+export const statusOf = (error: SendError): Option.Option<number> =>
+  Match.value(error.reason).pipe(
+    Match.tag("Rejected", (reason) => reason.status),
+    Match.tag("UnexpectedResponse", (reason) => Option.some(reason.status)),
+    Match.orElse(() => Option.none<number>()),
+  );
 
 /**
  * `fallback`, except that after a send error that names a wait
@@ -264,7 +371,12 @@ export const retryAfterSchedule = <Output, Error, Env>(
   const schedule: Schedule.Schedule<Output, SendError, Error, Env> = fallback;
   return schedule.pipe(
     Schedule.modifyDelay(({ input, duration }) =>
-      Effect.succeed(Option.getOrElse(input.retryAfter, (): Duration.Duration => duration)),
+      Effect.succeed(
+        Option.getOrElse(
+          input.reason._tag === "Rejected" ? input.reason.retryAfter : Option.none(),
+          (): Duration.Duration => duration,
+        ),
+      ),
     ),
   );
 };

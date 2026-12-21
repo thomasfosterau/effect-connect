@@ -12,7 +12,7 @@ import type { Outbox } from "@thomasfosterau/effect-domain";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 import type { EmailMessage } from "../src/Email.ts";
 import { EmailService } from "../src/EmailService.ts";
-import { EmailSendError, SmsSendError } from "../src/Errors.ts";
+import { EmailSendError, Rejected, SmsSendError } from "../src/Errors.ts";
 import type { SmsMessage } from "../src/Sms.ts";
 import { SmsService } from "../src/SmsService.ts";
 import * as Delivery from "../src/Delivery.ts";
@@ -77,7 +77,11 @@ const textsTo = (sent: Array<SmsMessage>) =>
 const failingEmail = EmailService.of({
   send: () =>
     Effect.fail(
-      new EmailSendError({ provider: "stub", message: "upstream 503", status: Option.some(503) }),
+      new EmailSendError({
+        provider: "stub",
+        message: "upstream 503",
+        reason: new Rejected({ status: Option.some(503) }),
+      }),
     ),
   sendBatch: () => Effect.succeed([]),
 });
@@ -85,7 +89,11 @@ const failingEmail = EmailService.of({
 const failingSms = SmsService.of({
   send: () =>
     Effect.fail(
-      new SmsSendError({ provider: "stub", message: "upstream 503", status: Option.some(503) }),
+      new SmsSendError({
+        provider: "stub",
+        message: "upstream 503",
+        reason: new Rejected({ status: Option.some(503) }),
+      }),
     ),
   sendBatch: () => Effect.succeed([]),
 });
@@ -97,7 +105,14 @@ const droppingEmail = EmailService.of({
 
 const rejectingWith = (status: Option.Option<number>) =>
   EmailService.of({
-    send: () => Effect.fail(new EmailSendError({ provider: "stub", message: "refused", status })),
+    send: () =>
+      Effect.fail(
+        new EmailSendError({
+          provider: "stub",
+          message: "refused",
+          reason: new Rejected({ status }),
+        }),
+      ),
     sendBatch: () => Effect.succeed([]),
   });
 
@@ -107,7 +122,7 @@ const rejectingEmail = EmailService.of({
       new EmailSendError({
         provider: "stub",
         message: "invalid recipient",
-        status: Option.some(422),
+        reason: new Rejected({ status: Option.some(422) }),
       }),
     ),
   sendBatch: () => Effect.succeed([]),
