@@ -32,4 +32,6 @@ export default packageConfig([
   "JmapMail",
   "VCard",
   "CardDav",
+  "TcpConnector",
+  "Smtp",
 ]);

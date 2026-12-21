@@ -188,6 +188,9 @@ catalogs:
     '@effect/language-service':
       specifier: ^0.87.5
       version: 0.87.5
+    '@effect/platform-node-shared':
+      specifier: 4.1.6
+      version: 4.1.6
     '@effect/tsgo':
       specifier: 0.73.4
       version: 0.73.4
@@ -301,6 +304,9 @@ importers:
       '@thomasfosterau/effect-connect-mjml':
         specifier: workspace:*
         version: link:packages/mjml
+      '@thomasfosterau/effect-connect-node':
+        specifier: workspace:*
+        version: link:packages/node
       '@thomasfosterau/effect-connect-react-email':
         specifier: workspace:*
         version: link:packages/react-email
@@ -466,6 +472,31 @@ importers:
       '@types/mjml-browser':
         specifier: 'catalog:'
         version: 5.0.0
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      effect:
+        specifier: 4.1.6
+        version: 4.1.6
+      vitest:
+        specifier: 5.1.1
+        version: 5.1.1(@types/node@26.6.11)(@vitest/browser-preview@5.1.1)(@vitest/coverage-istanbul@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/node:
+    dependencies:
+      '@effect/platform-node-shared':
+        specifier: 'catalog:'
+        version: 4.1.6(effect@4.1.6)
+      '@thomasfosterau/effect-connect':
+        specifier: workspace:^
+        version: link:../core
+    devDependencies:
+      '@effect/language-service':
+        specifier: 'catalog:'
+        version: 0.87.5
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.6(effect@4.1.6)(vitest@5.1.1)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

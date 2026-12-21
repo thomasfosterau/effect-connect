@@ -101,6 +101,9 @@ export default defineConfig({
           "packages/core/src/Http.ts",
           "packages/core/src/Preview.ts",
           "packages/core/src/Transport.ts",
+          "packages/core/src/Smtp.ts",
+          "packages/core/src/TcpConnector.ts",
+          "packages/node/src/NodeTcpConnector.ts",
           "packages/resend/src/Resend.ts",
           "packages/resend/src/index.ts",
           "packages/resend/src/Webhook.ts",
@@ -205,6 +208,14 @@ export default defineConfig({
           "effect/prefer-option-over-null": "off",
         },
       },
+      // effect-connect-node is the Node adapter: it reads `node:net`, and its
+      // test stands up a real SMTP server on loopback with it.
+      {
+        files: ["packages/node/**/*.ts"],
+        rules: {
+          "effect/avoid-node-imports": "off",
+        },
+      },
     ],
     // tsrs, patched by `effect-tsgo patch --tsrs`. `typeCheck` stays off: it
     // reports every Effect language-service warning as an error, which
@@ -249,6 +260,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-react-email#check",
           "@thomasfosterau/effect-connect-mjml#check",
           "@thomasfosterau/effect-connect-l10n#check",
+          "@thomasfosterau/effect-connect-node#check",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#check",
           "@effect-connect/dist-consumer#check",
           "@thomasfosterau/effect-connect#docgen",
@@ -259,6 +271,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-react-email#docgen",
           "@thomasfosterau/effect-connect-mjml#docgen",
           "@thomasfosterau/effect-connect-l10n#docgen",
+          "@thomasfosterau/effect-connect-node#docgen",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#docgen",
         ],
         cache: false,
@@ -299,6 +312,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-react-email#build",
           "@thomasfosterau/effect-connect-mjml#build",
           "@thomasfosterau/effect-connect-l10n#build",
+          "@thomasfosterau/effect-connect-node#build",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#build",
         ],
         cache: false,
@@ -329,6 +343,7 @@ export default defineConfig({
         },
         "packages/mjml/src/**": { lines: 95, statements: 95, functions: 90, branches: 95 },
         "packages/l10n/src/**": { lines: 100, statements: 100, functions: 100, branches: 100 },
+        "packages/node/src/**": { lines: 100, statements: 100, functions: 100, branches: 100 },
         "packages/react-email/src/**": { lines: 93, statements: 94, functions: 88, branches: 94 },
         "packages/alchemy-cloudflare/src/**": { lines: 99, statements: 99, functions: 99 },
       },

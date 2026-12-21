@@ -536,6 +536,33 @@ const unread = Effect.gen(function* () {
 
 `JmapMail.layerEmailService()` is an `EmailService` over `Jmap.JmapClient`: it serialises each message with `Mime.make`, uploads it, imports it into Drafts and submits it in one request, and moves it to Sent once the server accepts it. The envelope carries the `bcc` recipients, which never reach the headers. The sender must match one of the account's identities (a `*@domain` identity covers its domain). JMAP has no idempotency key, so a retried send may arrive twice.
 
+## Mail over SMTP
+
+`./Smtp` submits mail over SMTP (RFC 5321) through a `TcpConnector`, the core's port for TCP connections (`./TcpConnector`). The core opens no socket itself: provide `NodeTcpConnector.layer()` from [`effect-connect-node`](./node.md) on Node, Bun or Deno. Both modules need only `effect`.
+
+- **Security**: `security: "starttls"` (the default, on port 587) upgrades with `STARTTLS` and fails if the server doesn't offer it; `"tls"` (the default on port 465) is TLS from the first byte; `"none"` is allowed only to a loopback host, for a test server.
+- **Authentication**: `auth` is `{ mechanism: "plain" | "login", username, password }` (a `Redacted`), or `{ mechanism: "xoauth2", username, token }`, where `token` is an `Effect` of a `Redacted` access token, read once per send. A mechanism the server doesn't advertise is refused before anything is sent.
+- **Sending**: `Smtp.send(options, envelope, data)` sends one RFC 5322 message (`Mime.make`'s bytes, say) to the envelope's recipients, all or none: a refused recipient fails the send before `DATA`. Non-ASCII addresses need a server that offers `SMTPUTF8`. Each reply waits up to `timeout` (60 seconds).
+- **Errors**: `SmtpError`'s `reason` is `Unreachable`, `Protocol` (an answer that isn't SMTP), `Unauthorized`, `Rejected` (with the reply `code`) or `Refused` (nothing unsafe was sent).
+
+```ts
+import * as Layer from "effect/Layer";
+import * as Redacted from "effect/Redacted";
+import * as Smtp from "@thomasfosterau/effect-connect/Smtp";
+import { NodeTcpConnector } from "@thomasfosterau/effect-connect-node";
+
+const EmailLive = Smtp.layerEmailService({
+  host: "smtp.fastmail.com",
+  auth: {
+    mechanism: "plain",
+    username: "ada@example.com",
+    password: Redacted.make("app-password"),
+  },
+}).pipe(Layer.provide(NodeTcpConnector.layer()));
+```
+
+`Smtp.layerEmailService(options)` is an `EmailService` over SMTP: each message is serialised with `Mime.make` and submitted on its own connection, with `bcc` only in the envelope, and its result `id` is the message's `Message-ID`. A `Rejected` send error carries no status; a 4xx reply counts as rate limited. A provider `template` is refused. SMTP has no idempotency key, so a retried send may arrive twice.
+
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, a `reason` saying why the send failed, and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.

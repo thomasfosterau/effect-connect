@@ -10,6 +10,7 @@
     { "path": "packages/react-email" },
     { "path": "packages/mjml" },
     { "path": "packages/l10n" },
+    { "path": "packages/node" },
     { "path": "tests/dist-consumer" }
   ]
 }

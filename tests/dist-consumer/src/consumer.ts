@@ -35,6 +35,9 @@ import {
 } from "@thomasfosterau/effect-connect-cloudflare-email";
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "@thomasfosterau/effect-connect-alchemy-cloudflare";
+import { NodeTcpConnector } from "@thomasfosterau/effect-connect-node";
+import type * as Smtp from "@thomasfosterau/effect-connect/Smtp";
+import type { TcpConnector } from "@thomasfosterau/effect-connect/TcpConnector";
 
 /** A compile-time assertion: `T` must be exactly `true`. */
 type Assert<T extends true> = T;
@@ -219,7 +222,15 @@ export const cloudflareEmailBindings: Alchemy.CloudflareEmail.CloudflareEmailBin
  * Every compile-time assertion, exported so `noUnusedLocals` keeps them and a
  * failing one names itself in the error.
  */
+const nodeConnector = NodeTcpConnector.layer();
+
 export type Checks = [
+  /** _nodeConnectorIsTcpConnector */ Assert<
+    Equals<typeof nodeConnector, Layer.Layer<TcpConnector>>
+  >,
+  /** _smtpEmailServiceNeedsConnector */ Assert<
+    Equals<Layer.Services<ReturnType<typeof Smtp.layerEmailService>>, TcpConnector>
+  >,
   /** _refuseRedirectsKeepsARequestsType */ Assert<
     Equals<
       typeof refusedDirect,
