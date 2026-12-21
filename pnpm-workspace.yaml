@@ -95,6 +95,8 @@ overrides:
   # Dev-only security floor whose parent's declared range still admits the
   # vulnerable version. Remove it once its parent requires the fix.
   "@ts-morph/common>minimatch": ^11.0.1 # GHSA-g3hv-75wg-m249
+  # cheerio (under mjml) still asks for parse5 7, which has no patched release.
+  parse5@<8.1.1: ^8.1.1 # GHSA-wp8c-jm64-5g84
   vite@*: "catalog:"
   vitest@*: "catalog:"
 nodeLinker: hoisted
