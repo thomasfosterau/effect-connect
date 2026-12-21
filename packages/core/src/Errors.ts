@@ -342,17 +342,17 @@ export const statusOf = (error: SendError): Option.Option<number> =>
  * ```ts
  * import * as Effect from "effect/Effect";
  * import * as Schedule from "effect/Schedule";
- * import { EmailService } from "@thomasfosterau/effect-connect";
+ * import { Email, EmailService } from "@thomasfosterau/effect-connect";
  * import { isRateLimited, retryAfterSchedule } from "@thomasfosterau/effect-connect/Errors";
  *
  * const send = Effect.gen(function* () {
  *   const email = yield* EmailService.EmailService;
- *   return yield* email.send({
- *     from: { email: "noreply@example.com" },
- *     to: [{ email: "reader@example.com" }],
+ *   return yield* email.send(new Email.EmailMessage({
+ *     from: { email: Email.EmailAddress.make("noreply@example.com") },
+ *     to: [{ email: Email.EmailAddress.make("reader@example.com") }],
  *     subject: "Hello",
  *     text: "Hello.",
- *   });
+ *   }));
  * }).pipe(
  *   Effect.retry({
  *     schedule: retryAfterSchedule(Schedule.exponential("1 second")),

@@ -12,6 +12,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Arr from "effect/Array";
 import type { EmailMessage } from "../src/Email.ts";
+import { email, forgedEmail } from "./support/messages.ts";
 import * as EmailService from "../src/EmailService.ts";
 import { EmailSendError, EmailValidationError } from "../src/Errors.ts";
 import * as Mime from "../src/Mime.ts";
@@ -20,8 +21,8 @@ import * as Preview from "../src/Preview.ts";
 const date = DateTime.makeUnsafe("2026-12-17T09:30:05Z");
 const decoder = new TextDecoder();
 
-const serialize = (message: EmailMessage) =>
-  Effect.map(Mime.serialize(message, { messageIdDomain: "example.com", date }), (bytes) =>
+const serialize = (message: typeof EmailMessage.Encoded) =>
+  Effect.map(Mime.serialize(email(message), { messageIdDomain: "example.com", date }), (bytes) =>
     decoder.decode(bytes),
   ).pipe(Random.withSeed("mime"));
 
@@ -30,7 +31,7 @@ class GoldenFileMismatch extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("GoldenFileMismatch", { file: Schema.String, cause: Schema.Defect() }) {}
 
-const golden = (name: string, message: EmailMessage) =>
+const golden = (name: string, message: typeof EmailMessage.Encoded) =>
   Effect.gen(function* () {
     const text = yield* serialize(message);
     yield* Effect.orDie(
@@ -64,9 +65,11 @@ const unfolded = (text: string, name: string): Option.Option<string> =>
   );
 
 /** Serialising fails with an `EmailValidationError`. */
-const refused = (message: EmailMessage, messageIdDomain = "example.com") =>
+const refused = (message: typeof EmailMessage.Encoded, messageIdDomain = "example.com") =>
   Effect.gen(function* () {
-    const error = yield* Effect.flip(Mime.serialize(message, { messageIdDomain, date }));
+    const error = yield* Effect.flip(
+      Mime.serialize(forgedEmail(message), { messageIdDomain, date }),
+    );
     expect(error).toBeInstanceOf(EmailValidationError);
   });
 
@@ -176,7 +179,7 @@ describe("Mime.serialize", () => {
       const second = yield* serialize(message);
       expect(first).toBe(second);
       const other = yield* Effect.map(
-        Mime.make(message, { messageIdDomain: "example.com", date }),
+        Mime.make(email(message), { messageIdDomain: "example.com", date }),
         (mime) => mime.messageId,
       ).pipe(Random.withSeed("other"));
       expect(first).not.toContain(other);
@@ -279,8 +282,8 @@ describe("Preview.layerFiles", () => {
       const results = yield* withService(
         layer,
         EmailService.sendBatch([
-          { from, to, subject: "One", text: "1" },
-          { from, to, subject: "Two", text: "2" },
+          email({ from, to, subject: "One", text: "1" }),
+          email({ from, to, subject: "Two", text: "2" }),
         ]),
       );
       expect(made).toEqual(["outbox", "outbox"]);
@@ -304,9 +307,9 @@ describe("Preview.layerFiles", () => {
         layer,
         Effect.all(
           [
-            Effect.flip(EmailService.send({ from, to, subject: "Hi", text: "x" })),
+            Effect.flip(EmailService.send(email({ from, to, subject: "Hi", text: "x" }))),
             Effect.flip(
-              EmailService.send({ from, to, subject: "Hi", template: { id: "welcome" } }),
+              EmailService.send(email({ from, to, subject: "Hi", template: { id: "welcome" } })),
             ),
           ],
           { concurrency: 1 },

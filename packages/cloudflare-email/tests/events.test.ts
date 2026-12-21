@@ -8,6 +8,7 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { EmailAddress } from "@thomasfosterau/effect-connect/Email";
 import { decodeEvent, decodeEvents } from "../src/Events.ts";
 
 const event = (type: string, extra: Readonly<Record<string, Schema.Json>> = {}) => ({
@@ -76,7 +77,7 @@ layer(Layer.empty)("decodeEvent", (it) => {
           providerMessageId,
           at,
           permanent: true,
-          recipients: ["user@example.net"],
+          recipients: [EmailAddress.make("user@example.net")],
           reason: "5.1.1 no such user",
         },
         {
@@ -84,10 +85,15 @@ layer(Layer.empty)("decodeEvent", (it) => {
           providerMessageId,
           at,
           permanent: true,
-          recipients: ["user@example.net"],
+          recipients: [EmailAddress.make("user@example.net")],
           reason: "bounced",
         },
-        { _tag: "Complained", providerMessageId, at, recipients: ["user@example.net"] },
+        {
+          _tag: "Complained",
+          providerMessageId,
+          at,
+          recipients: [EmailAddress.make("user@example.net")],
+        },
         { _tag: "Failed", providerMessageId, at, reason: "delivery_failed" },
         { _tag: "Failed", providerMessageId, at, reason: "failed" },
         { _tag: "Failed", providerMessageId, at, reason: "rejected: suppressed" },

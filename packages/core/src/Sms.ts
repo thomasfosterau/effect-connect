@@ -16,6 +16,9 @@ import { issueLines } from "./internal/issues.ts";
  * number, 15 digits at most, no spaces or punctuation. A syntactic check
  * only; whether the number can receive SMS is the provider's verdict.
  *
+ * Branded (since 0.14.0): decode one, or make one with
+ * `PhoneNumber.make("+61412345678")`, which throws on an invalid number.
+ *
  * @since 0.1.0
  */
 export const PhoneNumber = Schema.String.pipe(
@@ -25,6 +28,7 @@ export const PhoneNumber = Schema.String.pipe(
       description: "an E.164 phone number such as +61412345678",
     }),
   ),
+  Schema.brand("PhoneNumber"),
 );
 /**
  * The decoded type of the {@link PhoneNumber} schema.
@@ -39,6 +43,8 @@ export type PhoneNumber = typeof PhoneNumber.Type;
  * these a destination country accepts is the provider's and carrier's
  * verdict, not the schema's.
  *
+ * Branded (since 0.14.0): make one with `SmsSender.make("Example")`.
+ *
  * @since 0.1.0
  */
 export const SmsSender = Schema.String.pipe(
@@ -48,6 +54,7 @@ export const SmsSender = Schema.String.pipe(
       description: "an E.164 phone number, a short code or an alphanumeric sender ID",
     }),
   ),
+  Schema.brand("SmsSender"),
 );
 /**
  * The decoded type of the {@link SmsSender} schema.
@@ -63,19 +70,18 @@ export type SmsSender = typeof SmsSender.Type;
  * `from` or Messaging Service) fills it in, and a message's own `from` wins
  * over that default.
  *
- * @since 0.1.0
- */
-export const SmsMessage = Schema.Struct({
-  to: PhoneNumber,
-  from: Schema.optionalKey(SmsSender),
-  body: Schema.NonEmptyString,
-});
-/**
- * The decoded type of the {@link SmsMessage} schema.
+ * A class (since 0.14.0): build one with `new SmsMessage({ ... })`, or
+ * decode one. It encodes to the same JSON as before.
  *
  * @since 0.1.0
  */
-export type SmsMessage = typeof SmsMessage.Type;
+export class SmsMessage extends Schema.Class<SmsMessage, { readonly brand: unique symbol }>(
+  "SmsMessage",
+)({
+  to: PhoneNumber,
+  from: Schema.optionalKey(SmsSender),
+  body: Schema.NonEmptyString,
+}) {}
 
 /**
  * What a provider answers for one accepted SMS: the provider's message id

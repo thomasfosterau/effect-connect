@@ -46,12 +46,12 @@ type Equals<A, B> =
 
 // ── core ──────────────────────────────────────────────────────────────────
 
-const message: Email.EmailMessage = {
-  from: { email: "noreply@example.com", name: "Example" },
-  to: [{ email: "reader@example.com" }],
+const message = new Email.EmailMessage({
+  from: { email: Email.EmailAddress.make("noreply@example.com"), name: "Example" },
+  to: [{ email: Email.EmailAddress.make("reader@example.com") }],
   subject: "Welcome",
   text: "Welcome aboard.",
-};
+});
 
 export const sent = Effect.flatMap(EmailService.EmailService, (email) => email.send(message));
 export const decoded = Email.decodeEmailMessage({});
@@ -65,7 +65,10 @@ export const recorded: Effect.Effect<
 export const legacyRecording: Layer.Layer<EmailService.EmailService> =
   EmailService.EmailService.layerRecording([]);
 
-const sms: Sms.SmsMessage = { to: "+61412345678", body: "Your code is 123456" };
+const sms = new Sms.SmsMessage({
+  to: Sms.PhoneNumber.make("+61412345678"),
+  body: "Your code is 123456",
+});
 
 export const smsSent = SmsService.sendSms(sms);
 export const smsDecoded = Sms.decodeSmsMessage({});
@@ -77,11 +80,10 @@ export const smsRecorded: Effect.Effect<
   SmsService.Recording
 > = Effect.flatMap(SmsService.Recording, (accessor) => accessor.sent);
 
-const whatsapp: WhatsApp.WhatsAppMessage = {
-  _tag: "Template",
-  to: "+61412345678",
+const whatsapp: WhatsApp.WhatsAppMessage = new WhatsApp.WhatsAppTemplateMessage({
+  to: Sms.PhoneNumber.make("+61412345678"),
   template: { id: "HX0123", variables: { "1": "123456" } },
-};
+});
 
 export const whatsappSent = WhatsAppService.sendWhatsApp(whatsapp);
 export const whatsappDecoded = WhatsApp.decodeWhatsAppMessage({});
@@ -129,21 +131,21 @@ export const twilioResolved: Layer.Layer<SmsService.SmsService> = Twilio.resolve
   TWILIO_AUTH_TOKEN: "token",
 });
 export const twilioNoop: Layer.Layer<SmsService.SmsService> = Twilio.noop;
-export const twilioPayload: Option.Option<Twilio.TwilioSendPayload> = Twilio.toTwilioPayload(
-  { to: "+61412345678", body: "Your code is 123456" },
-  { from: Option.some("Example"), messagingServiceSid: Option.none() },
-);
+export const twilioPayload: Option.Option<Twilio.TwilioSendPayload> = Twilio.toTwilioPayload(sms, {
+  from: Option.some("Example"),
+  messagingServiceSid: Option.none(),
+});
 
 // ── webpush ───────────────────────────────────────────────────────────────
 
-const pushMessage: Push.PushMessage = {
+const pushMessage = new Push.PushMessage({
   subscription: {
     endpoint: "https://push.example.net/wpush/v2/token",
     keys: { p256dh: "BCVx", auth: "BTBZ" },
   },
   payload: "Hello",
   urgency: "high",
-};
+});
 export const pushSent: Effect.Effect<
   Push.PushSendResult,
   Errors.PushSendError | Errors.PushValidationError,

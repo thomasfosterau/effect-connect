@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { EmailAddress } from "@thomasfosterau/effect-connect/Email";
 import { createElement } from "react";
 import * as EmailTemplate from "@thomasfosterau/effect-connect/EmailTemplate";
 import * as EmailText from "@thomasfosterau/effect-connect/EmailText";
@@ -98,7 +99,10 @@ describe("template", () => {
       const message = yield* EmailTemplate.toMessage(
         Greeting,
         { name: "Ada", url: "https://example.com" },
-        { from: { email: "noreply@example.com" }, to: [{ email: "ada@example.com" }] },
+        {
+          from: { email: EmailAddress.make("noreply@example.com") },
+          to: [{ email: EmailAddress.make("ada@example.com") }],
+        },
       );
       expect(message.subject).toBe("Welcome");
       expect(message.html).toContain('lang="en"');

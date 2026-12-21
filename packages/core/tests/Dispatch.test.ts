@@ -10,23 +10,28 @@ import * as Option from "effect/Option";
 import { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
 import type { Outbox } from "@thomasfosterau/effect-domain";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
-import type { EmailMessage } from "../src/Email.ts";
+import { EmailAddress, type EmailMessage } from "../src/Email.ts";
+import type { SmsMessage } from "../src/Sms.ts";
+import { email, sms } from "./support/messages.ts";
 import { EmailService } from "../src/EmailService.ts";
 import { EmailSendError, Rejected, SmsSendError } from "../src/Errors.ts";
-import type { SmsMessage } from "../src/Sms.ts";
 import { SmsService } from "../src/SmsService.ts";
 import * as Delivery from "../src/Delivery.ts";
 import * as Dispatch from "../src/Dispatch.ts";
 import * as Message from "../src/Message.ts";
 import { SuppressionList } from "../src/Suppression.ts";
 
-const receipt: EmailMessage = {
+const receiptFields = {
   from: { email: "shop@example.test" },
   to: [{ email: "ada@example.test" }],
   subject: "Thanks for your order",
   text: "It ships tomorrow.",
-};
-const shipped: SmsMessage = { to: "+61412345678", body: "Your order has shipped." };
+} as const;
+const receipt = email(receiptFields);
+/** The receipt as the provider got it: with the message id as its idempotency key. */
+const keyedReceipt = (idempotencyKey: string) => email({ ...receiptFields, idempotencyKey });
+const shippedTo = "+61412345678";
+const shipped = sms({ to: shippedTo, body: "Your order has shipped." });
 
 const dispatcher = Dispatch.make((event) =>
   Effect.succeed(
@@ -149,7 +154,7 @@ describe("Dispatch.handle", () => {
           "skipped",
         ]);
         // The message id is the provider's idempotency key.
-        expect(emails).toEqual([{ ...receipt, idempotencyKey: emailId }]);
+        expect(emails).toEqual([keyedReceipt(emailId)]);
         expect(texts).toEqual([shipped]);
         const { state, version } = yield* load(emailId);
         expect(state.fields).toEqual({
@@ -204,7 +209,7 @@ describe("Dispatch.handle", () => {
           );
         expect(Arr.map(retried, (dispatched) => dispatched.outcome)).toEqual(["sent", "sent"]);
         // A retry sends under the same key, so a provider that honours it sends once.
-        expect(emails).toEqual([{ ...receipt, idempotencyKey: emailId }]);
+        expect(emails).toEqual([keyedReceipt(emailId)]);
         expect(texts).toEqual([shipped]);
         expect((yield* load(emailId)).state.fields).toMatchObject({ status: "sent", attempts: 2 });
       }),
@@ -234,7 +239,7 @@ describe("Dispatch.handle", () => {
           events: [{ _tag: "OrderShipped", payload: {} }],
         };
         const rerouted = Dispatch.make(() =>
-          Effect.succeed([Message.sms({ ...shipped, body: "Rerouted." })]),
+          Effect.succeed([Message.sms(sms({ to: shippedTo, body: "Rerouted." }))]),
         );
         yield* Effect.flip(
           dispatcher.handle(shippedEntry).pipe(Effect.provideService(SmsService, failingSms)),
@@ -275,7 +280,7 @@ describe("Dispatch.handle", () => {
             Effect.provideService(SmsService, textsTo(texts)),
           );
         expect(Arr.map(retried, (dispatched) => dispatched.outcome)).toEqual(["sent", "sent"]);
-        expect(emails).toEqual([{ ...receipt, idempotencyKey: emailId }]);
+        expect(emails).toEqual([keyedReceipt(emailId)]);
       }),
     );
   });
@@ -441,15 +446,15 @@ describe("Dispatch.handle with a SuppressionList", () => {
     it.effect("never passes a suppressed recipient to a provider", () =>
       Effect.gen(function* () {
         const list = yield* SuppressionList;
-        yield* list.suppress("ada@example.test", "marketing", "Unsubscribed");
-        yield* list.suppress("bea@example.test", "*", "HardBounce");
-        const newsletter: EmailMessage = {
-          ...receipt,
-          to: [{ email: "ada@example.test" }],
+        yield* list.suppress(EmailAddress.make("ada@example.test"), "marketing", "Unsubscribed");
+        yield* list.suppress(EmailAddress.make("bea@example.test"), "*", "HardBounce");
+        const newsletterFields = {
+          ...receiptFields,
           cc: [{ email: "bea@example.test" }],
           subject: "News",
         };
-        const toBoth: EmailMessage = { ...newsletter, to: [{ email: "cy@example.test" }] };
+        const newsletter = email(newsletterFields);
+        const toBoth = email({ ...newsletterFields, to: [{ email: "cy@example.test" }] });
         const routed = Dispatch.make((event) =>
           Effect.succeed(
             Match.value(event._tag).pipe(
@@ -486,13 +491,15 @@ describe("Dispatch.handle with a SuppressionList", () => {
           providerMessageId: "elsewhere",
           at: DateTime.makeUnsafe(0),
           permanent: true,
-          recipients: ["dee@example.test"],
+          recipients: [EmailAddress.make("dee@example.test")],
           reason: "no such user",
         });
         expect(
           yield* Dispatch.recordDelivery(bounced, { messageId: () => Effect.succeedNone }),
         ).toBe("unknown");
-        expect(yield* list.isSuppressed("dee@example.test", "default")).toBe(true);
+        expect(yield* list.isSuppressed(EmailAddress.make("dee@example.test"), "default")).toBe(
+          true,
+        );
       }),
     );
   });

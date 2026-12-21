@@ -5,7 +5,9 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
-import { type EmailMessage } from "@thomasfosterau/effect-connect/Email";
+import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
+import { EmailMessage } from "@thomasfosterau/effect-connect/Email";
 import * as EmailService from "@thomasfosterau/effect-connect/EmailService";
 import { isRateLimited } from "@thomasfosterau/effect-connect/Errors";
 import {
@@ -22,13 +24,22 @@ import {
 } from "../src/CloudflareEmail.ts";
 import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
 
-const message = (overrides: Partial<EmailMessage> = {}): EmailMessage => ({
-  from: { email: "noreply@example.test", name: "Example" },
-  to: [{ email: "reader@example.test" }],
-  subject: "Verify your email address",
-  text: "Confirm: https://example.test/verify?token=secret",
-  ...overrides,
-});
+const message = (overrides: Partial<typeof EmailMessage.Encoded> = {}) =>
+  Schema.decodeSync(EmailMessage)({
+    from: { email: "noreply@example.test", name: "Example" },
+    to: [{ email: "reader@example.test" }],
+    subject: "Verify your email address",
+    ...(overrides.template === undefined && {
+      text: "Confirm: https://example.test/verify?token=secret",
+    }),
+    ...overrides,
+  });
+
+/** A message past a core check the binding has its own limit for (a header value over 998 characters). */
+const unchecked = (overrides: Partial<EmailMessage>) => {
+  const fields = Struct.pick(message(), ["from", "to", "subject", "text"]);
+  return new EmailMessage({ ...fields, ...overrides }, { disableChecks: true });
+};
 
 // What the binding rejects with: an `Error` carrying a `code`.
 const coded = (code: string) => ({
@@ -54,7 +65,7 @@ const recording = (answer: (n: number) => Promise<{ readonly messageId: string }
 };
 
 describe("toCloudflarePayload", () => {
-  test("names become { email, name } and attachments keep their base64 content", () => {
+  test("names become { email, name } and attachments base64 content", () => {
     const payload = toCloudflarePayload(
       message({
         cc: [{ email: "cc@example.test", name: "" }],
@@ -105,10 +116,10 @@ describe("limitViolation", () => {
     ],
     ["non-X headers", message({ headers: headers(limits.headers + 1, "List-") })],
     ["a long header name", message({ headers: { [`X-${"n".repeat(100)}`]: "v" } })],
-    ["a long header value", message({ headers: { "X-Long": "v".repeat(2049) } })],
+    ["a long header value", unchecked({ headers: { "X-Long": "v".repeat(2049) } })],
     [
       "header bytes, all together",
-      message({
+      unchecked({
         headers: headers(9, "X-V", "v".repeat(2000)),
       }),
     ],
@@ -116,13 +127,13 @@ describe("limitViolation", () => {
     expect(Option.isSome(limitViolation(refused))).toBe(true);
   });
 
-  test("X- headers don't count towards the 20, and padding is not content", () => {
+  test("X- headers don't count towards the 20", () => {
     expect(
       limitViolation(
         message({
           to: many(limits.recipients),
           headers: headers(30, "X-H"),
-          attachments: [{ filename: "a", content: "aGk=\n", contentType: "text/plain" }],
+          attachments: [{ filename: "a", content: "aGk=", contentType: "text/plain" }],
         }),
       ),
     ).toStrictEqual(Option.none());
@@ -266,7 +277,7 @@ describe("layer", () => {
         const before = ok.calls.length;
         const template = yield* Effect.flip(EmailService.send(message({ template: { id: "t" } })));
         const tooBig = yield* Effect.flip(
-          EmailService.send(message({ headers: { "X-Long": "v".repeat(3000) } })),
+          EmailService.send(unchecked({ headers: { "X-Long": "v".repeat(3000) } })),
         );
         assert.include(template.message, "templates");
         assert.include(tooBig.message, "header value");

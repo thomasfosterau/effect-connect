@@ -13,6 +13,7 @@ import {
 
 const decodeMessage = Schema.decodeUnknownSync(WhatsAppMessage);
 const TO = "+61412345678";
+const textOrTemplate = Schema.decodeSync(WhatsAppMessage);
 
 describe("WhatsAppMessage", () => {
   test("decodes a free-form text message, leaving an absent from absent", () => {
@@ -101,10 +102,10 @@ describe("WhatsAppService.layerRecording", () => {
   layer(WhatsAppService.layerRecording())((it) => {
     it.effect("records every send and numbers the ids from 1", () =>
       Effect.gen(function* () {
-        const first = yield* sendWhatsApp({ _tag: "Text", to: TO, body: "one" });
+        const first = yield* sendWhatsApp(textOrTemplate({ _tag: "Text", to: TO, body: "one" }));
         const rest = yield* sendWhatsAppBatch([
-          { _tag: "Template", to: TO, template: { id: "HX2" } },
-          { _tag: "Text", to: TO, body: "three" },
+          textOrTemplate({ _tag: "Template", to: TO, template: { id: "HX2" } }),
+          textOrTemplate({ _tag: "Text", to: TO, body: "three" }),
         ]);
         const results = [first, ...rest];
         const recording = yield* Recording;

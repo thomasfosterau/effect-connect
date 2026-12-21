@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import type { EmailMessage } from "../src/Email.ts";
+import { email as emailMessage } from "./support/messages.ts";
 import { EmailService } from "../src/EmailService.ts";
 import * as Jmap from "../src/Jmap.ts";
 import * as JmapMail from "../src/JmapMail.ts";
@@ -197,13 +197,13 @@ const mailSetup = {
   "Email/import": (_, id) => [["Email/import", { created: { draft: { id: "e1" } } }, id]],
 } satisfies Readonly<Record<string, Method>>;
 
-const message: EmailMessage = {
+const message = emailMessage({
   from: { email: "ada@example.com", name: "Ada" },
   to: [{ email: "grace@example.com" }],
   bcc: [{ email: "hidden@example.com" }],
   subject: "Hello",
   text: "Hi Grace",
-};
+});
 
 const argsOf = (body: string, name: string) =>
   Option.getOrUndefined(

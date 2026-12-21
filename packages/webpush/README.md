@@ -17,7 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import { FetchHttpClient } from "effect/http";
-import { Errors, type Push, PushService } from "@thomasfosterau/effect-connect";
+import { Errors, Push, PushService } from "@thomasfosterau/effect-connect";
 import { WebPush } from "@thomasfosterau/effect-connect-webpush";
 
 const PushLive = WebPush.layer({
@@ -30,11 +30,13 @@ const PushLive = WebPush.layer({
 
 // `subscription` is what the browser's PushSubscription.toJSON() posted.
 const notify = (subscription: Push.PushSubscription) =>
-  PushService.sendPush({
-    subscription,
-    payload: JSON.stringify({ title: "New note" }),
-    urgency: "normal",
-  }).pipe(Effect.catchIf(Errors.isGone, () => Effect.log("subscription expired: delete it")));
+  PushService.sendPush(
+    new Push.PushMessage({
+      subscription,
+      payload: JSON.stringify({ title: "New note" }),
+      urgency: "normal",
+    }),
+  ).pipe(Effect.catchIf(Errors.isGone, () => Effect.log("subscription expired: delete it")));
 ```
 
 ## Entry points

@@ -20,7 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import { FetchHttpClient } from "effect/http";
-import { EmailService } from "@thomasfosterau/effect-connect";
+import { Email, EmailService } from "@thomasfosterau/effect-connect";
 import { Resend } from "@thomasfosterau/effect-connect-resend";
 
 const EmailLive = Resend.layer({ apiKey: Redacted.make(process.env.RESEND_API_KEY!) }).pipe(
@@ -29,13 +29,15 @@ const EmailLive = Resend.layer({ apiKey: Redacted.make(process.env.RESEND_API_KE
 
 const program = Effect.gen(function* () {
   const email = yield* EmailService.EmailService;
-  const result = yield* email.send({
-    from: { email: "noreply@example.com", name: "Example" },
-    to: [{ email: "reader@example.com" }],
-    subject: "Welcome",
-    text: "Welcome aboard.",
-    html: "<p>Welcome aboard.</p>",
-  });
+  const result = yield* email.send(
+    new Email.EmailMessage({
+      from: { email: Email.EmailAddress.make("noreply@example.com"), name: "Example" },
+      to: [{ email: Email.EmailAddress.make("reader@example.com") }],
+      subject: "Welcome",
+      text: "Welcome aboard.",
+      html: "<p>Welcome aboard.</p>",
+    }),
+  );
   // result.id is Resend's email id, as an Option (always `some` here)
 });
 ```

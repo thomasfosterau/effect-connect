@@ -129,21 +129,20 @@ export type PushTopic = typeof PushTopic.Type;
  * at most 3993 bytes of UTF-8 (RFC 8291 §4). The provider refuses a longer
  * one before any request.
  *
+ * A class (since 0.14.0): build one with `new PushMessage({ ... })`, or
+ * decode one. It encodes to the same JSON as before.
+ *
  * @since 0.11.0
  */
-export const PushMessage = Schema.Struct({
+export class PushMessage extends Schema.Class<PushMessage, { readonly brand: unique symbol }>(
+  "PushMessage",
+)({
   subscription: PushSubscription,
   payload: Schema.optionalKey(Schema.String),
   ttl: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   urgency: Schema.optionalKey(PushUrgency),
   topic: Schema.optionalKey(PushTopic),
-});
-/**
- * The decoded type of the {@link PushMessage} schema.
- *
- * @since 0.11.0
- */
-export type PushMessage = typeof PushMessage.Type;
+}) {}
 
 /**
  * What a provider answers for one accepted push: the push service's

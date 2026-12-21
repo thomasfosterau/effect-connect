@@ -19,15 +19,16 @@ A consumer sends through a channel's service and provides one provider's layer a
 
 ```ts
 import * as Effect from "effect/Effect";
-import { type Email, EmailService } from "@thomasfosterau/effect-connect";
+import { Email, EmailService } from "@thomasfosterau/effect-connect";
 
-const welcome = (to: string): Email.EmailMessage => ({
-  from: { email: "noreply@example.com", name: "Example" },
-  to: [{ email: to }],
-  subject: "Welcome",
-  text: "Welcome aboard.",
-  html: "<p>Welcome aboard.</p>",
-});
+const welcome = (to: string) =>
+  new Email.EmailMessage({
+    from: { email: Email.EmailAddress.make("noreply@example.com"), name: "Example" },
+    to: [{ email: Email.EmailAddress.make(to) }],
+    subject: "Welcome",
+    text: "Welcome aboard.",
+    html: "<p>Welcome aboard.</p>",
+  });
 
 export const sendWelcome = (to: string) =>
   Effect.gen(function* () {

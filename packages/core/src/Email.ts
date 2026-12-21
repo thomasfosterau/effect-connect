@@ -36,6 +36,10 @@ const addressPattern = new RegExp(`^${atext}+(?:\\.${atext}+)*@${label}(?:\\.${l
  * `(`, `)`, `[`, `]`, `\`) are rejected, so a decoded address is always a
  * single address when a provider writes it into a header.
  *
+ * Branded (since 0.14.0): a plain `string` is not an `EmailAddress`. Decode
+ * one, or make one with `EmailAddress.make("ada@example.com")`, which throws
+ * on an invalid address.
+ *
  * @since 0.1.0
  */
 export const EmailAddress = Schema.String.pipe(
@@ -45,6 +49,7 @@ export const EmailAddress = Schema.String.pipe(
       description: "an email address of the form local@domain.tld",
     }),
   ),
+  Schema.brand("EmailAddress"),
 );
 /**
  * The decoded type of the {@link EmailAddress} schema.
@@ -115,10 +120,10 @@ const formatDisplayName = (name: string): string => {
  * import { Email } from "@thomasfosterau/effect-connect";
  *
  * assert.strictEqual(
- *   Email.formatAddress({ email: "ada@example.com", name: "Lovelace, Ada" }),
+ *   Email.formatAddress({ email: Email.EmailAddress.make("ada@example.com"), name: "Lovelace, Ada" }),
  *   '"Lovelace, Ada" <ada@example.com>',
  * );
- * assert.strictEqual(Email.formatAddress({ email: "ada@example.com" }), "ada@example.com");
+ * assert.strictEqual(Email.formatAddress({ email: Email.EmailAddress.make("ada@example.com") }), "ada@example.com");
  * ```
  *
  * @since 0.9.0
@@ -233,7 +238,8 @@ export const ContentId = Schema.String.pipe(
 export type ContentId = typeof ContentId.Type;
 
 /**
- * An attachment. `content` is the file's bytes, base64-encoded; `filename`
+ * An attachment. `content` is the file's bytes (since 0.14.0; before, a
+ * base64 string), which encode as base64 on the wire; `filename`
  * and `contentType` are {@link HeaderText} (since 0.10.0). With a
  * `contentId` (since 0.11.0) it is inline: an image the HTML body shows as
  * `<img src="cid:<contentId>">` rather than a file to download.
@@ -242,7 +248,7 @@ export type ContentId = typeof ContentId.Type;
  */
 export const Attachment = Schema.Struct({
   filename: HeaderText,
-  content: Schema.String,
+  content: Schema.Uint8ArrayFromBase64,
   contentType: HeaderText,
   contentId: Schema.optionalKey(ContentId),
 });
@@ -360,54 +366,56 @@ export const batchIdempotencyKey = (
  * sends a retried message with the same key once; one that doesn't ignores it.
  * A key is at most 256 characters (since 0.10.0).
  *
- * @since 0.1.0
- */
-export const EmailMessage = Schema.Struct({
-  from: Recipient,
-  to: Schema.NonEmptyArray(Recipient),
-  cc: Schema.optionalKey(Schema.Array(Recipient)),
-  bcc: Schema.optionalKey(Schema.Array(Recipient)),
-  replyTo: Schema.optionalKey(Recipient),
-  subject: HeaderText,
-  text: Schema.optionalKey(Schema.String),
-  html: Schema.optionalKey(Schema.String),
-  template: Schema.optionalKey(EmailProviderTemplate),
-  attachments: Schema.optionalKey(Schema.Array(Attachment)),
-  // Checked on the whole record: a `Record` keyed by `HeaderName` would drop a
-  // refused key silently rather than fail.
-  headers: Schema.optionalKey(
-    Schema.Record(Schema.String, HeaderText).pipe(
-      Schema.check(
-        Schema.makeFilter((headers) => Arr.every(R.keys(headers), isHeaderName), {
-          identifier: "EmailHeaders",
-          title: "EmailHeaders",
-          description: "custom headers named by HeaderName",
-        }),
-      ),
-    ),
-  ),
-  tags: Schema.optionalKey(Schema.Array(Schema.String)),
-  idempotencyKey: Schema.optionalKey(IdempotencyKey),
-}).pipe(
-  Schema.check(
-    Schema.makeFilter(
-      (message) =>
-        message.template === undefined ||
-        (message.text === undefined && message.html === undefined),
-      {
-        identifier: "EmailMessageTemplateWithoutBody",
-        title: "EmailMessage",
-        description: "a message with a provider template carries no text or html",
-      },
-    ),
-  ),
-);
-/**
- * The decoded type of the {@link EmailMessage} schema.
+ * A class (since 0.14.0): build one with `new EmailMessage({ ... })` or
+ * `EmailMessage.make`, which check it, or decode one with
+ * {@link decodeEmailMessage}. It encodes to the same JSON as before.
  *
  * @since 0.1.0
  */
-export type EmailMessage = typeof EmailMessage.Type;
+export class EmailMessage extends Schema.Class<EmailMessage, { readonly brand: unique symbol }>(
+  "EmailMessage",
+)(
+  Schema.Struct({
+    from: Recipient,
+    to: Schema.NonEmptyArray(Recipient),
+    cc: Schema.optionalKey(Schema.Array(Recipient)),
+    bcc: Schema.optionalKey(Schema.Array(Recipient)),
+    replyTo: Schema.optionalKey(Recipient),
+    subject: HeaderText,
+    text: Schema.optionalKey(Schema.String),
+    html: Schema.optionalKey(Schema.String),
+    template: Schema.optionalKey(EmailProviderTemplate),
+    attachments: Schema.optionalKey(Schema.Array(Attachment)),
+    // Checked on the whole record: a `Record` keyed by `HeaderName` would drop a
+    // refused key silently rather than fail.
+    headers: Schema.optionalKey(
+      Schema.Record(Schema.String, HeaderText).pipe(
+        Schema.check(
+          Schema.makeFilter((headers) => Arr.every(R.keys(headers), isHeaderName), {
+            identifier: "EmailHeaders",
+            title: "EmailHeaders",
+            description: "custom headers named by HeaderName",
+          }),
+        ),
+      ),
+    ),
+    tags: Schema.optionalKey(Schema.Array(Schema.String)),
+    idempotencyKey: Schema.optionalKey(IdempotencyKey),
+  }).pipe(
+    Schema.check(
+      Schema.makeFilter(
+        (message) =>
+          message.template === undefined ||
+          (message.text === undefined && message.html === undefined),
+        {
+          identifier: "EmailMessageTemplateWithoutBody",
+          title: "EmailMessage",
+          description: "a message with a provider template carries no text or html",
+        },
+      ),
+    ),
+  ),
+) {}
 
 /**
  * What a provider answers for one accepted message: the provider's message

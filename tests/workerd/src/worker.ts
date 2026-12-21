@@ -65,12 +65,12 @@ class Unexpected extends Schema.TaggedError<Unexpected, { readonly brand: unique
 const expectThat = (holds: boolean, message: string): Effect.Effect<void, Unexpected> =>
   holds ? Effect.void : Effect.fail(new Unexpected({ message }));
 
-const emailMessage: Email.EmailMessage = {
+const emailMessage = Schema.decodeSync(Email.EmailMessage)({
   from: { email: "noreply@example.test", name: "Example, Inc." },
   to: [{ email: "reader@example.test", name: 'a, b "c" <c@d.e>' }],
   subject: "workerd",
   text: "sent from inside workerd",
-};
+});
 
 /** One send with a credential that tells the origin which status to answer. */
 const sendAnswered = (status: number) =>
@@ -87,11 +87,11 @@ const sendResendTimeout = (key: string) =>
     ),
   );
 
-const smsMessage: Sms.SmsMessage = {
+const smsMessage = Schema.decodeSync(Sms.SmsMessage)({
   to: "+61412345678",
   from: "workerd",
   body: "sent from inside workerd",
-};
+});
 
 /** One Twilio send whose auth token tells the origin which status to answer. */
 const smsAnswered = (status: number) =>
@@ -120,18 +120,19 @@ const VAPID_PUBLIC_KEY =
   "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
 const VAPID_PRIVATE_KEY = "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw";
 
-const pushMessage = (endpoint: string): Push.PushMessage => ({
-  subscription: {
-    endpoint,
-    keys: {
-      p256dh:
-        "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
-      auth: "BTBZMqHH6r4Tts7J_aSIgg",
+const pushMessage = (endpoint: string): Push.PushMessage =>
+  Schema.decodeSync(Push.PushMessage)({
+    subscription: {
+      endpoint,
+      keys: {
+        p256dh:
+          "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+        auth: "BTBZMqHH6r4Tts7J_aSIgg",
+      },
     },
-  },
-  payload: "sent from inside workerd",
-  urgency: "high",
-});
+    payload: "sent from inside workerd",
+    urgency: "high",
+  });
 
 /** One Web Push send, to an endpoint whose last segment tells the origin which status to answer. */
 const pushAnswered = (status: number) =>
@@ -297,16 +298,24 @@ const Welcome = EmailTemplate.make({
     EmailHtml.html`<p>${t.subject} ${name}</p><a href="https://example.test">Start</a>`,
 });
 
+const templateMessage = Schema.decodeSync(Email.EmailMessage)({
+  from: { email: "noreply@example.test" },
+  to: [{ email: "reader@example.test" }],
+  subject: "workerd",
+  template: { id: "welcome", variables: { NAME: "Ada", COUNT: 1 } },
+});
+const jmapMessage = Schema.decodeSync(Email.EmailMessage)({
+  from: { email: "noreply@example.com" },
+  to: [{ email: "reader@example.com" }],
+  subject: "Hello",
+  text: "Hello from workerd",
+});
+
 /** A Resend send of a provider template: a JSON body with `template` and no `html` / `text`. */
 const sendsProviderTemplate = (env: Env) =>
   Effect.gen(function* () {
     const result = yield* Effect.flatMap(EmailService.EmailService, (email) =>
-      email.send({
-        from: { email: "noreply@example.test" },
-        to: [{ email: "reader@example.test" }],
-        subject: "workerd",
-        template: { id: "welcome", variables: { NAME: "Ada", COUNT: 1 } },
-      }),
+      email.send(templateMessage),
     ).pipe(Effect.provide(Resend.resolveTransport({ RESEND_API_KEY: "template-status-200" })));
     yield* expectThat(Option.isSome(result.id), "a template send answered no id");
     const seen = yield* requestsSeen(env, 200, "template-");
@@ -521,12 +530,7 @@ type TestController = Readonly<Record<string, never>>;
 /** A JMAP submission through workerd's `fetch`: the session, the MIME upload, then one request that sets up and one that imports and submits. */
 const sendsJmap = (env: Env) =>
   Effect.gen(function* () {
-    const result = yield* EmailService.send({
-      from: { email: "noreply@example.com" },
-      to: [{ email: "reader@example.com" }],
-      subject: "Hello",
-      text: "Hello from workerd",
-    });
+    const result = yield* EmailService.send(jmapMessage);
     yield* expectThat(
       Option.contains(result.id, "sub_workerd"),
       "the submission's id should be the send's id",

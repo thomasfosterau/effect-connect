@@ -11,6 +11,7 @@
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Base64 from "effect/encoding/Base64";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -46,7 +47,7 @@ export type CloudflareAddress = string | { readonly email: string; readonly name
 
 /**
  * An attachment as the binding takes it. `content` is the core attachment's
- * base64 text, passed through as is.
+ * bytes, base64-encoded.
  *
  * @since 0.11.0
  */
@@ -184,7 +185,7 @@ const address = (recipient: Recipient): CloudflareAddress =>
     : recipient.email;
 
 const attachment = (file: Attachment): CloudflareAttachment => ({
-  content: file.content,
+  content: Base64.encode(file.content),
   filename: file.filename,
   type: file.contentType,
   disposition: "attachment",
@@ -192,21 +193,22 @@ const attachment = (file: Attachment): CloudflareAttachment => ({
 
 /**
  * Map a core message onto the binding's structured message: recipients as
- * bare addresses or `{ email, name }`, attachments with their base64 content
- * as is. The core's `tags` and `idempotencyKey` have no counterpart and are
+ * bare addresses or `{ email, name }`, attachments with their content
+ * base64-encoded. The core's `tags` and `idempotencyKey` have no counterpart and are
  * left out; a `template` is refused by `send` before this is called.
  *
  * @example
  * ```ts
  * import * as assert from "node:assert";
+ * import { Email } from "@thomasfosterau/effect-connect";
  * import { CloudflareEmail } from "@thomasfosterau/effect-connect-cloudflare-email";
  *
- * const payload = CloudflareEmail.toCloudflarePayload({
- *   from: { email: "noreply@example.com", name: "Example" },
- *   to: [{ email: "reader@example.com" }],
+ * const payload = CloudflareEmail.toCloudflarePayload(new Email.EmailMessage({
+ *   from: { email: Email.EmailAddress.make("noreply@example.com"), name: "Example" },
+ *   to: [{ email: Email.EmailAddress.make("reader@example.com") }],
  *   subject: "Welcome",
  *   text: "Welcome aboard.",
- * });
+ * }));
  *
  * assert.deepStrictEqual(payload.from, { email: "noreply@example.com", name: "Example" });
  * assert.deepStrictEqual(payload.to, ["reader@example.com"]);
@@ -233,13 +235,6 @@ export const toCloudflarePayload = (message: EmailMessage): CloudflarePayload =>
 const encoder = new TextEncoder();
 const byteLength = (text: string): number => encoder.encode(text).length;
 
-/** The decoded size of base64 text, without decoding it. */
-const base64Bytes = (content: string): number => {
-  const trimmed = content.replace(/\s/g, "");
-  const padding = trimmed.endsWith("==") ? 2 : trimmed.endsWith("=") ? 1 : 0;
-  return Math.floor((trimmed.length * 3) / 4) - padding;
-};
-
 /**
  * Why the binding would refuse `message` for its size, count or headers,
  * checked without calling it, or `none` when it is within every
@@ -250,15 +245,17 @@ const base64Bytes = (content: string): number => {
  * ```ts
  * import * as assert from "node:assert";
  * import * as Option from "effect/Option";
+ * import { Email } from "@thomasfosterau/effect-connect";
  * import { CloudflareEmail } from "@thomasfosterau/effect-connect-cloudflare-email";
  *
- * const tooLong = CloudflareEmail.limitViolation({
- *   from: { email: "noreply@example.com" },
- *   to: [{ email: "reader@example.com" }],
- *   headers: { "List-Id": "x".repeat(3000) },
+ * const tooMany = CloudflareEmail.limitViolation(new Email.EmailMessage({
+ *   from: { email: Email.EmailAddress.make("noreply@example.com") },
+ *   to: [{ email: Email.EmailAddress.make("reader@example.com") }],
+ *   cc: Array.from({ length: 50 }, (_, i) => ({ email: Email.EmailAddress.make(`cc${i}@example.com`) })),
  *   subject: "Hello",
- * });
- * assert.ok(Option.isSome(tooLong));
+ *   text: "Hello.",
+ * }));
+ * assert.ok(Option.isSome(tooMany));
  * ```
  *
  * @since 0.11.0
@@ -271,7 +268,7 @@ export const limitViolation = (message: EmailMessage): Option.Option<string> => 
     byteLength(message.subject) +
     byteLength(message.text ?? "") +
     byteLength(message.html ?? "") +
-    Arr.reduce(files, 0, (total, file) => total + base64Bytes(file.content));
+    Arr.reduce(files, 0, (total, file) => total + file.content.byteLength);
   const counted = Arr.filter(headers, ([name]) => !name.toLowerCase().startsWith("x-"));
   const headersSize = Arr.reduce(
     headers,
@@ -376,7 +373,7 @@ const SPAN = { attributes: { "effect_connect.provider": PROVIDER } };
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Option from "effect/Option";
- * import { EmailService } from "@thomasfosterau/effect-connect";
+ * import { Email, EmailService } from "@thomasfosterau/effect-connect";
  * import { CloudflareEmail } from "@thomasfosterau/effect-connect-cloudflare-email";
  *
  * // A stand-in for the Worker's `env.EMAIL`.
@@ -385,12 +382,12 @@ const SPAN = { attributes: { "effect_connect.provider": PROVIDER } };
  * };
  *
  * const result = await Effect.runPromise(
- *   EmailService.send({
- *     from: { email: "noreply@example.com" },
- *     to: [{ email: "reader@example.com" }],
+ *   EmailService.send(new Email.EmailMessage({
+ *     from: { email: Email.EmailAddress.make("noreply@example.com") },
+ *     to: [{ email: Email.EmailAddress.make("reader@example.com") }],
  *     subject: "Welcome",
  *     text: "Welcome aboard.",
- *   }).pipe(Effect.provide(CloudflareEmail.layer(binding))),
+ *   })).pipe(Effect.provide(CloudflareEmail.layer(binding))),
  * );
  * assert.deepStrictEqual(result.id, Option.some("msg-1"));
  * ```
@@ -460,16 +457,16 @@ export interface CloudflareEmailEnv {
  * ```ts
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
- * import { EmailService } from "@thomasfosterau/effect-connect";
+ * import { Email, EmailService } from "@thomasfosterau/effect-connect";
  * import { CloudflareEmail } from "@thomasfosterau/effect-connect-cloudflare-email";
  *
  * // No `EMAIL` binding: the no-op transport, which logs the subject and succeeds.
  * const result = Effect.runSync(
- *   EmailService.send({
- *     from: { email: "noreply@example.com" },
- *     to: [{ email: "reader@example.com" }],
+ *   EmailService.send(new Email.EmailMessage({
+ *     from: { email: Email.EmailAddress.make("noreply@example.com") },
+ *     to: [{ email: Email.EmailAddress.make("reader@example.com") }],
  *     subject: "Welcome",
- *   }).pipe(Effect.provide(CloudflareEmail.resolveTransport({}))),
+ *   })).pipe(Effect.provide(CloudflareEmail.resolveTransport({}))),
  * );
  * assert.strictEqual(result.dropped, true);
  * ```

@@ -200,6 +200,17 @@ export default defineConfig({
           "typescript/no-unsafe-type-assertion": "off",
         },
       },
+      // A forged message stands in for one built without its checks, so the
+      // tests can prove the boundary decode still refuses it.
+      {
+        files: ["packages/core/tests/support/messages.ts"],
+        rules: {
+          "effect/avoid-any": "off",
+          "effect/casting-awareness": "off",
+          "effect/no-chained-type-assertions": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
       // The declaration assertions must spell the `T | undefined` the
       // emitted wire and Worker-binding types contain.
       {

@@ -76,15 +76,15 @@ export class EmailService extends Context.Service<
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Option from "effect/Option";
- * import { EmailService } from "@thomasfosterau/effect-connect";
+ * import { Email, EmailService } from "@thomasfosterau/effect-connect";
  *
  * const program = Effect.gen(function* () {
- *   const result = yield* EmailService.send({
- *     from: { email: "noreply@example.com", name: "Example" },
- *     to: [{ email: "reader@example.com" }],
+ *   const result = yield* EmailService.send(new Email.EmailMessage({
+ *     from: { email: Email.EmailAddress.make("noreply@example.com"), name: "Example" },
+ *     to: [{ email: Email.EmailAddress.make("reader@example.com") }],
  *     subject: "Welcome",
  *     text: "Hello!",
- *   });
+ *   }));
  *   const recording = yield* EmailService.Recording;
  *   return { result, sent: yield* recording.sent };
  * });

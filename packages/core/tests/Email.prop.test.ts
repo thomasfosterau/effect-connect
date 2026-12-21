@@ -68,7 +68,9 @@ describe("Email properties", () => {
     "formatAddress writes exactly one mailbox, whatever the display name",
     [recipient],
     ([{ email, name }]) => {
-      const parsed = parseMailbox(Email.formatAddress({ email, name }));
+      const parsed = parseMailbox(
+        Email.formatAddress({ email: Email.EmailAddress.make(email), name }),
+      );
       const flat = name.replace(/\t/g, " ");
       assert.deepStrictEqual(parsed, Option.some({ name: flat, email }));
     },

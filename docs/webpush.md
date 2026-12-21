@@ -26,13 +26,15 @@ The endpoint is also a capability: anyone who has it can send to that browser. I
 ## Sending
 
 ```ts
-PushService.sendPush({
-  subscription,
-  payload: JSON.stringify({ title: "New note", url: "/notes/42" }),
-  ttl: 60 * 60, // seconds the push service may hold it while the browser is offline
-  urgency: "high", // very-low, low, normal or high
-  topic: "inbox", // replaces an undelivered message with the same topic
-});
+PushService.sendPush(
+  new Push.PushMessage({
+    subscription,
+    payload: JSON.stringify({ title: "New note", url: "/notes/42" }),
+    ttl: 60 * 60, // seconds the push service may hold it while the browser is offline
+    urgency: "high", // very-low, low, normal or high
+    topic: "inbox", // replaces an undelivered message with the same topic
+  }),
+);
 ```
 
 - **Payload**: a string of at most 3,993 bytes once UTF-8 encoded; a longer one fails with a `PushSendError` before any request. Leave it out for a bare wake-up.

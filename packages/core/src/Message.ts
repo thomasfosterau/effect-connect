@@ -23,9 +23,10 @@ import { WhatsAppMessage } from "./WhatsApp.ts";
  * @example
  * ```ts
  * import * as Message from "@thomasfosterau/effect-connect/Message"
+ * import * as Sms from "@thomasfosterau/effect-connect/Sms"
  * import { strictEqual } from "node:assert"
  *
- * const content = Message.sms({ to: "+61412345678", body: "Your order has shipped." })
+ * const content = Message.sms(new Sms.SmsMessage({ to: Sms.PhoneNumber.make("+61412345678"), body: "Your order has shipped." }))
  * strictEqual(content._tag, "Sms")
  * ```
  *
@@ -215,6 +216,7 @@ export class RecordSendFailed extends Schema.TaggedClass<
  * @example
  * ```ts
  * import * as Message from "@thomasfosterau/effect-connect/Message"
+ * import * as Sms from "@thomasfosterau/effect-connect/Sms"
  * import { Aggregate, Transaction } from "@thomasfosterau/effect-domain"
  * import * as Testing from "@thomasfosterau/effect-domain/Testing"
  * import * as Effect from "effect/Effect"
@@ -227,7 +229,7 @@ export class RecordSendFailed extends Schema.TaggedClass<
  *     Aggregate.execute(Message.Messages, id, new Message.RecordDelivery({ outcome: "delivered" })),
  *   )
  *
- * const content = Message.sms({ to: "+61412345678", body: "Your order has shipped." })
+ * const content = Message.sms(new Sms.SmsMessage({ to: Sms.PhoneNumber.make("+61412345678"), body: "Your order has shipped." }))
  * const program = Effect.gen(function* () {
  *   yield* Transaction.atomically(Aggregate.execute(Message.Messages, "m-1", new Message.Queue({ content })))
  *   return yield* onDelivered("m-1")

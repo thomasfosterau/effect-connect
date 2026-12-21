@@ -15,16 +15,11 @@ import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Random from "effect/Random";
-import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import {
-  type Attachment,
-  decodeEmailMessage,
-  type EmailMessage,
-  formatAddress,
-  type Recipient,
-} from "./Email.ts";
+import * as Schema from "effect/Schema";
+import { type Attachment, EmailMessage, formatAddress, type Recipient } from "./Email.ts";
 import { EmailValidationError } from "./Errors.ts";
+import { issueLines } from "./internal/issues.ts";
 
 const CRLF = "\r\n";
 const encoder = new TextEncoder();
@@ -310,6 +305,12 @@ const render = (part: Part, token: string): string => {
 const domainPattern =
   /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
 
+/** A message that was built without its checks (cast, or `disableChecks`) still never reaches a header. */
+const checked = (message: EmailMessage): Effect.Effect<EmailMessage, EmailValidationError> =>
+  Schema.decodeEffect(Schema.toType(EmailMessage), { errors: "all" })(message).pipe(
+    Effect.mapError((error) => invalid(issueLines(error))),
+  );
+
 const invalid = (issues: ReadonlyArray<string>): EmailValidationError =>
   new EmailValidationError({
     message: "Invalid MIME message",
@@ -345,21 +346,16 @@ export interface MimeMessage {
  * @since 0.11.0
  */
 export const make = Effect.fn("Mime.make")(function* (message: EmailMessage, options: Options) {
-  const decoded = yield* decodeEmailMessage(message);
+  const decoded = yield* checked(message);
   if (!domainPattern.test(options.messageIdDomain)) {
     return yield* invalid([`messageIdDomain is not a domain name: ${options.messageIdDomain}`]);
   }
   if (decoded.template !== undefined) {
     return yield* invalid(["a provider template can't be serialised: render the message first"]);
   }
-  const attachments = yield* Effect.forEach(
+  const attachments = Arr.map(
     decoded.attachments ?? [],
-    (attachment, index) =>
-      Result.match(Base64.decode(attachment.content), {
-        onFailure: () => Effect.fail(invalid([`attachments[${index}].content is not base64`])),
-        onSuccess: (bytes) => Effect.succeed([attachment, bytes] as const),
-      }),
-    { concurrency: 1 },
+    (attachment) => [attachment, attachment.content] as const,
   );
   const body = yield* Effect.mapError(Effect.fromOption(bodyOf(decoded, attachments)), () =>
     invalid(["a MIME message needs text or html"]),
@@ -420,16 +416,16 @@ export const make = Effect.fn("Mime.make")(function* (message: EmailMessage, opt
  * import * as assert from "node:assert";
  * import * as DateTime from "effect/DateTime";
  * import * as Effect from "effect/Effect";
- * import { Mime } from "@thomasfosterau/effect-connect";
+ * import { Email, Mime } from "@thomasfosterau/effect-connect";
  *
  * const bytes = Effect.runSync(
  *   Mime.serialize(
- *     {
- *       from: { email: "noreply@example.com" },
- *       to: [{ email: "reader@example.com", name: "Zoë" }],
+ *     new Email.EmailMessage({
+ *       from: { email: Email.EmailAddress.make("noreply@example.com") },
+ *       to: [{ email: Email.EmailAddress.make("reader@example.com"), name: "Zoë" }],
  *       subject: "Welcome",
  *       text: "Hello!",
- *     },
+ *     }),
  *     { messageIdDomain: "example.com", date: DateTime.makeUnsafe(0) },
  *   ),
  * );

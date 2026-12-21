@@ -14,17 +14,19 @@ pnpm add @thomasfosterau/effect-connect-cloudflare-email @thomasfosterau/effect-
 
 ```ts
 import * as Effect from "effect/Effect";
-import { EmailService } from "@thomasfosterau/effect-connect";
+import { Email, EmailService } from "@thomasfosterau/effect-connect";
 import { CloudflareEmail } from "@thomasfosterau/effect-connect-cloudflare-email";
 
 export default {
   fetch: (request: Request, env: CloudflareEmail.CloudflareEmailEnv) =>
-    EmailService.send({
-      from: { email: "noreply@example.com", name: "Example" },
-      to: [{ email: "reader@example.com" }],
-      subject: "Welcome",
-      text: "Welcome aboard.",
-    }).pipe(
+    EmailService.send(
+      new Email.EmailMessage({
+        from: { email: Email.EmailAddress.make("noreply@example.com"), name: "Example" },
+        to: [{ email: Email.EmailAddress.make("reader@example.com") }],
+        subject: "Welcome",
+        text: "Welcome aboard.",
+      }),
+    ).pipe(
       Effect.as(new Response(null, { status: 204 })),
       Effect.provide(CloudflareEmail.resolveTransport(env)),
       Effect.runPromise,

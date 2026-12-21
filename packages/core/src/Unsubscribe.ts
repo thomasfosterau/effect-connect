@@ -169,6 +169,7 @@ export interface Headers {
  *
  * @example
  * ```ts
+ * import * as Email from "@thomasfosterau/effect-connect/Email"
  * import * as Unsubscribe from "@thomasfosterau/effect-connect/Unsubscribe"
  * import * as Effect from "effect/Effect"
  * import * as Layer from "effect/Layer"
@@ -183,7 +184,7 @@ export interface Headers {
  * }).pipe(Layer.provide(Layer.provideMerge(Aead.layerWebCrypto, SecureRandom.layerWebCrypto)))
  *
  * const headers = await Effect.runPromise(
- *   Unsubscribe.headers({ recipient: "ada@example.com", stream: "marketing" }).pipe(Effect.provide(key)),
+ *   Unsubscribe.headers({ recipient: Email.EmailAddress.make("ada@example.com"), stream: "marketing" }).pipe(Effect.provide(key)),
  * )
  * ok(headers["List-Unsubscribe"].startsWith("<https://example.com/unsubscribe?token="))
  * strictEqual(headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click")

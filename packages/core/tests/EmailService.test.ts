@@ -3,16 +3,13 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { type EmailMessage } from "../src/Email.ts";
+import type { EmailMessage } from "../src/Email.ts";
+import { email } from "./support/messages.ts";
 import { EmailService, Recording, send, sendBatch } from "../src/EmailService.ts";
 import { truncateUpstreamBody, UPSTREAM_BODY_LIMIT } from "../src/Errors.ts";
 
-const message = (to: string): EmailMessage => ({
-  from: { email: "sender@example.com" },
-  to: [{ email: to }],
-  subject: "s",
-  text: "t",
-});
+const message = (to: string) =>
+  email({ from: { email: "sender@example.com" }, to: [{ email: to }], subject: "s", text: "t" });
 
 describe("EmailService.layerRecording", () => {
   layer(EmailService.layerRecording())((it) => {

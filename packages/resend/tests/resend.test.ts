@@ -16,7 +16,7 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { type EmailMessage } from "@thomasfosterau/effect-connect/Email";
+import { EmailAddress, EmailMessage } from "@thomasfosterau/effect-connect/Email";
 import { EmailService } from "@thomasfosterau/effect-connect/EmailService";
 import {
   EmailSendError,
@@ -38,16 +38,25 @@ import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers
 
 const VERIFY_URL = "https://example.test/api/auth/verify-email?token=secret-token-value";
 
+const decodeMessage = Schema.decodeSync(EmailMessage);
+
+/** A message; an `idempotencyKey` past the core's 256 characters skips the checks, as a forged one would. */
 const message = (
   to = "reader@example.test",
   subject = "Verify your email address",
-): EmailMessage => ({
-  from: { email: "noreply@example.test", name: "Example" },
-  to: [{ email: to }],
-  subject,
-  text: `Confirm: ${VERIFY_URL}`,
-  html: `<a href="${VERIFY_URL}">Confirm</a>`,
-});
+  keyed: { readonly idempotencyKey?: string } = {},
+) =>
+  new EmailMessage(
+    {
+      from: { email: EmailAddress.make("noreply@example.test"), name: "Example" },
+      to: [{ email: EmailAddress.make(to) }],
+      subject,
+      text: `Confirm: ${VERIFY_URL}`,
+      html: `<a href="${VERIFY_URL}">Confirm</a>`,
+      ...keyed,
+    },
+    { disableChecks: true },
+  );
 
 interface CapturedRequest {
   readonly url: string;
@@ -208,7 +217,7 @@ describe("EmailService.send", () => {
         Effect.gen(function* () {
           const calls = yield* StubCalls;
           yield* Effect.flatMap(EmailService, (email) =>
-            email.send({ ...message(), idempotencyKey: "Order:o-1:0:0:0" }),
+            email.send(message(undefined, undefined, { idempotencyKey: "Order:o-1:0:0:0" })),
           );
           const request = call(calls);
           expect(request.headers.get("idempotency-key")).toBe("Order:o-1:0:0:0");
@@ -451,8 +460,8 @@ describe("EmailService.sendBatch", () => {
     it.effect("sends one stable batch key when every message has a key, and refuses a mix", () =>
       Effect.gen(function* () {
         const calls = yield* StubCalls;
-        const one = { ...message("a@example.test", "one"), idempotencyKey: "a" };
-        const keyed = [one, { ...message("b@example.test", "two"), idempotencyKey: "b" }];
+        const one = message("a@example.test", "one", { idempotencyKey: "a" });
+        const keyed = [one, message("b@example.test", "two", { idempotencyKey: "b" })];
         yield* Effect.flatMap(EmailService, (email) => email.sendBatch(keyed));
         yield* Effect.flatMap(EmailService, (email) => email.sendBatch(keyed));
         const first = call(calls).headers.get("idempotency-key");
@@ -473,7 +482,7 @@ describe("EmailService.sendBatch", () => {
       Effect.gen(function* () {
         const calls = yield* StubCalls;
         yield* Effect.flatMap(EmailService, (email) =>
-          email.send({ ...message("a@example.test", "one"), idempotencyKey: "k".repeat(300) }),
+          email.send(message("a@example.test", "one", { idempotencyKey: "k".repeat(300) })),
         ).pipe(Effect.ignore);
         expect(calls.at(-1)?.headers.get("idempotency-key")).toMatch(/^sha256:[0-9a-f]{64}$/);
       }),
@@ -576,22 +585,24 @@ describe("send metrics", () => {
 describe("toResendPayload", () => {
   test("formats recipients as `Name <address>` and maps the whole envelope", () => {
     expect(
-      toResendPayload({
-        from: { email: "noreply@example.test", name: "Example" },
-        to: [{ email: "a@example.test", name: "A" }, { email: "b@example.test" }],
-        cc: [{ email: "c@example.test" }],
-        bcc: [{ email: "d@example.test", name: "D" }],
-        replyTo: { email: "reply@example.test" },
-        subject: "s",
-        text: "t",
-        html: "<p>h</p>",
-        headers: { "X-Entity-Ref-ID": "abc" },
-        attachments: [
-          { filename: "a.txt", content: "YQ==", contentType: "text/plain" },
-          { filename: "logo.png", content: "YQ==", contentType: "image/png", contentId: "logo" },
-        ],
-        tags: ["welcome"],
-      }),
+      toResendPayload(
+        decodeMessage({
+          from: { email: "noreply@example.test", name: "Example" },
+          to: [{ email: "a@example.test", name: "A" }, { email: "b@example.test" }],
+          cc: [{ email: "c@example.test" }],
+          bcc: [{ email: "d@example.test", name: "D" }],
+          replyTo: { email: "reply@example.test" },
+          subject: "s",
+          text: "t",
+          html: "<p>h</p>",
+          headers: { "X-Entity-Ref-ID": "abc" },
+          attachments: [
+            { filename: "a.txt", content: "YQ==", contentType: "text/plain" },
+            { filename: "logo.png", content: "YQ==", contentType: "image/png", contentId: "logo" },
+          ],
+          tags: ["welcome"],
+        }),
+      ),
     ).toEqual({
       from: "Example <noreply@example.test>",
       to: ["A <a@example.test>", "b@example.test"],
@@ -611,12 +622,14 @@ describe("toResendPayload", () => {
   });
 
   test("drops absent fields from the JSON it sends", () => {
-    const payload = toResendPayload({
-      from: { email: "noreply@example.test" },
-      to: [{ email: "a@example.test" }],
-      subject: "s",
-      text: "t",
-    });
+    const payload = toResendPayload(
+      decodeMessage({
+        from: { email: "noreply@example.test" },
+        to: [{ email: "a@example.test" }],
+        subject: "s",
+        text: "t",
+      }),
+    );
     expect(decodeJson(encodePayload(payload))).toEqual({
       from: "noreply@example.test",
       to: ["a@example.test"],
@@ -626,12 +639,14 @@ describe("toResendPayload", () => {
   });
 
   test("sends a provider template as Resend's template, with no body", () => {
-    const payload = toResendPayload({
-      from: { email: "noreply@example.test" },
-      to: [{ email: "a@example.test" }],
-      subject: "Welcome",
-      template: { id: "welcome-fr", variables: { NAME: "Ada", COUNT: 3 } },
-    });
+    const payload = toResendPayload(
+      decodeMessage({
+        from: { email: "noreply@example.test" },
+        to: [{ email: "a@example.test" }],
+        subject: "Welcome",
+        template: { id: "welcome-fr", variables: { NAME: "Ada", COUNT: 3 } },
+      }),
+    );
     expect(decodeJson(encodePayload(payload))).toEqual({
       from: "noreply@example.test",
       to: ["a@example.test"],
@@ -641,14 +656,16 @@ describe("toResendPayload", () => {
   });
 
   test("toResendPayload quotes every recipient's display name", () => {
-    const payload = toResendPayload({
-      from: { email: "noreply@example.test", name: "Example, Inc." },
-      to: [{ email: "v@example.test", name: "a, b <c@d.e>" }],
-      cc: [{ email: "c@example.test", name: "C" }],
-      replyTo: { email: "r@example.test", name: "Support <s@evil.test>" },
-      subject: "Welcome",
-      text: "Hi",
-    });
+    const payload = toResendPayload(
+      decodeMessage({
+        from: { email: "noreply@example.test", name: "Example, Inc." },
+        to: [{ email: "v@example.test", name: "a, b <c@d.e>" }],
+        cc: [{ email: "c@example.test", name: "C" }],
+        replyTo: { email: "r@example.test", name: "Support <s@evil.test>" },
+        subject: "Welcome",
+        text: "Hi",
+      }),
+    );
     expect(payload.from).toBe('"Example, Inc." <noreply@example.test>');
     expect(payload.to).toEqual(['"a, b <c@d.e>" <v@example.test>']);
     expect(payload.cc).toEqual(["C <c@example.test>"]);

@@ -24,17 +24,14 @@ import { PhoneNumber } from "./Sms.ts";
  *
  * @since 0.1.0
  */
-export const WhatsAppTextMessage = Schema.TaggedStruct("Text", {
+export class WhatsAppTextMessage extends Schema.TaggedClass<
+  WhatsAppTextMessage,
+  { readonly brand: unique symbol }
+>()("Text", {
   to: PhoneNumber,
   from: Schema.optionalKey(PhoneNumber),
   body: Schema.NonEmptyString,
-});
-/**
- * The decoded type of the {@link WhatsAppTextMessage} schema.
- *
- * @since 0.1.0
- */
-export type WhatsAppTextMessage = typeof WhatsAppTextMessage.Type;
+}) {}
 
 /**
  * A pre-approved WhatsApp template: the provider's identifier for it (`id`)
@@ -62,22 +59,20 @@ export type WhatsAppTemplate = typeof WhatsAppTemplate.Type;
  *
  * @since 0.1.0
  */
-export const WhatsAppTemplateMessage = Schema.TaggedStruct("Template", {
+export class WhatsAppTemplateMessage extends Schema.TaggedClass<
+  WhatsAppTemplateMessage,
+  { readonly brand: unique symbol }
+>()("Template", {
   to: PhoneNumber,
   from: Schema.optionalKey(PhoneNumber),
   template: WhatsAppTemplate,
-});
-/**
- * The decoded type of the {@link WhatsAppTemplateMessage} schema.
- *
- * @since 0.1.0
- */
-export type WhatsAppTemplateMessage = typeof WhatsAppTemplateMessage.Type;
+}) {}
 
 /**
  * One WhatsApp message to send: a free-form {@link WhatsAppTextMessage}
  * (`_tag: "Text"`) or a {@link WhatsAppTemplateMessage}
- * (`_tag: "Template"`).
+ * (`_tag: "Template"`). Both are classes (since 0.14.0), built with `new`
+ * and encoding to the same JSON as before.
  *
  * @since 0.1.0
  */
