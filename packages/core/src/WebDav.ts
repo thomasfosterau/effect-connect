@@ -409,7 +409,13 @@ const prefix = Option.some("D");
 const davName = (local: string): Name.QName =>
   new Name.QName({ prefix, local, namespace: Option.some(namespace) });
 
-const davElement = (
+/**
+ * An element in the `DAV:` namespace, written with the `D:` prefix that every
+ * body this module builds declares on its root.
+ *
+ * @since 0.14.0
+ */
+export const davElement = (
   local: string,
   children: ReadonlyArray<Xml.XmlNode> = [],
   attributes: ReadonlyArray<Xml.XmlAttribute> = [],
@@ -535,3 +541,278 @@ export const parseLockDiscovery = (
       Str.isNonEmpty,
     ),
   );
+
+/**
+ * A lock's `Timeout` header as a duration, or `"infinite"`: the first value
+ * the server understands, none when there is none.
+ *
+ * @since 0.14.0
+ */
+export const parseTimeoutHeader = (value: string): Option.Option<Duration.Duration | "infinite"> =>
+  Arr.findFirst(
+    Arr.map(Str.split(value, ","), Str.trim),
+    (part): Option.Option<Duration.Duration | "infinite"> =>
+      Str.toLowerCase(part) === "infinite"
+        ? Option.some("infinite")
+        : /^Second-\d{1,10}$/i.test(part)
+          ? Option.map(Number.parse(part.slice("Second-".length)), Duration.seconds)
+          : Option.none(),
+  );
+
+/**
+ * The lock tokens an `If` header submits: each coded URL in a condition list
+ * that is not negated with `Not`. Entity tag conditions and resource tags are
+ * not evaluated.
+ *
+ * @since 0.14.0
+ */
+export const submittedLockTokens = (value: string): ReadonlyArray<string> =>
+  Arr.dedupe(
+    Arr.flatMap(Arr.fromIterable(value.matchAll(/\(([^)]*)\)/g)), (list) =>
+      Arr.map(
+        Arr.filter(
+          Arr.fromIterable((list[1] ?? "").matchAll(/(Not\s+)?<([^>]+)>/gi)),
+          (match) => match[1] === undefined,
+        ),
+        (match) => match[2] ?? "",
+      ),
+    ),
+  );
+
+const reasons: ReadonlyArray<readonly [number, string]> = [
+  [200, "OK"],
+  [201, "Created"],
+  [204, "No Content"],
+  [400, "Bad Request"],
+  [403, "Forbidden"],
+  [404, "Not Found"],
+  [409, "Conflict"],
+  [412, "Precondition Failed"],
+  [423, "Locked"],
+  [424, "Failed Dependency"],
+  [507, "Insufficient Storage"],
+];
+
+/**
+ * The status line a multistatus writes for `status` (`HTTP/1.1 404 Not Found`).
+ *
+ * @since 0.14.0
+ */
+export const statusLine = (status: number): string =>
+  `HTTP/1.1 ${status} ${Option.getOrElse(
+    Option.map(
+      Arr.findFirst(reasons, ([code]) => code === status),
+      ([, reason]) => reason,
+    ),
+    () => "Status",
+  )}`;
+
+const statusElement = (status: number) => davElement("status", [Xml.text(statusLine(status))]);
+
+const responseElement = (response: DavResponse): Xml.XmlElement =>
+  davElement("response", [
+    davElement("href", [Xml.text(response.href)]),
+    ...Arr.map(Arr.fromOption(response.status), statusElement),
+    ...Arr.map(response.propstats, (propstat) =>
+      davElement("propstat", [
+        davElement("prop", propstat.properties),
+        statusElement(propstat.status),
+      ]),
+    ),
+    ...(Arr.isReadonlyArrayNonEmpty(response.conditions)
+      ? [davElement("error", Arr.map(response.conditions, propertyElement))]
+      : []),
+    ...Arr.map(Arr.fromOption(response.description), (description) =>
+      davElement("responsedescription", [Xml.text(description)]),
+    ),
+  ]);
+
+/**
+ * A `207 Multi-Status` body, the inverse of {@link parseMultistatus}.
+ *
+ * @since 0.14.0
+ */
+export const multistatusBody = (multistatus: Multistatus): string =>
+  document("multistatus", [
+    ...Arr.map(multistatus.responses, responseElement),
+    ...Arr.map(Arr.fromOption(multistatus.syncToken), (token) =>
+      davElement("sync-token", [Xml.text(token)]),
+    ),
+  ]);
+
+/**
+ * A `DAV:error` body naming the preconditions a request failed.
+ *
+ * @since 0.14.0
+ */
+export const errorBody = (conditions: ReadonlyArray<PropertyName>): string =>
+  document("error", Arr.map(conditions, propertyElement));
+
+/**
+ * A `DAV:prop` body, as a `LOCK` answers with its `lockdiscovery`.
+ *
+ * @since 0.14.0
+ */
+export const propBody = (elements: ReadonlyArray<Xml.XmlElement>): string =>
+  document("prop", elements);
+
+const isBlank = (body: string) => Str.isEmpty(Str.trim(body));
+
+const propertiesIn = (element: Xml.XmlElement): ReadonlyArray<Xml.XmlElement> =>
+  Arr.flatMap(element.childElements(dav("prop")), (prop) => prop.elements);
+
+/**
+ * Reads a `PROPFIND` body, the inverse of {@link propfindBody}. An empty body
+ * asks for `allprop`, as RFC 4918 says.
+ *
+ * @since 0.14.0
+ */
+export const parsePropfind = (body: string): Effect.Effect<PropfindRequest, DavProtocolError> =>
+  isBlank(body)
+    ? Effect.succeed("allprop")
+    : Effect.flatMap(
+        parseRoot(body, "propfind"),
+        (root): Effect.Effect<PropfindRequest, DavProtocolError> =>
+          Option.isSome(root.child(dav("propname")))
+            ? Effect.succeed("propname")
+            : Option.isSome(root.child(dav("prop")))
+              ? Effect.succeed(Arr.map(propertiesIn(root), nameOfElement))
+              : Option.isSome(root.child(dav("allprop")))
+                ? Effect.succeed("allprop")
+                : Effect.fail(
+                    new DavProtocolError({
+                      message: "A propfind names no prop, propname or allprop",
+                    }),
+                  ),
+      );
+
+/**
+ * What a `PROPPATCH` asks for: properties to set, each as its element, and
+ * properties to remove.
+ *
+ * @since 0.14.0
+ */
+export interface PropertyUpdate {
+  readonly set: ReadonlyArray<Xml.XmlElement>;
+  readonly remove: ReadonlyArray<PropertyName>;
+}
+
+/**
+ * A `PROPPATCH` body (`propertyupdate`): the sets, then the removals.
+ *
+ * @since 0.14.0
+ */
+export const propertyUpdateBody = (update: PropertyUpdate): string =>
+  document("propertyupdate", [
+    ...(Arr.isReadonlyArrayNonEmpty(update.set)
+      ? [davElement("set", [davElement("prop", update.set)])]
+      : []),
+    ...(Arr.isReadonlyArrayNonEmpty(update.remove)
+      ? [davElement("remove", [propElement(update.remove)])]
+      : []),
+  ]);
+
+/**
+ * Reads a `PROPPATCH` body, the inverse of {@link propertyUpdateBody}.
+ *
+ * @since 0.14.0
+ */
+export const parsePropertyUpdate = (
+  body: string,
+): Effect.Effect<PropertyUpdate, DavProtocolError> =>
+  Effect.map(parseRoot(body, "propertyupdate"), (root) => ({
+    set: Arr.flatMap(root.childElements(dav("set")), propertiesIn),
+    remove: Arr.map(Arr.flatMap(root.childElements(dav("remove")), propertiesIn), nameOfElement),
+  }));
+
+const choiceOf = <A extends string>(
+  element: Xml.XmlElement,
+  local: string,
+  choices: ReadonlyArray<A>,
+): Option.Option<A> =>
+  Option.flatMap(element.child(dav(local)), (holder) =>
+    Arr.findFirst(choices, (choice) => Option.isSome(holder.child(dav(choice)))),
+  );
+
+/**
+ * Reads a `LOCK` body, the inverse of {@link lockInfoBody}: none for an empty
+ * body, which refreshes a lock. Only write locks exist.
+ *
+ * @since 0.14.0
+ */
+export const parseLockInfo = (
+  body: string,
+): Effect.Effect<Option.Option<LockRequest>, DavProtocolError> =>
+  isBlank(body)
+    ? Effect.succeedNone
+    : Effect.flatMap(parseRoot(body, "lockinfo"), (root) =>
+        Option.match(
+          Option.filter(choiceOf(root, "lockscope", ["exclusive", "shared"] as const), () =>
+            Option.isSome(choiceOf(root, "locktype", ["write"] as const)),
+          ),
+          {
+            onNone: () =>
+              Effect.fail(
+                new DavProtocolError({
+                  message: "A lockinfo needs a lock scope and a write lock type",
+                }),
+              ),
+            onSome: (scope) =>
+              Effect.succeedSome(
+                Option.match(
+                  Option.filter(
+                    Option.map(root.child(dav("owner")), (owner) => Str.trim(owner.textContent)),
+                    Str.isNonEmpty,
+                  ),
+                  {
+                    onNone: (): LockRequest => ({ scope }),
+                    onSome: (owner): LockRequest => ({ scope, owner }),
+                  },
+                ),
+              ),
+          },
+        ),
+      );
+
+/**
+ * Reads a `sync-collection` `REPORT` body, the inverse of
+ * {@link syncCollectionBody}. Fails on another report, which the caller
+ * answers with `DAV:supported-report`.
+ *
+ * @since 0.14.0
+ */
+export const parseSyncCollection = (body: string): Effect.Effect<SyncRequest, DavProtocolError> =>
+  Effect.flatMap(parseRoot(body, "sync-collection"), (root) => {
+    const level = textOf(root, "sync-level");
+    const limit = Option.filter(
+      Option.flatMap(
+        Option.flatMap(root.child(dav("limit")), (holder) => textOf(holder, "nresults")),
+        Number.parse,
+      ),
+      (n) => globalThis.Number.isSafeInteger(n) && n > 0,
+    );
+    const base = {
+      token: Option.filter(textOf(root, "sync-token"), Str.isNonEmpty),
+      properties: Arr.map(propertiesIn(root), nameOfElement),
+    };
+    return Option.match(
+      Option.flatMap(level, (text) =>
+        text === "1"
+          ? Option.some<"1" | "infinity">("1")
+          : text === "infinite"
+            ? Option.some<"1" | "infinity">("infinity")
+            : Option.none(),
+      ),
+      {
+        onNone: () =>
+          Effect.fail(new DavProtocolError({ message: "A sync-collection needs a sync-level" })),
+        onSome: (depth) =>
+          Effect.succeed(
+            Option.match(limit, {
+              onNone: (): SyncRequest => ({ ...base, depth }),
+              onSome: (n): SyncRequest => ({ ...base, depth, limit: n }),
+            }),
+          ),
+      },
+    );
+  });

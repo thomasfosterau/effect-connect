@@ -432,6 +432,34 @@ const program = Effect.gen(function* () {
 - **Writes** take a `Stream` of bytes, are guarded by `ifMatch` (quoted or bare) and `createOnly`, and say whether they `created` the resource. `copy` and `move` refuse an existing destination unless `overwrite`, never put a collection inside itself, and carry dead properties; `move` keeps entity tags, `copy` makes new ones. `remove` takes a collection and everything in it.
 - **Locks and sync are optional.** `locks` (exclusive and shared, depth `0` or `infinity`, with expiry) is present when the store keeps them, and a server then offers WebDAV class 2. `changes` (RFC 6578 tokens, pages with `limit`, members only or every depth) is present when the store keeps a change log. The memory store has both.
 
+## A WebDAV server
+
+`./WebDavServer` serves a `DavStore` over WebDAV as `HttpRouter` routes. It needs `@thomasfosterau/effect-xml`. Mount it with `layer`, or call `makeHandler(store, options)` on a request yourself.
+
+```ts
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { HttpRouter } from "effect/http";
+import { DavStore } from "@thomasfosterau/effect-connect/DavStore";
+import * as WebDavServer from "@thomasfosterau/effect-connect/WebDavServer";
+
+const Dav = WebDavServer.layer({
+  mount: "/dav",
+  authorize: ({ access }) =>
+    access === "read"
+      ? Effect.void
+      : Effect.fail(new WebDavServer.DavAccessDenied({ reason: "Forbidden" })),
+}).pipe(Layer.provide(DavStore.layerMemory));
+
+const { handler } = HttpRouter.toWebHandler(Dav);
+```
+
+- **Methods**: `OPTIONS`, `GET`, `HEAD`, `PUT`, `DELETE`, `MKCOL`, `COPY`, `MOVE`, `PROPFIND` (depth `0` or `1`), `PROPPATCH`, and, when the store keeps them, `LOCK` / `UNLOCK` (class 2) and the `sync-collection` `REPORT` (RFC 6578). `DAV` says which classes the store supports.
+- **Locks are enforced here**: a write to a locked resource, or into a locked collection, needs the lock's token in the `If` header, or answers `423` with `lock-token-submitted`. Lock timeouts default to ten minutes and are capped at an hour (`lockTimeout`).
+- **Authorization** runs before the store is touched: `authorize` sees the request, the method, the path and whether it reads or writes, and fails with `DavAccessDenied` (`Unauthenticated` answers `401` with `challenge` as `WWW-Authenticate`, `Forbidden` answers `403`). A `COPY` or `MOVE` destination is authorized as a write too.
+- **Refusals**: a destination on another host or outside the mount is `502`, `Depth: infinity` on `PROPFIND` is `403` with `propfind-finite-depth`, a `DAV:` property in `PROPPATCH` is `403` with `cannot-modify-protected-property`, and a request body over `maxXmlBytes` (1 MiB) is `413`. A path that decodes to `.`, `..` or an embedded `/` never reaches the store.
+- **Store errors** map onto statuses: `NotFound` 404, `Conflict` 409, `AlreadyExists` 405, `PreconditionFailed` 412, `LockConflict` 423, `InvalidSyncToken` 403 with `valid-sync-token`, `Unavailable` 503.
+
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, the vendor's HTTP `status` as an `Option` (`none` for transport failures) and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.

@@ -11,7 +11,7 @@ An Effect-native messaging abstraction: one message model and one service contra
 pnpm add @thomasfosterau/effect-connect effect
 ```
 
-`effect` (`^4.0.0`) is a required peer dependency. `@thomasfosterau/effect-domain` is an optional peer, needed only by `./Message` and `./Dispatch`; `@thomasfosterau/effect-xml` (with its peer `@thomasfosterau/effect-parse`) is one too, needed only by `./WebDav` and `./WebDavClient`. Node.js 22 or newer.
+`effect` (`^4.0.0`) is a required peer dependency. `@thomasfosterau/effect-domain` is an optional peer, needed only by `./Message` and `./Dispatch`; `@thomasfosterau/effect-xml` (with its peer `@thomasfosterau/effect-parse`) is one too, needed only by `./WebDav`, `./WebDavClient` and `./WebDavServer`. Node.js 22 or newer.
 
 ## Example
 
@@ -57,6 +57,7 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `./Message` (`Messages`, `email` / `sms` / `whatsApp`), `./Dispatch` (`make`, `messageId`, `recordDelivery`), subpaths only | Sending from the effect-domain outbox: a `Message` aggregate recording each send's status, and the consumer that sends what an application's events ask for. Needs `@thomasfosterau/effect-domain`. |
 | `./WebDav` (`parseMultistatus`, `propfindBody`, `syncCollectionBody`, `resolveHref`, …), subpath only | WebDAV and collection sync on the wire: request bodies and headers, and total parsers for what a server answers. Needs `@thomasfosterau/effect-xml`. |
 | `./WebDavClient` (`WebDavClient`, `basic`, `bearer`, `WebDavError`), subpath only | A WebDAV client for one collection over `effect/http`: files, collections, copy, move, locks and collection sync. Needs `@thomasfosterau/effect-xml`. |
+| `./WebDavServer` (`layer`, `makeHandler`, `DavAccessDenied`), subpath only | A WebDAV server over a `DavStore` as `HttpRouter` routes: class 1, locks (class 2) and collection sync when the store keeps them, and an authorization hook. Needs `@thomasfosterau/effect-xml`. |
 | `./DavStore` (`DavStore`, `makeMemory`, `DavStoreError`, `normalizePath`), subpath only | The filesystem-shaped storage a WebDAV server serves: files, collections, dead properties, and optional locks and change log; an in-memory store. |
 
 ## Documentation

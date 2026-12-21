@@ -33,7 +33,10 @@ import { WebPush } from "@thomasfosterau/effect-connect-webpush";
 import { L10n } from "@thomasfosterau/effect-connect-l10n";
 import { Mjml } from "@thomasfosterau/effect-connect-mjml";
 import { ReactEmail } from "@thomasfosterau/effect-connect-react-email";
+import * as DavStore from "@thomasfosterau/effect-connect/DavStore";
 import * as WebDavClient from "@thomasfosterau/effect-connect/WebDavClient";
+import * as WebDavServer from "@thomasfosterau/effect-connect/WebDavServer";
+import * as HttpRouter from "effect/http/HttpRouter";
 import { createElement } from "react";
 
 /** The stub origin, bound as a service so a test can ask it what it saw. */
@@ -404,6 +407,47 @@ const listsWebDav = (env: Env) =>
     );
   }).pipe(Effect.provide(FetchHttpClient.layer));
 
+/**
+ * The WebDAV server answering inside the Worker, over the in-memory store,
+ * driven by the WebDAV client: request and response bodies stream through
+ * workerd's own `Request` and `Response`, and a lock token comes from its
+ * `crypto`.
+ */
+const servesWebDav = () =>
+  Effect.gen(function* () {
+    const { handler } = HttpRouter.toWebHandler(
+      WebDavServer.layer({ mount: "/dav" }).pipe(Layer.provide(DavStore.DavStore.layerMemory)),
+      { disableLogger: true },
+    );
+    const files = yield* WebDavClient.makeClient({
+      baseUrl: "https://dav.example.test/dav/",
+      authorization: WebDavClient.bearer(Effect.succeed(Redacted.make("dav"))),
+    }).pipe(
+      Effect.provide(
+        FetchHttpClient.layer.pipe(
+          Layer.provide(
+            Layer.succeed(FetchHttpClient.Fetch, (input, init) =>
+              handler(new Request(input, init)),
+            ),
+          ),
+        ),
+      ),
+    );
+    yield* files.mkcol("notes/");
+    yield* files.put("notes/a.txt", "hello from workerd", { contentType: "text/plain" });
+    const token = yield* files.lock("notes/a.txt", { scope: "exclusive" });
+    yield* files.put("notes/a.txt", "locked write", { lockToken: token });
+    yield* files.unlock("notes/a.txt", token);
+    const entries = yield* files.list("notes/");
+    const file = yield* files.get("notes/a.txt");
+    yield* expectThat(
+      entries.length === 1 &&
+        entries[0]?.path === "notes/a.txt" &&
+        new TextDecoder().decode(file.body) === "locked write",
+      "the server should list and serve the file it was sent",
+    );
+  });
+
 /** workerd's test controller, which no scenario uses. */
 type TestController = Readonly<Record<string, never>>;
 
@@ -461,3 +505,4 @@ export const reactEmail = scenario(rendersReactEmail);
 export const mjml = scenario(compilesMjml);
 export const l10n = scenario(rendersL10n);
 export const webDav = scenario(listsWebDav);
+export const webDavServer = scenario(servesWebDav);

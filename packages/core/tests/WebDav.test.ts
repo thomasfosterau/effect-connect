@@ -45,6 +45,9 @@ const reparse = (body: string) => Effect.map(Xml.parse(body), (doc) => doc.root)
 const names = (element: Xml.XmlElement) => Arr.map(element.elements, (child) => child.name.clark);
 const texts = (element: Xml.XmlElement) => Arr.map(element.elements, (child) => child.textContent);
 
+const reject = <A>(effect: Effect.Effect<A, WebDav.DavProtocolError>) =>
+  Effect.match(effect, { onFailure: (error) => error._tag, onSuccess: () => "succeeded" });
+
 describe("parseMultistatus", () => {
   it.effect("reads responses, statuses and the sync token", () =>
     Effect.gen(function* () {
@@ -290,5 +293,114 @@ describe("resolveHref", () => {
     expect(WebDav.resolveHref(base, "https://evil.example/x")).toEqual(Option.none());
     expect(WebDav.resolveHref(base, "//evil.example/x")).toEqual(Option.none());
     expect(WebDav.resolveHref("not a url", "/x")).toEqual(Option.none());
+  });
+});
+
+describe("what a server reads and writes", () => {
+  const color = WebDav.propertyName("color", "urn:example");
+
+  it.effect("reads back the bodies a client builds", () =>
+    Effect.gen(function* () {
+      expect(yield* WebDav.parsePropfind(WebDav.propfindBody("propname"))).toBe("propname");
+      expect(yield* WebDav.parsePropfind(WebDav.propfindBody("allprop"))).toBe("allprop");
+      expect(yield* WebDav.parsePropfind("")).toBe("allprop");
+      expect(
+        yield* WebDav.parsePropfind(WebDav.propfindBody([WebDav.properties.etag, color])),
+      ).toEqual([WebDav.properties.etag, color]);
+      expect(
+        yield* WebDav.parseLockInfo(WebDav.lockInfoBody({ scope: "shared", owner: "ada" })),
+      ).toEqual(Option.some({ scope: "shared", owner: "ada" }));
+      expect(yield* WebDav.parseLockInfo(" ")).toEqual(Option.none());
+      expect(
+        yield* WebDav.parseSyncCollection(
+          WebDav.syncCollectionBody({
+            token: Option.some("t1"),
+            properties: [WebDav.properties.etag],
+            depth: "infinity",
+            limit: 5,
+          }),
+        ),
+      ).toEqual({
+        token: Option.some("t1"),
+        properties: [WebDav.properties.etag],
+        depth: "infinity",
+        limit: 5,
+      });
+      const update = yield* WebDav.parsePropertyUpdate(
+        WebDav.propertyUpdateBody({
+          set: [Xml.element("color", [Xml.attr("xmlns", "urn:example")], [Xml.text("red")])],
+          remove: [WebDav.properties.displayName],
+        }),
+      );
+      expect(Arr.map(update.set, (e) => e.textContent)).toEqual(["red"]);
+      expect(update.remove).toEqual([WebDav.properties.displayName]);
+    }),
+  );
+
+  it.effect("refuses bodies that ask for nothing it knows", () =>
+    Effect.gen(function* () {
+      expect(yield* reject(WebDav.parsePropfind('<D:propfind xmlns:D="DAV:"/>'))).toBe(
+        "DavProtocolError",
+      );
+      expect(
+        yield* reject(
+          WebDav.parseLockInfo(
+            '<D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope></D:lockinfo>',
+          ),
+        ),
+      ).toBe("DavProtocolError");
+      expect(yield* reject(WebDav.parseSyncCollection('<D:sync-collection xmlns:D="DAV:"/>'))).toBe(
+        "DavProtocolError",
+      );
+    }),
+  );
+
+  it.effect("writes a multistatus the parser reads back", () =>
+    Effect.gen(function* () {
+      const multistatus: WebDav.Multistatus = {
+        responses: [
+          {
+            href: "/dav/a.txt",
+            status: Option.none(),
+            propstats: [
+              { status: 200, properties: [WebDav.davElement("getetag", [Xml.text('"1"')])] },
+            ],
+            conditions: [],
+            description: Option.none(),
+          },
+          {
+            href: "/dav/gone.txt",
+            status: Option.some(404),
+            propstats: [],
+            conditions: [WebDav.propertyName("valid-sync-token")],
+            description: Option.some("gone"),
+          },
+        ],
+        syncToken: Option.some("t2"),
+      };
+      const parsed = yield* WebDav.parseMultistatus(WebDav.multistatusBody(multistatus));
+      expect(parsed.syncToken).toEqual(Option.some("t2"));
+      expect(Arr.map(parsed.responses, (r) => [r.href, r.status, r.description])).toEqual([
+        ["/dav/a.txt", Option.none(), Option.none()],
+        ["/dav/gone.txt", Option.some(404), Option.some("gone")],
+      ]);
+      expect(parsed.responses[1]?.conditions).toEqual([WebDav.propertyName("valid-sync-token")]);
+      expect(WebDav.statusLine(424)).toBe("HTTP/1.1 424 Failed Dependency");
+      expect(WebDav.statusLine(599)).toBe("HTTP/1.1 599 Status");
+    }),
+  );
+
+  it("reads the lock tokens an If header submits, and a Timeout", () => {
+    expect(
+      WebDav.submittedLockTokens(
+        '</dav/a> (<urn:uuid:1> ["etag"]) (Not <urn:uuid:2>) (<urn:uuid:3>) (<urn:uuid:1>)',
+      ),
+    ).toEqual(["urn:uuid:1", "urn:uuid:3"]);
+    expect(WebDav.submittedLockTokens("garbage")).toEqual([]);
+    expect(WebDav.parseTimeoutHeader("Infinite, Second-60")).toEqual(Option.some("infinite"));
+    expect(WebDav.parseTimeoutHeader("Bogus, Second-60")).toEqual(
+      Option.some(Duration.seconds(60)),
+    );
+    expect(WebDav.parseTimeoutHeader("Second-")).toEqual(Option.none());
   });
 });

@@ -15,6 +15,7 @@
     "packages/core/src/DavStore.ts",
     "packages/core/src/WebDav.ts",
     "packages/core/src/WebDavClient.ts",
+    "packages/core/src/WebDavServer.ts",
     "packages/*/tests/**/*.test.ts",
     "tests/dist-consumer/src/*.ts",
     "tests/workerd/src/*.ts",
