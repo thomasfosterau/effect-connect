@@ -13,10 +13,10 @@ import * as Redacted from "effect/Redacted";
 import * as Socket from "effect/socket/Socket";
 import * as TestClock from "effect/testing/TestClock";
 import * as Fiber from "effect/Fiber";
-import type { EmailMessage } from "../src/Email.ts";
 import { EmailService } from "../src/EmailService.ts";
 import * as Smtp from "../src/Smtp.ts";
 import * as TcpConnector from "../src/TcpConnector.ts";
+import { email } from "./support/messages.ts";
 
 interface Script {
   readonly greeting: string;
@@ -369,14 +369,14 @@ describe("Smtp.dotStuff", () => {
   });
 });
 
-const message: EmailMessage = {
+const message = email({
   from: { email: "ada@example.com", name: "Ada" },
   to: [{ email: "grace@example.com" }],
   cc: [{ email: "carol@example.com" }],
   bcc: [{ email: "hidden@example.com" }],
   subject: "Hello",
   text: "Hi Grace",
-};
+});
 
 const using = <A, E>(
   connector: Layer.Layer<TcpConnector.TcpConnector>,
@@ -447,12 +447,14 @@ describe("Smtp.layerEmailService", () => {
         ).toBe("TransportFailure");
         const invalid = yield* Effect.flip(
           using(harness().connector, { host: "smtp.example" }, (mailer) =>
-            mailer.send({
-              from: message.from,
-              to: message.to,
-              subject: "Hello",
-              template: { id: "welcome" },
-            }),
+            mailer.send(
+              email({
+                from: message.from,
+                to: message.to,
+                subject: "Hello",
+                template: { id: "welcome" },
+              }),
+            ),
           ),
         );
         expect(invalid.reason._tag).toBe("EncodeFailure");
