@@ -33,6 +33,7 @@ import { WebPush } from "@thomasfosterau/effect-connect-webpush";
 import { L10n } from "@thomasfosterau/effect-connect-l10n";
 import { Mjml } from "@thomasfosterau/effect-connect-mjml";
 import { ReactEmail } from "@thomasfosterau/effect-connect-react-email";
+import * as WebDavClient from "@thomasfosterau/effect-connect/WebDavClient";
 import { createElement } from "react";
 
 /** The stub origin, bound as a service so a test can ask it what it saw. */
@@ -382,6 +383,27 @@ const rendersL10n = () =>
     );
   });
 
+/** A WebDAV MKCOL and a depth-1 PROPFIND: the extension methods `HttpMethod` doesn't name, sent through workerd's `fetch`. */
+const listsWebDav = (env: Env) =>
+  Effect.gen(function* () {
+    const files = yield* WebDavClient.makeClient({
+      baseUrl: "https://dav.example.test/dav/",
+      authorization: WebDavClient.bearer(Effect.succeed(Redacted.make("dav"))),
+    });
+    yield* files.mkcol("notes/");
+    const entries = yield* files.list("notes/");
+    yield* expectThat(
+      entries.length === 1 && entries[0]?.path === "notes/a.txt",
+      "the listing should hold notes/a.txt alone",
+    );
+    const made = yield* requestsSeenKey(env, "dav-MKCOL");
+    const listed = yield* requestsSeenKey(env, "dav-PROPFIND");
+    yield* expectThat(
+      made === "1" && listed === "1",
+      "one MKCOL and one PROPFIND should reach the origin",
+    );
+  }).pipe(Effect.provide(FetchHttpClient.layer));
+
 /** workerd's test controller, which no scenario uses. */
 type TestController = Readonly<Record<string, never>>;
 
@@ -400,6 +422,7 @@ const scenario = (
     | Errors.SmsSendError
     | Errors.PushSendError
     | Errors.EmailTemplateError
+    | WebDavClient.WebDavError
   >,
 ) => ({
   test: (_controller: TestController, env: Env) => Effect.runPromise(run(env)),
@@ -437,3 +460,4 @@ export const providerTemplate = scenario(sendsProviderTemplate);
 export const reactEmail = scenario(rendersReactEmail);
 export const mjml = scenario(compilesMjml);
 export const l10n = scenario(rendersL10n);
+export const webDav = scenario(listsWebDav);

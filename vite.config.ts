@@ -93,6 +93,8 @@ export default defineConfig({
       {
         files: [
           "packages/core/src/Delivery.ts",
+          "packages/core/src/WebDavClient.ts",
+          "packages/core/src/internal/davMethod.ts",
           "packages/core/src/Unsubscribe.ts",
           "packages/core/src/Http.ts",
           "packages/core/src/Preview.ts",
@@ -170,6 +172,17 @@ export default defineConfig({
         files: ["packages/core/src/Transport.ts"],
         rules: {
           "effect/prefer-option-over-null": "off",
+        },
+      },
+      // Effect's `HttpMethod` names only RFC 9110's methods; WebDAV's are sent
+      // through `fetch` as given, so this one helper widens the type.
+      {
+        files: ["packages/core/src/internal/davMethod.ts"],
+        rules: {
+          "effect/avoid-any": "off",
+          "effect/casting-awareness": "off",
+          "effect/no-chained-type-assertions": "off",
+          "typescript/no-unsafe-type-assertion": "off",
         },
       },
       // The declaration assertions must spell the `T | undefined` the

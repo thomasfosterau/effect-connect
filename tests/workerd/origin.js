@@ -75,11 +75,28 @@ const record = (request) => {
   return answer(Number(key.replace(/^(?:[a-z]+-)?status-/, "")));
 };
 
+/** A WebDAV collection at `/dav/`: counts each method under `dav-<METHOD>`, makes a collection and lists one file in it. */
+const dav = (request, url) => {
+  const key = `dav-${request.method}`;
+  seen[key] = (seen[key] ?? 0) + 1;
+  if (request.method === "MKCOL") return new Response(null, { status: 201 });
+  if (request.method === "PROPFIND") {
+    const file = `<D:response><D:href>${url.pathname}a.txt</D:href><D:propstat><D:prop><D:resourcetype/><D:getetag>"1"</D:getetag></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`;
+    return new Response(
+      `<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>${url.pathname}</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>${file}</D:multistatus>`,
+      { status: 207, headers: { "content-type": "application/xml" } },
+    );
+  }
+  return new Response(null, { status: 405 });
+};
+
 export default {
   fetch(request) {
     const url = new URL(request.url);
     return url.pathname === "/seen"
       ? new Response(String(seen[url.searchParams.get("key") ?? ""] ?? 0))
-      : record(request);
+      : url.pathname.startsWith("/dav/")
+        ? dav(request, url)
+        : record(request);
   },
 };
