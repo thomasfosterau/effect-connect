@@ -22,15 +22,16 @@ Each channel is its own service, so an application that sends only email never p
 
 ```ts
 import * as Effect from "effect/Effect";
-import { type Email, EmailService } from "@thomasfosterau/effect-connect";
+import { Email, EmailService } from "@thomasfosterau/effect-connect";
 
-const welcome = (to: string): Email.EmailMessage => ({
-  from: { email: "noreply@example.com", name: "Example" },
-  to: [{ email: to }],
-  subject: "Welcome",
-  text: "Welcome aboard.",
-  html: "<p>Welcome aboard.</p>",
-});
+const welcome = (to: string) =>
+  new Email.EmailMessage({
+    from: { email: Email.EmailAddress.make("noreply@example.com"), name: "Example" },
+    to: [{ email: Email.EmailAddress.make(to) }],
+    subject: "Welcome",
+    text: "Welcome aboard.",
+    html: "<p>Welcome aboard.</p>",
+  });
 
 export const sendWelcome = (to: string) =>
   Effect.gen(function* () {
@@ -57,23 +58,26 @@ SMS has the same shape:
 
 ```ts
 import * as Effect from "effect/Effect";
-import { SmsService } from "@thomasfosterau/effect-connect";
+import { Sms, SmsService } from "@thomasfosterau/effect-connect";
 
 export const sendCode = (to: string, code: string) =>
-  SmsService.sendSms({ to, body: `Your code is ${code}` }); // Effect<SmsSendResult, SmsSendError, SmsService>
+  SmsService.sendSms(
+    new Sms.SmsMessage({ to: Sms.PhoneNumber.make(to), body: `Your code is ${code}` }),
+  ); // Effect<SmsSendResult, SmsSendError, SmsService>
 ```
 
 So does WhatsApp, whose message is a tagged union: free-form text (valid only inside WhatsApp's 24-hour customer-service window) or a pre-approved template:
 
 ```ts
-import { WhatsAppService } from "@thomasfosterau/effect-connect";
+import { Sms, WhatsApp, WhatsAppService } from "@thomasfosterau/effect-connect";
 
 export const sendCode = (to: string, code: string) =>
-  WhatsAppService.sendWhatsApp({
-    _tag: "Template",
-    to,
-    template: { id: "HX…", variables: { "1": code } },
-  }); // Effect<WhatsAppSendResult, WhatsAppSendError, WhatsAppService>
+  WhatsAppService.sendWhatsApp(
+    new WhatsApp.WhatsAppTemplateMessage({
+      to: Sms.PhoneNumber.make(to),
+      template: { id: "HX…", variables: { "1": code } },
+    }),
+  ); // Effect<WhatsAppSendResult, WhatsAppSendError, WhatsAppService>
 ```
 
 ## Multiple channels
@@ -82,22 +86,23 @@ A program that uses two channels names both in its requirements:
 
 ```ts
 import * as Effect from "effect/Effect";
-import { SmsService, WhatsAppService } from "@thomasfosterau/effect-connect";
+import { Sms, SmsService, WhatsApp, WhatsAppService } from "@thomasfosterau/effect-connect";
 
-const notify = (to: string) =>
+const notify = (to: Sms.PhoneNumber) =>
   Effect.all([
-    SmsService.sendSms({ to, body: "Your order has shipped" }),
-    // A WhatsApp message is free-form text (`_tag: "Text"`, only inside the
-    // 24-hour customer-service window) or a pre-approved template.
-    WhatsAppService.sendWhatsApp({
-      _tag: "Template",
-      to,
-      template: { id: "shipped", variables: { "1": "#1042" } },
-    }),
+    SmsService.sendSms(new Sms.SmsMessage({ to, body: "Your order has shipped" })),
+    // A WhatsApp message is free-form text (`WhatsAppTextMessage`, only inside
+    // the 24-hour customer-service window) or a pre-approved template.
+    WhatsAppService.sendWhatsApp(
+      new WhatsApp.WhatsAppTemplateMessage({
+        to,
+        template: { id: "shipped", variables: { "1": "#1042" } },
+      }),
+    ),
   ]);
 
 Effect.runPromise(
-  notify("+61412345678").pipe(
+  notify(Sms.PhoneNumber.make("+61412345678")).pipe(
     Effect.provide(SmsService.SmsService.layerRecording()),
     Effect.provide(WhatsAppService.WhatsAppService.layerRecording()),
   ),
@@ -111,7 +116,13 @@ Effect.runPromise(
 ```ts
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { EmailHtml, EmailService, EmailTemplate, EmailText } from "@thomasfosterau/effect-connect";
+import {
+  Email,
+  EmailHtml,
+  EmailService,
+  EmailTemplate,
+  EmailText,
+} from "@thomasfosterau/effect-connect";
 
 const { html } = EmailHtml;
 
@@ -149,8 +160,8 @@ export const sendWelcome = (to: string, locale: string) =>
     Welcome,
     { name: "Ada", url: "https://example.com/start" },
     {
-      from: { email: "noreply@example.com" },
-      to: [{ email: to }],
+      from: { email: Email.EmailAddress.make("noreply@example.com") },
+      to: [{ email: Email.EmailAddress.make(to) }],
       locale, // or a preference list, e.g. from Accept-Language
     },
   ).pipe(Effect.flatMap(EmailService.send));
@@ -163,6 +174,15 @@ export const sendWelcome = (to: string, locale: string) =>
 - **Provider-side templates.** `EmailTemplate.provider({ data, id, subject, variables })` references a template stored at the provider instead (one `id`, or one per locale). `toMessage` takes either kind, so moving a message between local and provider rendering changes the template, not the call site. The message carries `template: { id, variables }` and no `text` or `html`; a provider that cannot send provider templates fails the send.
 - **Other renderers.** `fromRenderer` builds the same `EmailTemplate` from any `(data, locale) => Effect<EmailContent>`, which is how adapter packages plug in: [React Email](./react-email.md) and [MJML](./mjml.md).
 - **Errors.** Data that does not decode against the template's schema, or a default locale the template does not have, fails `EmailTemplateError` with one line per issue.
+
+## Message models
+
+Each message is a `Schema.Class` (`Email.EmailMessage`, `Sms.SmsMessage`, `Push.PushMessage`) or a `Schema.TaggedClass` (`WhatsApp.WhatsAppTextMessage`, `WhatsApp.WhatsAppTemplateMessage`), and addresses are branded strings (`Email.EmailAddress`, `Sms.PhoneNumber`, `Sms.SmsSender`). A message is checked once, where it is made:
+
+- **In code**, build it with its constructor, `new Email.EmailMessage({ ... })`, and each address with `Email.EmailAddress.make("ada@example.com")`. Both throw on an invalid value; `Email.EmailMessage.makeEffect` fails instead.
+- **From untrusted input**, decode it with `Email.decodeEmailMessage` (and its SMS, WhatsApp and push counterparts), which fails a validation error listing every issue.
+
+An attachment's `content` is a `Uint8Array`; on the wire it stays base64 text, and the JSON of every message (what `Schema.toCodecJson` encodes, and what a queue or an outbox stores) is unchanged.
 
 ## API
 
@@ -242,12 +262,20 @@ The endpoint is a URL the browser chose, so a server that sends to stored subscr
 ```ts
 import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch";
 import * as Message from "@thomasfosterau/effect-connect/Message";
+import { Sms } from "@thomasfosterau/effect-connect";
 import * as Effect from "effect/Effect";
 
 const dispatcher = Dispatch.make((event) =>
   Effect.succeed(
     event._tag === "OrderShipped"
-      ? [Message.sms({ to: "+61412345678", body: "Your order has shipped." })]
+      ? [
+          Message.sms(
+            new Sms.SmsMessage({
+              to: Sms.PhoneNumber.make("+61412345678"),
+              body: "Your order has shipped.",
+            }),
+          ),
+        ]
       : [],
   ),
 );
@@ -300,12 +328,17 @@ const resendHook = Webhook.handler({ secret: Redacted.make("whsec_…") }, (even
 `Unsubscribe` implements RFC 8058. `Unsubscribe.UnsubscribeKey.layer({ secret, endpoint })` takes 32 random bytes in base64 and your public `https:` endpoint; `Unsubscribe.headers({ recipient, stream })` gives `List-Unsubscribe: <https://…?token=…>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. The token is sealed with AES-256-GCM: it hides the address, and a token the key didn't seal opens to nothing. `Unsubscribe.handler` is the endpoint: a `POST` with a good token suppresses `Unsubscribed` and answers 200, a bad token 400, any other method 405 (so a link scanner's `GET` unsubscribes no one); it never redirects and needs no session. A page that asks "unsubscribe?" on `GET` can open the token itself with `UnsubscribeKey.open`.
 
 ```ts
-const headers = yield * Unsubscribe.headers({ recipient: "ada@example.com", stream: "marketing" });
-const message = {
+const headers =
+  yield *
+  Unsubscribe.headers({
+    recipient: Email.EmailAddress.make("ada@example.com"),
+    stream: "marketing",
+  });
+const message = new Email.EmailMessage({
   ...newsletter,
-  to: [{ email: "ada@example.com" }],
+  to: [{ email: Email.EmailAddress.make("ada@example.com") }],
   headers: { ...newsletter.headers, ...headers },
-};
+});
 ```
 
 Send a message carrying these headers to its one recipient. **DKIM must sign both headers**, which RFC 8058 requires: Resend and Cloudflare Email Service sign every header they send for a verified domain, so verify the sending domain there.
@@ -314,15 +347,17 @@ Send a message carrying these headers to its one recipient. **DKIM must sign bot
 
 ```ts
 import * as Effect from "effect/Effect";
-import { EmailService } from "@thomasfosterau/effect-connect";
+import { Email, EmailService } from "@thomasfosterau/effect-connect";
 
 const program = Effect.gen(function* () {
-  yield* EmailService.send({
-    from: { email: "noreply@example.com" },
-    to: [{ email: "reader@example.test" }],
-    subject: "Welcome",
-    text: "Welcome aboard.",
-  });
+  yield* EmailService.send(
+    new Email.EmailMessage({
+      from: { email: Email.EmailAddress.make("noreply@example.com") },
+      to: [{ email: Email.EmailAddress.make("reader@example.test") }],
+      subject: "Welcome",
+      text: "Welcome aboard.",
+    }),
+  );
   const recording = yield* EmailService.Recording;
   return yield* recording.sent;
 });

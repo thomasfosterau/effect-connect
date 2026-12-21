@@ -77,14 +77,13 @@ export class WhatsAppService extends Context.Service<
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Option from "effect/Option";
- * import { WhatsAppService } from "@thomasfosterau/effect-connect";
+ * import { Sms, WhatsApp, WhatsAppService } from "@thomasfosterau/effect-connect";
  *
  * const program = Effect.gen(function* () {
- *   const result = yield* WhatsAppService.sendWhatsApp({
- *     _tag: "Template",
- *     to: "+61412345678",
+ *   const result = yield* WhatsAppService.sendWhatsApp(new WhatsApp.WhatsAppTemplateMessage({
+ *     to: Sms.PhoneNumber.make("+61412345678"),
  *     template: { id: "HX0123", variables: { "1": "123456" } },
- *   });
+ *   }));
  *   const recording = yield* WhatsAppService.Recording;
  *   return { result, sent: yield* recording.sent };
  * });

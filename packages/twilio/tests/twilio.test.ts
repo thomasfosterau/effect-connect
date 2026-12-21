@@ -17,7 +17,7 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { SmsSendError, statusOf, UPSTREAM_BODY_LIMIT } from "@thomasfosterau/effect-connect/Errors";
-import { type SmsMessage } from "@thomasfosterau/effect-connect/Sms";
+import { SmsMessage } from "@thomasfosterau/effect-connect/Sms";
 import { SmsService } from "@thomasfosterau/effect-connect/SmsService";
 import {
   configFromEnv,
@@ -33,11 +33,12 @@ const AUTH_TOKEN = "test-auth-token";
 const BASIC = Base64.encode(`${ACCOUNT_SID}:${AUTH_TOKEN}`);
 const CODE = "654321";
 
-const message = (overrides: Partial<SmsMessage> = {}): SmsMessage => ({
-  to: "+61412345678",
-  body: `Your verification code: ${CODE}`,
-  ...overrides,
-});
+const message = (overrides: Partial<typeof SmsMessage.Encoded> = {}) =>
+  Schema.decodeSync(SmsMessage)({
+    to: "+61412345678",
+    body: `Your verification code: ${CODE}`,
+    ...overrides,
+  });
 
 interface CapturedRequest {
   readonly url: string;
@@ -116,7 +117,7 @@ const twilioOver = (
   config: Parameters<typeof twilioLayer>[0] = defaultConfig,
 ) => twilioLayer(config).pipe(Layer.provideMerge(stubHttp(respond)));
 
-const sendMessage = (overrides: Partial<SmsMessage> = {}) =>
+const sendMessage = (overrides: Partial<typeof SmsMessage.Encoded> = {}) =>
   Effect.flatMap(SmsService, (sms) => sms.send(message(overrides)));
 
 const flipAfterTimeout = <A, E, R>(effect: Effect.Effect<A, E, R>, calls: ReadonlyArray<unknown>) =>

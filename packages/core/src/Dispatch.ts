@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
 import type { Outbox, Repository } from "@thomasfosterau/effect-domain";
 import type {
@@ -21,7 +22,7 @@ import type {
   TransientFailure,
   VersionConflict,
 } from "@thomasfosterau/effect-domain/Errors";
-import { fitIdempotencyKey } from "./Email.ts";
+import { EmailMessage, fitIdempotencyKey, type EmailAddress } from "./Email.ts";
 import { statusOf, type SendError } from "./Errors.ts";
 import { EmailService } from "./EmailService.ts";
 import { SmsService } from "./SmsService.ts";
@@ -211,7 +212,12 @@ const send = (id: string, content: Message.Content) =>
     Email: ({ message }) =>
       through(id, "Email", Effect.serviceOption(EmailService), (service) =>
         Effect.flatMap(fitIdempotencyKey(message.idempotencyKey ?? id), (idempotencyKey) =>
-          service.send({ ...message, idempotencyKey }),
+          service.send(
+            new EmailMessage(
+              { ...Struct.omit(message, ["idempotencyKey"]), idempotencyKey },
+              { disableChecks: true },
+            ),
+          ),
         ),
       ),
     Sms: ({ message }) =>
@@ -232,7 +238,7 @@ const unsuppressedEmail = Effect.fnUntraced(function* (
   list: Suppression.SuppressionList["Service"],
 ) {
   const stream = content.stream ?? Suppression.defaultStream;
-  const kept = <A extends { readonly email: string }>(recipients: ReadonlyArray<A>) =>
+  const kept = <A extends { readonly email: EmailAddress }>(recipients: ReadonlyArray<A>) =>
     Effect.filter(recipients, (recipient) =>
       Effect.map(list.isSuppressed(recipient.email, stream), (suppressed) => !suppressed),
     );
@@ -243,15 +249,17 @@ const unsuppressedEmail = Effect.fnUntraced(function* (
   }
   const cc = yield* kept(message.cc ?? []);
   const bcc = yield* kept(message.bcc ?? []);
-  const { cc: _cc, bcc: _bcc, ...rest } = message;
   return Option.some<Message.Content>({
     ...content,
-    message: {
-      ...rest,
-      to,
-      ...(Arr.isArrayNonEmpty(cc) && { cc }),
-      ...(Arr.isArrayNonEmpty(bcc) && { bcc }),
-    },
+    message: new EmailMessage(
+      {
+        ...Struct.omit(message, ["to", "cc", "bcc"]),
+        to,
+        ...(Arr.isArrayNonEmpty(cc) && { cc }),
+        ...(Arr.isArrayNonEmpty(bcc) && { bcc }),
+      },
+      { disableChecks: true },
+    ),
   });
 });
 
@@ -366,6 +374,7 @@ export interface Dispatcher<E, R> {
  * @example
  * ```ts
  * import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch"
+ * import * as Email from "@thomasfosterau/effect-connect/Email"
  * import * as Message from "@thomasfosterau/effect-connect/Message"
  * import { EmailService, Recording } from "@thomasfosterau/effect-connect/EmailService"
  * import * as Testing from "@thomasfosterau/effect-domain/Testing"
@@ -377,12 +386,12 @@ export interface Dispatcher<E, R> {
  *   Effect.succeed(
  *     event._tag === "OrderPlaced"
  *       ? [
- *           Message.email({
- *             from: { email: "shop@example.com" },
- *             to: [{ email: "ada@example.com" }],
+ *           Message.email(new Email.EmailMessage({
+ *             from: { email: Email.EmailAddress.make("shop@example.com") },
+ *             to: [{ email: Email.EmailAddress.make("ada@example.com") }],
  *             subject: "Thanks for your order",
  *             text: "It ships tomorrow.",
- *           }),
+ *           })),
  *         ]
  *       : [],
  *   ),
@@ -455,6 +464,7 @@ export type DeliveryRecorded = "recorded" | "unknown" | "ignored";
  * import * as Dispatch from "@thomasfosterau/effect-connect/Dispatch"
  * import * as Delivery from "@thomasfosterau/effect-connect/Delivery"
  * import * as Message from "@thomasfosterau/effect-connect/Message"
+ * import * as Sms from "@thomasfosterau/effect-connect/Sms"
  * import { Aggregate, Transaction } from "@thomasfosterau/effect-domain"
  * import * as Testing from "@thomasfosterau/effect-domain/Testing"
  * import * as DateTime from "effect/DateTime"
@@ -463,7 +473,7 @@ export type DeliveryRecorded = "recorded" | "unknown" | "ignored";
  * import * as Option from "effect/Option"
  * import { strictEqual } from "node:assert"
  *
- * const content = Message.sms({ to: "+61412345678", body: "Your order has shipped." })
+ * const content = Message.sms(new Sms.SmsMessage({ to: Sms.PhoneNumber.make("+61412345678"), body: "Your order has shipped." }))
  * const delivered = Delivery.DeliveryEvent.cases.Delivered.make({
  *   providerMessageId: "SM1",
  *   at: DateTime.makeUnsafe(0),

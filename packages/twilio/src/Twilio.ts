@@ -77,10 +77,11 @@ interface Senders {
  * ```ts
  * import * as assert from "node:assert";
  * import * as Option from "effect/Option";
+ * import { Sms } from "@thomasfosterau/effect-connect";
  * import { Twilio } from "@thomasfosterau/effect-connect-twilio";
  *
  * const payload = Twilio.toTwilioPayload(
- *   { to: "+61412345678", body: "Your code is 123456" },
+ *   new Sms.SmsMessage({ to: Sms.PhoneNumber.make("+61412345678"), body: "Your code is 123456" }),
  *   { from: Option.some("Example"), messagingServiceSid: Option.none() },
  * );
  *
@@ -327,12 +328,12 @@ export const configFromEnv = (env: TwilioEnv): Option.Option<TwilioConfigInput> 
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Option from "effect/Option";
- * import { SmsService } from "@thomasfosterau/effect-connect";
+ * import { Sms, SmsService } from "@thomasfosterau/effect-connect";
  * import { Twilio } from "@thomasfosterau/effect-connect-twilio";
  *
  * // No auth token bound: the no-op transport, which succeeds without a network call.
  * const result = Effect.runSync(
- *   SmsService.sendSms({ to: "+61412345678", body: "Your code is 123456" }).pipe(
+ *   SmsService.sendSms(new Sms.SmsMessage({ to: Sms.PhoneNumber.make("+61412345678"), body: "Your code is 123456" })).pipe(
  *     Effect.provide(Twilio.resolveTransport({ TWILIO_ACCOUNT_SID: "AC123" })),
  *   ),
  * );

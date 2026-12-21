@@ -76,13 +76,13 @@ export class SmsService extends Context.Service<
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Option from "effect/Option";
- * import { SmsService } from "@thomasfosterau/effect-connect";
+ * import { Sms, SmsService } from "@thomasfosterau/effect-connect";
  *
  * const program = Effect.gen(function* () {
- *   const result = yield* SmsService.sendSms({
- *     to: "+61412345678",
+ *   const result = yield* SmsService.sendSms(new Sms.SmsMessage({
+ *     to: Sms.PhoneNumber.make("+61412345678"),
  *     body: "Your code is 123456",
- *   });
+ *   }));
  *   const recording = yield* SmsService.Recording;
  *   return { result, sent: yield* recording.sent };
  * });

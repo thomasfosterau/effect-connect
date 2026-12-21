@@ -14,7 +14,7 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
-import type { EmailMessage, EmailProviderTemplate } from "./Email.ts";
+import { EmailMessage, type EmailProviderTemplate } from "./Email.ts";
 import { document, html, preheader, type Direction, type Html } from "./EmailHtml.ts";
 import { fromHtml } from "./EmailText.ts";
 import { EmailTemplateError } from "./Errors.ts";
@@ -506,7 +506,7 @@ export interface ProviderOptions<S extends Schema.Top> {
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Schema from "effect/Schema";
- * import { EmailTemplate } from "@thomasfosterau/effect-connect";
+ * import { Email, EmailTemplate } from "@thomasfosterau/effect-connect";
  *
  * const Welcome = EmailTemplate.provider({
  *   data: Schema.Struct({ name: Schema.String }),
@@ -517,8 +517,8 @@ export interface ProviderOptions<S extends Schema.Top> {
  *
  * const message = Effect.runSync(
  *   EmailTemplate.toMessage(Welcome, { name: "Ada" }, {
- *     from: { email: "noreply@example.com" },
- *     to: [{ email: "ada@example.com" }],
+ *     from: { email: Email.EmailAddress.make("noreply@example.com") },
+ *     to: [{ email: Email.EmailAddress.make("ada@example.com") }],
  *     locale: "fr-CA",
  *   }),
  * );
@@ -567,7 +567,11 @@ const isProviderTemplate = <S extends Schema.Top, E, R>(
  *
  * @since 0.4.0
  */
-export type Envelope = Omit<EmailMessage, "subject" | "text" | "html" | "template"> & RenderOptions;
+export type Envelope = Omit<
+  (typeof EmailMessage)["~type.make.in"],
+  "subject" | "text" | "html" | "template"
+> &
+  RenderOptions;
 
 /**
  * Render a template into an `EmailMessage` addressed by `envelope`, ready
@@ -579,7 +583,7 @@ export type Envelope = Omit<EmailMessage, "subject" | "text" | "html" | "templat
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Schema from "effect/Schema";
- * import { EmailHtml, EmailService, EmailTemplate } from "@thomasfosterau/effect-connect";
+ * import { Email, EmailHtml, EmailService, EmailTemplate } from "@thomasfosterau/effect-connect";
  *
  * const Reset = EmailTemplate.make({
  *   data: Schema.Struct({ url: Schema.String }),
@@ -592,7 +596,7 @@ export type Envelope = Omit<EmailMessage, "subject" | "text" | "html" | "templat
  *   yield* EmailTemplate.toMessage(
  *     Reset,
  *     { url: "https://example.com/reset" },
- *     { from: { email: "noreply@example.com" }, to: [{ email: "reader@example.com" }] },
+ *     { from: { email: Email.EmailAddress.make("noreply@example.com") }, to: [{ email: Email.EmailAddress.make("reader@example.com") }] },
  *   ).pipe(Effect.flatMap(EmailService.send));
  *   const recording = yield* EmailService.Recording;
  *   return yield* recording.sent;
@@ -616,11 +620,24 @@ export const toMessage = <S extends Schema.Top, E = never, R = never>(
     return Effect.gen(function* () {
       const decoded = yield* decodeData(template.data, data);
       const resolved = yield* negotiate(template, locales);
-      return { ...address, ...template.referenceWith(decoded, resolved) };
+      return yield* checkedMessage({ ...address, ...template.referenceWith(decoded, resolved) });
     });
   }
-  return Effect.map(render(template, data, { locale: locales }), (content): EmailMessage => ({
-    ...address,
-    ...content,
-  }));
+  return Effect.flatMap(render(template, data, { locale: locales }), (content) =>
+    checkedMessage({ ...address, ...content }),
+  );
 };
+
+/** The message, or an `EmailTemplateError` listing the checks it fails (a line break in the subject, say). */
+const checkedMessage = (
+  fields: (typeof EmailMessage)["~type.make.in"],
+): Effect.Effect<EmailMessage, EmailTemplateError> =>
+  EmailMessage.makeEffect(fields, { parseOptions: { errors: "all" } }).pipe(
+    Effect.mapError(
+      (issue) =>
+        new EmailTemplateError({
+          message: "The rendered email message is invalid",
+          issues: issueLines(new Schema.SchemaError(issue)),
+        }),
+    ),
+  );

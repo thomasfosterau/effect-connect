@@ -104,13 +104,14 @@ export class SuppressionList extends Context.Service<
  * ```ts
  * import * as Delivery from "@thomasfosterau/effect-connect/Delivery"
  * import * as Suppression from "@thomasfosterau/effect-connect/Suppression"
+ * import * as Email from "@thomasfosterau/effect-connect/Email"
  * import * as DateTime from "effect/DateTime"
  * import { deepStrictEqual } from "node:assert"
  *
  * const complaint = Delivery.DeliveryEvent.cases.Complained.make({
  *   providerMessageId: "e-1",
  *   at: DateTime.makeUnsafe(0),
- *   recipients: ["ada@example.com"],
+ *   recipients: [Email.EmailAddress.make("ada@example.com")],
  * })
  * deepStrictEqual(Suppression.suppressionsFor(complaint), [
  *   { recipient: "ada@example.com", stream: "*", reason: "Complaint" },

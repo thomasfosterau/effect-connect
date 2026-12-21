@@ -12,6 +12,7 @@
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Base64 from "effect/encoding/Base64";
 import { identity } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -113,10 +114,11 @@ const BatchResponse = Schema.Struct({ data: Schema.Array(SendResponse) });
  * @example
  * ```ts
  * import * as assert from "node:assert";
+ * import { Email } from "@thomasfosterau/effect-connect";
  * import { Resend } from "@thomasfosterau/effect-connect-resend";
  *
  * assert.strictEqual(
- *   Resend.formatAddress({ email: "ada@example.com", name: "Lovelace, Ada" }),
+ *   Resend.formatAddress({ email: Email.EmailAddress.make("ada@example.com"), name: "Lovelace, Ada" }),
  *   '"Lovelace, Ada" <ada@example.com>',
  * );
  * ```
@@ -135,15 +137,16 @@ export const formatAddress: (recipient: Recipient) => string = Email.formatAddre
  * @example
  * ```ts
  * import * as assert from "node:assert";
+ * import { Email } from "@thomasfosterau/effect-connect";
  * import { Resend } from "@thomasfosterau/effect-connect-resend";
  *
- * const payload = Resend.toResendPayload({
- *   from: { email: "noreply@example.com", name: "Example" },
- *   to: [{ email: "reader@example.com" }],
- *   replyTo: { email: "support@example.com" },
+ * const payload = Resend.toResendPayload(new Email.EmailMessage({
+ *   from: { email: Email.EmailAddress.make("noreply@example.com"), name: "Example" },
+ *   to: [{ email: Email.EmailAddress.make("reader@example.com") }],
+ *   replyTo: { email: Email.EmailAddress.make("support@example.com") },
  *   subject: "Welcome",
  *   tags: ["welcome"],
- * });
+ * }));
  *
  * assert.strictEqual(payload.from, "Example <noreply@example.com>");
  * assert.deepStrictEqual(payload.to, ["reader@example.com"]);
@@ -169,7 +172,7 @@ export const toResendPayload = (message: EmailMessage): ResendSendPayload => ({
   headers: message.headers,
   attachments: message.attachments?.map((attachment) => ({
     filename: attachment.filename,
-    content: attachment.content,
+    content: Base64.encode(attachment.content),
     content_type: attachment.contentType,
     ...(attachment.contentId !== undefined && { content_id: attachment.contentId }),
   })),
@@ -412,17 +415,17 @@ export const apiKeyFromEnv = (env: ResendEnv): Option.Option<Redacted.Redacted> 
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Option from "effect/Option";
- * import { EmailService } from "@thomasfosterau/effect-connect";
+ * import { Email, EmailService } from "@thomasfosterau/effect-connect";
  * import { Resend } from "@thomasfosterau/effect-connect-resend";
  *
  * // No `RESEND_API_KEY` bound (a blank one counts as unbound): the no-op
  * // transport, which logs the subject and succeeds without a network call.
  * const result = Effect.runSync(
- *   EmailService.send({
- *     from: { email: "noreply@example.com" },
- *     to: [{ email: "reader@example.com" }],
+ *   EmailService.send(new Email.EmailMessage({
+ *     from: { email: Email.EmailAddress.make("noreply@example.com") },
+ *     to: [{ email: Email.EmailAddress.make("reader@example.com") }],
  *     subject: "Welcome",
- *   }).pipe(Effect.provide(Resend.resolveTransport({ RESEND_API_KEY: "  " }))),
+ *   })).pipe(Effect.provide(Resend.resolveTransport({ RESEND_API_KEY: "  " }))),
  * );
  *
  * assert.ok(Option.isNone(result.id));

@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import { FetchHttpClient } from "effect/http";
-import { SmsService } from "@thomasfosterau/effect-connect";
+import { Sms, SmsService } from "@thomasfosterau/effect-connect";
 import { Twilio } from "@thomasfosterau/effect-connect-twilio";
 
 const SmsLive = Twilio.layer({
@@ -20,7 +20,9 @@ const SmsLive = Twilio.layer({
 
 const program = Effect.gen(function* () {
   const sms = yield* SmsService.SmsService;
-  const result = yield* sms.send({ to: "+61412345678", body: "Your code is 123456" });
+  const result = yield* sms.send(
+    new Sms.SmsMessage({ to: Sms.PhoneNumber.make("+61412345678"), body: "Your code is 123456" }),
+  );
   // result.id is Twilio's message SID (`SM…`), as an Option (always `some` here)
 });
 ```

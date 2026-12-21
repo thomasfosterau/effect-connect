@@ -376,18 +376,18 @@ export const configFromEnv = (env: WebPushEnv): Option.Option<WebPushConfigInput
  * ```ts
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
- * import { PushService } from "@thomasfosterau/effect-connect";
+ * import { Push, PushService } from "@thomasfosterau/effect-connect";
  * import { WebPush } from "@thomasfosterau/effect-connect-webpush";
  *
  * // No keys bound: the no-op transport, which succeeds without a network call.
  * const result = Effect.runSync(
- *   PushService.sendPush({
+ *   PushService.sendPush(new Push.PushMessage({
  *     subscription: {
  *       endpoint: "https://push.example.net/send/abc",
  *       keys: { p256dh: "BCVxsr7N", auth: "BTBZMqHH6r4Tts7J_aSIgg" },
  *     },
  *     payload: "Hello",
- *   }).pipe(Effect.provide(WebPush.resolveTransport({}))),
+ *   })).pipe(Effect.provide(WebPush.resolveTransport({}))),
  * );
  *
  * assert.strictEqual(result.dropped, true);

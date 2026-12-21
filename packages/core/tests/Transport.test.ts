@@ -10,6 +10,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { type SmsMessage } from "../src/Sms.ts";
 import { SmsService } from "../src/SmsService.ts";
+import { sms as smsMessage } from "./support/messages.ts";
 import {
   boundSecret,
   boundString,
@@ -76,7 +77,7 @@ describe("selectTransport", () => {
       // The fiber's `Fetch` wins over the layer's default (`globalThis.fetch`).
       Effect.gen(function* () {
         const result = yield* Effect.flatMap(SmsService, (sms) =>
-          sms.send({ to: "+61400000000", body: "b" }),
+          sms.send(smsMessage({ to: "+61400000000", body: "b" })),
         );
         expect(result.id).toStrictEqual(Option.some("live"));
         expect(urls).toEqual(["https://stub.test/send"]);
@@ -130,15 +131,15 @@ describe("droppingSender", () => {
             provider: "example",
           });
           const results = yield* sender.sendBatch([
-            { to: "+61400000001", body: "one" },
-            { to: "+61400000002", body: "two" },
+            smsMessage({ to: "+61400000001", body: "one" }),
+            smsMessage({ to: "+61400000002", body: "two" }),
           ]);
           expect(results.map((result) => result.id)).toStrictEqual([Option.none(), Option.none()]);
           expect(lines).toEqual(["dropping 12", "dropping 12"]);
           expect(yield* sendCount("sms", "example", "dropped")).toBe(2);
 
           const withoutAttributes = droppingSender<SmsMessage>(() => "dropping without attributes");
-          yield* withoutAttributes.send({ to: "+61400000003", body: "three" });
+          yield* withoutAttributes.send(smsMessage({ to: "+61400000003", body: "three" }));
           expect(lines).toEqual(["dropping 12", "dropping 12", "dropping without attributes"]);
           expect(yield* sendCount("sms", "example", "dropped")).toBe(2);
         }),

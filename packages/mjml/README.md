@@ -15,7 +15,7 @@ pnpm add @thomasfosterau/effect-connect-mjml @thomasfosterau/effect-connect effe
 ```ts
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { EmailHtml, EmailService, EmailTemplate } from "@thomasfosterau/effect-connect";
+import { Email, EmailHtml, EmailService, EmailTemplate } from "@thomasfosterau/effect-connect";
 import { Mjml } from "@thomasfosterau/effect-connect-mjml";
 
 const { html, url } = EmailHtml;
@@ -46,7 +46,11 @@ const program = Effect.gen(function* () {
   const message = yield* EmailTemplate.toMessage(
     Welcome,
     { name: "Ada", start: "https://example.com/start" },
-    { from: { email: "noreply@example.com" }, to: [{ email: "ada@example.com" }], locale: "fr-CA" },
+    {
+      from: { email: Email.EmailAddress.make("noreply@example.com") },
+      to: [{ email: Email.EmailAddress.make("ada@example.com") }],
+      locale: "fr-CA",
+    },
   );
   return yield* email.send(message);
 });

@@ -23,7 +23,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Jwk from "effect/jose/Jwk";
 import * as Jwt from "effect/jose/Jwt";
 import { PushSendError, isGone, statusOf } from "@thomasfosterau/effect-connect/Errors";
-import type { PushMessage } from "@thomasfosterau/effect-connect/Push";
+import { PushMessage } from "@thomasfosterau/effect-connect/Push";
 import { PushService } from "@thomasfosterau/effect-connect/PushService";
 import { Vapid, WebPush } from "../src/index.ts";
 import { sendCount, withFreshMetricRegistry } from "../../../tests/metricHelpers.ts";
@@ -50,11 +50,12 @@ const vapid: Vapid.VapidKeys = {
 const bytes = (text: string): Uint8Array =>
   Result.getOrElse(Base64Url.decode(text), () => assert.fail(`not base64url: ${text}`));
 
-const message = (overrides: Partial<PushMessage> = {}): PushMessage => ({
-  subscription: { endpoint: ENDPOINT, keys: { p256dh: UA_PUBLIC, auth: AUTH } },
-  payload: PAYLOAD,
-  ...overrides,
-});
+const message = (overrides: Partial<typeof PushMessage.Encoded> = {}) =>
+  Schema.decodeSync(PushMessage)({
+    subscription: { endpoint: ENDPOINT, keys: { p256dh: UA_PUBLIC, auth: AUTH } },
+    payload: PAYLOAD,
+    ...overrides,
+  });
 
 interface CapturedRequest {
   readonly url: string;

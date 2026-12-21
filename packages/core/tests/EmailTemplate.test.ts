@@ -3,6 +3,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { EmailAddress } from "../src/Email.ts";
 import * as EmailHtml from "../src/EmailHtml.ts";
 import * as EmailTemplate from "../src/EmailTemplate.ts";
 import * as EmailText from "../src/EmailText.ts";
@@ -229,8 +230,8 @@ describe("EmailTemplate.toMessage", () => {
         Greeting,
         { name: "Ada" },
         {
-          from: { email: "noreply@example.com" },
-          to: [{ email: "ada@example.com" }],
+          from: { email: EmailAddress.make("noreply@example.com") },
+          to: [{ email: EmailAddress.make("ada@example.com") }],
           tags: ["welcome"],
           locale: "en-AU",
         },
@@ -245,8 +246,8 @@ describe("EmailTemplate.toMessage", () => {
 
 describe("EmailTemplate.provider", () => {
   const envelope = {
-    from: { email: "noreply@example.com" },
-    to: [{ email: "ada@example.com" }],
+    from: { email: EmailAddress.make("noreply@example.com") },
+    to: [{ email: EmailAddress.make("ada@example.com") }],
   } as const;
 
   const Welcome = EmailTemplate.provider({

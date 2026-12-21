@@ -32,7 +32,7 @@ With Wrangler, name it `EMAIL`:
 | --- | --- |
 | `from`, `to`, `cc`, `bcc`, `replyTo` | a bare address, or `{ email, name }` when the recipient has a name |
 | `subject`, `text`, `html`, `headers` | the same |
-| `attachments` | `{ content, filename, type, disposition: "attachment" }`, the base64 content as is |
+| `attachments` | `{ content, filename, type, disposition: "attachment" }`, the bytes base64-encoded |
 | `template` | refused before sending: the service has no stored templates |
 | `tags`, `idempotencyKey` | left out: the binding has neither, so a retried send can deliver twice |
 

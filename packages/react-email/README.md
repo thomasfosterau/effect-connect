@@ -16,7 +16,7 @@ pnpm add @thomasfosterau/effect-connect-react-email @thomasfosterau/effect-conne
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Body, Button, Heading, Html } from "@react-email/components";
-import { EmailService, EmailTemplate } from "@thomasfosterau/effect-connect";
+import { Email, EmailService, EmailTemplate } from "@thomasfosterau/effect-connect";
 import { ReactEmail } from "@thomasfosterau/effect-connect-react-email";
 
 const Welcome = ReactEmail.template({
@@ -41,7 +41,11 @@ const program = Effect.gen(function* () {
   const message = yield* EmailTemplate.toMessage(
     Welcome,
     { name: "Ada", url: "https://example.com/start" },
-    { from: { email: "noreply@example.com" }, to: [{ email: "ada@example.com" }], locale: "fr-CA" },
+    {
+      from: { email: Email.EmailAddress.make("noreply@example.com") },
+      to: [{ email: Email.EmailAddress.make("ada@example.com") }],
+      locale: "fr-CA",
+    },
   );
   return yield* email.send(message);
 });

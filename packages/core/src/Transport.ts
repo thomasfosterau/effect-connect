@@ -163,11 +163,11 @@ export const recordSend = (attributes: SendMetricAttributes, count = 1): Effect.
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
  * import * as Option from "effect/Option";
- * import type { SmsMessage } from "@thomasfosterau/effect-connect/Sms";
+ * import { PhoneNumber, SmsMessage } from "@thomasfosterau/effect-connect/Sms";
  * import { droppingSender } from "@thomasfosterau/effect-connect/Transport";
  *
  * const sender = droppingSender<SmsMessage>(() => "[example] no credentials; dropping an SMS");
- * const result = Effect.runSync(sender.send({ to: "+61412345678", body: "Your code is 123456" }));
+ * const result = Effect.runSync(sender.send(new SmsMessage({ to: PhoneNumber.make("+61412345678"), body: "Your code is 123456" })));
  *
  * assert.ok(Option.isNone(result.id));
  * assert.strictEqual(result.dropped, true);

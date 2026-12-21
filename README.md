@@ -20,18 +20,20 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import { FetchHttpClient } from "effect/http";
-import { EmailService } from "@thomasfosterau/effect-connect";
+import { Email, EmailService } from "@thomasfosterau/effect-connect";
 import { Resend } from "@thomasfosterau/effect-connect-resend";
 
 const sendWelcome = (to: string) =>
   Effect.gen(function* () {
     const email = yield* EmailService.EmailService;
-    return yield* email.send({
-      from: { email: "noreply@example.com", name: "Example" },
-      to: [{ email: to }],
-      subject: "Welcome",
-      text: "Welcome aboard.",
-    });
+    return yield* email.send(
+      new Email.EmailMessage({
+        from: { email: Email.EmailAddress.make("noreply@example.com"), name: "Example" },
+        to: [{ email: Email.EmailAddress.make(to) }],
+        subject: "Welcome",
+        text: "Welcome aboard.",
+      }),
+    );
   });
 
 const EmailLive = Resend.layer({ apiKey: Redacted.make("re_…") }).pipe(

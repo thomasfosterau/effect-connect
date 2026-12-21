@@ -75,7 +75,7 @@ export class PushService extends Context.Service<
  * ```ts
  * import * as assert from "node:assert";
  * import * as Effect from "effect/Effect";
- * import { PushService } from "@thomasfosterau/effect-connect";
+ * import { Push, PushService } from "@thomasfosterau/effect-connect";
  *
  * const subscription = {
  *   endpoint: "https://push.example.net/send/abc",
@@ -84,7 +84,7 @@ export class PushService extends Context.Service<
  *
  * const sent = Effect.runSync(
  *   Effect.gen(function* () {
- *     yield* PushService.sendPush({ subscription, payload: '{"title":"Hello"}' });
+ *     yield* PushService.sendPush(new Push.PushMessage({ subscription, payload: '{"title":"Hello"}' }));
  *     const recording = yield* PushService.Recording;
  *     return yield* recording.sent;
  *   }).pipe(Effect.provide(PushService.PushService.layerRecording())),

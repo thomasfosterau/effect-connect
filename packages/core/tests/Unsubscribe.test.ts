@@ -12,6 +12,7 @@ import * as Aead from "effect/crypto/Aead";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Delivery from "../src/Delivery.ts";
+import { EmailAddress } from "../src/Email.ts";
 import { SuppressionList, fromDelivery, suppressionsFor } from "../src/Suppression.ts";
 import * as Unsubscribe from "../src/Unsubscribe.ts";
 
@@ -22,7 +23,7 @@ const keyLayer = (secret = SECRET, endpoint = "https://example.com/unsubscribe?l
     Layer.provide(crypto),
   );
 const env = Layer.mergeAll(keyLayer(), SuppressionList.layerMemory);
-const ada = { recipient: "ada@example.com", stream: "marketing" };
+const ada = { recipient: EmailAddress.make("ada@example.com"), stream: "marketing" };
 
 const tokenOf = (headers: Unsubscribe.Headers) =>
   new URL(headers["List-Unsubscribe"].slice(1, -1)).searchParams.get("token") ?? "";
@@ -107,12 +108,18 @@ describe("Unsubscribe.handler", () => {
         const scanned = yield* post(url, "GET");
         expect(scanned.status).toBe(405);
         expect(scanned.headers["allow"]).toBe("POST");
-        expect(yield* list.isSuppressed("ada@example.com", "marketing")).toBe(false);
+        expect(yield* list.isSuppressed(EmailAddress.make("ada@example.com"), "marketing")).toBe(
+          false,
+        );
         const response = yield* post(url);
         expect(response.status).toBe(200);
         expect(response.headers["location"]).toBeUndefined();
-        expect(yield* list.isSuppressed("ADA@example.com", "marketing")).toBe(true);
-        expect(yield* list.isSuppressed("ada@example.com", "transactional")).toBe(false);
+        expect(yield* list.isSuppressed(EmailAddress.make("ADA@example.com"), "marketing")).toBe(
+          true,
+        );
+        expect(
+          yield* list.isSuppressed(EmailAddress.make("ada@example.com"), "transactional"),
+        ).toBe(false);
       }),
     );
 
@@ -136,7 +143,7 @@ describe("Suppression", () => {
             providerMessageId: "e",
             at,
             permanent,
-            recipients: [recipient],
+            recipients: [EmailAddress.make(recipient)],
             reason: "no such user",
           });
         yield* fromDelivery(bounce(false, "soft@example.com"));
@@ -145,14 +152,22 @@ describe("Suppression", () => {
           Delivery.DeliveryEvent.cases.Complained.make({
             providerMessageId: "e",
             at,
-            recipients: ["angry@example.com"],
+            recipients: [EmailAddress.make("angry@example.com")],
           }),
         );
-        expect(yield* list.isSuppressed("soft@example.com", "default")).toBe(false);
-        expect(yield* list.isSuppressed("gone@example.com", "transactional")).toBe(true);
-        expect(yield* list.isSuppressed("angry@example.com", "marketing")).toBe(true);
-        yield* list.unsuppress("gone@example.com", "*");
-        expect(yield* list.isSuppressed("gone@example.com", "transactional")).toBe(false);
+        expect(yield* list.isSuppressed(EmailAddress.make("soft@example.com"), "default")).toBe(
+          false,
+        );
+        expect(
+          yield* list.isSuppressed(EmailAddress.make("gone@example.com"), "transactional"),
+        ).toBe(true);
+        expect(yield* list.isSuppressed(EmailAddress.make("angry@example.com"), "marketing")).toBe(
+          true,
+        );
+        yield* list.unsuppress(EmailAddress.make("gone@example.com"), "*");
+        expect(
+          yield* list.isSuppressed(EmailAddress.make("gone@example.com"), "transactional"),
+        ).toBe(false);
       }),
     );
   });

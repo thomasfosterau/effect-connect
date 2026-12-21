@@ -47,7 +47,7 @@ export interface FilesOptions {
  * import * as Layer from "effect/Layer";
  * import * as Option from "effect/Option";
  * import * as Path from "effect/Path";
- * import { EmailService, Preview } from "@thomasfosterau/effect-connect";
+ * import { Email, EmailService, Preview } from "@thomasfosterau/effect-connect";
  *
  * const written: Array<string> = [];
  * const files = FileSystem.layerNoop({
@@ -56,12 +56,12 @@ export interface FilesOptions {
  * });
  *
  * const result = Effect.runSync(
- *   EmailService.send({
- *     from: { email: "noreply@example.com" },
- *     to: [{ email: "reader@example.com" }],
+ *   EmailService.send(new Email.EmailMessage({
+ *     from: { email: Email.EmailAddress.make("noreply@example.com") },
+ *     to: [{ email: Email.EmailAddress.make("reader@example.com") }],
  *     subject: "Welcome",
  *     text: "Hello!",
- *   }).pipe(
+ *   })).pipe(
  *     Effect.provide(
  *       Preview.layerFiles("outbox").pipe(Layer.provide(Layer.merge(files, Path.layer))),
  *     ),

@@ -4,6 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { SmsValidationError } from "../src/Errors.ts";
 import { decodeSmsMessage, PhoneNumber, SmsMessage, SmsSender, SmsSendResult } from "../src/Sms.ts";
+import { sms } from "./support/messages.ts";
 import { Recording, sendSms, sendSmsBatch, SmsService } from "../src/SmsService.ts";
 
 const decodePhone = Schema.decodeUnknownSync(PhoneNumber);
@@ -86,10 +87,10 @@ describe("SmsService.layerRecording", () => {
   layer(SmsService.layerRecording())((it) => {
     it.effect("records every send and numbers the ids from 1", () =>
       Effect.gen(function* () {
-        const first = yield* sendSms({ to: "+61400000001", body: "one" });
+        const first = yield* sendSms(sms({ to: "+61400000001", body: "one" }));
         const rest = yield* sendSmsBatch([
-          { to: "+61400000002", body: "two" },
-          { to: "+61400000003", body: "three" },
+          sms({ to: "+61400000002", body: "two" }),
+          sms({ to: "+61400000003", body: "three" }),
         ]);
         const results = [first, ...rest];
         const recording = yield* Recording;

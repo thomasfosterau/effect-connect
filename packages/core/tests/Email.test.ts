@@ -74,9 +74,13 @@ describe("EmailAddress", () => {
 
 describe("formatAddress", () => {
   it("formatAddress uses the bare address when there is no display name", () => {
-    expect(formatAddress({ email: "a@example.test" })).toBe("a@example.test");
-    expect(formatAddress({ email: "a@example.test", name: "A B" })).toBe("A B <a@example.test>");
-    expect(formatAddress({ email: "a@example.test", name: "" })).toBe("a@example.test");
+    expect(formatAddress({ email: EmailAddress.make("a@example.test") })).toBe("a@example.test");
+    expect(formatAddress({ email: EmailAddress.make("a@example.test"), name: "A B" })).toBe(
+      "A B <a@example.test>",
+    );
+    expect(formatAddress({ email: EmailAddress.make("a@example.test"), name: "" })).toBe(
+      "a@example.test",
+    );
   });
 
   it.each([
@@ -91,7 +95,7 @@ describe("formatAddress", () => {
     [" padded", '" padded" <v@example.test>'],
     ["a\r\nBcc: x@evil.test", '"a  Bcc: x@evil.test" <v@example.test>'],
   ])("formatAddress writes %j as a single address", (name, expected) => {
-    expect(formatAddress({ email: "v@example.test", name })).toBe(expected);
+    expect(formatAddress({ email: EmailAddress.make("v@example.test"), name })).toBe(expected);
   });
 });
 
