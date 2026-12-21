@@ -206,6 +206,12 @@ catalogs:
     '@thomasfosterau/effect-l10n':
       specifier: ^0.1.0
       version: 0.1.0
+    '@thomasfosterau/effect-parse':
+      specifier: ^0.6.2
+      version: 0.6.2
+    '@thomasfosterau/effect-xml':
+      specifier: ^0.6.0
+      version: 0.6.0
     '@types/mjml-browser':
       specifier: ^5.0.0
       version: 5.0.0
@@ -398,6 +404,12 @@ importers:
       '@thomasfosterau/effect-domain':
         specifier: 'catalog:'
         version: 0.0.0(effect@4.1.6)
+      '@thomasfosterau/effect-parse':
+        specifier: 'catalog:'
+        version: 0.6.2(effect@4.1.6)
+      '@thomasfosterau/effect-xml':
+        specifier: 'catalog:'
+        version: 0.6.0(@thomasfosterau/effect-parse@0.6.2(effect@4.1.6))(effect@4.1.6)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1847,6 +1859,19 @@ packages:
     engines: {node: '>=22.18'}
     hasBin: true
     peerDependencies:
+      effect: 4.1.6
+
+  '@thomasfosterau/effect-parse@0.6.2':
+    resolution: {integrity: sha512-v/fMXkcN96G/2waTEOSlY4+CBhw/ndBKbjtSWKn3U6Q4vZJePTKFZFIgSIxKOmvgdmFDBokNqQIv84NigzYvqg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      effect: 4.1.6
+
+  '@thomasfosterau/effect-xml@0.6.0':
+    resolution: {integrity: sha512-+TVGatwOcJneAUHJE0Kj0GN+i/7So8EVYKJeNuX/teKkuqzrYElbty8x+Bq8aFujeBdhdvSiMwLRLMl6n+5CGw==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@thomasfosterau/effect-parse': ^0.4.1 || ^0.5.0 || ^0.6.2
       effect: 4.1.6
 
   '@ts-morph/common@0.29.0':
@@ -4251,6 +4276,15 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+
+  '@thomasfosterau/effect-parse@0.6.2(effect@4.1.6)':
+    dependencies:
+      effect: 4.1.6
+
+  '@thomasfosterau/effect-xml@0.6.0(@thomasfosterau/effect-parse@0.6.2(effect@4.1.6))(effect@4.1.6)':
+    dependencies:
+      '@thomasfosterau/effect-parse': 0.6.2(effect@4.1.6)
+      effect: 4.1.6
 
   '@ts-morph/common@0.29.0':
     dependencies:

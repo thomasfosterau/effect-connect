@@ -11,7 +11,7 @@ An Effect-native messaging abstraction: one message model and one service contra
 pnpm add @thomasfosterau/effect-connect effect
 ```
 
-`effect` (`^4.0.0`) is a required peer dependency. `@thomasfosterau/effect-domain` is an optional peer, needed only by `./Message` and `./Dispatch`. Node.js 22 or newer.
+`effect` (`^4.0.0`) is a required peer dependency. `@thomasfosterau/effect-domain` is an optional peer, needed only by `./Message` and `./Dispatch`; `@thomasfosterau/effect-xml` (with its peer `@thomasfosterau/effect-parse`) is one too, needed only by `./WebDav`. Node.js 22 or newer.
 
 ## Example
 
@@ -55,6 +55,7 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `Suppression` (`SuppressionList`, `fromDelivery`), `Unsubscribe` (`UnsubscribeKey`, `headers`, `handler`) | A suppression list `Dispatch` honours, and RFC 8058 one-click unsubscribe headers and endpoint. |
 | `Mime` (`serialize`, `make`), `Preview` (`layerFiles`) | A message as RFC 5322 / MIME bytes, and a development `EmailService` that writes each message to an `.eml` file. |
 | `./Message` (`Messages`, `email` / `sms` / `whatsApp`), `./Dispatch` (`make`, `messageId`, `recordDelivery`), subpaths only | Sending from the effect-domain outbox: a `Message` aggregate recording each send's status, and the consumer that sends what an application's events ask for. Needs `@thomasfosterau/effect-domain`. |
+| `./WebDav` (`parseMultistatus`, `propfindBody`, `syncCollectionBody`, `resolveHref`, …), subpath only | WebDAV and collection sync on the wire: request bodies and headers, and total parsers for what a server answers. Needs `@thomasfosterau/effect-xml`. |
 
 ## Documentation
 

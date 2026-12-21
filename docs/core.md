@@ -353,6 +353,26 @@ import { Preview } from "@thomasfosterau/effect-connect";
 const EmailDev = Preview.layerFiles("./outbox").pipe(Layer.provide(NodeServices.layer));
 ```
 
+## WebDAV on the wire
+
+`./WebDav` is the WebDAV (RFC 4918) and collection sync (RFC 6578) protocol, without the sending: request bodies and headers, and parsers for what a server answers, so a client and a server share it. It needs the optional peer `@thomasfosterau/effect-xml` (and its own peer `@thomasfosterau/effect-parse`), and is a subpath only, so the root entry stays free of it.
+
+```ts
+import * as Effect from "effect/Effect";
+import * as WebDav from "@thomasfosterau/effect-connect/WebDav";
+
+const body = WebDav.propfindBody([WebDav.properties.etag, WebDav.properties.resourceType]);
+// send it as PROPFIND with WebDav.depthHeader("1"), then:
+const resources = (answer: string) =>
+  Effect.map(WebDav.parseMultistatus(answer), (status) => status.responses.map(WebDav.resourceOf));
+```
+
+- **Parsing is total.** `parseMultistatus` fails with `DavProtocolError` on anything but a `DAV:multistatus` whose responses carry an `href` and whose propstats carry a status line, and the error never quotes the body. A property from a propstat that failed (a `404` for an unknown property) is not read, and a malformed value (a negative length, an unparseable date) is `none`.
+- **Bodies are built, not concatenated.** `propfindBody`, `syncCollectionBody` and `lockInfoBody` write XML through effect-xml, so a sync token or lock owner is escaped. A property outside `DAV:` carries its own namespace declaration.
+- **Headers:** `depthHeader`, `ifMatch` (quotes a bare entity tag), `ifNoneMatchAny` (create only), `destinationHeaders` (`Overwrite: F` refuses an existing destination), `timeoutHeader`, `ifLockToken` and `parseLockTokenHeader`.
+- **Hrefs:** `resolveHref(base, href)` resolves a server's href against the request URL and answers `none` for one on another origin, so a client never follows a listing off the server it asked.
+- **Conditions:** `parseErrorConditions` reads the pre- and postconditions of a `DAV:error` body (`valid-sync-token` means a sync must start again), and `hasCondition` tests for one; a response in a multistatus carries its own as `conditions`.
+
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, the vendor's HTTP `status` as an `Option` (`none` for transport failures) and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.
