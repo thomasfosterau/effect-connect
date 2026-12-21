@@ -373,6 +373,37 @@ const resources = (answer: string) =>
 - **Hrefs:** `resolveHref(base, href)` resolves a server's href against the request URL and answers `none` for one on another origin, so a client never follows a listing off the server it asked.
 - **Conditions:** `parseErrorConditions` reads the pre- and postconditions of a `DAV:error` body (`valid-sync-token` means a sync must start again), and `hasCondition` tests for one; a response in a multistatus carries its own as `conditions`.
 
+## A WebDAV client
+
+`./WebDavClient` is a client for one WebDAV collection over `effect/http`, built on `./WebDav`: list, stat, read and write files, make collections, copy, move, lock, and follow a collection's changes with `sync` / `changes` (RFC 6578).
+
+```ts
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
+import { FetchHttpClient } from "effect/http";
+import * as WebDavClient from "@thomasfosterau/effect-connect/WebDavClient";
+
+const Files = WebDavClient.WebDavClient.layer({
+  baseUrl: "https://dav.example.com/files/",
+  authorization: WebDavClient.basic("ada", Redacted.make("app-password")),
+}).pipe(Layer.provide(FetchHttpClient.layer));
+
+const backup = Effect.gen(function* () {
+  const files = yield* WebDavClient.WebDavClient;
+  const etag = yield* files.put("notes/today.md", "# Today", { createOnly: true });
+  const page = yield* files.sync("notes/", Option.none());
+  return { etag, changed: page.changed.map((entry) => entry.path), token: page.token };
+}).pipe(Effect.provide(Files));
+```
+
+- **Paths are relative to the base URL**, segment by segment: `.` and `..` fail with `InvalidPath` before any request, and every segment is percent-encoded. A collection's path ends in `/`.
+- **Every failure is a `WebDavError`** whose `reason` says what to do: `NotFound`, `Conflict` (a missing parent), `PreconditionFailed` (a stale `ifMatch`, `createOnly` on an existing file, or `move` / `copy` onto one without `overwrite`), `Locked`, `Unauthorized`, `InvalidSyncToken` (start the sync again from `none`), `Rejected`, `Protocol` (a body that isn't DAV, or an href off the base URL), `Unreachable` (a transport failure or a redirect) or `InvalidPath`. `status` is the HTTP status when there was one; no message names a credential or quotes a body.
+- **Credentials are an effect**, run for each request: `basic(user, password)` or `bearer(token)`, where the token effect can refresh an OAuth token. The base URL is checked like a provider's (https, or http on loopback), and redirects are refused.
+- **Writes are guarded**: `ifMatch` sends the entity tag `put` returned, `createOnly` refuses an existing file, and `lockToken` writes under a lock from `lock`.
+- **Sync pages**: `sync(path, token)` returns the changed entries, the removed paths, the next token and whether the server truncated the page (`limit` asks for one); `changes` is the same as a `Stream` that follows truncated pages to the end.
+
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, the vendor's HTTP `status` as an `Option` (`none` for transport failures) and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.

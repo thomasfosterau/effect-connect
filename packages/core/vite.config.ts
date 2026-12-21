@@ -23,4 +23,5 @@ export default packageConfig([
   "WhatsApp",
   "WhatsAppService",
   "WebDav",
+  "WebDavClient",
 ]);

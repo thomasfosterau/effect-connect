@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-connect
 
-The provider-agnostic core: one message model and one service per channel (`Email`, `Sms`, `WhatsApp`, `Push` and their `*Service` modules), their errors (`Errors.ts`), email templates and their renderers (`EmailTemplate`, `EmailHtml`, `EmailText`), the transport rules every provider applies (`Http.ts`) and the Worker-edge helpers (`Transport.ts`). Peers: `effect`, `@thomasfosterau/effect-domain` (optional) for `./Message` and `./Dispatch`, and `@thomasfosterau/effect-xml` (optional) for `./WebDav`.
+The provider-agnostic core: one message model and one service per channel (`Email`, `Sms`, `WhatsApp`, `Push` and their `*Service` modules), their errors (`Errors.ts`), email templates and their renderers (`EmailTemplate`, `EmailHtml`, `EmailText`), the transport rules every provider applies (`Http.ts`) and the Worker-edge helpers (`Transport.ts`). Peers: `effect`, `@thomasfosterau/effect-domain` (optional) for `./Message` and `./Dispatch`, and `@thomasfosterau/effect-xml` (optional) for `./WebDav` and `./WebDavClient`.
 
 ## Boundary
 
@@ -9,7 +9,7 @@ Imports nothing from this workspace and names no provider or vendor; providers d
 ## Invariants
 
 - **effect-domain stays optional**: only `Message.ts` and `Dispatch.ts` import it, and neither is re-exported from `index.ts`, so the root entry and every other subpath load without it.
-- **effect-xml stays optional**: only `WebDav.ts` imports it, and it is not re-exported from `index.ts`. DAV parsing is total: a server's body becomes a typed value or a `DavProtocolError` that never quotes it, and a client follows an href only on the origin it asked (`resolveHref`).
+- **effect-xml stays optional**: only `WebDav.ts` imports it (`WebDavClient.ts` through it), and neither is re-exported from `index.ts`. DAV parsing is total: a server's body becomes a typed value or a `DavProtocolError` that never quotes it, and a client follows an href only on the origin it asked (`resolveHref`). The WebDAV client sends its non-standard methods through `internal/davMethod.ts`, the one cast `HttpMethod` needs, and goes through `refuseRedirects` like a provider.
 - **`Dispatch` records before it sends** and skips a message a provider has accepted or rejected for good; an email carries its message id as `idempotencyKey` (hashed by `fitIdempotencyKey` past 256 characters). Email through a provider that honours keys is sent once; SMS and WhatsApp are at least once. A `dropped` result (a `noop` transport) is never recorded as accepted.
 - **Header-bound text can't break a line**: `subject`, custom header values and attachment metadata are `HeaderText`; custom header names exclude the ones a provider sets.
 - **A provider's base URL is checked at construction** (`checkedBaseUrl`: https, or http on loopback) and never read from the environment.

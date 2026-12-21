@@ -52,7 +52,8 @@
     "./Delivery": "./src/Delivery.ts",
     "./Suppression": "./src/Suppression.ts",
     "./Unsubscribe": "./src/Unsubscribe.ts",
-    "./WebDav": "./src/WebDav.ts"
+    "./WebDav": "./src/WebDav.ts",
+    "./WebDavClient": "./src/WebDavClient.ts"
   },
   "publishConfig": {
     "exports": {
@@ -147,6 +148,10 @@
       "./WebDav": {
         "types": "./dist/WebDav.d.ts",
         "default": "./dist/WebDav.js"
+      },
+      "./WebDavClient": {
+        "types": "./dist/WebDavClient.d.ts",
+        "default": "./dist/WebDavClient.js"
       }
     },
     "access": "public"
