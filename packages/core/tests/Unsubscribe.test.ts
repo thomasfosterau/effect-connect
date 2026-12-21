@@ -72,7 +72,7 @@ describe("Unsubscribe.headers", () => {
       Effect.gen(function* () {
         const key = yield* Unsubscribe.UnsubscribeKey;
         const token = tokenOf(yield* Unsubscribe.headers(ada));
-        const flipped = `${token.slice(0, -2)}${token.endsWith("A") ? "B" : "A"}${token.slice(-1)}`;
+        const flipped = `${token.slice(0, -2)}${token.at(-2) === "A" ? "B" : "A"}${token.slice(-1)}`;
         expect(yield* key.open(flipped)).toEqual(Option.none());
         expect(yield* key.open("!!")).toEqual(Option.none());
         expect(yield* key.open("")).toEqual(Option.none());

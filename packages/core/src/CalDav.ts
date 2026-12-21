@@ -14,11 +14,11 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import * as Name from "@thomasfosterau/effect-xml/Name";
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
 import * as ICalendar from "./ICalendar.ts";
+import * as Dav from "./internal/davReports.ts";
 import * as WebDav from "./WebDav.ts";
-import { WebDavError, type Client, type WriteOptions } from "./WebDavClient.ts";
+import type { Client, WebDavError, WriteOptions } from "./WebDavClient.ts";
 
 /**
  * The CalDAV namespace URI.
@@ -27,7 +27,6 @@ import { WebDavError, type Client, type WriteOptions } from "./WebDavClient.ts";
  */
 export const namespace = "urn:ietf:params:xml:ns:caldav";
 
-const CALENDAR_SERVER = "http://calendarserver.org/ns/";
 const APPLE_ICAL = "http://apple.com/ns/ical/";
 
 /**
@@ -41,98 +40,17 @@ export const properties = {
   calendarDescription: WebDav.propertyName("calendar-description", namespace),
   supportedComponents: WebDav.propertyName("supported-calendar-component-set", namespace),
   calendarData: WebDav.propertyName("calendar-data", namespace),
-  ctag: WebDav.propertyName("getctag", CALENDAR_SERVER),
+  ctag: Dav.ctag,
   color: WebDav.propertyName("calendar-color", APPLE_ICAL),
 } as const;
 
-const prefixes: ReadonlyArray<readonly [string, string]> = [
+const xml = Dav.xmlFor(namespace, [
   [WebDav.namespace, "D"],
   [namespace, "C"],
-  [CALENDAR_SERVER, "CS"],
+  [Dav.ctag.namespace, "CS"],
   [APPLE_ICAL, "I"],
-];
-
-const element = (
-  name: WebDav.PropertyName,
-  children: ReadonlyArray<Xml.XmlNode> = [],
-  attributes: ReadonlyArray<Xml.XmlAttribute> = [],
-): Xml.XmlElement =>
-  Xml.element(
-    new Name.QName({
-      prefix: Option.map(
-        Arr.findFirst(prefixes, ([uri]) => uri === name.namespace),
-        ([, prefix]) => prefix,
-      ),
-      local: name.name,
-      namespace: Option.some(name.namespace),
-    }),
-    attributes,
-    children,
-  );
-
-const c = (
-  local: string,
-  children: ReadonlyArray<Xml.XmlNode> = [],
-  attributes: ReadonlyArray<Xml.XmlAttribute> = [],
-) => element(WebDav.propertyName(local, namespace), children, attributes);
-
-const d = (local: string, children: ReadonlyArray<Xml.XmlNode> = []) =>
-  element(WebDav.propertyName(local), children);
-
-const document = (root: Xml.XmlElement): string =>
-  `<?xml version="1.0" encoding="utf-8"?>${Xml.serialize(
-    Xml.element(
-      root.name,
-      [
-        ...Arr.map(prefixes, ([uri, prefix]) => Xml.attr(`xmlns:${prefix}`, uri)),
-        ...root.attributes,
-      ],
-      root.children,
-    ),
-  )}`;
-
-const prop = (names: ReadonlyArray<WebDav.PropertyName>) =>
-  d(
-    "prop",
-    Arr.map(names, (name) => element(name)),
-  );
-
-const protocol = (label: string, message: string) =>
-  new WebDavError({ reason: "Protocol", message: `${label}: ${message}`, status: Option.none() });
-
-const multistatus = (label: string, body: string) =>
-  Effect.mapError(WebDav.parseMultistatus(body), (error) => protocol(label, error.message));
-
-const isMember = (response: WebDav.DavResponse) => Option.isNone(response.status);
-
-const text = (response: WebDav.DavResponse, name: WebDav.PropertyName): Option.Option<string> =>
-  Option.filter(
-    Option.map(WebDav.property(response, name), (el) => Str.trim(el.textContent)),
-    Str.isNonEmpty,
-  );
-
-const hrefsIn = (client: Client, response: WebDav.DavResponse, name: WebDav.PropertyName) =>
-  Arr.getSomes(
-    Arr.map(
-      Option.match(WebDav.property(response, name), {
-        onNone: Arr.empty<Xml.XmlElement>,
-        onSome: (el) => el.childElements(Option.some(WebDav.namespace), "href"),
-      }),
-      (href) => client.resolve(Str.trim(href.textContent)),
-    ),
-  );
-
-const pathOf = (client: Client, label: string, response: WebDav.DavResponse) =>
-  Effect.fromOption(client.resolve(response.href), () =>
-    protocol(label, "an href is outside the base URL"),
-  );
-
-const propfindOne = (client: Client, path: string, names: ReadonlyArray<WebDav.PropertyName>) =>
-  Effect.flatMap(client.propfind(path, names, "0"), (status) =>
-    Effect.fromOption(Arr.findFirst(status.responses, isMember), () =>
-      protocol(`WebDAV PROPFIND ${path}`, "the answer is empty"),
-    ),
-  );
+]);
+const { element, own: c, dav: d, document, prop } = xml;
 
 /**
  * Where a user's calendars are: their principal's path, and the collections
@@ -157,19 +75,7 @@ export interface Discovery {
  * @since 0.14.0
  */
 export const discover = (client: Client, path = "/"): Effect.Effect<Discovery, WebDavError> =>
-  Effect.gen(function* () {
-    const label = `CalDAV discovery ${path}`;
-    const start = yield* propfindOne(client, path, [WebDav.properties.currentUserPrincipal]);
-    const principal = yield* Effect.fromOption(
-      Arr.head(hrefsIn(client, start, WebDav.properties.currentUserPrincipal)),
-      () => protocol(label, "no current-user-principal on the base URL"),
-    );
-    const found = yield* propfindOne(client, principal, [properties.calendarHomeSet]);
-    const homes = hrefsIn(client, found, properties.calendarHomeSet);
-    return Arr.isReadonlyArrayNonEmpty(homes)
-      ? { principal, homes }
-      : yield* protocol(label, "the principal has no calendar-home-set");
-  });
+  Dav.discoverHomes(client, path, properties.calendarHomeSet, `CalDAV discovery ${path}`);
 
 /**
  * A calendar collection: its path, what it says about itself, the
@@ -189,7 +95,6 @@ export interface Calendar {
 }
 
 const calendarProperties = [
-  WebDav.properties.resourceType,
   WebDav.properties.displayName,
   WebDav.properties.syncToken,
   properties.calendarDescription,
@@ -197,13 +102,6 @@ const calendarProperties = [
   properties.color,
   properties.ctag,
 ];
-
-const isCalendar = (response: WebDav.DavResponse) =>
-  Option.isSome(
-    Option.flatMap(WebDav.property(response, WebDav.properties.resourceType), (el) =>
-      el.child(Option.some(namespace), "calendar"),
-    ),
-  );
 
 /**
  * The calendars in a calendar home (`Depth: 1`), leaving out its other
@@ -215,29 +113,28 @@ export const calendars = (
   client: Client,
   home: string,
 ): Effect.Effect<ReadonlyArray<Calendar>, WebDavError> =>
-  Effect.flatMap(client.propfind(home, calendarProperties, "1"), (status) =>
-    Effect.forEach(
-      Arr.filter(status.responses, (r) => isMember(r) && isCalendar(r)),
-      (response) =>
-        Effect.map(pathOf(client, `WebDAV PROPFIND ${home}`, response), (path) => ({
-          path,
-          displayName: text(response, WebDav.properties.displayName),
-          description: text(response, properties.calendarDescription),
-          color: text(response, properties.color),
-          components: Arr.getSomes(
-            Arr.map(
-              Option.match(WebDav.property(response, properties.supportedComponents), {
-                onNone: Arr.empty<Xml.XmlElement>,
-                onSome: (el) => el.childElements(Option.some(namespace), "comp"),
-              }),
-              (comp) => Option.map(comp.attribute("name"), Str.toUpperCase),
-            ),
-          ),
-          syncToken: text(response, WebDav.properties.syncToken),
-          ctag: text(response, properties.ctag),
-        })),
-      { concurrency: 1 },
-    ),
+  Dav.collections(
+    client,
+    home,
+    calendarProperties,
+    WebDav.propertyName("calendar", namespace),
+    (response, path) => ({
+      path,
+      displayName: Dav.text(response, WebDav.properties.displayName),
+      description: Dav.text(response, properties.calendarDescription),
+      color: Dav.text(response, properties.color),
+      components: Arr.getSomes(
+        Arr.map(
+          Option.match(WebDav.property(response, properties.supportedComponents), {
+            onNone: Arr.empty<Xml.XmlElement>,
+            onSome: (el) => el.childElements(Option.some(namespace), "comp"),
+          }),
+          (comp) => Option.map(comp.attribute("name"), Str.toUpperCase),
+        ),
+      ),
+      syncToken: Dav.text(response, WebDav.properties.syncToken),
+      ctag: Dav.text(response, properties.ctag),
+    }),
   );
 
 /**
@@ -254,31 +151,22 @@ export interface CalendarObject {
   readonly calendar: Result.Result<ICalendar.Component, ICalendar.ICalendarError>;
 }
 
-const parsed = (data: string) => Effect.result(ICalendar.parse(data));
+const toObject = ({
+  path,
+  etag,
+  data,
+  parsed,
+}: Dav.DavObject<ICalendar.Component, ICalendar.ICalendarError>): CalendarObject => ({
+  path,
+  etag,
+  data,
+  calendar: parsed,
+});
 
 const objectsOf = (client: Client, label: string, body: string) =>
-  Effect.flatMap(multistatus(label, body), (status) =>
-    Effect.forEach(
-      Arr.filter(
-        status.responses,
-        (r) => isMember(r) && Option.isSome(text(r, properties.calendarData)),
-      ),
-      (response) =>
-        Effect.gen(function* () {
-          const path = yield* pathOf(client, label, response);
-          const data = Option.getOrElse(
-            Option.map(WebDav.property(response, properties.calendarData), (el) => el.textContent),
-            () => "",
-          );
-          return {
-            path,
-            etag: text(response, WebDav.properties.etag),
-            data,
-            calendar: yield* parsed(data),
-          };
-        }),
-      { concurrency: 1 },
-    ),
+  Effect.map(
+    Dav.objectsOf(client, label, body, properties.calendarData, ICalendar.parse),
+    Arr.map(toObject),
   );
 
 const utc = (instant: DateTime.Utc) => ICalendar.timeProperty("X", { _tag: "Utc", instant }).value;
@@ -373,11 +261,7 @@ export const multiget = (
   paths: ReadonlyArray<string>,
 ): Effect.Effect<ReadonlyArray<CalendarObject>, WebDavError> =>
   Effect.gen(function* () {
-    const hrefs = yield* Effect.forEach(
-      paths,
-      (path) => Effect.map(client.url(path), (url) => new URL(url).pathname),
-      { concurrency: 1 },
-    );
+    const hrefs = yield* Dav.hrefsFor(client, paths);
     const body = yield* client.report(
       calendar,
       document(
@@ -391,8 +275,6 @@ export const multiget = (
     return yield* objectsOf(client, `CalDAV calendar-multiget ${calendar}`, body);
   });
 
-const decoder = new TextDecoder();
-
 /**
  * One calendar object.
  *
@@ -402,10 +284,7 @@ export const getObject = (
   client: Client,
   path: string,
 ): Effect.Effect<CalendarObject, WebDavError> =>
-  Effect.flatMap(client.get(path), (file) => {
-    const data = decoder.decode(file.body);
-    return Effect.map(parsed(data), (calendar) => ({ path, etag: file.etag, data, calendar }));
-  });
+  Effect.map(Dav.getObject(client, path, ICalendar.parse), toObject);
 
 /**
  * Writes a calendar object (`text/calendar`), answering its new entity tag
@@ -440,6 +319,8 @@ export interface NewCalendar {
   readonly method?: "MKCOL" | "MKCALENDAR";
 }
 
+const set = (inner: ReadonlyArray<Xml.XmlElement>) => [d("set", [d("prop", inner)])];
+
 /**
  * The body that makes a calendar: an extended `MKCOL` setting its resource
  * type to a calendar, or a `MKCALENDAR` body (none when there is nothing to
@@ -462,14 +343,11 @@ export const makeCalendarBody = (calendar: NewCalendar): Option.Option<string> =
       ),
     ),
   ];
-  const set = (inner: ReadonlyArray<Xml.XmlElement>) => [d("set", [d("prop", inner)])];
   if (calendar.method === "MKCALENDAR")
     return Arr.isReadonlyArrayNonEmpty(props)
       ? Option.some(document(c("mkcalendar", set(props))))
       : Option.none();
-  return Option.some(
-    document(d("mkcol", set([d("resourcetype", [d("collection"), c("calendar")]), ...props]))),
-  );
+  return Option.some(xml.mkcol("calendar", props));
 };
 
 /**
@@ -511,6 +389,6 @@ export const freeBusy = (
     ),
     (body) =>
       Effect.mapError(ICalendar.parse(body), (error) =>
-        protocol(`CalDAV free-busy-query ${calendar}`, error.message),
+        Dav.protocol(`CalDAV free-busy-query ${calendar}`, error.message),
       ),
   );

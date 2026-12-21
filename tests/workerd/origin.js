@@ -89,16 +89,30 @@ const CALENDAR = [
   "",
 ].join("\r\n");
 
-/** A WebDAV collection at `/dav/`: counts each method under `dav-<METHOD>` (`dav-cal-<METHOD>` under `/dav/cal/`), makes a collection, lists one file in it, and answers a calendar-query with one event. */
+const CARD = ["BEGIN:VCARD", "VERSION:4.0", "FN:Ada Lovelace", "END:VCARD", ""].join("\r\n");
+
+const reportOf = (url) =>
+  url.pathname.startsWith("/dav/card/")
+    ? `<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav"><D:response><D:href>${url.pathname}1.vcf</D:href><D:propstat><D:prop><D:getetag>"1"</D:getetag><C:address-data>${CARD}</C:address-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`
+    : `<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:response><D:href>${url.pathname}1.ics</D:href><D:propstat><D:prop><D:getetag>"1"</D:getetag><C:calendar-data>${CALENDAR}</C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`;
+
+const area = (url) =>
+  url.pathname.startsWith("/dav/cal/")
+    ? "cal-"
+    : url.pathname.startsWith("/dav/card/")
+      ? "card-"
+      : "";
+
+/** A WebDAV collection at `/dav/`: counts each method under `dav-<METHOD>` (`dav-cal-` under `/dav/cal/`, `dav-card-` under `/dav/card/`), makes a collection, lists one file in it, and answers a report with one event or one card. */
 const dav = (request, url) => {
-  const key = `dav-${url.pathname.startsWith("/dav/cal/") ? "cal-" : ""}${request.method}`;
+  const key = `dav-${area(url)}${request.method}`;
   seen[key] = (seen[key] ?? 0) + 1;
   if (request.method === "MKCOL") return new Response(null, { status: 201 });
   if (request.method === "REPORT")
-    return new Response(
-      `<?xml version="1.0"?><D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:response><D:href>${url.pathname}1.ics</D:href><D:propstat><D:prop><D:getetag>"1"</D:getetag><C:calendar-data>${CALENDAR}</C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`,
-      { status: 207, headers: { "content-type": "application/xml" } },
-    );
+    return new Response(`<?xml version="1.0"?>${reportOf(url)}`, {
+      status: 207,
+      headers: { "content-type": "application/xml" },
+    });
   if (request.method === "PROPFIND") {
     const file = `<D:response><D:href>${url.pathname}a.txt</D:href><D:propstat><D:prop><D:resourcetype/><D:getetag>"1"</D:getetag></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`;
     return new Response(

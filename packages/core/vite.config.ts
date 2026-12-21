@@ -30,4 +30,6 @@ export default packageConfig([
   "CalDav",
   "Jmap",
   "JmapMail",
+  "VCard",
+  "CardDav",
 ]);

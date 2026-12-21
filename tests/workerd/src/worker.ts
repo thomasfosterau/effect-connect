@@ -40,7 +40,9 @@ import * as WebDavClient from "@thomasfosterau/effect-connect/WebDavClient";
 import * as CalDav from "@thomasfosterau/effect-connect/CalDav";
 import * as Jmap from "@thomasfosterau/effect-connect/Jmap";
 import * as JmapMail from "@thomasfosterau/effect-connect/JmapMail";
+import * as CardDav from "@thomasfosterau/effect-connect/CardDav";
 import * as ICalendar from "@thomasfosterau/effect-connect/ICalendar";
+import * as VCard from "@thomasfosterau/effect-connect/VCard";
 import * as WebDavServer from "@thomasfosterau/effect-connect/WebDavServer";
 import * as HttpRouter from "effect/http/HttpRouter";
 import { createElement } from "react";
@@ -446,6 +448,32 @@ const queriesCalDav = (env: Env) =>
     );
   }).pipe(Effect.provide(FetchHttpClient.layer));
 
+/** An address book made by extended MKCOL and an addressbook-query REPORT through workerd's `fetch`, the contact parsed as vCard. */
+const queriesCardDav = (env: Env) =>
+  Effect.gen(function* () {
+    const client = yield* WebDavClient.makeClient({
+      baseUrl: "https://dav.example.test/dav/",
+      authorization: WebDavClient.bearer(Effect.succeed(Redacted.make("dav"))),
+    });
+    yield* CardDav.makeAddressBook(client, "card/friends/", { displayName: "Friends" });
+    const objects = yield* CardDav.query(client, "card/friends/", {
+      filters: [{ property: "FN", text: "ada" }],
+    });
+    const name = Option.flatMap(Arr.head(objects), (object) =>
+      Option.flatMap(Result.getSuccess(object.card), (card) => VCard.text(card, "FN")),
+    );
+    yield* expectThat(
+      Option.contains(name, "Ada Lovelace"),
+      "the addressbook-query should answer one card, Ada Lovelace",
+    );
+    const made = yield* requestsSeenKey(env, "dav-card-MKCOL");
+    const reported = yield* requestsSeenKey(env, "dav-card-REPORT");
+    yield* expectThat(
+      made === "1" && reported === "1",
+      "one MKCOL and one REPORT should reach the origin",
+    );
+  }).pipe(Effect.provide(FetchHttpClient.layer));
+
 /**
  * The WebDAV server answering inside the Worker, over the in-memory store,
  * driven by the WebDAV client: request and response bodies stream through
@@ -581,3 +609,4 @@ export const webDav = scenario(listsWebDav);
 export const webDavServer = scenario(servesWebDav);
 export const calDav = scenario(queriesCalDav);
 export const jmap = scenario(sendsJmap);
+export const cardDav = scenario(queriesCardDav);

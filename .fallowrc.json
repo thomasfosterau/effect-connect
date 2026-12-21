@@ -20,6 +20,8 @@
     "packages/core/src/CalDav.ts",
     "packages/core/src/Jmap.ts",
     "packages/core/src/JmapMail.ts",
+    "packages/core/src/VCard.ts",
+    "packages/core/src/CardDav.ts",
     "packages/*/tests/**/*.test.ts",
     "tests/dist-consumer/src/*.ts",
     "tests/workerd/src/*.ts",

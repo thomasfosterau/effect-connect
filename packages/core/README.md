@@ -11,7 +11,7 @@ An Effect-native messaging abstraction: one message model and one service contra
 pnpm add @thomasfosterau/effect-connect effect
 ```
 
-`effect` (`^4.0.0`) is a required peer dependency. `@thomasfosterau/effect-domain` is an optional peer, needed only by `./Message` and `./Dispatch`; `@thomasfosterau/effect-xml` (with its peer `@thomasfosterau/effect-parse`) is one too, needed only by `./WebDav`, `./WebDavClient`, `./WebDavServer` and `./CalDav`. Node.js 22 or newer.
+`effect` (`^4.0.0`) is a required peer dependency. `@thomasfosterau/effect-domain` is an optional peer, needed only by `./Message` and `./Dispatch`; `@thomasfosterau/effect-xml` (with its peer `@thomasfosterau/effect-parse`) is one too, needed only by `./WebDav`, `./WebDavClient`, `./WebDavServer`, `./CalDav` and `./CardDav`. Node.js 22 or newer.
 
 ## Example
 
@@ -63,6 +63,8 @@ The entry point `.` exports each module as a namespace (`import { EmailService }
 | `./CalDav` (`discover`, `calendars`, `query`, `multiget`, `makeCalendar`, `freeBusy`, …), subpath only | CalDAV over a `WebDavClient`: principal and calendar-home discovery, calendar listing, `calendar-query` (time ranges, server-side expansion) and `calendar-multiget` reports, free-busy, and calendar objects as `ICalendar` components. Needs `@thomasfosterau/effect-xml`. |
 | `./Jmap` (`makeClient`, `JmapClient`, `invocation`, `ref`, `response`, `bearer`, …), subpath only | The JMAP core (RFC 8620): the session, batched method calls with result references, and blob upload and download, with the credential kept on the session's origin. Needs only `effect`. |
 | `./JmapMail` (`mailboxes`, `query`, `getEmails`, `getBodies`, `changes`, `layerEmailService`, …), subpath only | JMAP for Mail (RFC 8621) over a `Jmap` client: mailboxes, email queries, bodies and changes, and an `EmailService` that submits the core's MIME. Needs only `effect`. |
+| `./VCard` (`parse`, `parseCard`, `print`, `CardFromString`, `text`, `structured`, `card`, …), subpath only | vCard (RFC 6350, and 3.0) as a list of properties with groups, with a total codec and TEXT and structured (`N`, `ADR`) readers. Needs only `effect`. |
+| `./CardDav` (`discover`, `addressBooks`, `query`, `multiget`, `makeAddressBook`, …), subpath only | CardDAV over a `WebDavClient`: principal and address-book-home discovery, address book listing, `addressbook-query` (property text matches) and `addressbook-multiget` reports, and contacts as `VCard` cards. Needs `@thomasfosterau/effect-xml`. |
 
 ## Documentation
 
