@@ -4,32 +4,24 @@ import { describe, expect, it as test, layer } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as CalDav from "../src/CalDav.ts";
 import * as ICalendar from "../src/ICalendar.ts";
-import * as WebDavClient from "../src/WebDavClient.ts";
+import {
+  type Answer,
+  created,
+  escapeXml,
+  harness as harnessAt,
+  http,
+  multistatusIn,
+  ok,
+  reasonOf,
+} from "./support/davHarness.ts";
 
-const ORIGIN = "https://caldav.example";
-const NS = `xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"`;
-
-interface Seen {
-  readonly method: string;
-  readonly path: string;
-  readonly headers: Headers;
-  readonly body: string;
-}
-
-type Answer = (request: Seen) => Response;
-
-const multistatus = (inner: string) =>
-  new Response(`<D:multistatus ${NS}>${inner}</D:multistatus>`, { status: 207 });
-
-const ok = (href: string, props: string) =>
-  `<D:response><D:href>${href}</D:href><D:propstat><D:prop>${props}</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`;
+const multistatus = multistatusIn(CalDav.namespace);
+const harness = (answers: Readonly<Record<string, Answer>>) =>
+  harnessAt("https://caldav.example", answers);
 
 const event = (uid: string, summary: string) =>
   ICalendar.print(
@@ -43,61 +35,11 @@ const event = (uid: string, summary: string) =>
     ]),
   );
 
-const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-
 const objectResponse = (href: string, data: string) =>
   ok(
     href,
     `<D:getetag>"${href.length}"</D:getetag><C:calendar-data>${escapeXml(data)}</C:calendar-data>`,
   );
-
-interface State {
-  answers: Readonly<Record<string, Answer>>;
-  seen: Array<Seen>;
-}
-
-const state: State = {
-  answers: {},
-  seen: [],
-};
-
-const fetch: typeof globalThis.fetch = async (input, init) => {
-  const request = new Request(input, init);
-  const url = new URL(request.url);
-  const entry = {
-    method: request.method,
-    path: decodeURIComponent(url.pathname),
-    headers: request.headers,
-    body: await request.text(),
-  };
-  state.seen.push(entry);
-  const answer = state.answers[`${entry.method} ${entry.path}`];
-  return answer === undefined ? new Response(null, { status: 404 }) : answer(entry);
-};
-
-const http = FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch)));
-
-const withClient = <A, E, R>(use: (client: WebDavClient.Client) => Effect.Effect<A, E, R>) =>
-  Effect.flatMap(
-    WebDavClient.makeClient({
-      baseUrl: ORIGIN,
-      authorization: WebDavClient.basic("ada", Redacted.make("app-password")),
-    }),
-    use,
-  );
-
-/** Canned answers keyed by `METHOD path` for the next requests, which are recorded afresh. */
-const harness = (answers: Readonly<Record<string, Answer>>) => {
-  const seen: Array<Seen> = [];
-  state.answers = answers;
-  state.seen = seen;
-  return { seen, run: withClient };
-};
-
-const created: Answer = () => new Response(null, { status: 201 });
-
-const reasonOf = <A, R>(effect: Effect.Effect<A, WebDavClient.WebDavError, R>) =>
-  Effect.match(effect, { onFailure: (error) => error.reason, onSuccess: () => "succeeded" });
 
 const discovery = {
   "PROPFIND /": () =>

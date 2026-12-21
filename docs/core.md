@@ -501,6 +501,16 @@ const thisMonth = Effect.gen(function* () {
 - **New calendars** are made with an extended `MKCOL` (RFC 5689) by default. `{ method: "MKCALENDAR" }` uses the older method instead, for servers without extended `MKCOL`, but Workers' `fetch` refuses that method, so it fails there.
 - **Changes**: a calendar is a WebDAV collection, so the client's `sync` and `changes` follow it by sync token.
 
+## Contacts: vCard and CardDAV
+
+`./VCard` reads and writes vCard (RFC 6350's 4.0, and 3.0) over the same content-line codec as `./ICalendar`. It needs only `effect`. A card is a list of properties, each with an optional group (`item1.EMAIL` with its `item1.X-ABLABEL`). `parse` reads a `.vcf` file of one or more cards and `parseCard` exactly one; both are total, failing with `VCardError` (a card without `VERSION` included). `text` unescapes a TEXT value, `structured` splits `N` or `ADR` into components, each a list, and `card` builds a vCard 4.0 from a name, emails, phones, an organisation and a note.
+
+`./CardDav` speaks CardDAV (RFC 6352) the way `./CalDav` speaks CalDAV, through a `WebDavClient` value, and needs `@thomasfosterau/effect-xml`:
+
+- **Discovery** asks for `current-user-principal`, then `addressbook-home-set`; `addressBooks` lists a home's address books with their names, descriptions, `max-resource-size` and sync tokens.
+- **Reports**: `query` sends an `addressbook-query` matching property values (`{ property: "FN", text: "ada" }`, case-insensitive, `contains` by default), any or all of them, optionally limited; `multiget` fetches contacts by path.
+- **Contacts**: each `AddressObject` holds its path, entity tag, text and that text parsed as one card in a `Result`. `putObject` writes `text/vcard`; `makeAddressBook` makes an address book with an extended `MKCOL`.
+
 ## Mail over JMAP
 
 `./Jmap` is the JMAP core (RFC 8620): it reads the session resource, sends batched method calls (with result references through `Jmap.ref`) and uploads and downloads blobs. The session's API, upload and download URLs must be on the session's own origin, so the credential never leaves it. `./JmapMail` adds JMAP for Mail (RFC 8621): `mailboxes`, `query` (`Email/query` and `Email/get` in one request), `getEmails`, `getBodies`, `changes` and `identities`. Both need only `effect`.
@@ -525,7 +535,6 @@ const unread = Effect.gen(function* () {
 ```
 
 `JmapMail.layerEmailService()` is an `EmailService` over `Jmap.JmapClient`: it serialises each message with `Mime.make`, uploads it, imports it into Drafts and submits it in one request, and moves it to Sent once the server accepts it. The envelope carries the `bcc` recipients, which never reach the headers. The sender must match one of the account's identities (a `*@domain` identity covers its domain). JMAP has no idempotency key, so a retried send may arrive twice.
-
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, a `reason` saying why the send failed, and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.

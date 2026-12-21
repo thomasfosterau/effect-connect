@@ -59,7 +59,9 @@
     "./ICalendar": "./src/ICalendar.ts",
     "./CalDav": "./src/CalDav.ts",
     "./Jmap": "./src/Jmap.ts",
-    "./JmapMail": "./src/JmapMail.ts"
+    "./JmapMail": "./src/JmapMail.ts",
+    "./VCard": "./src/VCard.ts",
+    "./CardDav": "./src/CardDav.ts"
   },
   "publishConfig": {
     "exports": {
@@ -182,6 +184,14 @@
       "./JmapMail": {
         "types": "./dist/JmapMail.d.ts",
         "default": "./dist/JmapMail.js"
+      },
+      "./VCard": {
+        "types": "./dist/VCard.d.ts",
+        "default": "./dist/VCard.js"
+      },
+      "./CardDav": {
+        "types": "./dist/CardDav.d.ts",
+        "default": "./dist/CardDav.js"
       }
     },
     "access": "public"
