@@ -34,6 +34,9 @@ catalog:
   # Exact, and moved together: the provider peers on that exact `alchemy`.
   # Move `catalogs.alchemy-peers` with them.
   "@alchemy.run/cloudflare": 2.0.0-beta.87
+  "@alchemy.run/github": 2.0.0-beta.87
+  # alchemy.run.ts's security settings.
+  "@thomasfosterau/alchemy-github": ^0.1.0
   alchemy: 2.0.0-beta.87
   effect: 4.1.6
   # The core's ./Message and ./Dispatch kernel (an optional peer). Exact while it is pre-0.1.
@@ -107,6 +110,9 @@ catalogs:
     effect: ^4.1.0
 
 overrides:
+  # One copy, at the release `@alchemy.run/github` beta.87 uses. Move it with
+  # alchemy; beta.88 uses the one alchemy-github asks for, so drop it then.
+  "@thomasfosterau/alchemy-github>@distilled.cloud/github": 1.0.0-rc.20
   # Two copies of `effect` break Context / Layer / Schema identity.
   effect: "catalog:"
   # Dev-only security floor whose parent's declared range still admits the

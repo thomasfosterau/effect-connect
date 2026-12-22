@@ -18,10 +18,23 @@ Provenance is left to pnpm: under trusted publishing it attaches provenance to a
 ## One-time setup
 
 - **Settings → Actions → General**: allow GitHub Actions to create pull requests (for the version PR).
-- **Settings → Environments → `release`**: deployments from `trunk` only, with the owner as a required reviewer and "Prevent self-review" off. Merging a PR is not enough on its own: any credential that can merge a PR could otherwise publish, so approving the publish job is the human step between `trunk` and npm.
-- **Settings → Rules**: a branch ruleset on the default branch (pull request required, the `ci (node lts)` / `ci (node latest)` checks required, no force pushes or deletions, no bypass actors), and a tag ruleset over `@thomasfosterau/*` that blocks updates and deletions.
-- **Settings → General → Releases**: immutable releases, so a published version's tag, notes and SBOM can't be changed afterwards.
-- **Settings → Security**: private vulnerability reporting, and secret scanning with push protection.
+- **[`alchemy.run.ts`](../alchemy.run.ts)**: deploy it for everything else (below).
+
+`alchemy.run.ts` declares this repository's release and security settings:
+
+- the `release` environment: deployments from `trunk` only, with the owner as a required reviewer and self-review allowed. Merging a PR is not enough on its own: any credential that can merge a PR could otherwise publish, so approving the publish job is the human step between `trunk` and npm;
+- the default branch's ruleset (pull request and the `ci (node lts)` / `ci (node latest)` checks required, no force pushes or deletions, no bypass actors) and a tag ruleset over `@thomasfosterau/*` that blocks updates and deletions;
+- immutable releases, so a published version's tag, notes and SBOM can't be changed afterwards;
+- Dependabot alerts, private vulnerability reporting, and secret scanning with push protection.
+
+The owner runs it, never CI or an agent:
+
+```sh
+vp run github:plan     # what differs from the live settings
+vp run github:deploy   # applies it
+```
+
+Both need a `GITHUB_TOKEN` with admin access to this repository, and `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for the state store, from the environment or an untracked `.env`. A later plan shows any setting changed by hand.
 
 ### First publish of a new package
 
