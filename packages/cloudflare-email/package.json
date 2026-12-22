@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-connect-cloudflare-email",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Cloudflare Email Service provider for @thomasfosterau/effect-connect: the EmailService over a Worker's send_email binding, with no HTTP or SDK, a no-op layer for unbound stages, and delivery events decoded from Cloudflare Queues.",
   "keywords": [
     "cloudflare",
