@@ -34,23 +34,18 @@ const fail = (message: string, line: number): Result.Result<never, Failure> =>
   Result.fail({ message, line });
 
 /** Logical lines with their first physical line number, folds joined. */
-const unfold = (text: string): ReadonlyArray<readonly [number, string]> =>
-  Arr.reduce(
-    Str.split(text, /\r\n|\n|\r/),
-    Arr.empty<readonly [number, string]>(),
-    (lines, physical, index) => {
-      if (Str.startsWith(" ")(physical) || Str.startsWith("\t")(physical))
-        return Option.match(Arr.last(lines), {
-          onNone: () => Arr.append(lines, [index + 1, physical.slice(1)] as const),
-          onSome: ([number, logical]) =>
-            Arr.append(Arr.dropRight(lines, 1), [
-              number,
-              `${logical}${physical.slice(1)}`,
-            ] as const),
-        });
-      return Str.isEmpty(physical) ? lines : Arr.append(lines, [index + 1, physical] as const);
-    },
-  );
+const unfold = (text: string): ReadonlyArray<readonly [number, string]> => {
+  // Appended in place: copying the list for each line would take quadratic time.
+  const lines: Array<[number, string]> = [];
+  Arr.forEach(Str.split(text, /\r\n|\n|\r/), (physical, index) => {
+    const last = lines.at(-1);
+    if (Str.startsWith(" ")(physical) || Str.startsWith("\t")(physical)) {
+      if (last === undefined) lines.push([index + 1, physical.slice(1)]);
+      else last[1] += physical.slice(1);
+    } else if (Str.isNonEmpty(physical)) lines.push([index + 1, physical]);
+  });
+  return lines;
+};
 
 const decodeCaret = (value: string): string =>
   value.replace(/\^(\^|n|N|')/g, (_, escaped: string) =>

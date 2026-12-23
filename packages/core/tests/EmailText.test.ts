@@ -36,6 +36,12 @@ describe("EmailText.text", () => {
 });
 
 describe("EmailText.fromHtml", () => {
+  it("reads broken markup as a browser does", () => {
+    expect(fromHtml("<p>a</p><!-- never closed <p>b</p>")).toBe("a");
+    expect(fromHtml("<!-->a<!--[if !mso]><!-->b<!--<![endif]-->c")).toBe("abc");
+    expect(fromHtml('<a href="x">one <a href="y">two</a></a>')).toBe("one (x)two (y)");
+  });
+
   it("separates headings and paragraphs with blank lines and keeps line breaks", () => {
     expect(fromHtml("<h1>Title</h1><p>One<br>two</p><p>Three</p>")).toBe(
       "Title\n\nOne\ntwo\n\nThree",
