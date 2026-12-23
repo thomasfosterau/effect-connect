@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-connect-node",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Node.js (and Bun and Deno) transports for @thomasfosterau/effect-connect: the TcpConnector that SMTP needs, over node:net and node:tls.",
   "keywords": [
     "effect",

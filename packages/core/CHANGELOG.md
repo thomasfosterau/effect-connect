@@ -1,5 +1,17 @@
 # @thomasfosterau/effect-connect
 
+## 0.15.0
+
+### Minor Changes
+
+- [#332](https://github.com/thomasfosterau/effect-connect/pull/332) [`02d0102`](https://github.com/thomasfosterau/effect-connect/commit/02d01025124cc5e805a55ca87039908f61417769) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `./Imap`, an IMAP client (RFC 3501, implicit TLS or STARTTLS, `LOGIN` / `AUTHENTICATE PLAIN` / `XOAUTH2`) over a `TcpConnector`: mailboxes with their roles, typed search, message metadata and bodies by UID, flags, copy, move, expunge, append, and `idle` to wait for new mail.
+
+- [#331](https://github.com/thomasfosterau/effect-connect/pull/331) [`337ab9e`](https://github.com/thomasfosterau/effect-connect/commit/337ab9ed8d91017f264428ffe72b0d7cb5e19641) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add JMAP push and JMAP for Contacts. `Jmap.events` is a stream of the changes a server pushes, reconnecting with backoff. The new `./JmapContacts` subpath lists address books, and queries, gets, follows and changes contact cards. `JmapMail.query` also returns the emails' `state`, to call `JmapMail.changes` with. A `Jmap.Client` written by hand now needs an `eventSource`.
+
+### Patch Changes
+
+- [#329](https://github.com/thomasfosterau/effect-connect/pull/329) [`539d6fa`](https://github.com/thomasfosterau/effect-connect/commit/539d6faa6a043e4e71a4328b6293d71306298b48) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `EmailText.fromHtml`, `VCard.parse` and `ICalendar.parse` take time in proportion to their input, however malformed it is. In `fromHtml`, an unclosed comment now runs to the end of the markup, a link opened inside another closes it, an unquoted `<` ends a tag, and list indentation stops at 16 levels.
+
 ## 0.14.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-connect-cloudflare",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Cloudflare Workers transports for @thomasfosterau/effect-connect: the TcpConnector that SMTP and IMAP need, over cloudflare:sockets.",
   "keywords": [
     "cloudflare",
