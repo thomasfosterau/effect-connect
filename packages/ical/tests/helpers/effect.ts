@@ -4,6 +4,7 @@
  * @module
  */
 
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import type { Run } from "../fixtures/corpus.ts";
@@ -17,3 +18,6 @@ export const runOutcome: Run = (effect) =>
     onSuccess: (ok) => ({ ok }),
     onFailure: (error) => ({ err: { tag: error._tag, message: error.message } }),
   });
+
+/** How many inputs each fuzz property gets: `FUZZ_RUNS`, or enough for a second's run. */
+export const fuzzRuns = Effect.runSync(Config.Int("FUZZ_RUNS").pipe(Config.withDefault(1500)));

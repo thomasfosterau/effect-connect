@@ -1,0 +1,86 @@
+/**
+ * Mutation fuzzing: whatever the text, the parsers return a `Result` promptly
+ * and read back what the encoders write. `FUZZ_RUNS` sets the
+ * number of inputs per property; a failure lists its seeds.
+ */
+
+import * as Arr from "effect/Array";
+import * as Eq from "effect/Equal";
+import * as R from "effect/Record";
+import * as Result from "effect/Result";
+import { assert, describe, expect, it } from "vite-plus/test";
+import { encodeResult } from "../src/encoder.ts";
+import { parseResult } from "../src/parser.ts";
+import * as VCard from "../src/VCard.ts";
+import { parseInputs } from "./fixtures/corpus.ts";
+import { fuzzRuns } from "./helpers/effect.ts";
+import { mutate } from "./helpers/mutate.ts";
+
+/** Far above what 20,000 characters take (about 10 ms), far below exponential time. */
+const SLOW_MS = 2000;
+
+const calendars = R.values(parseInputs);
+assert(Arr.isReadonlyArrayNonEmpty(calendars));
+
+const cards: Arr.NonEmptyReadonlyArray<string> = [
+  'BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Ada\\, L\r\nN:Lovelace;Ada;A,B;;\r\nADR;TYPE="home,work":;;1 St;Town;VIC;3000;AU\r\nitem1.TEL;VALUE=uri;PREF=1:tel:+61\r\nGENDER:F;x\r\nCATEGORIES:a,b\r\nNOTE:one\\ntwo\\;\r\nEND:VCARD\r\n',
+];
+
+/** The seeds whose mutation of `samples` is slow or does not read back the same. */
+const failingSeeds = (
+  samples: Arr.NonEmptyReadonlyArray<string>,
+  encodeParsed: (text: string) => Result.Result<string, unknown>,
+): ReadonlyArray<number> =>
+  Arr.filter(Arr.range(1, fuzzRuns), (seed) => {
+    const start = performance.now();
+    const encoded = encodeParsed(mutate(samples, seed));
+    const same = Result.isFailure(encoded) || Eq.equals(encodeParsed(encoded.success), encoded);
+    return !same || performance.now() - start > SLOW_MS;
+  });
+
+const encodeParsedCalendar = (text: string) => Result.flatMap(parseResult(text), encodeResult);
+
+const encodeParsedCards = (text: string) =>
+  Result.flatMap(VCard.parseResult(text), VCard.encodeResult);
+
+describe("mutated input", () => {
+  it("parses or fails, and an encoded calendar reads back the same", () => {
+    expect(failingSeeds(calendars, encodeParsedCalendar)).toStrictEqual([]);
+  });
+
+  it("parses or fails, and an encoded vCard reads back the same", () => {
+    expect(failingSeeds(cards, encodeParsedCards)).toStrictEqual([]);
+  });
+});
+
+const calendar = (body: string) =>
+  `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n${body}END:VCALENDAR\n`;
+
+const nested = (depth: number) =>
+  parseResult(calendar("BEGIN:X\n".repeat(depth) + "END:X\n".repeat(depth)));
+
+describe("component nesting", () => {
+  it("skips many unclosed components in linear time", () => {
+    const start = performance.now();
+    const result = parseResult(calendar("BEGIN:VTIMEZONE\nTZID:A\nBEGIN:X\n".repeat(2000)));
+    expect(performance.now() - start).toBeLessThan(SLOW_MS);
+    assert(Result.isSuccess(result));
+    expect(result.success.extra).toHaveLength(2000);
+  });
+
+  it("fails on components nested too deeply", () => {
+    expect(Result.isSuccess(nested(99))).toBe(true);
+    const result = nested(5000);
+    assert(Result.isFailure(result));
+    expect(result.failure).toMatchObject({
+      message: "Components are nested more than 100 levels deep",
+      line: 103,
+    });
+  });
+});
+
+it("leaves out a required property the parsed component lacked", () => {
+  const text =
+    "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:a\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+  expect(encodeParsedCalendar(text)).toStrictEqual(Result.succeed(text));
+});

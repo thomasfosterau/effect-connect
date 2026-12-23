@@ -27,6 +27,7 @@ import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
@@ -45,8 +46,9 @@ import type * as Types from "./types.js";
 
 /**
  * The parser's failure: the input is not a well-formed `VCALENDAR` (no
- * calendar, an unclosed calendar, a line without a `:`, or a missing or wrong
- * `VERSION` / `PRODID`). `message` says which.
+ * calendar, an unclosed calendar, a line without a `:`, components nested
+ * more than 100 levels deep, or a missing or wrong `VERSION` / `PRODID`).
+ * `message` says which.
  *
  * When the failure belongs to one content line, `line` and `column` (both
  * 1-based) locate where that line starts in the input: the line without a
@@ -110,15 +112,12 @@ interface ParsedComponent {
   readonly raw: Types.UnknownComponent;
   readonly componentType: string;
   readonly children: ReadonlyArray<ParsedComponent>;
-  readonly endIndex: number;
 }
 
-/** One step of the line scanner inside a component. */
+/** One step along a component's own lines: a property, or a whole child. */
 type Step = Data.TaggedEnum<{
   Property: { readonly line: NameValue };
   Child: { readonly parsed: ParsedComponent };
-  Close: { readonly index: number };
-  Fail: { readonly error: ParseError };
 }>;
 
 const Step = Data.taggedEnum<Step>();
@@ -368,89 +367,153 @@ const propertiesOf = (steps: ReadonlyArray<Step>): ReadonlyArray<NameValue> =>
     Step.$is("Property")(step) ? Result.succeed(step.line) : Result.failVoid,
   );
 
+/** The input's lines, each parsed once. */
+type Contents = ReadonlyArray<ReturnType<typeof parseContentLine>>;
+
 /**
- * Parse the component whose `BEGIN:<componentType>` line is at `beginIndex`.
- *
- * Scans forward until the matching `END`. A nested `BEGIN` parses as a child;
- * a child that fails (for instance because it is never closed) is skipped and
- * its lines are scanned again as this component's own. A line without a `:`
- * fails the component; reaching the end of the input fails it as unclosed.
- * `positionAt` locates a line's offset for the error.
+ * Where a scan reaching a line ends: for each component type, the index of
+ * the first `END:<type>` the scan meets before a line that fails or the end
+ * of the input.
  */
-const parseComponent = (
-  lines: ReadonlyArray<Line>,
-  beginIndex: number,
+type Ends = HashMap.HashMap<string, number>;
+
+const noEnds: Ends = /*#__PURE__*/ HashMap.empty();
+
+const endsAt = (ends: ReadonlyArray<Ends>, index: number): Ends => ends[index] ?? noEnds;
+
+/** Where the component whose `BEGIN` is line `index` closes, if it does. */
+const closeOf = (
+  ends: ReadonlyArray<Ends>,
+  index: number,
   componentType: string,
+): Option.Option<number> => HashMap.get(endsAt(ends, index + 1), componentType);
+
+/**
+ * The line a scan moves to after line `index`: past the whole child a `BEGIN`
+ * opens, or the next line when that child does not close.
+ */
+const nextIndex = (ends: ReadonlyArray<Ends>, index: number, { name, value }: NameValue): number =>
+  1 + (name === "BEGIN" ? Option.getOrElse(closeOf(ends, index, value), () => index) : index);
+
+/**
+ * The {@link Ends} of every line, found from the last line back, so a child
+ * that is never closed costs its parent nothing to scan again. Trying each
+ * child and then re-reading its lines would take time exponential in how
+ * deeply unclosed components nest.
+ */
+const scanEnds = (contents: Contents): ReadonlyArray<Ends> =>
+  Arr.reduceRight(
+    contents,
+    Arr.makeBy(contents.length, () => noEnds),
+    (ends, content, index) => {
+      ends[index] = Result.match(content, {
+        onFailure: () => noEnds,
+        onSuccess: (line) => {
+          const rest = endsAt(ends, nextIndex(ends, index, line));
+          return line.name === "END" ? HashMap.set(rest, line.value, index) : rest;
+        },
+      });
+      return ends;
+    },
+  );
+
+/** How deeply components may nest: RFC 5545 needs three levels. */
+const MAX_DEPTH = 100;
+
+/**
+ * Parse the calendar whose `BEGIN:VCALENDAR` line is at `start`.
+ *
+ * A component runs to its matching `END`. A nested `BEGIN` parses as a child;
+ * a child that fails (for instance because it is never closed) is skipped and
+ * its lines are read as its parent's own. A line without a `:` fails the
+ * component; reaching the end of the input fails it as unclosed, and nesting
+ * deeper than {@link MAX_DEPTH} fails the calendar. `positionAt` locates a
+ * line's offset for the error.
+ */
+const parseCalendar = (
+  lines: ReadonlyArray<Line>,
+  start: number,
   positionAt: (offset: number) => Position,
 ): Result.Result<ParsedComponent, ParseError> => {
-  const notClosed = (): ParseError =>
+  const contents = Arr.map(lines, ({ text }) => parseContentLine(text));
+  const ends = scanEnds(contents);
+  const contentAt = (index: number) => Option.flatMap(Arr.get(contents, index), Result.getSuccess);
+  const failure = (index: number, message: string): ParseError =>
     new ParseError({
-      message: `Component ${componentType} not closed`,
-      ...Option.match(Option.fromUndefinedOr(lines[beginIndex]), {
+      message,
+      ...Option.match(Arr.get(lines, index), {
         onNone: () => ({}),
         onSome: ({ offset }) => positionAt(offset),
       }),
     });
-  const stepAt = (index: number): readonly [ReadonlyArray<Step>, Option.Option<number>] => {
-    const line = lines[index];
-    if (line === undefined) {
-      return [[Step.Fail({ error: notClosed() })], Option.none()];
-    }
-    return Result.match(parseContentLine(line.text), {
-      onFailure: (error) => [
-        [
-          Step.Fail({
-            error: new ParseError({
-              message: `Error parsing content line at index ${index}: ${error.message}`,
-              ...positionAt(line.offset),
-            }),
-          }),
-        ],
-        Option.none(),
-      ],
-      onSuccess: (content) => {
-        if (content.name === "END" && content.value === componentType) {
-          return [[Step.Close({ index })], Option.none()];
-        }
-        if (content.name === "BEGIN") {
-          return Result.match(parseComponent(lines, index, content.value, positionAt), {
-            onFailure: () => [[], Option.some(index + 1)],
-            onSuccess: (parsed) => [[Step.Child({ parsed })], Option.some(parsed.endIndex + 1)],
-          });
-        }
-        return [[Step.Property({ line: content })], Option.some(index + 1)];
-      },
+
+  /** Why the calendar never closes: the first line its scan fails on, or the end of the input. */
+  const unclosed = (): ParseError => {
+    const scanned = Arr.unfold(start + 1, (index) =>
+      Option.map(contentAt(index), (line) => {
+        const next = nextIndex(ends, index, line);
+        return [next, next] as const;
+      }),
+    );
+    const last = Option.getOrElse(Arr.last(scanned), () => start + 1);
+    return Option.match(Option.flatMap(Arr.get(contents, last), Result.getFailure), {
+      onNone: () => failure(start, "Component VCALENDAR not closed"),
+      onSome: ({ message }) =>
+        failure(last, `Error parsing content line at index ${last}: ${message}`),
     });
   };
 
-  const steps = Arr.flatten(
-    Arr.unfold(Option.some(beginIndex + 1), (cursor) => Option.map(cursor, stepAt)),
-  );
+  /** The component of lines `begin` to `end`, which {@link scanEnds} matched. */
+  const build = (
+    componentType: string,
+    begin: number,
+    end: number,
+    depth: number,
+  ): Result.Result<ParsedComponent, ParseError> => {
+    if (depth > MAX_DEPTH) {
+      return Result.fail(
+        failure(begin, `Components are nested more than ${MAX_DEPTH} levels deep`),
+      );
+    }
+    const steps = Arr.flatten(
+      Arr.unfold(begin + 1, (index) =>
+        index >= end
+          ? Option.none()
+          : Option.map(contentAt(index), (line) => [
+              line.name === "BEGIN"
+                ? Arr.fromOption(
+                    Option.map(closeOf(ends, index, line.value), (close) =>
+                      Result.map(build(line.value, index, close, depth + 1), (parsed) =>
+                        Step.Child({ parsed }),
+                      ),
+                    ),
+                  )
+                : [Result.succeed(Step.Property({ line }))],
+              nextIndex(ends, index, line),
+            ]),
+      ),
+    );
+    return Result.map(Result.all(steps), (own) => {
+      const children = childrenOf(own);
+      const properties = propertiesOf(own);
+      return {
+        component: {
+          ...collectProperties(properties),
+          component: componentType,
+          ...subComponentFields(componentType, children),
+          ...preserved(componentType, properties, children),
+        },
+        raw: verbatim(componentType, properties, children),
+        componentType,
+        children,
+      };
+    });
+  };
 
-  return Step.$match(
-    Option.getOrElse(Arr.last(steps), () => Step.Fail({ error: notClosed() })),
-    {
-      Fail: ({ error }) => Result.fail(error),
-      Property: () => Result.fail(notClosed()),
-      Child: () => Result.fail(notClosed()),
-      Close: ({ index }) => {
-        const children = childrenOf(steps);
-        const properties = propertiesOf(steps);
-        return Result.succeed({
-          component: {
-            ...collectProperties(properties),
-            component: componentType,
-            ...subComponentFields(componentType, children),
-            ...preserved(componentType, properties, children),
-          },
-          raw: verbatim(componentType, properties, children),
-          componentType,
-          children,
-          endIndex: index,
-        });
-      },
-    },
-  );
+  return Option.match(closeOf(ends, start, "VCALENDAR"), {
+    onNone: () => Result.fail(unclosed()),
+    onSome: (end) => build("VCALENDAR", start, end, 1),
+  });
 };
 
 const isCalendarBegin = (line: Line): boolean =>
@@ -546,9 +609,7 @@ export const parseResult = (icalString: string): Result.Result<Types.VCalendar, 
     onNone: () => Result.fail(new ParseError({ message: "No VCALENDAR component found" })),
     onSome: (start) =>
       Result.flatMap(
-        parseComponent(lines, start, "VCALENDAR", (offset) =>
-          ContentLine.positionOf(icalString, offset),
-        ),
+        parseCalendar(lines, start, (offset) => ContentLine.positionOf(icalString, offset)),
         toCalendar,
       ),
   });
