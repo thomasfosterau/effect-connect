@@ -105,6 +105,8 @@ export default defineConfig({
           "packages/core/src/Imap.ts",
           "packages/core/src/TcpConnector.ts",
           "packages/node/src/NodeTcpConnector.ts",
+          "packages/cloudflare/src/CloudflareTcpConnector.ts",
+          "packages/cloudflare/src/internal/workerSocket.ts",
           "packages/resend/src/Resend.ts",
           "packages/resend/src/index.ts",
           "packages/resend/src/Webhook.ts",
@@ -139,10 +141,31 @@ export default defineConfig({
       // The workerd test Worker's handlers are an entry point, which these
       // rules exempt but cannot recognise.
       {
-        files: ["tests/workerd/src/worker.ts"],
+        files: ["tests/workerd/src/worker.ts", "tests/workerd/src/smtp.ts"],
         rules: {
           "effect/effect-run-in-body": "off",
           "effecttsgo/strict-effect-provide": "off",
+        },
+      },
+      // `cloudflare:sockets` exists only in the Workers runtime: its ambient
+      // declaration has no module to import, and docgen reads the file alone.
+      {
+        files: ["packages/cloudflare/src/CloudflareTcpConnector.ts"],
+        rules: {
+          "typescript/triple-slash-reference": "off",
+        },
+      },
+      // A plain Node script beside workerd: the TCP server a Worker can't be.
+      {
+        files: ["tests/workerd/smtpServer.js"],
+        rules: {
+          "effect/avoid-direct-json": "off",
+          "effect/avoid-node-imports": "off",
+          "effect/avoid-sync-fs": "off",
+          "effect/imperative-loops": "off",
+          "effect/use-console-service": "off",
+          "effect/use-filesystem-service": "off",
+          "effect/use-http-client-service": "off",
         },
       },
       // The exact type-equality idiom needs the phantom `T` this rule reports.
@@ -297,6 +320,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-mjml#check",
           "@thomasfosterau/effect-connect-l10n#check",
           "@thomasfosterau/effect-connect-node#check",
+          "@thomasfosterau/effect-connect-cloudflare#check",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#check",
           "@effect-connect/dist-consumer#check",
           "@thomasfosterau/effect-connect#docgen",
@@ -309,6 +333,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-mjml#docgen",
           "@thomasfosterau/effect-connect-l10n#docgen",
           "@thomasfosterau/effect-connect-node#docgen",
+          "@thomasfosterau/effect-connect-cloudflare#docgen",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#docgen",
         ],
         cache: false,
@@ -355,6 +380,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-mjml#build",
           "@thomasfosterau/effect-connect-l10n#build",
           "@thomasfosterau/effect-connect-node#build",
+          "@thomasfosterau/effect-connect-cloudflare#build",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#build",
         ],
         cache: false,
@@ -392,6 +418,7 @@ export default defineConfig({
         "packages/mjml/src/**": { lines: 95, statements: 95, functions: 90, branches: 95 },
         "packages/l10n/src/**": { lines: 100, statements: 100, functions: 100, branches: 100 },
         "packages/node/src/**": { lines: 100, statements: 100, functions: 100, branches: 100 },
+        "packages/cloudflare/src/**": { lines: 98, statements: 96, functions: 95, branches: 100 },
         "packages/react-email/src/**": { lines: 93, statements: 94, functions: 88, branches: 94 },
         "packages/alchemy-cloudflare/src/**": { lines: 99, statements: 99, functions: 99 },
       },

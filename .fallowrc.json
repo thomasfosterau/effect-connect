@@ -12,6 +12,7 @@
     "packages/mjml/src/index.ts",
     "packages/l10n/src/index.ts",
     "packages/node/src/index.ts",
+    "packages/cloudflare/src/index.ts",
     "packages/alchemy-cloudflare/src/index.ts",
     "packages/core/src/Message.ts",
     "packages/core/src/Dispatch.ts",
@@ -33,6 +34,7 @@
     "tests/dist-consumer/src/*.ts",
     "tests/workerd/src/*.ts",
     "tests/workerd/origin.js",
+    "tests/workerd/smtpServer.js",
     "**/vite.config.ts",
     "vite.package.ts"
   ],
@@ -53,6 +55,7 @@
     "@thomasfosterau/effect-connect-mjml",
     "@thomasfosterau/effect-connect-l10n",
     "@thomasfosterau/effect-connect-node",
+    "@thomasfosterau/effect-connect-cloudflare",
     "cheerio",
     "@thomasfosterau/effect-connect-alchemy-cloudflare",
     "@types/node",
@@ -128,6 +131,10 @@
         "patterns": ["packages/node/**"]
       },
       {
+        "name": "cloudflare",
+        "patterns": ["packages/cloudflare/**"]
+      },
+      {
         "name": "alchemy-cloudflare",
         "patterns": ["packages/alchemy-cloudflare/src/**"]
       },
@@ -186,6 +193,10 @@
         "allow": ["core"]
       },
       {
+        "from": "cloudflare",
+        "allow": ["core"]
+      },
+      {
         "from": "alchemy-cloudflare",
         "allow": []
       },
@@ -206,6 +217,7 @@
           "mjml",
           "l10n",
           "node",
+          "cloudflare",
           "alchemy-cloudflare"
         ]
       },
@@ -219,7 +231,8 @@
           "webpush",
           "react-email",
           "mjml",
-          "l10n"
+          "l10n",
+          "cloudflare"
         ]
       }
     ]

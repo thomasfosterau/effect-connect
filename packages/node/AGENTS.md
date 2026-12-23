@@ -9,4 +9,4 @@ Imports the core's `TcpConnector` and `@effect/platform-node-shared` only; never
 ## Invariants
 
 - **TLS is verified**: implicit TLS and STARTTLS check the server's certificate against the system's trust store and its host name (`servername` is the host). There is no option to turn verification off.
-- **Node only**: nothing here runs on Workers; a Worker's connector is `cloudflare:sockets`, in its own package.
+- **Node only**: nothing here runs on Workers; a Worker's connector is `effect-connect-cloudflare`.

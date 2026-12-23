@@ -36,6 +36,7 @@ import {
 import { ClientCredentials, MicrosoftGraph } from "@thomasfosterau/effect-connect-microsoft-graph";
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "@thomasfosterau/effect-connect-alchemy-cloudflare";
+import { CloudflareTcpConnector } from "@thomasfosterau/effect-connect-cloudflare";
 import { NodeTcpConnector } from "@thomasfosterau/effect-connect-node";
 import type * as Scope from "effect/Scope";
 import type * as Imap from "@thomasfosterau/effect-connect/Imap";
@@ -248,10 +249,14 @@ export const cloudflareEmailBindings: Alchemy.CloudflareEmail.CloudflareEmailBin
  * failing one names itself in the error.
  */
 const nodeConnector = NodeTcpConnector.layer();
+const cloudflareConnector = CloudflareTcpConnector.layer();
 
 export type Checks = [
   /** _nodeConnectorIsTcpConnector */ Assert<
     Equals<typeof nodeConnector, Layer.Layer<TcpConnector>>
+  >,
+  /** _cloudflareConnectorIsTcpConnector */ Assert<
+    Equals<typeof cloudflareConnector, Layer.Layer<TcpConnector>>
   >,
   /** _smtpEmailServiceNeedsConnector */ Assert<
     Equals<Layer.Services<ReturnType<typeof Smtp.layerEmailService>>, TcpConnector>
