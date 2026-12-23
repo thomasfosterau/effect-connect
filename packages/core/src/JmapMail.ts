@@ -23,6 +23,7 @@ import {
   TransportFailure,
   UnexpectedResponse,
 } from "./Errors.ts";
+import { accountIdOf, changesSince, listOf, optional, queryPage } from "./internal/jmapMethods.ts";
 import * as Jmap from "./Jmap.ts";
 import * as Mime from "./Mime.ts";
 import { recordSend, type SendOutcome } from "./Transport.ts";
@@ -179,32 +180,25 @@ export interface QueryOptions extends AccountOptions {
 
 /**
  * A page of {@link query} results: the emails in order, the `queryState`
- * for `Email/queryChanges`, and `total` when the server counted.
+ * for `Email/queryChanges`, the emails' `state` for {@link changes}, and
+ * `total` when the server counted.
  *
  * @since 0.14.0
  */
 export interface QueryResult {
   readonly emails: ReadonlyArray<Email>;
   readonly queryState: string;
+  readonly state: string;
   readonly position: number;
   readonly total: Option.Option<number>;
 }
 
 /**
- * What changed since a state: ids created, updated and destroyed, the
- * `newState` to ask from next, and `hasMoreChanges` when the server stopped
- * early.
+ * What changed since a state: `Jmap.Changes`.
  *
  * @since 0.14.0
  */
-export const Changes = Schema.Struct({
-  oldState: Schema.String,
-  newState: Schema.String,
-  hasMoreChanges: Schema.Boolean,
-  created: Schema.Array(Schema.String),
-  updated: Schema.Array(Schema.String),
-  destroyed: Schema.Array(Schema.String),
-});
+export const Changes = Jmap.Changes;
 /**
  * The decoded type of the {@link Changes} schema.
  *
@@ -249,16 +243,7 @@ const accountOf = (
   client: Jmap.Client,
   options: AccountOptions,
   capability: string = Jmap.capabilities.mail,
-): Effect.Effect<string, Jmap.JmapError> =>
-  Option.match(Option.fromUndefinedOr(options.accountId), {
-    onNone: () => client.accountFor(capability),
-    onSome: Effect.succeed,
-  });
-
-/** An optional argument, left out of the call when absent. */
-const optional = (value?: Schema.Json): Option.Option<Schema.Json> => Option.fromUndefinedOr(value);
-
-const listOf = <A, I>(item: Schema.Codec<A, I>) => Schema.Struct({ list: Schema.Array(item) });
+): Effect.Effect<string, Jmap.JmapError> => accountIdOf(client, options, capability);
 
 /**
  * Every mailbox of the account.
@@ -277,13 +262,6 @@ export const mailboxes = Effect.fn("JmapMail.mailboxes")(function* (
   return list;
 });
 
-const QueryResponse = Schema.Struct({
-  queryState: Schema.String,
-  position: Schema.Int,
-  ids: Schema.Array(Schema.String),
-  total: Schema.optionalKey(Schema.Int),
-});
-
 /**
  * One page of emails matching a filter, fetched in one request
  * (`Email/query`, then `Email/get` on its ids by result reference).
@@ -295,31 +273,21 @@ export const query = Effect.fn("JmapMail.query")(function* (
   options: QueryOptions = {},
 ) {
   const accountId = yield* accountOf(client, options);
-  const args = R.getSomes({
-    accountId: Option.some<Schema.Json>(accountId),
-    filter: optional(options.filter),
-    sort: optional(options.sort),
-    position: optional(options.position),
-    limit: optional(options.limit),
-    collapseThreads: optional(options.collapseThreads),
+  const { items, ...page } = yield* queryPage(client, {
+    using: MAIL,
+    type: "Email",
+    accountId,
+    item: Email,
+    properties: emailProperties,
+    query: {
+      filter: optional(options.filter),
+      sort: optional(options.sort),
+      position: optional(options.position),
+      limit: optional(options.limit),
+      collapseThreads: optional(options.collapseThreads),
+    },
   });
-  const responses = yield* client.call(MAIL, [
-    Jmap.invocation("Email/query", args, "q"),
-    Jmap.invocation(
-      "Email/get",
-      { accountId, "#ids": Jmap.ref("q", "Email/query", "/ids"), properties: emailProperties },
-      "g",
-    ),
-  ]);
-  const found = yield* Jmap.response(responses, "q", "Email/query", QueryResponse);
-  const { list } = yield* Jmap.response(responses, "g", "Email/get", listOf(Email));
-  const byId = R.fromEntries(Arr.map(list, (email) => [email.id, email] as const));
-  return {
-    emails: Arr.getSomes(Arr.map(found.ids, (id) => R.get(byId, id))),
-    queryState: found.queryState,
-    position: found.position,
-    total: Option.fromUndefinedOr(found.total),
-  } satisfies QueryResult;
+  return { ...page, emails: items } satisfies QueryResult;
 });
 
 /**
@@ -399,7 +367,7 @@ export const getBodies = Effect.fn("JmapMail.getBodies")(function* (
 
 /**
  * What changed in the account's emails since `sinceState` (a `queryState`
- * is not one: use the `state` of an `Email/get`, or a previous `newState`).
+ * is not one: use the `state` of a {@link query}, or a previous `newState`).
  * A state the server no longer knows fails `Method` with type
  * `cannotCalculateChanges`: fetch afresh.
  *
@@ -411,18 +379,13 @@ export const changes = Effect.fn("JmapMail.changes")(function* (
   options: AccountOptions & { readonly maxChanges?: number } = {},
 ) {
   const accountId = yield* accountOf(client, options);
-  const responses = yield* client.call(MAIL, [
-    Jmap.invocation(
-      "Email/changes",
-      R.getSomes({
-        accountId: Option.some<Schema.Json>(accountId),
-        sinceState: Option.some<Schema.Json>(sinceState),
-        maxChanges: optional(options.maxChanges),
-      }),
-      "c",
-    ),
-  ]);
-  return yield* Jmap.response(responses, "c", "Email/changes", Changes);
+  return yield* changesSince(client, {
+    using: MAIL,
+    type: "Email",
+    accountId,
+    sinceState,
+    maxChanges: optional(options.maxChanges),
+  });
 });
 
 /**

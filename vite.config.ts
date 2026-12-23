@@ -125,6 +125,13 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // RFC 9610 names an address book's rights `mayRead`, `mayWrite`, ….
+      {
+        files: ["packages/core/src/JmapContacts.ts"],
+        rules: {
+          "effect/require-is-prefix-for-boolean-schema-field": "off",
+        },
+      },
       // The workerd test Worker's handlers are an entry point, which these
       // rules exempt but cannot recognise.
       {

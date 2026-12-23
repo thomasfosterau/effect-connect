@@ -244,7 +244,13 @@ describe("Jmap", () => {
           ],
           "Email/get": (args, id) => {
             expect(args["#ids"]).toEqual({ resultOf: "q", name: "Email/query", path: "/ids" });
-            return [["Email/get", { list: [email("e1", "First"), email("e2", "Second")] }, id]];
+            return [
+              [
+                "Email/get",
+                { state: "s1", list: [email("e1", "First"), email("e2", "Second")] },
+                id,
+              ],
+            ];
           },
         });
         const client = yield* Jmap.makeClient(options);
@@ -255,6 +261,7 @@ describe("Jmap", () => {
         });
         expect(page.emails.map((e) => e.subject)).toEqual(["Second", "First"]);
         expect(page.total).toEqual(Option.some(3));
+        expect(page.state).toBe("s1");
         const query = argsOf(seen[1]?.body ?? "", "Email/query");
         expect(query).toEqual({
           accountId: ACCOUNT,
@@ -333,7 +340,9 @@ describe("Jmap", () => {
               id,
             ],
           ],
-          "Email/get": (_, id) => [["Email/get", { list: [email("e1", "First")] }, id]],
+          "Email/get": (_, id) => [
+            ["Email/get", { state: "s1", list: [email("e1", "First")] }, id],
+          ],
           "Identity/get": (_, id) => [
             ["Identity/get", { list: [{ id: "i1", name: "Ada", email: "ada@example.com" }] }, id],
           ],

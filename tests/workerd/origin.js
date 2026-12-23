@@ -141,7 +141,20 @@ const jmapMethod = ([name, , id]) =>
     "EmailSubmission/set": [name, { created: { submission: { id: "sub_workerd" } } }, id],
   })[name] ?? ["error", { type: "unknownMethod" }, id];
 
-/** A JMAP server at `/jmap/`: the session, an upload and the API, each counted under `jmap-<kind>`. */
+/** An event stream that pushes one state change, split mid-event, and stays open. */
+const pushedState = () =>
+  new Response(
+    new ReadableStream({
+      start(controller) {
+        const encoder = new TextEncoder();
+        controller.enqueue(encoder.encode('event: state\nid: 1\ndata: {"changed":{"a1":'));
+        controller.enqueue(encoder.encode('{"Email":"s2"}}}\n\n'));
+      },
+    }),
+    { headers: { "content-type": "text/event-stream" } },
+  );
+
+/** A JMAP server at `/jmap/`: the session, an upload, pushed events and the API, each counted under `jmap-<kind>`. */
 const jmap = async (request, url) => {
   const kind = url.pathname.split("/")[2];
   seen[`jmap-${kind}`] = (seen[`jmap-${kind}`] ?? 0) + 1;
@@ -154,9 +167,10 @@ const jmap = async (request, url) => {
       apiUrl: `${url.origin}/jmap/api/`,
       downloadUrl: `${url.origin}/jmap/download/{accountId}/{blobId}/{name}`,
       uploadUrl: `${url.origin}/jmap/upload/{accountId}/`,
-      eventSourceUrl: `${url.origin}/jmap/events/`,
+      eventSourceUrl: `${url.origin}/jmap/events/?types={types}&closeafter={closeafter}&ping={ping}`,
       state: "s",
     });
+  if (kind === "events") return pushedState();
   if (kind === "upload") {
     const size = (await request.arrayBuffer()).byteLength;
     return Response.json({ accountId: "a1", blobId: "b1", type: "message/rfc822", size });

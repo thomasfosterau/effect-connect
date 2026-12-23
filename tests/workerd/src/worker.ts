@@ -17,6 +17,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
   Email,
@@ -527,6 +528,11 @@ const servesWebDav = () =>
 /** workerd's test controller, which no scenario uses. */
 type TestController = Readonly<Record<string, never>>;
 
+const jmapOptions: Jmap.Options = {
+  sessionUrl: "https://jmap.example.test/jmap/session",
+  authorization: Jmap.bearer(Effect.succeed(Redacted.make("jmap"))),
+};
+
 /** A JMAP submission through workerd's `fetch`: the session, the MIME upload, then one request that sets up and one that imports and submits. */
 const sendsJmap = (env: Env) =>
   Effect.gen(function* () {
@@ -544,16 +550,22 @@ const sendsJmap = (env: Env) =>
   }).pipe(
     Effect.provide(
       JmapMail.layerEmailService().pipe(
-        Layer.provide(
-          Jmap.JmapClient.layer({
-            sessionUrl: "https://jmap.example.test/jmap/session",
-            authorization: Jmap.bearer(Effect.succeed(Redacted.make("jmap"))),
-          }),
-        ),
+        Layer.provide(Jmap.JmapClient.layer(jmapOptions)),
         Layer.provide(FetchHttpClient.layer),
       ),
     ),
   );
+
+/** A pushed change read from a response body that never ends, which workerd must stream. */
+const hearsJmapPush = () =>
+  Effect.gen(function* () {
+    const client = yield* Jmap.makeClient(jmapOptions);
+    const change = yield* Stream.runHead(Jmap.events(client));
+    yield* expectThat(
+      Option.exists(change, ({ changed }) => changed["a1"]?.["Email"] === "s2"),
+      "the pushed change should arrive while the connection is open",
+    );
+  }).pipe(Effect.provide(FetchHttpClient.layer));
 
 /**
  * A scenario as a `test` handler `workerd test` runs. This is the Worker's
@@ -613,4 +625,5 @@ export const webDav = scenario(listsWebDav);
 export const webDavServer = scenario(servesWebDav);
 export const calDav = scenario(queriesCalDav);
 export const jmap = scenario(sendsJmap);
+export const jmapPush = scenario(hearsJmapPush);
 export const cardDav = scenario(queriesCardDav);

@@ -22,6 +22,7 @@
     "packages/core/src/CalDav.ts",
     "packages/core/src/Jmap.ts",
     "packages/core/src/JmapMail.ts",
+    "packages/core/src/JmapContacts.ts",
     "packages/core/src/VCard.ts",
     "packages/core/src/CardDav.ts",
     "packages/core/src/TcpConnector.ts",

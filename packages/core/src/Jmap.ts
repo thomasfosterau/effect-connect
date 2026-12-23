@@ -1,26 +1,38 @@
 /**
  * JMAP core (RFC 8620): the session resource, batched method calls with
- * result references, and blob upload and download. Capabilities such as
- * Mail sit on top of a {@link Client}.
+ * result references, blob upload and download, and push over an event
+ * source. Capabilities such as Mail and Contacts sit on top of a
+ * {@link Client}.
  *
  * @since 0.14.0
  */
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Redacted from "effect/Redacted";
+import * as Ref from "effect/Ref";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
+import * as Sse from "effect/encoding/Sse";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { truncateUpstreamBody } from "./Errors.ts";
-import { checkedBaseUrl, describeHttpError, refuseRedirects } from "./Http.ts";
+import {
+  checkedBaseUrl,
+  describeHttpError,
+  discardBody,
+  httpErrorStatus,
+  refuseRedirects,
+} from "./Http.ts";
 
 /**
  * Why a JMAP request failed:
@@ -71,7 +83,7 @@ export class JmapError extends Schema.TaggedError<JmapError, { readonly brand: u
 ) {}
 
 /**
- * The capability URNs this module and `JmapMail` use.
+ * The capability URNs this module, `JmapMail` and `JmapContacts` use.
  *
  * @since 0.14.0
  */
@@ -79,6 +91,7 @@ export const capabilities = {
   core: "urn:ietf:params:jmap:core",
   mail: "urn:ietf:params:jmap:mail",
   submission: "urn:ietf:params:jmap:submission",
+  contacts: "urn:ietf:params:jmap:contacts",
 } as const;
 
 /**
@@ -174,6 +187,59 @@ export const Blob = Schema.Struct({
 export type Blob = typeof Blob.Type;
 
 /**
+ * What changed since a state, as every `/changes` method answers (RFC 8620
+ * §5.2): ids created, updated and destroyed, the `newState` to ask from next,
+ * and `hasMoreChanges` when the server stopped early.
+ *
+ * @since 0.15.0
+ */
+export const Changes = Schema.Struct({
+  oldState: Schema.String,
+  newState: Schema.String,
+  hasMoreChanges: Schema.Boolean,
+  created: Schema.Array(Schema.String),
+  updated: Schema.Array(Schema.String),
+  destroyed: Schema.Array(Schema.String),
+});
+/**
+ * The decoded type of the {@link Changes} schema.
+ *
+ * @since 0.15.0
+ */
+export type Changes = typeof Changes.Type;
+
+/**
+ * A pushed change (RFC 8620 §7.1): under each account id in `changed`, the
+ * new state of every type that changed, such as `{ Email: "s42" }`. A state
+ * equal to the one the application holds is no change.
+ *
+ * @since 0.15.0
+ */
+export const StateChange = Schema.Struct({
+  changed: Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.String)),
+});
+/**
+ * The decoded type of the {@link StateChange} schema.
+ *
+ * @since 0.15.0
+ */
+export type StateChange = typeof StateChange.Type;
+
+/**
+ * One connection to the session's event source: the `eventSourceUrl`
+ * variables (RFC 8620 §7.3), and the id of the last event seen, which the
+ * server resumes from.
+ *
+ * @since 0.15.0
+ */
+export interface EventSourceRequest {
+  readonly types: string;
+  readonly closeAfter: "state" | "no";
+  readonly pingSeconds: number;
+  readonly lastEventId: Option.Option<string>;
+}
+
+/**
  * A JMAP client for one session.
  *
  * - `session`: the session resource, read when the client was made.
@@ -183,6 +249,8 @@ export type Blob = typeof Blob.Type;
  *   call answers an `error` response under its id; read responses with
  *   {@link response}, which turns that into a `Method` failure.
  * - `upload` / `download`: blobs, by the session's URL templates.
+ * - `eventSource`: the bytes of one event source connection, ending when the
+ *   server closes it; {@link events} reads and reconnects it.
  *
  * @since 0.14.0
  */
@@ -204,6 +272,7 @@ export interface Client {
     name: string,
     contentType: string,
   ) => Effect.Effect<Uint8Array, JmapError>;
+  readonly eventSource: (request: EventSourceRequest) => Stream.Stream<Uint8Array, JmapError>;
 }
 
 /**
@@ -293,7 +362,11 @@ const exchange = (
       .pipe(
         refuseRedirects,
         Effect.mapError((error: HttpClientError.HttpClientError) =>
-          failure("Unreachable", `${label} was unreachable: ${describeHttpError(error)}`),
+          failure(
+            "Unreachable",
+            `${label} was unreachable: ${describeHttpError(error)}`,
+            httpErrorStatus(error),
+          ),
         ),
       );
     if (response.status >= 200 && response.status < 300) return response;
@@ -329,10 +402,16 @@ const sessionUrl = (session: string, url: string, name: string) =>
     failure("Protocol", `JMAP session: its ${name} is not on the session's origin`),
   );
 
+const isEventStream = (response: HttpClientResponse.HttpClientResponse): boolean =>
+  Option.exists(Option.fromUndefinedOr(response.headers["content-type"]), (value) =>
+    /^text\/event-stream\s*(;|$)/i.test(value),
+  );
+
 /**
  * A client over the `HttpClient` in context: reads the session, and checks
  * that its API, upload and download URLs are on the session's origin, so the
- * credential never goes elsewhere. An unsafe `sessionUrl` is a defect.
+ * credential never goes elsewhere. The event source URL is held to the same
+ * rule when it is opened. An unsafe `sessionUrl` is a defect.
  *
  * @since 0.14.0
  */
@@ -401,7 +480,42 @@ export const makeClient = (
           ),
       );
 
-    return { session, accountFor, call, upload, download } satisfies Client;
+    const eventSource: Client["eventSource"] = (request) =>
+      Stream.unwrap(
+        Effect.gen(function* () {
+          const url = yield* sessionUrl(
+            base,
+            fill(session.eventSourceUrl, {
+              types: request.types,
+              closeafter: request.closeAfter,
+              ping: String(request.pingSeconds),
+            }),
+            "eventSourceUrl",
+          );
+          const response = yield* send(
+            "JMAP event source",
+            HttpClientRequest.get(url, {
+              headers: {
+                accept: "text/event-stream",
+                ...R.getSomes({ "last-event-id": request.lastEventId }),
+              },
+            }),
+          );
+          if (!isEventStream(response)) {
+            yield* discardBody(response);
+            return yield* failure(
+              "Protocol",
+              "JMAP event source: the answer is not an event stream",
+              Option.some(response.status),
+            );
+          }
+          return Stream.mapError(response.stream, () =>
+            failure("Unreachable", "JMAP event source: the connection was lost"),
+          );
+        }),
+      );
+
+    return { session, accountFor, call, upload, download, eventSource } satisfies Client;
   });
 
 const MethodError = Schema.Struct({ type: Schema.String });
@@ -455,6 +569,145 @@ export const response = <A, I>(
     },
   );
 };
+
+/**
+ * {@link events}'s options.
+ *
+ * - `types`: the types to hear about, such as `["Email", "ContactCard"]`;
+ *   every type when left out.
+ * - `closeAfter`: `state` asks the server to close the connection after each
+ *   change, for a proxy that buffers a response until it ends. The stream
+ *   reconnects either way.
+ * - `ping`: how often the server should show the connection is alive, 5
+ *   minutes unless given. A connection silent for twice as long (a minute at
+ *   least) is taken for dead and replaced. Zero turns both off.
+ *
+ * @since 0.15.0
+ */
+export interface EventsOptions {
+  readonly types?: Arr.NonEmptyReadonlyArray<string>;
+  readonly closeAfter?: "state" | "no";
+  readonly ping?: Duration.Input;
+}
+
+/** A server may raise a shorter ping interval, but to no more than this (RFC 8620 §7.3). */
+const MIN_PING_SECONDS = 30;
+
+/** Whether connecting again may help: no answer at all, or one that says "later". */
+const isTransient = (error: JmapError): boolean =>
+  Option.match(error.status, {
+    onNone: () => error.reason === "Unreachable",
+    onSome: (status) => status === 408 || status === 429 || status >= 500,
+  });
+
+/** An event id that can go in a header; any other is forgotten. */
+const headerId = (event: Sse.Event): Option.Option<string> =>
+  Option.filter(Option.fromUndefinedOr(event.id), (id) => /^[\x21-\x7e]+$/.test(id));
+
+const isStateEvent = (event: Sse.AnyEvent): event is Sse.Event =>
+  !Sse.Retry.is(event) && event.event === "state";
+
+/** The events in one connection's bytes, with its `retry` lines kept as values. */
+const parseEvents = (bytes: Stream.Stream<Uint8Array, JmapError>) =>
+  Stream.suspend(() => {
+    // `Sse.decode` ends the stream at a `retry` line, so feed the parser itself.
+    const parsed: Array<Sse.AnyEvent> = [];
+    const parser = Sse.makeParser((event) => {
+      parsed.push(event);
+    });
+    return bytes.pipe(
+      Stream.decodeText,
+      Stream.mapEffect((text) =>
+        Effect.suspend(() =>
+          parser.feed(text) === undefined
+            ? Effect.succeed(parsed.splice(0))
+            : Effect.fail(failure("Protocol", "JMAP event source: an event is too large")),
+        ),
+      ),
+      Stream.flattenIterable,
+    );
+  });
+
+/**
+ * The changes the server pushes (RFC 8620 §7.3), over a connection that is
+ * replaced whenever it ends, resuming from the last event seen. It waits a
+ * second before reconnecting (or what the server's `retry` asks), doubling up
+ * to a minute while no event arrives. The stream never ends by itself; it
+ * fails when connecting again would not help: `Unauthorized`, `Protocol` (an
+ * answer that is not an event stream of JMAP changes, or an `eventSourceUrl`
+ * off the session's origin), or a refusal other than 408, 429 or a 5xx.
+ *
+ * It says what changes from now on, not the current states: fetch first, keep
+ * the `state` each response carries, and pass that to `JmapMail.changes` or
+ * `JmapContacts.changes` when a new one arrives. A server that keeps no event
+ * ids can miss changes between connections, so ask for changes now and then
+ * as well.
+ *
+ * @since 0.15.0
+ */
+export const events = (
+  client: Client,
+  options: EventsOptions = {},
+): Stream.Stream<StateChange, JmapError> =>
+  Stream.unwrap(
+    Effect.gen(function* () {
+      const lastEventId = yield* Ref.make(Option.none<string>());
+      const minimumDelay = yield* Ref.make(Duration.zero);
+      const pingSeconds = Math.ceil(Duration.toSeconds(options.ping ?? "5 minutes"));
+      const request = {
+        types: Option.match(Option.fromUndefinedOr(options.types), {
+          onNone: () => "*",
+          onSome: Arr.join(","),
+        }),
+        closeAfter: options.closeAfter ?? "no",
+        pingSeconds,
+      };
+      const whileAlive =
+        pingSeconds === 0
+          ? <A, E>(self: Stream.Stream<A, E>) => self
+          : Stream.timeout(Duration.seconds(2 * Math.max(pingSeconds, MIN_PING_SECONDS)));
+
+      const connection = Stream.unwrap(
+        Effect.map(Ref.get(lastEventId), (id) =>
+          client.eventSource({ ...request, lastEventId: id }),
+        ),
+      ).pipe(
+        whileAlive,
+        parseEvents,
+        Stream.concat(
+          Stream.fail(failure("Unreachable", "JMAP event source: the connection ended")),
+        ),
+        Stream.tap((event) =>
+          Sse.Retry.is(event)
+            ? Ref.set(minimumDelay, event.duration)
+            : Ref.set(lastEventId, headerId(event)),
+        ),
+        Stream.tapError((error) => Effect.logDebug(error.message)),
+      );
+
+      const reconnecting = Schedule.min([
+        Schedule.exponential("1 second"),
+        Schedule.spaced("1 minute"),
+      ]).pipe(
+        Schedule.jittered,
+        Schedule.modifyDelay(({ duration }) =>
+          Effect.map(Ref.get(minimumDelay), (minimum) => Duration.max(duration, minimum)),
+        ),
+      );
+
+      return connection.pipe(
+        Stream.retry(($) =>
+          $(reconnecting).pipe(Schedule.while(({ input }) => isTransient(input))),
+        ),
+        Stream.filter(isStateEvent),
+        Stream.mapEffect((event) =>
+          Effect.mapError(decodeJson(StateChange)(event.data), () =>
+            failure("Protocol", "JMAP event source: a state event is not what JMAP specifies"),
+          ),
+        ),
+      );
+    }),
+  );
 
 /**
  * A JMAP client, provided by {@link JmapClient.layer} over the `HttpClient`
