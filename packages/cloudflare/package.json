@@ -1,0 +1,70 @@
+{
+  "name": "@thomasfosterau/effect-connect-cloudflare",
+  "version": "0.14.0",
+  "description": "Cloudflare Workers transports for @thomasfosterau/effect-connect: the TcpConnector that SMTP and IMAP need, over cloudflare:sockets.",
+  "keywords": [
+    "cloudflare",
+    "effect",
+    "email",
+    "imap",
+    "smtp",
+    "tcp",
+    "tls",
+    "typescript",
+    "workers"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-connect#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-connect/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-connect.git",
+    "directory": "packages/cloudflare"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./CloudflareTcpConnector": "./src/CloudflareTcpConnector.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./CloudflareTcpConnector": {
+        "types": "./dist/CloudflareTcpConnector.d.ts",
+        "default": "./dist/CloudflareTcpConnector.js"
+      }
+    },
+    "access": "public"
+  },
+  "dependencies": {
+    "@thomasfosterau/effect-connect": "workspace:^"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "catalog:peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

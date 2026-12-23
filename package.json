@@ -22,6 +22,7 @@
     "@thomasfosterau/alchemy-github": "catalog:",
     "@thomasfosterau/effect-connect": "workspace:*",
     "@thomasfosterau/effect-connect-alchemy-cloudflare": "workspace:*",
+    "@thomasfosterau/effect-connect-cloudflare": "workspace:*",
     "@thomasfosterau/effect-connect-l10n": "workspace:*",
     "@thomasfosterau/effect-connect-mjml": "workspace:*",
     "@thomasfosterau/effect-connect-node": "workspace:*",

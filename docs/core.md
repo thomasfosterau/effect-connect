@@ -623,7 +623,7 @@ const rename = (client: Jmap.Client, uid: string, full: string) =>
 
 ## Mail over SMTP
 
-`./Smtp` submits mail over SMTP (RFC 5321) through a `TcpConnector`, the core's port for TCP connections (`./TcpConnector`). The core opens no socket itself: provide `NodeTcpConnector.layer()` from [`effect-connect-node`](./node.md) on Node, Bun or Deno. Both modules need only `effect`.
+`./Smtp` submits mail over SMTP (RFC 5321) through a `TcpConnector`, the core's port for TCP connections (`./TcpConnector`). The core opens no socket itself: provide `NodeTcpConnector.layer()` from [`effect-connect-node`](./node.md) on Node, Bun or Deno, or `CloudflareTcpConnector.layer()` from [`effect-connect-cloudflare`](./cloudflare.md) on Workers. Both modules need only `effect`.
 
 - **Security**: `security: "starttls"` (the default, on port 587) upgrades with `STARTTLS` and fails if the server doesn't offer it; `"tls"` (the default on port 465) is TLS from the first byte; `"none"` is allowed only to a loopback host, for a test server.
 - **Authentication**: `auth` is `{ mechanism: "plain" | "login", username, password }` (a `Redacted`), or `{ mechanism: "xoauth2", username, token }`, where `token` is an `Effect` of a `Redacted` access token, read once per send. A mechanism the server doesn't advertise is refused before anything is sent.

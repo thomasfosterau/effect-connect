@@ -1,0 +1,8 @@
+{
+  "$schema": "../../node_modules/@effect/docgen/schema.json",
+  "srcLink": "https://github.com/thomasfosterau/effect-connect/blob/trunk/packages/cloudflare/src/",
+  "runExamples": true,
+  "parseCompilerOptions": "./tsconfig.json",
+  "examplesCompilerOptions": "./tsconfig.json",
+  "exclude": ["src/internal/**"]
+}

@@ -18,7 +18,7 @@ The main branch is `trunk`. Branch off `trunk`, open a pull request into `trunk`
 | `vp install` | Dependencies, git hooks, and the Effect-patched `tsc` / `oxlint` (`prepare`) |
 | `vp check` | Format and lint, type-aware |
 | `vp run check` | The type gate: every package, the emitted declarations (`tests/dist-consumer`) and docgen, which type-checks and runs every JSDoc `@example` |
-| `vp run -r test:unit` | Unit tests, plus `tests/workerd`: a Resend send run in the real Workers runtime against a stub origin |
+| `vp run -r test:unit` | Unit tests, plus `tests/workerd`: sends run in the real Workers runtime against a stub origin and a loopback SMTP server (needs `openssl`) |
 | `vp run -r build` | `vp pack` each package's `dist/` |
 | `vp run ci` | Everything CI runs, in the same order |
 | `vp test run path/to/file` | One test file, from inside its package |
