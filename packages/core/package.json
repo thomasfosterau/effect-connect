@@ -60,6 +60,7 @@
     "./CalDav": "./src/CalDav.ts",
     "./Jmap": "./src/Jmap.ts",
     "./JmapMail": "./src/JmapMail.ts",
+    "./JmapContacts": "./src/JmapContacts.ts",
     "./VCard": "./src/VCard.ts",
     "./CardDav": "./src/CardDav.ts",
     "./TcpConnector": "./src/TcpConnector.ts",
@@ -186,6 +187,10 @@
       "./JmapMail": {
         "types": "./dist/JmapMail.d.ts",
         "default": "./dist/JmapMail.js"
+      },
+      "./JmapContacts": {
+        "types": "./dist/JmapContacts.d.ts",
+        "default": "./dist/JmapContacts.js"
       },
       "./VCard": {
         "types": "./dist/VCard.d.ts",

@@ -548,7 +548,7 @@ const thisMonth = Effect.gen(function* () {
 
 ## Mail over JMAP
 
-`./Jmap` is the JMAP core (RFC 8620): it reads the session resource, sends batched method calls (with result references through `Jmap.ref`) and uploads and downloads blobs. The session's API, upload and download URLs must be on the session's own origin, so the credential never leaves it. `./JmapMail` adds JMAP for Mail (RFC 8621): `mailboxes`, `query` (`Email/query` and `Email/get` in one request), `getEmails`, `getBodies`, `changes` and `identities`. Both need only `effect`.
+`./Jmap` is the JMAP core (RFC 8620): it reads the session resource, sends batched method calls (with result references through `Jmap.ref`) and uploads and downloads blobs. The session's API, upload, download and event source URLs must be on the session's own origin, so the credential never leaves it. `./JmapMail` adds JMAP for Mail (RFC 8621): `mailboxes`, `query` (`Email/query` and `Email/get` in one request), `getEmails`, `getBodies`, `changes` and `identities`. Both need only `effect`.
 
 ```ts
 import * as Effect from "effect/Effect";
@@ -570,6 +570,56 @@ const unread = Effect.gen(function* () {
 ```
 
 `JmapMail.layerEmailService()` is an `EmailService` over `Jmap.JmapClient`: it serialises each message with `Mime.make`, uploads it, imports it into Drafts and submits it in one request, and moves it to Sent once the server accepts it. The envelope carries the `bcc` recipients, which never reach the headers. The sender must match one of the account's identities (a `*@domain` identity covers its domain). JMAP has no idempotency key, so a retried send may arrive twice.
+
+### Push
+
+`Jmap.events(client, options)` is a `Stream` of the changes the server pushes (RFC 8620 §7.3): each `StateChange` holds the new state of every type that changed, by account. It reconnects with backoff whenever the connection ends or goes silent, resuming from the last event, and fails only when connecting again wouldn't help. Fetch first, then ask for what changed since the `state` you hold:
+
+```ts
+import * as Effect from "effect/Effect";
+import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
+import * as Jmap from "@thomasfosterau/effect-connect/Jmap";
+import * as JmapMail from "@thomasfosterau/effect-connect/JmapMail";
+
+const follow = (client: Jmap.Client) =>
+  Effect.gen(function* () {
+    const inbox = yield* JmapMail.query(client, { limit: 20 });
+    const state = yield* Ref.make(inbox.state);
+    yield* Jmap.events(client, { types: ["Email"] }).pipe(
+      Stream.runForEach(() =>
+        Effect.gen(function* () {
+          const changes = yield* JmapMail.changes(client, yield* Ref.get(state));
+          yield* Ref.set(state, changes.newState);
+          yield* Effect.log(`${changes.created.length} new`);
+        }),
+      ),
+    );
+  });
+```
+
+`types` defaults to every type and `ping` to 5 minutes; `closeAfter: "state"` suits a proxy that buffers responses. A server that keeps no event ids can miss changes between connections, so call `changes` now and then as well. On Workers a stream lives only as long as the invocation or Durable Object that runs it.
+
+## Contacts over JMAP
+
+`./JmapContacts` is JMAP for Contacts (RFC 9610), and needs only `effect`: `addressBooks`, `query` (`ContactCard/query` and `ContactCard/get` in one request), `get`, `changes` and `set`. A `ContactCard` is a subset of JSContact (RFC 9553): names, organisations, titles, emails, phones, online services, addresses, anniversaries, links, media, notes and keywords.
+
+```ts
+import * as Effect from "effect/Effect";
+import type * as Jmap from "@thomasfosterau/effect-connect/Jmap";
+import * as JmapContacts from "@thomasfosterau/effect-connect/JmapContacts";
+
+const rename = (client: Jmap.Client, uid: string, full: string) =>
+  Effect.gen(function* () {
+    const { cards, state } = yield* JmapContacts.query(client, { filter: { uid } });
+    return yield* JmapContacts.set(client, {
+      update: Object.fromEntries(cards.map((card) => [card.id, { "name/full": full }])),
+      ifInState: state,
+    });
+  });
+```
+
+`set` updates cards with patches, so properties outside the subset stay as they are unless a patch replaces their parent. Each change stands or falls alone: the call succeeds, and `notCreated`, `notUpdated` and `notDestroyed` say what the server refused and why.
 
 ## Mail over SMTP
 

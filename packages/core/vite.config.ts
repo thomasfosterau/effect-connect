@@ -30,6 +30,7 @@ export default packageConfig([
   "CalDav",
   "Jmap",
   "JmapMail",
+  "JmapContacts",
   "VCard",
   "CardDav",
   "TcpConnector",
