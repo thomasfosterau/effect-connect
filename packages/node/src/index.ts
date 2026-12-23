@@ -7,7 +7,7 @@
  */
 
 /**
- * The core's `TcpConnector` over `node:net` and `node:tls`, for SMTP.
+ * The core's `TcpConnector` over `node:net` and `node:tls`, for SMTP and IMAP.
  *
  * @since 0.14.0
  */

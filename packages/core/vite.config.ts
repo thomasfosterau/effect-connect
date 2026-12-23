@@ -34,4 +34,5 @@ export default packageConfig([
   "CardDav",
   "TcpConnector",
   "Smtp",
+  "Imap",
 ]);

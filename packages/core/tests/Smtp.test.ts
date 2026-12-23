@@ -7,16 +7,14 @@ import * as Base64 from "effect/encoding/Base64";
 import * as Layer from "effect/Layer";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as Queue from "effect/Queue";
 import * as Redacted from "effect/Redacted";
-import * as Socket from "effect/socket/Socket";
 import * as TestClock from "effect/testing/TestClock";
 import * as Fiber from "effect/Fiber";
 import { EmailService } from "../src/EmailService.ts";
 import * as Smtp from "../src/Smtp.ts";
 import * as TcpConnector from "../src/TcpConnector.ts";
 import { email } from "./support/messages.ts";
+import { scriptedSocket } from "./support/socket.ts";
 
 interface Script {
   readonly greeting: string;
@@ -99,59 +97,38 @@ const auth = (line: string, user: string, password: string): string => {
 };
 
 /** A socket whose far end is `script`, recording what it sees in `seen`. */
-const fakeSocket = Effect.fnUntraced(function* (
-  script: Script,
-  seen: Seen,
-  options: TcpConnector.ConnectOptions,
-) {
-  seen.connects.push(options);
-  const inbox = yield* Queue.unbounded<Uint8Array>();
-  const say = (text: string) => Queue.offerUnsafe(inbox, new TextEncoder().encode(`${text}\r\n`));
-  const pending = { text: "", data: false };
-  const hear = (chunk: string) => {
-    pending.text += chunk;
-    const lines = pending.text.split("\r\n");
-    pending.text = lines.pop() ?? "";
-    Arr.forEach(lines, (line) => {
-      if (pending.data) {
-        if (line === ".") {
-          pending.data = false;
-          say("250 2.0.0 queued as Q1");
-        } else {
-          seen.data += `${line}\r\n`;
-        }
-        return;
-      }
-      seen.lines.push(line);
-      const reply = respond(script, seen, line);
-      if (reply.startsWith("354")) pending.data = true;
-      say(reply);
-    });
-  };
-  say(script.greeting);
-  return Socket.make({
-    reader: Effect.succeed({
-      pull: Effect.map(Queue.take(inbox), (chunk) => Arr.of(chunk)),
-      upgrade: (upgrade) =>
-        Effect.sync(() => {
-          seen.upgraded.push(upgrade?.servername ?? "");
-        }),
-    }),
-    writer: Effect.succeed({
-      write: (chunk) =>
-        Effect.sync(() => {
-          if (P.isString(chunk)) hear(chunk);
-          else if (chunk instanceof Uint8Array) hear(new TextDecoder().decode(chunk));
-        }),
-      writeAll: (chunks) =>
-        Effect.sync(() =>
-          Arr.forEach(chunks, (chunk) =>
-            hear(P.isString(chunk) ? chunk : new TextDecoder().decode(chunk)),
-          ),
-        ),
-    }),
+const fakeSocket = (script: Script, seen: Seen, options: TcpConnector.ConnectOptions) =>
+  scriptedSocket((send) => {
+    seen.connects.push(options);
+    const say = (text: string) => send(`${text}\r\n`);
+    const pending = { text: "", data: false };
+    say(script.greeting);
+    return {
+      upgraded: (servername) => {
+        seen.upgraded.push(servername);
+      },
+      hear: (chunk) => {
+        pending.text += chunk;
+        const lines = pending.text.split("\r\n");
+        pending.text = lines.pop() ?? "";
+        Arr.forEach(lines, (line) => {
+          if (pending.data) {
+            if (line === ".") {
+              pending.data = false;
+              say("250 2.0.0 queued as Q1");
+            } else {
+              seen.data += `${line}\r\n`;
+            }
+            return;
+          }
+          seen.lines.push(line);
+          const reply = respond(script, seen, line);
+          if (reply.startsWith("354")) pending.data = true;
+          say(reply);
+        });
+      },
+    };
   });
-});
 
 const harness = (overrides: Partial<Script> = {}) => {
   const script = { ...defaults, ...overrides };

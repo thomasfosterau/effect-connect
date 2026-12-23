@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-connect-node
 
-Node.js transports for [`@thomasfosterau/effect-connect`](https://github.com/thomasfosterau/effect-connect): the `TcpConnector` the core's SMTP client opens connections through, over `node:net` and `node:tls`. Bun and Deno work too.
+Node.js transports for [`@thomasfosterau/effect-connect`](https://github.com/thomasfosterau/effect-connect): the `TcpConnector` the core's SMTP and IMAP clients open connections through, over `node:net` and `node:tls`. Bun and Deno work too.
 
 > [!WARNING]
 > Experimental and pre-1.0, largely written with Claude Code; the API may change without notice.
@@ -33,7 +33,7 @@ const EmailLive = Smtp.layerEmailService({
 | --- | --- |
 | `.` / `./NodeTcpConnector` (`layer`) | The core's `TcpConnector` over `node:net` and `node:tls`, with verified TLS and STARTTLS. |
 
-See the [SMTP guide](https://github.com/thomasfosterau/effect-connect/blob/trunk/docs/core.md#mail-over-smtp).
+See the [SMTP guide](https://github.com/thomasfosterau/effect-connect/blob/trunk/docs/core.md#mail-over-smtp) and the [IMAP guide](https://github.com/thomasfosterau/effect-connect/blob/trunk/docs/core.md#reading-mail-over-imap).
 
 ## License
 

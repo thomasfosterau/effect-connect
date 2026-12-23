@@ -102,6 +102,7 @@ export default defineConfig({
           "packages/core/src/Preview.ts",
           "packages/core/src/Transport.ts",
           "packages/core/src/Smtp.ts",
+          "packages/core/src/Imap.ts",
           "packages/core/src/TcpConnector.ts",
           "packages/node/src/NodeTcpConnector.ts",
           "packages/resend/src/Resend.ts",
@@ -163,6 +164,18 @@ export default defineConfig({
           "effect/imperative-loops": "off",
           "effect/no-length-comparison": "off",
           "effect/prefer-arr-match": "off",
+        },
+      },
+      // The IMAP response decoder scans bytes and text with a cursor and a list
+      // stack; the text and UID set codecs build runs in one pass.
+      {
+        files: [
+          "packages/core/src/internal/imapResponse.ts",
+          "packages/core/src/internal/imapSearch.ts",
+          "packages/core/src/internal/imapText.ts",
+        ],
+        rules: {
+          "effect/imperative-loops": "off",
         },
       },
       // Each `decode<Channel>Message(input: unknown)` is a boundary decoder:

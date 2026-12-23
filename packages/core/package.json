@@ -63,7 +63,8 @@
     "./VCard": "./src/VCard.ts",
     "./CardDav": "./src/CardDav.ts",
     "./TcpConnector": "./src/TcpConnector.ts",
-    "./Smtp": "./src/Smtp.ts"
+    "./Smtp": "./src/Smtp.ts",
+    "./Imap": "./src/Imap.ts"
   },
   "publishConfig": {
     "exports": {
@@ -202,6 +203,10 @@
       "./Smtp": {
         "types": "./dist/Smtp.d.ts",
         "default": "./dist/Smtp.js"
+      },
+      "./Imap": {
+        "types": "./dist/Imap.d.ts",
+        "default": "./dist/Imap.js"
       }
     },
     "access": "public"

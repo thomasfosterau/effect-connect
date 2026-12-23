@@ -598,6 +598,55 @@ const EmailLive = Smtp.layerEmailService({
 
 `Smtp.layerEmailService(options)` is an `EmailService` over SMTP: each message is serialised with `Mime.make` and submitted on its own connection, with `bcc` only in the envelope, and its result `id` is the message's `Message-ID`. A `Rejected` send error carries no status; a 4xx reply counts as rate limited. A provider `template` is refused. SMTP has no idempotency key, so a retried send may arrive twice.
 
+## Reading mail over IMAP
+
+`./Imap` reads and files mail over IMAP (IMAP4rev1, RFC 3501, which IMAP4rev2 servers also answer) through the same `TcpConnector`. It needs only `effect`.
+
+`Imap.connect(options)` answers a `Session` that logs out when its scope closes:
+
+- **Security**: implicit TLS (port 993) by default, or `starttls` (port 143), which the server must offer. Plain TCP goes only to a loopback host.
+- **Authentication**: `login`, `plain` or `xoauth2`, whose token is an effect run per session. An error never quotes the credential, even when the server echoes it.
+- **Mailboxes**: `mailboxes` lists them with their roles (`sent`, `trash`, …); `status`, `createMailbox` and `select` take names as Unicode text.
+- **Messages** are named by UID. `search` takes typed criteria, `fetch` answers metadata (flags, dates, size, envelope and body structure), and `body` a message's bytes, or one section's, without marking it seen. A part's `section`, `encoding` and `charset` are in the structure; decoding its bytes is up to you.
+- **Filing**: `store` changes flags; `copy`, `move`, `expunge` and `append` do what they say. `expunge` deletes only the UIDs it is given, and is refused where the server can't do that.
+- **New mail**: `idle` answers once the selected mailbox changes, and at once when it changed during an earlier command. It can be interrupted. `poll` asks without waiting, for a server without `IDLE`.
+- **Errors**: `ImapError`'s `reason` is `Unreachable` or `Protocol` (the session is over: connect again), or `Unauthorized`, `Rejected` (with the server's response `code`) or `Refused` (nothing was sent). Interrupting any other command than `idle` ends the session too.
+
+Follow a mailbox by its UIDs:
+
+```ts
+import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
+import * as Imap from "@thomasfosterau/effect-connect/Imap";
+import { NodeTcpConnector } from "@thomasfosterau/effect-connect-node";
+
+const follow = Effect.gen(function* () {
+  const session = yield* Imap.connect({
+    host: "imap.fastmail.com",
+    auth: {
+      mechanism: "login",
+      username: "ada@example.com",
+      password: Redacted.make("app-password"),
+    },
+  });
+  const { uidNext } = yield* session.status("INBOX");
+  yield* session.select("INBOX");
+  let next = uidNext;
+  while (true) {
+    const uids = yield* session.search({ uid: { from: next } });
+    for (const message of yield* session.fetch(uids)) {
+      yield* Effect.log(message.envelope.subject);
+      next = message.uid + 1;
+    }
+    yield* session.idle;
+  }
+}).pipe(Effect.scoped, Effect.provide(NodeTcpConnector.layer()));
+```
+
+To carry on after a restart, keep the last UID with the mailbox's `uidValidity`: when that changes, the old UIDs mean nothing.
+
+One session does one thing at a time: a command waits while another, or `idle`, runs. Open a second session to work in two mailboxes at once.
+
 ## Errors
 
 The errors live in the `Errors` module. `EmailSendError` carries the provider name, a one-line `message` safe to log, a `reason` saying why the send failed, and the underlying `cause`. The vendor's error body is truncated to 200 characters before it is embedded, and the credential never appears in one.
