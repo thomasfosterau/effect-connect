@@ -136,8 +136,11 @@ const decodeEntities = (value: string): string =>
     // Invisible characters preheader padding relies on.
     .replace(/\u00ad|\u034f|[\u200b-\u200d]|\u2060|\ufeff/g, "");
 
+// Linear on malformed markup: an unclosed comment runs to the end, as in HTML,
+// and an unquoted `<` ends a tag, so a failed match isn't scanned again from
+// every `<` inside it.
 const tokens =
-  /<!--[\s\S]*?-->|<![^>]*>|<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/g;
+  /<!--(?:-?>|[\s\S]*?(?:-->|$))|<![^>]*(?:>|$)|<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+))?)*)\s*\/?>/g;
 const attributePattern = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 
 const parseAttributes = (source: string): ReadonlyMap<string, string> => {
@@ -245,12 +248,15 @@ interface Writer {
   preDepth: number;
   cellsInRow: number;
   readonly lists: Array<ListState>;
+  /** The open link, if any: opening another closes it. */
   readonly links: Array<LinkState>;
 }
 
 /** The open elements, and the depth of the dropped one being skipped (or -1). */
 interface Cursor {
   readonly stack: Array<string>;
+  /** How many of each element `stack` holds. */
+  readonly open: Map<string, number>;
   skipUntil: number;
 }
 
@@ -260,12 +266,17 @@ const append = (w: Writer, chunk: string) => {
   w.length += chunk.length;
 };
 
+const isBlank = (char: string): boolean => char === " " || char === "\t";
+
 /** Remove the spaces and tabs the output ends with. */
 const trimTrailing = (w: Writer) => {
   while (w.parts.length > 0) {
     const last = w.parts.length - 1;
     const part = w.parts[last] ?? "";
-    const trimmed = part.replace(/[ \t]+$/, "");
+    // Not `/[ \t]+$/`, which rescans every run of spaces inside the part.
+    let end = part.length;
+    while (isBlank(part.charAt(end - 1))) end--;
+    const trimmed = part.slice(0, end);
     w.length -= part.length - trimmed.length;
     if (trimmed !== "") {
       w.parts[last] = trimmed;
@@ -306,8 +317,11 @@ const flushBreaks = (w: Writer) => {
   w.lineStart = true;
 };
 
+/** Lists nested deeper are indented no further, so the output stays in proportion to the input. */
+const MAX_INDENT = 16;
+
 const linePrefix = (w: Writer): string => {
-  const indent = "  ".repeat(Math.max(0, w.lists.length - 1));
+  const indent = "  ".repeat(Math.min(MAX_INDENT, Math.max(0, w.lists.length - 1)));
   if (w.marker !== "") return indent + w.marker;
   return w.lists.length > 0 ? `${indent}  ` : indent;
 };
@@ -387,14 +401,6 @@ const openCell = (w: Writer) => {
   w.cellsInRow++;
 };
 
-const openLink = (w: Writer, attributes: ReadonlyMap<string, string>) => {
-  const pending = w.lineStart || w.breaks > 0;
-  w.links.push({
-    href: attributes.get("href")?.trim() ?? "",
-    start: pending ? Option.none() : Option.some(w.length),
-  });
-};
-
 const closeLink = (w: Writer) => {
   const link = w.links.pop();
   if (link === undefined) return;
@@ -407,6 +413,15 @@ const closeLink = (w: Writer) => {
   const target = bareTarget(href);
   if (label === href || label === target) return;
   write(w, label === "" ? target : ` (${target})`);
+};
+
+const openLink = (w: Writer, attributes: ReadonlyMap<string, string>) => {
+  closeLink(w);
+  const pending = w.lineStart || w.breaks > 0;
+  w.links.push({
+    href: attributes.get("href")?.trim() ?? "",
+    start: pending ? Option.none() : Option.some(w.length),
+  });
 };
 
 type OpenHandler = (w: Writer, attributes: ReadonlyMap<string, string>) => void;
@@ -463,27 +478,41 @@ const spacing = (name: string): number => {
   return blocks.has(name) ? 1 : 0;
 };
 
+const pushOpen = (cursor: Cursor, name: string) => {
+  cursor.stack.push(name);
+  cursor.open.set(name, (cursor.open.get(name) ?? 0) + 1);
+};
+
+/** Take the innermost open `name` and what is open inside it off the stack, innermost first. */
+const popThrough = (cursor: Cursor, name: string): ReadonlyArray<string> => {
+  const closed: Array<string> = [];
+  while ((cursor.open.get(name) ?? 0) > 0 && closed.at(-1) !== name) {
+    const element = cursor.stack.pop() ?? name;
+    cursor.open.set(element, (cursor.open.get(element) ?? 0) - 1);
+    closed.push(element);
+  }
+  return closed;
+};
+
 const openTag = (w: Writer, cursor: Cursor, name: string, source: string) => {
   const isVoid = voidElements.has(name);
   if (cursor.skipUntil >= 0) {
-    if (!isVoid) cursor.stack.push(name);
+    if (!isVoid) pushOpen(cursor, name);
     return;
   }
   const attributes = parseAttributes(source);
   const dropped = droppedElements.has(name) || isHidden(attributes);
   if (dropped && !isVoid) cursor.skipUntil = cursor.stack.length;
-  if (!isVoid) cursor.stack.push(name);
+  if (!isVoid) pushOpen(cursor, name);
   if (dropped) return;
   block(w, spacing(name));
   onOpen.get(name)?.(w, attributes);
 };
 
 const closeTag = (w: Writer, cursor: Cursor, name: string) => {
-  const at = cursor.stack.lastIndexOf(name);
-  if (at < 0) return;
-  const closing = cursor.stack.splice(at).toReversed();
+  const closing = popThrough(cursor, name);
   if (cursor.skipUntil >= 0) {
-    if (at <= cursor.skipUntil) cursor.skipUntil = -1;
+    if (cursor.stack.length <= cursor.skipUntil) cursor.skipUntil = -1;
     return;
   }
   closing.forEach((element) => {
@@ -530,7 +559,7 @@ export const fromHtml = (markup: string): string => {
     lists: [],
     links: [],
   };
-  const cursor: Cursor = { stack: [], skipUntil: -1 };
+  const cursor: Cursor = { stack: [], open: new Map(), skipUntil: -1 };
   let last = 0;
   for (const match of markup.matchAll(tokens)) {
     if (cursor.skipUntil < 0) writeText(w, markup.slice(last, match.index));
