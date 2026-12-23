@@ -36,6 +36,8 @@ import {
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "@thomasfosterau/effect-connect-alchemy-cloudflare";
 import { NodeTcpConnector } from "@thomasfosterau/effect-connect-node";
+import type * as Scope from "effect/Scope";
+import type * as Imap from "@thomasfosterau/effect-connect/Imap";
 import type * as Smtp from "@thomasfosterau/effect-connect/Smtp";
 import type { TcpConnector } from "@thomasfosterau/effect-connect/TcpConnector";
 
@@ -232,6 +234,9 @@ export type Checks = [
   >,
   /** _smtpEmailServiceNeedsConnector */ Assert<
     Equals<Layer.Services<ReturnType<typeof Smtp.layerEmailService>>, TcpConnector>
+  >,
+  /** _imapConnectNeedsConnectorAndScope */ Assert<
+    Equals<Effect.Services<ReturnType<typeof Imap.connect>>, TcpConnector | Scope.Scope>
   >,
   /** _refuseRedirectsKeepsARequestsType */ Assert<
     Equals<

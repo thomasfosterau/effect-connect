@@ -26,6 +26,7 @@
     "packages/core/src/CardDav.ts",
     "packages/core/src/TcpConnector.ts",
     "packages/core/src/Smtp.ts",
+    "packages/core/src/Imap.ts",
     "packages/*/tests/**/*.test.ts",
     "tests/dist-consumer/src/*.ts",
     "tests/workerd/src/*.ts",

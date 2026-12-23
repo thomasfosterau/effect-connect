@@ -1,8 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
-import type * as Arr from "effect/Array";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as HashMap from "effect/HashMap";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as EmailText from "../src/EmailText.ts";
 import * as ICalendar from "../src/ICalendar.ts";
+import { makeDecoder } from "../src/internal/imapResponse.ts";
+import { envelopeOf, pairsOf, structureOf } from "../src/internal/imapMessage.ts";
+import { decodeMailbox, decodeWords } from "../src/internal/imapText.ts";
 import * as VCard from "../src/VCard.ts";
 import * as WebDav from "../src/WebDav.ts";
 import { failingSeeds } from "./support/fuzz.ts";
@@ -24,6 +30,45 @@ const DAV: Samples = [
 const EMAILS: Samples = [
   "<p>a<br>b</p><ul><li>x</ul><ol start=2><li>y</ol><a href='y'>z</a><style>q</style>&amp;&#x41;",
 ];
+
+const IMAP: Samples = [
+  '* 1 FETCH (UID 7 FLAGS (\\Seen) ENVELOPE ("x" "=?utf-8?q?a=C3?= =?utf-8?b?qQ==?=" (("A" NIL "a" "b")) NIL NIL ((NIL NIL "g" NIL)) NIL NIL NIL {3}\r\n<a>) BODYSTRUCTURE ((("text" "plain" ("charset" "utf-8") NIL NIL "7bit" 1 1) "mixed") ("a" "b" NIL NIL NIL "base64" 4 NIL ("attachment" ("filename*0*" "utf-8\'\'%C3" "filename*1*" "%A9")))) BODY[HEADER.FIELDS ("A")] {2}\r\nhi)\r\n',
+  '* LIST (\\Sent) "/" "Entw&APw-rfe"\r\n* OK [UIDVALIDITY 3] ok\r\n+ go\r\nA1 NO [TRYCREATE] no\r\n',
+];
+
+/** Everything the decoder reads from `bytes`, given to it in chunks of `size`. */
+const decodeAll = (bytes: Uint8Array, size: number) => {
+  const decoder = makeDecoder(10_000);
+  return Arr.flatMap(Arr.chunksOf(Arr.fromIterable(bytes), size), (chunk) => {
+    decoder.feed(Uint8Array.from(chunk));
+    return Arr.unfold(false, (over) => {
+      const next = decoder.next();
+      return over || (Result.isSuccess(next) && Option.isNone(next.success))
+        ? Option.none()
+        : Option.some([next, Result.isFailure(next)] as const);
+    });
+  });
+};
+
+/** Checks that a response reads the same in small chunks, and that its values decode. */
+const imapReadsWhole = (text: string) =>
+  Effect.sync(() => {
+    const bytes = new TextEncoder().encode(text);
+    const whole = decodeAll(bytes, bytes.length);
+    const firstFailure = Arr.takeWhile(whole, Result.isSuccess).length + 1;
+    Arr.forEach(whole, (next) => {
+      const response = Option.flatten(Result.getSuccess(next));
+      if (Option.isNone(response) || !("values" in response.value)) return;
+      Arr.forEach(HashMap.toValues(pairsOf(Arr.head(response.value.values))), (value) => {
+        envelopeOf(Option.some(value));
+        structureOf(Option.some(value));
+      });
+    });
+    decodeMailbox(text);
+    decodeWords(text);
+    expect(Arr.take(decodeAll(bytes, 7), firstFailure)).toEqual(Arr.take(whole, firstFailure));
+    return true;
+  });
 
 /** Checks that what `print` writes parses, and prints the same again. */
 const readsBack =
@@ -55,6 +100,12 @@ describe("mutated input", () => {
       expect(yield* failingSeeds(DAV, succeeds(WebDav.parsePropertyUpdate))).toEqual([]);
       expect(yield* failingSeeds(DAV, succeeds(WebDav.parsePropfind))).toEqual([]);
       expect(yield* failingSeeds(DAV, succeeds(WebDav.parseLockInfo))).toEqual([]);
+    }),
+  );
+
+  it.effect("IMAP responses read the same however they are split", () =>
+    Effect.gen(function* () {
+      expect(yield* failingSeeds(IMAP, imapReadsWhole)).toEqual([]);
     }),
   );
 

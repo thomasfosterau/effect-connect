@@ -59,7 +59,7 @@ Chat isn't a channel here: Effect's own [`effect/chat`](https://github.com/Effec
 | [`@thomasfosterau/effect-connect-react-email`](packages/react-email) | React Email components as email templates, with accessible defaults and a derived plain-text part. | [react-email](docs/react-email.md) |
 | [`@thomasfosterau/effect-connect-mjml`](packages/mjml) | MJML email templates, escaped by construction, with accessible defaults; runs on Workers. | [mjml](docs/mjml.md) |
 | [`@thomasfosterau/effect-connect-l10n`](packages/l10n) | effect-l10n catalogs as email template messages, escaped, with markup mapped to tags. | [l10n](docs/l10n.md) |
-| [`@thomasfosterau/effect-connect-node`](packages/node) | The core's `TcpConnector` over `node:net` and `node:tls`, for SMTP on Node, Bun and Deno. | [node](docs/node.md) |
+| [`@thomasfosterau/effect-connect-node`](packages/node) | The core's `TcpConnector` over `node:net` and `node:tls`, for SMTP and IMAP on Node, Bun and Deno. | [node](docs/node.md) |
 | [`@thomasfosterau/effect-connect-alchemy-cloudflare`](packages/alchemy-cloudflare) | Deploy-time Worker bindings for Alchemy's Cloudflare provider. | [alchemy-cloudflare](docs/alchemy-cloudflare.md) |
 
 ## More
