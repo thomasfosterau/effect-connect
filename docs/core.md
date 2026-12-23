@@ -1,6 +1,6 @@
 # `@thomasfosterau/effect-connect`
 
-Detail for the [package README](../packages/core/README.md): one message model and one service per channel (`EmailService`, `SmsService`, `WhatsAppService`, `PushService`), and their errors. [Resend](./resend.md) implements email, [Twilio](./twilio.md) SMS and [Web Push](./webpush.md) push; no provider in this repository implements WhatsApp yet, so provide your own layer for it. Chat is not a channel here: use Effect's own `effect/chat` ([below](#chat)).
+Detail for the [package README](../packages/core/README.md): one message model and one service per channel (`EmailService`, `SmsService`, `WhatsAppService`, `PushService`), and their errors. [Resend](./resend.md), [Cloudflare Email](./cloudflare-email.md) and [Microsoft Graph](./microsoft-graph.md) implement email, [Twilio](./twilio.md) SMS and [Web Push](./webpush.md) push; no provider in this repository implements WhatsApp yet, so provide your own layer for it. Chat is not a channel here: use Effect's own `effect/chat` ([below](#chat)).
 
 ## Imports
 

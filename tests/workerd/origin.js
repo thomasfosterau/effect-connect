@@ -61,6 +61,13 @@ const credential = (authorization, url) =>
       ? atob(authorization.slice("Basic ".length)).split(":").slice(1).join(":")
       : authorization.replace(/^Bearer /, "");
 
+/** Microsoft Entra's token endpoint: the token is the client secret, so a send names its status there. Counts each request under `token-<secret>`. */
+const entraToken = async (request) => {
+  const secret = (await request.formData()).get("client_secret");
+  seen[`token-${secret}`] = (seen[`token-${secret}`] ?? 0) + 1;
+  return Response.json({ token_type: "Bearer", expires_in: 3599, access_token: secret });
+};
+
 /** Count one request for the credential, and answer the status it names. */
 const record = (request) => {
   const key = credential(request.headers.get("authorization") ?? "", new URL(request.url));
@@ -174,6 +181,8 @@ export default {
         ? jmap(request, url)
         : url.pathname.startsWith("/dav/")
           ? dav(request, url)
-          : record(request);
+          : url.pathname.endsWith("/oauth2/v2.0/token")
+            ? entraToken(request)
+            : record(request);
   },
 };

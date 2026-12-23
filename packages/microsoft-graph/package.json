@@ -1,0 +1,72 @@
+{
+  "name": "@thomasfosterau/effect-connect-microsoft-graph",
+  "version": "0.14.0",
+  "description": "Microsoft Graph email provider for @thomasfosterau/effect-connect: sendMail for Exchange Online and Microsoft 365 over Effect's HttpClient with no SDK, a caller-supplied or client-credentials access token, a no-op layer for un-provisioned stages and an env-driven resolver.",
+  "keywords": [
+    "effect",
+    "email",
+    "exchange",
+    "microsoft-365",
+    "microsoft-graph",
+    "typescript"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-connect#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-connect/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-connect.git",
+    "directory": "packages/microsoft-graph"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./ClientCredentials": "./src/ClientCredentials.ts",
+    "./MicrosoftGraph": "./src/MicrosoftGraph.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./ClientCredentials": {
+        "types": "./dist/ClientCredentials.d.ts",
+        "default": "./dist/ClientCredentials.js"
+      },
+      "./MicrosoftGraph": {
+        "types": "./dist/MicrosoftGraph.d.ts",
+        "default": "./dist/MicrosoftGraph.js"
+      }
+    },
+    "access": "public"
+  },
+  "dependencies": {
+    "@thomasfosterau/effect-connect": "workspace:^"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "catalog:peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
