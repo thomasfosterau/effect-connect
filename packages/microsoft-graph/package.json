@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-connect-microsoft-graph",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Microsoft Graph email provider for @thomasfosterau/effect-connect: sendMail for Exchange Online and Microsoft 365 over Effect's HttpClient with no SDK, a caller-supplied or client-credentials access token, a no-op layer for un-provisioned stages and an env-driven resolver.",
   "keywords": [
     "effect",
