@@ -113,6 +113,9 @@ overrides:
   # One copy, at the release `@alchemy.run/github` beta.87 uses. Move it with
   # alchemy; beta.88 uses the one alchemy-github asks for, so drop it then.
   "@thomasfosterau/alchemy-github>@distilled.cloud/github": 1.0.0-rc.20
+  # cheerio (under mjml) and html-to-text (under react-email) still ask for
+  # domutils 3, which has no patched release.
+  domutils@<4.1.0: ^4.1.0 # GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr
   # Two copies of `effect` break Context / Layer / Schema identity.
   effect: "catalog:"
   # Dev-only security floor whose parent's declared range still admits the
