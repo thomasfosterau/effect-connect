@@ -1,6 +1,6 @@
 /**
- * The Worker under test: each exported `test` handler runs one Resend or
- * Twilio send, and one Web Push send (WebCrypto ECDH, HKDF, AES-GCM and an
+ * The Worker under test: each exported `test` handler runs one Resend,
+ * Microsoft Graph (after its token request) or Twilio send, and one Web Push send (WebCrypto ECDH, HKDF, AES-GCM and an
  * ES256 VAPID token), through that provider's `resolveTransport(env)`, the call a deployed Worker makes, inside
  * workerd. Every outbound `fetch` is routed to the stub origin (`origin.js`),
  * which answers with the status named in the bearer credential and counts
@@ -31,6 +31,7 @@ import {
   SmsService,
 } from "@thomasfosterau/effect-connect";
 import { Resend } from "@thomasfosterau/effect-connect-resend";
+import { MicrosoftGraph } from "@thomasfosterau/effect-connect-microsoft-graph";
 import { Twilio } from "@thomasfosterau/effect-connect-twilio";
 import { WebPush } from "@thomasfosterau/effect-connect-webpush";
 import { L10n } from "@thomasfosterau/effect-connect-l10n";
@@ -85,6 +86,19 @@ const sendResendTimeout = (key: string) =>
       Resend.layer({ apiKey: Redacted.make(key), timeout: "20 millis" }).pipe(
         Layer.provide(FetchHttpClient.layer),
       ),
+    ),
+  );
+
+/** One Microsoft Graph send with client credentials, whose secret (the origin's token) names the status to answer. */
+const graphAnswered = (status: number) =>
+  EmailService.send(emailMessage).pipe(
+    Effect.provide(
+      MicrosoftGraph.resolveTransport({
+        MICROSOFT_GRAPH_TENANT_ID: "tenant",
+        MICROSOFT_GRAPH_CLIENT_ID: "client",
+        MICROSOFT_GRAPH_CLIENT_SECRET: `graph-status-${String(status)}`,
+        MICROSOFT_GRAPH_USER: "noreply@example.test",
+      }),
     ),
   );
 
@@ -213,6 +227,38 @@ const refuses = (env: Env, status: number) =>
     );
     const seen = yield* requestsSeen(env, status);
     yield* expectThat(seen === "1", `a ${String(status)} made ${seen} requests, expected 1`);
+  });
+
+/** The token request and the send each reach the origin once. */
+const graphRequestedOnce = (env: Env, status: number) =>
+  Effect.gen(function* () {
+    const tokens = yield* requestsSeen(env, status, "token-graph-");
+    const sends = yield* requestsSeen(env, status, "graph-");
+    yield* expectThat(
+      tokens === "1" && sends === "1",
+      `a Graph ${String(status)} made ${tokens} token requests and ${sends} sends, expected 1 each`,
+    );
+  });
+
+const graphSucceedsOn202 = (env: Env) =>
+  Effect.gen(function* () {
+    const result = yield* graphAnswered(202);
+    yield* expectThat(result.dropped !== true, "a 202 Graph send was dropped");
+    yield* graphRequestedOnce(env, 202);
+  });
+
+const graphRefuses = (env: Env, status: number) =>
+  Effect.gen(function* () {
+    const error = yield* Effect.flip(graphAnswered(status)).pipe(
+      Effect.mapError(
+        () => new Unexpected({ message: `a Graph ${String(status)} was answered as a success` }),
+      ),
+    );
+    yield* expectThat(
+      error.message === `Microsoft Graph was unreachable: redirect refused (${String(status)})`,
+      `unexpected message for a Graph ${String(status)}: ${error.message}`,
+    );
+    yield* graphRequestedOnce(env, status);
   });
 
 /** How many chunks of the huge error body the origin was asked for. */
@@ -596,6 +642,8 @@ export const redirect303 = scenario((env) => refuses(env, 303));
 export const redirect307 = scenario((env) => refuses(env, 307));
 export const redirect308 = scenario((env) => refuses(env, 308));
 export const hugeErrorBody502 = scenario(boundsHugeErrorBody);
+export const graph202 = scenario(graphSucceedsOn202);
+export const graphRedirect302 = scenario((env) => graphRefuses(env, 302));
 export const sms201 = scenario(smsSucceedsOn201);
 export const smsRedirect302 = scenario((env) => smsRefuses(env, 302));
 export const smsRedirect307 = scenario((env) => smsRefuses(env, 307));

@@ -33,6 +33,7 @@ import {
   CloudflareEmail,
   Events as CloudflareEvents,
 } from "@thomasfosterau/effect-connect-cloudflare-email";
+import { ClientCredentials, MicrosoftGraph } from "@thomasfosterau/effect-connect-microsoft-graph";
 import type * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "@thomasfosterau/effect-connect-alchemy-cloudflare";
 import { NodeTcpConnector } from "@thomasfosterau/effect-connect-node";
@@ -185,6 +186,26 @@ export const cloudflarePayload: CloudflareEmail.CloudflarePayload =
   CloudflareEmail.toCloudflarePayload(message);
 export const cloudflareViolation: Option.Option<string> = CloudflareEmail.limitViolation(message);
 export const cloudflareEvents = CloudflareEvents.decodeEvents({ messages: [] });
+
+// ── microsoft-graph ───────────────────────────────────────────────────────
+
+export const graphLayer: Layer.Layer<EmailService.EmailService, never, HttpClient.HttpClient> =
+  MicrosoftGraph.layer({
+    accessToken: Effect.succeed(Redacted.make("token")),
+    timeout: "5 seconds",
+  });
+export const graphToken: Effect.Effect<
+  Effect.Effect<Redacted.Redacted, Errors.EmailSendError>,
+  never,
+  HttpClient.HttpClient
+> = ClientCredentials.make({
+  tenantId: "tenant",
+  clientId: "client",
+  clientSecret: Redacted.make("secret"),
+});
+export const graphResolved: Layer.Layer<EmailService.EmailService> =
+  MicrosoftGraph.resolveTransport({});
+export const graphPayload: MicrosoftGraph.GraphSendPayload = MicrosoftGraph.toGraphPayload(message);
 
 // ── refuseRedirects: every call shape 0.2.0 accepted still compiles ─────────
 

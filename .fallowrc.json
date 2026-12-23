@@ -6,6 +6,7 @@
     "packages/resend/src/index.ts",
     "packages/twilio/src/index.ts",
     "packages/cloudflare-email/src/index.ts",
+    "packages/microsoft-graph/src/index.ts",
     "packages/webpush/src/index.ts",
     "packages/react-email/src/index.ts",
     "packages/mjml/src/index.ts",
@@ -46,6 +47,7 @@
     "@thomasfosterau/effect-connect-resend",
     "@thomasfosterau/effect-connect-twilio",
     "@thomasfosterau/effect-connect-cloudflare-email",
+    "@thomasfosterau/effect-connect-microsoft-graph",
     "@thomasfosterau/effect-connect-webpush",
     "@thomasfosterau/effect-connect-react-email",
     "@thomasfosterau/effect-connect-mjml",
@@ -102,6 +104,10 @@
         "patterns": ["packages/cloudflare-email/**"]
       },
       {
+        "name": "microsoft-graph",
+        "patterns": ["packages/microsoft-graph/**"]
+      },
+      {
         "name": "webpush",
         "patterns": ["packages/webpush/**"]
       },
@@ -156,6 +162,10 @@
         "allow": ["core"]
       },
       {
+        "from": "microsoft-graph",
+        "allow": ["core"]
+      },
+      {
         "from": "webpush",
         "allow": ["core"]
       },
@@ -190,6 +200,7 @@
           "resend",
           "twilio",
           "cloudflare-email",
+          "microsoft-graph",
           "webpush",
           "react-email",
           "mjml",
@@ -200,7 +211,16 @@
       },
       {
         "from": "workerd",
-        "allow": ["core", "resend", "twilio", "webpush", "react-email", "mjml", "l10n"]
+        "allow": [
+          "core",
+          "resend",
+          "microsoft-graph",
+          "twilio",
+          "webpush",
+          "react-email",
+          "mjml",
+          "l10n"
+        ]
       }
     ]
   },

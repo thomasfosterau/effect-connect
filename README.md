@@ -56,6 +56,7 @@ Chat isn't a channel here: Effect's own [`effect/chat`](https://github.com/Effec
 | [`@thomasfosterau/effect-connect-twilio`](packages/twilio) | Twilio SMS provider, a no-op layer and a Worker env resolver. | [twilio](docs/twilio.md) |
 | [`@thomasfosterau/effect-connect-webpush`](packages/webpush) | Web Push provider (RFC 8291 encryption, VAPID) on WebCrypto, a no-op layer and a Worker env resolver. | [webpush](docs/webpush.md) |
 | [`@thomasfosterau/effect-connect-cloudflare-email`](packages/cloudflare-email) | Cloudflare Email Service provider over a Worker's `send_email` binding, a no-op layer, and delivery events from a Cloudflare Queue. | [cloudflare-email](docs/cloudflare-email.md) |
+| [`@thomasfosterau/effect-connect-microsoft-graph`](packages/microsoft-graph) | Microsoft Graph email provider for Exchange Online and Microsoft 365 mailboxes (sending only), with client credentials or your own token, a no-op layer and a Worker env resolver. | [microsoft-graph](docs/microsoft-graph.md) |
 | [`@thomasfosterau/effect-connect-react-email`](packages/react-email) | React Email components as email templates, with accessible defaults and a derived plain-text part. | [react-email](docs/react-email.md) |
 | [`@thomasfosterau/effect-connect-mjml`](packages/mjml) | MJML email templates, escaped by construction, with accessible defaults; runs on Workers. | [mjml](docs/mjml.md) |
 | [`@thomasfosterau/effect-connect-l10n`](packages/l10n) | effect-l10n catalogs as email template messages, escaped, with markup mapped to tags. | [l10n](docs/l10n.md) |
