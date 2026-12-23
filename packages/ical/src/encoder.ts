@@ -53,8 +53,12 @@ const writers = (parameters: Types.FieldParameters = {}) => {
   const line = (name: string, value: string): string =>
     formatContentLine(name, value, parametersOf(name));
   return {
-    /** A property line, written whatever its value. */
-    required: (name: string, value: string): ReadonlyArray<string> => [line(name, value)],
+    /**
+     * A property line, written even when `value` is empty. A parsed component
+     * may lack a property its type requires; it is then left out, as it was.
+     */
+    required: (name: string, value?: string): ReadonlyArray<string> =>
+      value === undefined ? [] : [line(name, value)],
     /** A property line when `value` is a non-empty string, otherwise nothing. */
     optional: (name: string, value?: string): ReadonlyArray<string> =>
       value ? [line(name, value)] : [],
