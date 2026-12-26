@@ -61,7 +61,7 @@ const encodeParsedCards3 = (text: string) =>
     return twice.success;
   });
 
-describe("mutated input", () => {
+describe("mutated input", { timeout: 5000 + fuzzRuns }, () => {
   it("parses or fails, and an encoded calendar reads back the same", () => {
     expect(failingSeeds(calendars, encodeParsedCalendar)).toStrictEqual([]);
   });
