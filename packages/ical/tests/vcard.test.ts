@@ -201,9 +201,9 @@ describe("VCard.parseResult", () => {
     expect(parseFailure("BEGIN:VCARD\nFN:A\nEND:VCARD\n").message).toBe(
       "VERSION property is required",
     );
-    const v3 = parseFailure("x\nBEGIN:VCARD\nVERSION:3.0\nFN:A\nEND:VCARD\n");
-    expect(v3.message).toContain('VERSION must be "4.0", got "3.0"');
-    expect([v3.line, v3.column]).toEqual([2, 1]);
+    const v5 = parseFailure("x\nBEGIN:VCARD\nVERSION:5.0\nFN:A\nEND:VCARD\n");
+    expect(v5.message).toContain('got "5.0"');
+    expect([v5.line, v5.column]).toEqual([2, 1]);
     expect(parseFailure("BEGIN:VCARD\nVERSION:4.0\nEND:VCARD\n").message).toBe(
       "FN property is required",
     );

@@ -178,7 +178,7 @@ The root `parse` reads every line with `ContentLine.parse`, falling back to its 
 | Export | Signature | Notes |
 | --- | --- | --- |
 | `VCard.parse` | `(text) => Effect<ReadonlyArray<VCard>, VCardParseError>` | Runs when the Effect runs. |
-| `VCard.parseResult` | `(text) => Result<ReadonlyArray<VCard>, VCardParseError>` | Synchronous. Lines outside cards are ignored. Fails on a malformed line inside a card (with `line` / `column`), an unclosed or nested card, and a card without `VERSION:4.0` or `FN`. |
+| `VCard.parseResult` | `(text) => Result<ReadonlyArray<VCard>, VCardParseError>` | Synchronous. Lines outside cards are ignored. Fails on a malformed line inside a card (with `line` / `column`), an unclosed card, a card nested in another (except a vCard 2.1 `AGENT`), and a card without a known `VERSION` or an `FN`. |
 | `VCard.encode` / `encodeResult` | `(card \| cards) => Effect<string, VCardEncodeError>` / `Result<…>` | Writes `BEGIN`, `VERSION:4.0`, the typed properties in a fixed order, then `extra` in its order; folds at 75 octets; CRLF. Fails when a value that is not TEXT contains a line break. |
 | `VCard.make` | `(fn) => VCard` | A minimal card. |
 | `VCard.types` | `(property) => ReadonlyArray<string>` | The `TYPE` values, lower-cased, with `TYPE="work,voice"` split. |
@@ -191,7 +191,18 @@ Every property instance is a `Property<A>`: `{ value, parameters?, group? }`. Fi
 - URIs, dates and other values (`TEL`, `URL`, `PHOTO`, `BDAY`, `TZ`, `UID`, …) are verbatim strings.
 - Nothing is lost: properties the model does not type (`X-…`, `item1.X-ABLabel`), a second `UID`, and an `N` or `ADR` with too many components are kept in `extra` in their order and written back.
 
-vCard 3.0 and 2.1 are not read yet.
+### Reading vCard 3.0 and 2.1
+
+A vCard 3.0 ([RFC 2426](https://datatracker.ietf.org/doc/html/rfc2426)) or 2.1 card is read as the 4.0 card that says the same, with `"3.0"` or `"2.1"` in `sourceVersion`. Only 4.0 is written.
+
+- Types without a name (`TEL;HOME;FAX`) become `TYPE` values, and `TYPE=PREF` becomes `PREF=1`.
+- An inline `PHOTO`, `LOGO`, `SOUND` or `KEY` becomes a `data:` URI; the format of a linked one becomes its `MEDIATYPE`.
+- Quoted-printable values in UTF-8, US-ASCII or ISO-8859-1 are decoded. A value in another charset, or a malformed one, stays encoded with its `ENCODING` and `CHARSET`.
+- `LABEL` becomes the `LABEL` parameter of the `ADR` with the same types and group, `SORT-STRING` the `SORT-AS` of `N`, and an `AGENT` link a `RELATED;TYPE=agent`.
+- `BDAY`, `REV`, `GEO` and `TZ` take their 4.0 formats, and a `UID` that is not a URI says `VALUE=text`.
+- A missing `FN` is made from `N`, or else from `ORG`.
+- In 2.1, `\;` is the only escape; commas and other backslashes are text.
+- What 4.0 has no place for stays in `extra`: `CLASS`, `MAILER`, `NAME`, an unmatched `LABEL`, and an `AGENT` card, as text.
 
 ```ts
 import { VCard } from "@thomasfosterau/effect-ical";
