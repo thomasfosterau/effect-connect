@@ -1,0 +1,172 @@
+/**
+ * Properties of the content-line layer and the encoders that hold for any
+ * string: escaping and folding are undone by reading, and no value, whatever
+ * it contains, adds a line of its own.
+ */
+
+import * as Arbitrary from "effect/Arbitrary";
+import * as Arr from "effect/Array";
+import * as Eq from "effect/Equal";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
+import { describe, expect, it } from "vite-plus/test";
+import * as ContentLine from "../src/ContentLine.ts";
+import { encodeResult } from "../src/encoder.ts";
+import { parseResult } from "../src/parser.ts";
+import * as VCard from "../src/VCard.ts";
+import { counterexample } from "./helpers/effect.ts";
+
+/** What content lines give a meaning, and what folding may split. */
+const pieces = [
+  "\r\n",
+  "\r",
+  "\n",
+  "\\",
+  "\\n",
+  ";",
+  ",",
+  ":",
+  "^",
+  "^n",
+  '"',
+  "'",
+  " ",
+  "\t",
+  "a",
+  "END:VEVENT",
+  "é",
+  "東京",
+  "\u{1F389}",
+  "\uD800",
+  "x".repeat(40),
+] as const;
+
+const text = Arbitrary.map(
+  Arbitrary.array(Arbitrary.schema(Schema.Union([Schema.Literals(pieces), Schema.String])), {
+    maxLength: 30,
+  }),
+  (parts) => Arr.join(parts, ""),
+);
+
+const nonEmptyText = Arbitrary.map(text, (value) => `a${value}`);
+
+const singleLine = Arbitrary.map(text, (value) => value.replace(/[\r\n]/g, ""));
+
+const names = Arbitrary.schema(Schema.Literals(["URL", "X-NOTE", "x-lower", "A1"]));
+
+const contentLines = Arbitrary.map(
+  Arbitrary.all([
+    names,
+    Arbitrary.array(Arbitrary.all([names, Arbitrary.array(text, { minLength: 1, maxLength: 3 })]), {
+      maxLength: 3,
+    }),
+    text,
+  ]),
+  ([name, parameters, value]): ContentLine.ContentLine => ({
+    name,
+    parameters: Arr.map(parameters, ([parameter, values]) => ({ name: parameter, values })),
+    value,
+  }),
+);
+
+/** Every line break as the newline that reading an escaped one gives. */
+const newlines = (value: string) => value.replace(/\r\n?/g, "\n");
+
+const octets = (line: string) => new TextEncoder().encode(line).length;
+
+describe("content lines", () => {
+  it("reads escaped text back, and writes no line break", () => {
+    expect(
+      counterexample(text, (value) => {
+        const escaped = ContentLine.escapeText(value);
+        return ContentLine.unescapeText(escaped) === newlines(value) && !/[\r\n]/.test(escaped);
+      }),
+    ).toEqual(Option.none());
+  });
+
+  it("folds at 75 octets without splitting a code point, and unfolds to the same line", () => {
+    expect(
+      counterexample(singleLine, (value) => {
+        const line = `X:${value}`;
+        const folded = ContentLine.fold(line);
+        return (
+          Eq.equals(
+            Arr.map(ContentLine.unfold(folded), (unfolded) => unfolded.text),
+            [line],
+          ) &&
+          Arr.every(
+            folded.split("\r\n"),
+            (physical) => octets(physical) <= 75 && !/^ ?[\uDC00-\uDFFF]/.test(physical),
+          )
+        );
+      }),
+    ).toEqual(Option.none());
+  });
+
+  it("formats to exactly the line it was given, or refuses it", () => {
+    expect(
+      counterexample(contentLines, (line) =>
+        Result.match(ContentLine.formatResult(line), {
+          onFailure: () => /[\r\n]/.test(line.value),
+          onSuccess: (formatted) =>
+            Eq.equals(
+              ContentLine.parseAll(formatted),
+              Result.succeed([
+                {
+                  name: Str.toUpperCase(line.name),
+                  parameters: Arr.map(line.parameters, ({ name, values }) => ({
+                    name: Str.toUpperCase(name),
+                    values: Arr.map(values, newlines),
+                  })),
+                  value: line.value,
+                },
+              ]),
+            ),
+        }),
+      ),
+    ).toEqual(Option.none());
+  });
+});
+
+describe("encoders", () => {
+  it("keep any text in a calendar's TEXT fields", () => {
+    expect(
+      counterexample(nonEmptyText, (value) => {
+        const encoded = encodeResult({
+          component: "VCALENDAR",
+          version: "2.0",
+          prodid: "-//Test//EN",
+          name: value,
+          events: [
+            { component: "VEVENT", dtstart: "20240101", summary: value, categories: [value] },
+          ],
+        });
+        const read = Option.getOrUndefined(Result.getSuccess(Result.flatMap(encoded, parseResult)));
+        return (
+          read?.name === newlines(value) &&
+          Eq.equals(read.events, [
+            {
+              component: "VEVENT",
+              dtstart: "20240101",
+              summary: newlines(value),
+              categories: [newlines(value)],
+            },
+          ])
+        );
+      }),
+    ).toEqual(Option.none());
+  });
+
+  it("keep any text in a card's TEXT fields", () => {
+    expect(
+      counterexample(text, (value) =>
+        Eq.equals(
+          Result.flatMap(VCard.encodeResult(VCard.make(value)), VCard.parseResult),
+          Result.succeed([VCard.make(newlines(value))]),
+        ),
+      ),
+    ).toEqual(Option.none());
+  });
+});

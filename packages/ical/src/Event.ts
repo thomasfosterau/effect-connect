@@ -13,9 +13,9 @@
 // The barrel re-exports this module only as a namespace (`export * as Event`),
 // so its setter and `encode` names never collide with a sibling module's.
 // fallow-ignore-file duplicate-export
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { eventLines, formatOrDie } from "./components.js";
 
 /**
  * A `VEVENT` component: a scheduled event, as an Effect Schema class.
@@ -210,31 +210,14 @@ export const withClassification =
  * Render an event as its iCalendar content lines, from `BEGIN:VEVENT` to
  * `END:VEVENT`.
  *
- * Values are written verbatim: no escaping and no line folding (the
- * `encode` function at the package root does both, for a whole calendar).
- * Empty optional strings are omitted; `priority` is written whenever it is
- * set, including `0`.
+ * Written as the `encode` function at the package root writes it: TEXT values
+ * are escaped and a line longer than 75 octets is folded (its element then
+ * holds the `CRLF`s and spaces of the fold). A value that is not TEXT and
+ * contains a line break is a defect (a `ContentLineError`), since it would add
+ * content lines of its own. Empty optional strings are omitted; `priority`
+ * is written whenever it is set, including `0`.
  *
  * @category encoding
  */
 export const encode = (event: Event): Effect.Effect<Array<string>> =>
-  Effect.sync(() => [
-    "BEGIN:VEVENT",
-    `DTSTART:${event.dtstart}`,
-    ...(event.uid ? [`UID:${event.uid}`] : []),
-    ...(event.dtstamp ? [`DTSTAMP:${event.dtstamp}`] : []),
-    ...(event.dtend ? [`DTEND:${event.dtend}`] : []),
-    ...(event.duration ? [`DURATION:${event.duration}`] : []),
-    ...(event.summary ? [`SUMMARY:${event.summary}`] : []),
-    ...(event.description ? [`DESCRIPTION:${event.description}`] : []),
-    ...(event.location ? [`LOCATION:${event.location}`] : []),
-    ...(event.organizer ? [`ORGANIZER:${event.organizer}`] : []),
-    ...Arr.map(event.attendee ?? [], (attendee) => `ATTENDEE:${attendee}`),
-    ...(event.categories ? [`CATEGORIES:${Arr.join(event.categories, ",")}`] : []),
-    ...(event.status ? [`STATUS:${event.status}`] : []),
-    ...(event.rrule ? [`RRULE:${event.rrule}`] : []),
-    ...(event.url ? [`URL:${event.url}`] : []),
-    ...(event.priority === undefined ? [] : [`PRIORITY:${event.priority}`]),
-    ...(event.class ? [`CLASS:${event.class}`] : []),
-    "END:VEVENT",
-  ]);
+  Effect.suspend(() => formatOrDie(eventLines(event)));

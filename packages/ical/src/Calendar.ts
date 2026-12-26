@@ -19,6 +19,7 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import { calendarLines, formatOrDie, joinLines } from "./components.js";
 import { Event } from "./Event.js";
 import { ParseError } from "./parser.js";
 import { Todo } from "./Todo.js";
@@ -156,52 +157,44 @@ export const build = (current: Builder): Calendar => current.calendar;
 
 /**
  * Render a calendar as iCalendar text: its top-level properties, then each
- * event (`DTSTART`, `UID`, `SUMMARY`, `DTEND`, `DESCRIPTION`, `LOCATION`,
- * `STATUS`) and each to-do (`UID`, `SUMMARY`, `DTSTART`, `DUE`, `STATUS`,
- * `PERCENT-COMPLETE`), with CRLF line endings.
+ * event and each to-do with every property it has, as the `encode` function
+ * at the package root writes them (TEXT values escaped, lines folded at 75
+ * octets, CRLF line endings).
  *
- * A compact rendering: values are written verbatim (no escaping or line
- * folding) and other event and to-do properties are not written. For the
- * complete RFC 5545 encoder, use `encode` from the package root on a
- * `VCalendar`.
+ * The other component lists (`journals`, `freebusys`, `timezones`) are
+ * untyped here and are not written. A value that is not TEXT and contains a
+ * line break is a defect (a `ContentLineError`), since it would add content
+ * lines of its own.
  *
  * @category encoding
  */
-export const encode = (calendar: Calendar): Effect.Effect<string> =>
-  Effect.sync(() => {
-    const lines = [
-      "BEGIN:VCALENDAR",
-      `VERSION:${calendar.version}`,
-      `PRODID:${calendar.prodid}`,
-      ...(calendar.calscale ? [`CALSCALE:${calendar.calscale}`] : []),
-      ...(calendar.method ? [`METHOD:${calendar.method}`] : []),
-      ...(calendar.name ? [`NAME:${calendar.name}`] : []),
-      ...(calendar.description ? [`DESCRIPTION:${calendar.description}`] : []),
-      ...Arr.flatMap(calendar.events ?? [], (event) => [
-        "BEGIN:VEVENT",
-        `DTSTART:${event.dtstart || ""}`,
-        ...(event.uid ? [`UID:${event.uid}`] : []),
-        ...(event.summary ? [`SUMMARY:${event.summary}`] : []),
-        ...(event.dtend ? [`DTEND:${event.dtend}`] : []),
-        ...(event.description ? [`DESCRIPTION:${event.description}`] : []),
-        ...(event.location ? [`LOCATION:${event.location}`] : []),
-        ...(event.status ? [`STATUS:${event.status}`] : []),
-        "END:VEVENT",
-      ]),
-      ...Arr.flatMap(calendar.todos ?? [], (todo) => [
-        "BEGIN:VTODO",
-        ...(todo.uid ? [`UID:${todo.uid}`] : []),
-        ...(todo.summary ? [`SUMMARY:${todo.summary}`] : []),
-        ...(todo.dtstart ? [`DTSTART:${todo.dtstart}`] : []),
-        ...(todo.due ? [`DUE:${todo.due}`] : []),
-        ...(todo.status ? [`STATUS:${todo.status}`] : []),
-        ...(todo.percent === undefined ? [] : [`PERCENT-COMPLETE:${todo.percent}`]),
-        "END:VTODO",
-      ]),
-      "END:VCALENDAR",
-    ];
-    return Arr.join(lines, "\r\n") + "\r\n";
-  });
+export const encode = ({
+  version,
+  prodid,
+  calscale,
+  method,
+  name,
+  description,
+  events,
+  todos,
+}: Calendar): Effect.Effect<string> =>
+  Effect.suspend(() =>
+    Effect.map(
+      formatOrDie(
+        calendarLines({
+          version,
+          prodid,
+          calscale,
+          method,
+          name,
+          description,
+          events,
+          todos,
+        }),
+      ),
+      joinLines,
+    ),
+  );
 
 /** The top-level calendar properties `decode` reads. */
 const decodedProperties = [

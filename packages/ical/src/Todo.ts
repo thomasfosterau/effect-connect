@@ -15,6 +15,7 @@
 // fallow-ignore-file duplicate-export
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { todoLines, formatOrDie } from "./components.js";
 
 /**
  * A `VTODO` component: an action item, as an Effect Schema class.
@@ -172,28 +173,14 @@ export const withRrule =
  * Render a to-do as its iCalendar content lines, from `BEGIN:VTODO` to
  * `END:VTODO`.
  *
- * Values are written verbatim: no escaping and no line folding (the
- * `encode` function at the package root does both, for a whole calendar).
- * Empty optional strings are omitted; `percent` and `priority` are written
+ * Written as the `encode` function at the package root writes it: TEXT values
+ * are escaped and a line longer than 75 octets is folded (its element then
+ * holds the `CRLF`s and spaces of the fold). A value that is not TEXT and
+ * contains a line break is a defect (a `ContentLineError`), since it would add
+ * content lines of its own. Empty optional strings are omitted; `percent` and `priority` are written
  * whenever they are set, including `0`.
  *
  * @category encoding
  */
 export const encode = (todo: Todo): Effect.Effect<Array<string>> =>
-  Effect.sync(() => [
-    "BEGIN:VTODO",
-    ...(todo.uid ? [`UID:${todo.uid}`] : []),
-    ...(todo.dtstamp ? [`DTSTAMP:${todo.dtstamp}`] : []),
-    ...(todo.dtstart ? [`DTSTART:${todo.dtstart}`] : []),
-    ...(todo.due ? [`DUE:${todo.due}`] : []),
-    ...(todo.duration ? [`DURATION:${todo.duration}`] : []),
-    ...(todo.summary ? [`SUMMARY:${todo.summary}`] : []),
-    ...(todo.description ? [`DESCRIPTION:${todo.description}`] : []),
-    ...(todo.location ? [`LOCATION:${todo.location}`] : []),
-    ...(todo.status ? [`STATUS:${todo.status}`] : []),
-    ...(todo.percent === undefined ? [] : [`PERCENT-COMPLETE:${todo.percent}`]),
-    ...(todo.completed ? [`COMPLETED:${todo.completed}`] : []),
-    ...(todo.priority === undefined ? [] : [`PRIORITY:${todo.priority}`]),
-    ...(todo.rrule ? [`RRULE:${todo.rrule}`] : []),
-    "END:VTODO",
-  ]);
+  Effect.suspend(() => formatOrDie(todoLines(todo)));

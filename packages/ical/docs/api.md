@@ -40,7 +40,7 @@ if (Result.isSuccess(result)) {
 | `encodeSync` | `(calendar: VCalendar) => string` | Throws the `EncodeError`. |
 | `EncodeError` | tagged error, `_tag: "EncodeError"`, `message` | `version` or `prodid` missing or empty (only possible for a value that bypassed the types). |
 
-Components are written in a fixed order: timezones, events, to-dos, journals, free/busy. Optional string properties that are empty are omitted; numeric ones (`priority`, `percent`, `repeat`) are written whenever set, `0` included. `SUMMARY`, `DESCRIPTION`, `LOCATION`, `NAME`, `TZNAME` and each `CATEGORIES` item are escaped (`\`, `;`, `,`, newline); every other value is written as given. Each typed field's line carries the parameters its component's `parameters` keeps for it, so `encode(parse(text))` keeps `TZID`, `VALUE=DATE`, `CN`, `PARTSTAT` and the rest. A component's `extra` lines follow its typed fields, and its unknown `components` follow its typed sub-components, so `encode(parse(text))` writes back every line `text` held, possibly in another order. `geo` and `freebusy` are written only when they hold the structures the model types (the parser keeps those lines in `extra`).
+Components are written in a fixed order: timezones, events, to-dos, journals, free/busy. Optional string properties that are empty are omitted; numeric ones (`priority`, `percent`, `repeat`) are written whenever set, `0` included. `SUMMARY`, `DESCRIPTION`, `LOCATION`, `NAME`, `TZNAME` and each `CATEGORIES` item are escaped (`\`, `;`, `,`, and a line break as `\n`); every other value is written as given, and one that contains a line break fails with an `EncodeError`, because it would add content lines of its own (an attendee or a whole event, say, from a pasted URL). Each typed field's line carries the parameters its component's `parameters` keeps for it, so `encode(parse(text))` keeps `TZID`, `VALUE=DATE`, `CN`, `PARTSTAT` and the rest. A component's `extra` lines follow its typed fields, and its unknown `components` follow its typed sub-components, so `encode(parse(text))` writes back every line `text` held, possibly in another order. `geo` and `freebusy` are written only when they hold the structures the model types (the parser keeps those lines in `extra`).
 
 ## The object model
 
@@ -132,11 +132,13 @@ const calendar = pipe(
 const text = await Effect.runPromise(Calendar.encode(calendar));
 ```
 
-- `Event`: `make(dtstart)`, `withUid`, `withDtend`, `withDuration`, `withSummary`, `withDescription`, `withLocation`, `withOrganizer`, `withAttendee`, `withCategories`, `withStatus`, `withRrule`, `withUrl`, `withPriority`, `withClassification`, and `encode(event): Effect<Array<string>>` (the event's content lines, unescaped and unfolded).
+- `Event`: `make(dtstart)`, `withUid`, `withDtend`, `withDuration`, `withSummary`, `withDescription`, `withLocation`, `withOrganizer`, `withAttendee`, `withCategories`, `withStatus`, `withRrule`, `withUrl`, `withPriority`, `withClassification`, and `encode(event): Effect<Array<string>>` (the event's content lines, escaped and folded as the root `encode` writes them; a folded line is one element).
 - `Todo`: `make()`, `withUid`, `withDtstart`, `withDue`, `withSummary`, `withDescription`, `withLocation`, `withStatus`, `withPercent` (clamped to 0–100), `withCompleted`, `withPriority`, `withRrule`, and `encode(todo): Effect<Array<string>>`.
 - `Calendar`: `make(prodid)`, `builder()`, `withProdid`, `withName`, `withDescription`, `withCalscale`, `withMethod`, `withEvent`, `withTodo`, `build`, and:
-  - `encode(calendar): Effect<string>`: a compact rendering. Values are not escaped or folded, and only an event's `DTSTART`, `UID`, `SUMMARY`, `DTEND`, `DESCRIPTION`, `LOCATION`, `STATUS` and a to-do's `UID`, `SUMMARY`, `DTSTART`, `DUE`, `STATUS`, `PERCENT-COMPLETE` are written. For complete output, use the root `encode` on a `VCalendar`.
+  - `encode(calendar): Effect<string>`: the calendar's properties, events and to-dos, written as the root `encode` writes them. Its `journals`, `freebusys` and `timezones` are untyped and are not written; use the root `encode` on a `VCalendar` for those.
   - `decode(text): Effect<Calendar, ParseError>`: a shallow reader of the top-level `PRODID`, `VERSION`, `NAME`, `DESCRIPTION`, `CALSCALE` and `METHOD`. It does not unfold lines or read components, and a matching line inside a component also counts (the last one wins). For a full parse, use the root `parse`.
+
+The three `encode` functions have no typed error: a value that is not TEXT and contains a line break is a defect, a `ContentLineError`.
 
 ## Content lines: `ContentLine`
 
@@ -147,9 +149,10 @@ const text = await Effect.runPromise(Calendar.encode(calendar));
 | `ContentLine.unfold` | `(text) => ReadonlyArray<{ text, offset }>` | Unfolds continuation lines; splits at `\r\n` or `\n`; drops empty lines. |
 | `ContentLine.parse` | `(line) => Result<ContentLine, ContentLineError>` | One unfolded line. The value starts at the first `:` outside a quoted parameter value; names and parameter names are upper-cased; parameter values are unquoted and RFC 6868 caret-decoded (`^n`, `^'`, `^^`); the value is verbatim. |
 | `ContentLine.parseAll` | `(text) => Result<ReadonlyArray<ContentLine>, ContentLineError>` | Unfolds and parses every line; the error carries the failing line's 1-based `line` / `column`. |
-| `ContentLine.format` | `(line) => string` | Writes and folds a line, quoting parameter values that contain `:`, `;` or `,` and caret-encoding them. The value is written as given. |
+| `ContentLine.format` | `(line) => string` | Writes and folds a line, quoting parameter values that contain `:`, `;` or `,` and caret-encoding them. The value is written as given. Throws a `ContentLineError` when the line would not read back as one line: a line break in the value (escape TEXT first), or a line break or delimiter in a name. |
+| `ContentLine.formatResult` | `(line) => Result<string, ContentLineError>` | `format`, returning the error instead of throwing it. |
 | `ContentLine.getParameter` | `(line, name) => Option<ReadonlyArray<string>>` | The first parameter's values, by case-insensitive name. |
-| `ContentLine.escapeText` / `unescapeText` | `(value) => string` | TEXT escaping (`\\`, `\;`, `\,`, `\n`); unescaping also reads `\N` and keeps unknown escapes. |
+| `ContentLine.escapeText` / `unescapeText` | `(value) => string` | TEXT escaping (`\\`, `\;`, `\,`, and `\n` for `CRLF`, `LF` or a lone `CR`); unescaping also reads `\N` and keeps unknown escapes. |
 | `ContentLine.splitValue` | `(value, ";" \| ",") => ReadonlyArray<string>` | Splits at unescaped separators only, for structured values such as vCard `N` and `ADR`. |
 | `ContentLine.fold` | `(line) => string` | Folds a formatted line at 75 octets (UTF-8) without splitting a code point. |
 
@@ -176,7 +179,7 @@ The root `parse` reads every line with `ContentLine.parse`, falling back to its 
 | --- | --- | --- |
 | `VCard.parse` | `(text) => Effect<ReadonlyArray<VCard>, VCardParseError>` | Runs when the Effect runs. |
 | `VCard.parseResult` | `(text) => Result<ReadonlyArray<VCard>, VCardParseError>` | Synchronous. Lines outside cards are ignored. Fails on a malformed line inside a card (with `line` / `column`), an unclosed or nested card, and a card without `VERSION:4.0` or `FN`. |
-| `VCard.encode` / `encodeResult` | `(card \| cards) => Effect<string, VCardEncodeError>` / `Result<…>` | Writes `BEGIN`, `VERSION:4.0`, the typed properties in a fixed order, then `extra` in its order; folds at 75 octets; CRLF. |
+| `VCard.encode` / `encodeResult` | `(card \| cards) => Effect<string, VCardEncodeError>` / `Result<…>` | Writes `BEGIN`, `VERSION:4.0`, the typed properties in a fixed order, then `extra` in its order; folds at 75 octets; CRLF. Fails when a value that is not TEXT contains a line break. |
 | `VCard.make` | `(fn) => VCard` | A minimal card. |
 | `VCard.types` | `(property) => ReadonlyArray<string>` | The `TYPE` values, lower-cased, with `TYPE="work,voice"` split. |
 | `VCard.preferred` | `(properties) => Option<Property>` | The property with the lowest `PREF`. |

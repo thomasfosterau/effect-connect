@@ -74,6 +74,22 @@ export default defineConfig({
           "effect/effect-run-in-body": "off",
         },
       },
+      // `fold` runs over every character the encoders write: a plain loop
+      // folds a long line many times faster than the array version.
+      {
+        files: ["src/ContentLine.ts"],
+        rules: {
+          "effect/imperative-loops": "off",
+        },
+      },
+      // The property tests generate values with `effect/Arbitrary`, which is
+      // still marked unstable; only the tests depend on it.
+      {
+        files: ["tests/laws.test.ts", "tests/helpers/effect.ts"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
     ],
     // `typeCheck` is off: the `check` task (Effect-patched native tsc) is the
     // type gate, and would only be run twice.

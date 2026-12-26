@@ -217,7 +217,14 @@ describe("Event.encode and Todo.encode", () => {
       Event.withClassification("PUBLIC"),
     );
     const lines = await runTest(
-      Event.encode(new Event.Event({ ...event, dtstamp: "20240101T000000Z" })),
+      Event.encode(
+        new Event.Event({
+          ...event,
+          dtstamp: "20240101T000000Z",
+          rdate: ["20240105T120000Z"],
+          exdate: ["20240102T120000Z", "20240103T120000Z"],
+        }),
+      ),
     );
     expect(lines).toEqual([
       "BEGIN:VEVENT",
@@ -234,6 +241,9 @@ describe("Event.encode and Todo.encode", () => {
       "CATEGORIES:A,B",
       "STATUS:CONFIRMED",
       "RRULE:FREQ=DAILY",
+      "RDATE:20240105T120000Z",
+      "EXDATE:20240102T120000Z",
+      "EXDATE:20240103T120000Z",
       "URL:https://example.com",
       "PRIORITY:0",
       "CLASS:PUBLIC",

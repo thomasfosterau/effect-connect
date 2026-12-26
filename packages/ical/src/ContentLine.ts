@@ -20,7 +20,6 @@ import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
@@ -76,7 +75,8 @@ export interface Position {
 
 /**
  * A content line could not be parsed: it has no `:` outside a quoted
- * parameter value, no name, or an unterminated quoted value.
+ * parameter value, no name, or an unterminated quoted value. Or one could not
+ * be written: see {@link formatResult}.
  *
  * `line` and `column` (both 1-based) locate where the failing line starts in
  * the input when the error comes from {@link parseAll}.
@@ -220,13 +220,16 @@ export const decodeParameterValue = (value: string): string =>
 
 /**
  * Encode a parameter value for writing: RFC 6868 caret escapes for `^`,
- * newlines and double quotes, then double quotes around the value when it
- * contains `:`, `;` or `,`.
+ * line breaks (`CRLF`, `LF` or a lone `CR`) and double quotes, then double
+ * quotes around the value when it contains `:`, `;` or `,`.
  *
  * @category parameters
  */
 export const encodeParameterValue = (value: string): string => {
-  const encoded = value.replace(/\^/g, "^^").replace(/\r?\n/g, "^n").replace(/"/g, "^'");
+  const encoded = value
+    .replace(/\^/g, "^^")
+    .replace(/\r\n?|\n/g, "^n")
+    .replace(/"/g, "^'");
   return /[:;,]/.test(encoded) ? `"${encoded}"` : encoded;
 };
 
@@ -379,20 +382,16 @@ export const getParameter = (
 // Formatting and folding
 // ---------------------------------------------------------------------------
 
-/** UTF-8 length of one code point (a lone surrogate encodes as U+FFFD: 3 octets). */
-const utf8Length = (char: string): number => {
-  const codePoint = char.codePointAt(0) ?? 0;
-  return codePoint <= 0x7f ? 1 : codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4;
-};
+/** UTF-8 length of a code point (a lone surrogate encodes as U+FFFD: 3 octets). */
+const utf8Length = (codePoint: number): number =>
+  codePoint <= 0x7f ? 1 : codePoint <= 0x7ff ? 2 : codePoint <= 0xffff ? 3 : 4;
 
 /** Octets on the first physical line; continuation lines carry one fewer after their leading space. */
 const firstLineOctets = 75;
 const continuationOctets = 74;
 
-interface FoldState {
-  readonly segment: number;
-  readonly octets: number;
-}
+/** No line this short needs folding: a UTF-16 unit is at most 3 octets. */
+const alwaysFits = 25;
 
 /**
  * Fold a line so that no physical line is longer than 75 octets (UTF-8),
@@ -402,57 +401,55 @@ interface FoldState {
  * @category formatting
  */
 export const fold = (line: string): string => {
-  const chars = Array.from(line);
-  const lengths = Arr.map(chars, utf8Length);
-  if (Arr.reduce(lengths, 0, (total, length) => total + length) <= firstLineOctets) {
+  if (line.length <= alwaysFits) {
     return line;
   }
-  const states = Arr.drop(
-    Arr.scan(lengths, { segment: 0, octets: 0 }, (state: FoldState, length): FoldState => {
-      const limit = state.segment === 0 ? firstLineOctets : continuationOctets;
-      return state.octets + length > limit
-        ? { segment: state.segment + 1, octets: length }
-        : { segment: state.segment, octets: state.octets + length };
-    }),
-    1,
-  );
-  const segments = Arr.groupBy(Arr.zip(chars, states), ([, state]) => String(state.segment));
-  return Arr.join(
-    Arr.map(
-      R.values(segments),
-      (segment, index) =>
-        (index === 0 ? "" : " ") +
-        Arr.join(
-          Arr.map(segment, ([char]) => char),
-          "",
-        ),
-    ),
-    "\r\n",
-  );
+  let folded = "";
+  let start = 0;
+  let octets = 0;
+  let limit = firstLineOctets;
+  for (let index = 0; index < line.length;) {
+    const codePoint = line.codePointAt(index) ?? 0;
+    const length = utf8Length(codePoint);
+    if (octets + length > limit) {
+      folded += `${line.slice(start, index)}\r\n `;
+      start = index;
+      octets = 0;
+      limit = continuationOctets;
+    }
+    octets += length;
+    index += codePoint > 0xffff ? 2 : 1;
+  }
+  return folded + line.slice(start);
 };
 
-/**
- * Format a content line and fold it (see {@link fold}): the group, the
- * upper-cased name, each parameter (`;NAME=v1,v2`, values encoded with
- * {@link encodeParameterValue}), then `:` and the value as given.
- *
- * The value is written verbatim: escape TEXT values first with
- * {@link escapeText}. The result has no trailing line ending.
- *
- * @example
- * ```ts
- * import { ContentLine } from "@thomasfosterau/effect-ical"
- *
- * ContentLine.format({
- *   name: "attendee",
- *   parameters: [{ name: "cn", values: ["Doe, Jane"] }],
- *   value: "mailto:jane@example.com",
- * }) // 'ATTENDEE;CN="Doe, Jane":mailto:jane@example.com'
- * ```
- *
- * @category formatting
- */
-export const format = (line: ContentLine): string =>
+/** What makes a line unsafe to write: parts that would not read back as themselves. */
+const unsafeParts: ReadonlyArray<{
+  readonly message: string;
+  readonly found: (line: ContentLine) => boolean;
+}> = [
+  { message: "a line break in the value", found: ({ value }) => /[\r\n]/.test(value) },
+  {
+    message: "a line break, ':' or ';' in the property name",
+    found: ({ name }) => /[\r\n:;]/.test(name),
+  },
+  {
+    message: "a line break, ':', ';' or '=' in a parameter name",
+    found: ({ parameters }) => Arr.some(parameters, ({ name }) => /[\r\n:;=]/.test(name)),
+  },
+  {
+    message: "a line break, ':', ';' or '.' in the group",
+    found: ({ group = "" }) => /[\r\n:;.]/.test(group),
+  },
+  {
+    // It would read as a continuation of the line before it.
+    message: "a name that starts with white space",
+    found: ({ group, name }) => /^[ \t]/.test(group ?? name),
+  },
+];
+
+/** A line as text, folded, whatever its parts contain. */
+const render = (line: ContentLine): string =>
   fold(
     (line.group === undefined ? "" : `${line.group}.`) +
       Str.toUpperCase(line.name) +
@@ -470,18 +467,83 @@ export const format = (line: ContentLine): string =>
       `:${line.value}`,
   );
 
+/**
+ * Format a content line and fold it (see {@link fold}): the group, the
+ * upper-cased name, each parameter (`;NAME=v1,v2`, values encoded with
+ * {@link encodeParameterValue}), then `:` and the value as given.
+ *
+ * Fails when the line would not read back as one line: a value that contains
+ * a line break (escape TEXT values first with {@link escapeText}), or a
+ * group, name or parameter name that contains a line break or a delimiter.
+ * The result has no trailing line ending.
+ *
+ * @example
+ * ```ts
+ * import { ContentLine } from "@thomasfosterau/effect-ical"
+ * import * as Result from "effect/Result"
+ *
+ * const url = "https://example.com\r\nATTENDEE:mailto:mallory@example.com"
+ * Result.isFailure(ContentLine.formatResult({ name: "URL", parameters: [], value: url })) // true
+ * ```
+ *
+ * @category formatting
+ */
+export const formatResult = (line: ContentLine): Result.Result<string, ContentLineError> =>
+  Option.match(
+    Arr.findFirst(unsafeParts, ({ found }) => found(line)),
+    {
+      onNone: () => Result.succeed(render(line)),
+      onSome: ({ message }) =>
+        Result.fail(
+          new ContentLineError({
+            message: `Cannot write content line "${line.name}": it has ${message}`,
+          }),
+        ),
+    },
+  );
+
+/**
+ * Format a content line as {@link formatResult} does, throwing the
+ * {@link ContentLineError} when the line is not safe to write.
+ *
+ * @example
+ * ```ts
+ * import { ContentLine } from "@thomasfosterau/effect-ical"
+ *
+ * ContentLine.format({
+ *   name: "attendee",
+ *   parameters: [{ name: "cn", values: ["Doe, Jane"] }],
+ *   value: "mailto:jane@example.com",
+ * }) // 'ATTENDEE;CN="Doe, Jane":mailto:jane@example.com'
+ * ```
+ *
+ * @category formatting
+ */
+export const format = (line: ContentLine): string =>
+  Result.match(formatResult(line), {
+    onFailure: (error) => {
+      throw error;
+    },
+    onSuccess: (text) => text,
+  });
+
 // ---------------------------------------------------------------------------
 // TEXT values
 // ---------------------------------------------------------------------------
 
 /**
  * Escape a TEXT value (RFC 5545 §3.3.11, RFC 6350 §3.4): backslash,
- * semicolon and comma get a backslash, and a newline becomes `\n`.
+ * semicolon and comma get a backslash, and a line break (`CRLF`, `LF` or a
+ * lone `CR`) becomes `\n`.
  *
  * @category text
  */
 export const escapeText = (value: string): string =>
-  value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  value
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r\n?|\n/g, "\\n");
 
 /** A TEXT escape: `\n` / `\N` (a newline), or a backslash, `;` or `,` escaped. */
 const textEscape = /*#__PURE__*/ Parser.preceded(
