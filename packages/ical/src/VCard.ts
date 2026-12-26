@@ -160,7 +160,8 @@ export class VCardParseError extends Schema.TaggedError<
 
 /**
  * The encoder's failure: a card has no `FN` (possible only for a value that
- * bypassed the types).
+ * bypassed the types), or holds a line that is not safe to write (a line break
+ * in a value that is not TEXT, or a delimiter in a name).
  *
  * @category errors
  */
@@ -650,64 +651,69 @@ const isProperty = <A>(value: ReadonlyArray<Property<A>> | Property<A>): value i
 /** The content lines of one field, in order. */
 const lines =
   <A>(propertyName: string, encode: Encoder<A>) =>
-  (properties?: ReadonlyArray<Property<A>> | Property<A>): ReadonlyArray<string> =>
+  (properties?: ReadonlyArray<Property<A>> | Property<A>): ReadonlyArray<ContentLine.ContentLine> =>
     Arr.map(
       properties === undefined ? [] : isProperty(properties) ? [properties] : properties,
-      (property) =>
-        ContentLine.format({
-          ...entry("group", Option.fromUndefinedOr(property.group)),
-          name: propertyName,
-          parameters: parametersOf(property),
-          value: encode(property),
-        }),
+      (property) => ({
+        ...entry("group", Option.fromUndefinedOr(property.group)),
+        name: propertyName,
+        parameters: parametersOf(property),
+        value: encode(property),
+      }),
     );
 
 const encodeCard = (card: VCard): Result.Result<ReadonlyArray<string>, VCardEncodeError> =>
   !Arr.isReadonlyArrayNonEmpty(card.fn ?? [])
     ? Result.fail(new VCardEncodeError({ message: "FN property is required" }))
-    : Result.succeed([
-        "BEGIN:VCARD",
-        "VERSION:4.0",
-        ...Arr.flatten([
-          lines("FN", encodeText)(card.fn),
-          lines("N", encodeName)(card.n),
-          lines("NICKNAME", encodeTextList)(card.nickname),
-          lines("PHOTO", encodeRaw)(card.photo),
-          lines("BDAY", encodeRaw)(card.bday),
-          lines("ANNIVERSARY", encodeRaw)(card.anniversary),
-          lines("GENDER", encodeGender)(card.gender),
-          lines("ADR", encodeAddress)(card.adr),
-          lines("TEL", encodeRaw)(card.tel),
-          lines("EMAIL", encodeText)(card.email),
-          lines("IMPP", encodeRaw)(card.impp),
-          lines("LANG", encodeRaw)(card.lang),
-          lines("TZ", encodeRaw)(card.tz),
-          lines("GEO", encodeRaw)(card.geo),
-          lines("TITLE", encodeText)(card.title),
-          lines("ROLE", encodeText)(card.role),
-          lines("LOGO", encodeRaw)(card.logo),
-          lines("ORG", encodeOrganization)(card.org),
-          lines("MEMBER", encodeRaw)(card.member),
-          lines("RELATED", encodeRaw)(card.related),
-          lines("CATEGORIES", encodeTextList)(card.categories),
-          lines("NOTE", encodeText)(card.note),
-          lines("PRODID", encodeText)(card.prodid),
-          lines("REV", encodeRaw)(card.rev),
-          lines("SOUND", encodeRaw)(card.sound),
-          lines("UID", encodeRaw)(card.uid),
-          lines("CLIENTPIDMAP", encodeRaw)(card.clientpidmap),
-          lines("URL", encodeRaw)(card.url),
-          lines("KEY", encodeRaw)(card.key),
-          lines("FBURL", encodeRaw)(card.fburl),
-          lines("CALADRURI", encodeRaw)(card.caladruri),
-          lines("CALURI", encodeRaw)(card.caluri),
-          lines("KIND", encodeText)(card.kind),
-          lines("XML", encodeText)(card.xml),
-          lines("SOURCE", encodeRaw)(card.source),
-          Arr.map(card.extra ?? [], ContentLine.format),
-        ]),
-        "END:VCARD",
-      ]);
+    : Result.mapBoth(
+        Result.all(
+          Arr.map(
+            Arr.flatten([
+              lines("FN", encodeText)(card.fn),
+              lines("N", encodeName)(card.n),
+              lines("NICKNAME", encodeTextList)(card.nickname),
+              lines("PHOTO", encodeRaw)(card.photo),
+              lines("BDAY", encodeRaw)(card.bday),
+              lines("ANNIVERSARY", encodeRaw)(card.anniversary),
+              lines("GENDER", encodeGender)(card.gender),
+              lines("ADR", encodeAddress)(card.adr),
+              lines("TEL", encodeRaw)(card.tel),
+              lines("EMAIL", encodeText)(card.email),
+              lines("IMPP", encodeRaw)(card.impp),
+              lines("LANG", encodeRaw)(card.lang),
+              lines("TZ", encodeRaw)(card.tz),
+              lines("GEO", encodeRaw)(card.geo),
+              lines("TITLE", encodeText)(card.title),
+              lines("ROLE", encodeText)(card.role),
+              lines("LOGO", encodeRaw)(card.logo),
+              lines("ORG", encodeOrganization)(card.org),
+              lines("MEMBER", encodeRaw)(card.member),
+              lines("RELATED", encodeRaw)(card.related),
+              lines("CATEGORIES", encodeTextList)(card.categories),
+              lines("NOTE", encodeText)(card.note),
+              lines("PRODID", encodeText)(card.prodid),
+              lines("REV", encodeRaw)(card.rev),
+              lines("SOUND", encodeRaw)(card.sound),
+              lines("UID", encodeRaw)(card.uid),
+              lines("CLIENTPIDMAP", encodeRaw)(card.clientpidmap),
+              lines("URL", encodeRaw)(card.url),
+              lines("KEY", encodeRaw)(card.key),
+              lines("FBURL", encodeRaw)(card.fburl),
+              lines("CALADRURI", encodeRaw)(card.caladruri),
+              lines("CALURI", encodeRaw)(card.caluri),
+              lines("KIND", encodeText)(card.kind),
+              lines("XML", encodeText)(card.xml),
+              lines("SOURCE", encodeRaw)(card.source),
+              card.extra ?? [],
+            ]),
+            ContentLine.formatResult,
+          ),
+        ),
+        {
+          onFailure: ({ message }) => new VCardEncodeError({ message }),
+          onSuccess: (body) => ["BEGIN:VCARD", "VERSION:4.0", ...body, "END:VCARD"],
+        },
+      );
 
 const isCardList = (value: VCard | ReadonlyArray<VCard>): value is ReadonlyArray<VCard> =>
   Arr.isArray(value);
@@ -718,7 +724,8 @@ const isCardList = (value: VCard | ReadonlyArray<VCard>): value is ReadonlyArray
  * Each card is written `BEGIN:VCARD`, `VERSION:4.0`, its typed properties
  * in a fixed order, its `extra` properties in their order, `END:VCARD`;
  * lines are folded at 75 octets and end with CRLF. Fails when a card has no
- * `FN` (possible only for a value that bypassed the types).
+ * `FN` (possible only for a value that bypassed the types), or when a value
+ * that is not TEXT (`TEL`, `URL`, …) contains a line break.
  *
  * @example
  * ```ts

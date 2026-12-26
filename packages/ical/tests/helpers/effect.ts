@@ -4,8 +4,11 @@
  * @module
  */
 
+import * as Arbitrary from "effect/Arbitrary";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import type { Run } from "../fixtures/corpus.ts";
 
@@ -19,5 +22,27 @@ export const runOutcome: Run = (effect) =>
     onFailure: (error) => ({ err: { tag: error._tag, message: error.message } }),
   });
 
+/** How many values each property is checked with. */
+const propertyRuns = 500;
+
 /** How many inputs each fuzz property gets: `FUZZ_RUNS`, or enough for a second's run. */
 export const fuzzRuns = Effect.runSync(Config.Int("FUZZ_RUNS").pipe(Config.withDefault(1500)));
+
+/** Whether an Effect dies, rather than succeeding or failing with a typed error. */
+export const dies = <A, E>(effect: Effect.Effect<A, E>): boolean =>
+  Exit.hasDies(Effect.runSyncExit(effect));
+
+/**
+ * The counterexample to a property, if a check over arbitrary values finds
+ * one. The seed is fixed, so a failure
+ * replays.
+ */
+export const counterexample = <A>(
+  values: Arbitrary.Arbitrary<A>,
+  property: (value: A) => boolean,
+): Option.Option<string> =>
+  Option.fromUndefinedOr(
+    Arbitrary.formatCheckFailure(
+      Effect.runSync(Arbitrary.checkEffect(values, property, { runs: propertyRuns, seed: 1 })),
+    ),
+  );

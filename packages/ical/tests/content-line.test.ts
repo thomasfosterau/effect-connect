@@ -164,6 +164,33 @@ describe("ContentLine.format", () => {
   });
 });
 
+describe("ContentLine.formatResult", () => {
+  const line: ContentLine.ContentLine = { name: "URL", parameters: [], value: "x" };
+
+  it.each<[string, ContentLine.ContentLine]>([
+    ["a CRLF in the value", { ...line, value: "x\r\nATTENDEE:mailto:m@example.com" }],
+    ["an LF in the value", { ...line, value: "x\nATTENDEE:mailto:m@example.com" }],
+    ["a lone CR in the value", { ...line, value: "x\rATTENDEE:mailto:m@example.com" }],
+    ["a line break in the name", { ...line, name: "URL:x\r\nATTENDEE" }],
+    ["a delimiter in the name", { ...line, name: "ATTENDEE:mailto:m@example.com;X" }],
+    ["a name that reads as a continuation", { ...line, name: " URL" }],
+    ["a group that reads as a continuation", { ...line, group: "\titem1" }],
+    ["a line break in the group", { ...line, group: "a:\nitem1" }],
+    ["a line break in a parameter name", { ...line, parameters: [{ name: "X\r\nY", values: [] }] }],
+    ["a delimiter in a parameter name", { ...line, parameters: [{ name: "X:Y", values: ["z"] }] }],
+  ])("refuses %s, and format throws", (_, unsafe) => {
+    const result = ContentLine.formatResult(unsafe);
+    assert(Result.isFailure(result));
+    expect(result.failure._tag).toBe("ContentLineError");
+    expect(() => ContentLine.format(unsafe)).toThrow(result.failure.message);
+  });
+
+  it("encodes every line break in a parameter value", () => {
+    const parameters = [{ name: "X", values: ["a\r\nb\rc\nd"] }];
+    expect(ContentLine.format({ ...line, parameters })).toBe("URL;X=a^nb^nc^nd:x");
+  });
+});
+
 describe("ContentLine.getParameter", () => {
   it("finds a parameter case-insensitively", () => {
     const line = parsed("DTSTART;TZID=Europe/Paris:20240115T100000");
@@ -178,6 +205,10 @@ describe("TEXT values", () => {
     const escaped = ContentLine.escapeText(text);
     expect(escaped).toBe("Lunch\\; then 1:1\\, at C:\\\\Temp\\nBring notes");
     expect(ContentLine.unescapeText(escaped)).toBe(text);
+  });
+
+  it("escapes CRLF and a lone CR as one newline each", () => {
+    expect(ContentLine.escapeText("a\r\nb\rc\nd")).toBe("a\\nb\\nc\\nd");
   });
 
   it("decodes \\N as a newline and keeps unknown escapes", () => {
