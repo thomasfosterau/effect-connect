@@ -55,7 +55,7 @@ const quotedPrintableHead = /*#__PURE__*/ Parser.filter(
 
 /**
  * A quoted-printable line, its soft line breaks (`=` at a line's end)
- * removed. It has no folds: white space after a soft line break is text.
+ * and folds removed. White space after a soft line break is text.
  */
 const quotedPrintableLine = /*#__PURE__*/ Parser.map(
   /*#__PURE__*/ Parser.seq(
@@ -68,6 +68,10 @@ const quotedPrintableLine = /*#__PURE__*/ Parser.map(
           "",
         ),
         /*#__PURE__*/ Token.literal("="),
+        /*#__PURE__*/ Parser.as(
+          /*#__PURE__*/ Parser.seq(Ascii.lineEnding, /*#__PURE__*/ Token.oneOf(" \t")),
+          "",
+        ),
         loneCr,
       ),
       { init: () => "", f: (text: string, chunk: string) => text + chunk },

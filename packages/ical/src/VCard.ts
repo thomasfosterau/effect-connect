@@ -631,14 +631,26 @@ export const parseResult = (text: string): Result.Result<ReadonlyArray<VCard>, V
     new VCardParseError({ message, ...ContentLine.positionOf(text, offset) });
   const lines = Arr.map(ContentLine.unfold(text), locate(0));
 
-  /** Unfolded again as its version folds, with its nested cards as text. */
-  const legacyLines = (open: Marker, close: Marker): ReadonlyArray<Located> =>
-    withNestedAsText(
-      Arr.drop(
-        Arr.map(Legacy.unfold(text.slice(open.offset, close.offset)), locate(open.offset)),
-        1,
-      ),
+  /**
+   * Unfolded again as its version folds, with its nested cards as text. A
+   * soft line break may join a marker to the line before it, so the markers
+   * are matched again.
+   */
+  const legacyLines = (
+    open: Marker,
+    close: Marker,
+  ): Result.Result<ReadonlyArray<Located>, VCardParseError> => {
+    const own = Arr.drop(
+      Arr.map(Legacy.unfold(text.slice(open.offset, close.offset)), locate(open.offset)),
+      1,
     );
+    return Arr.every(
+      markersByCard(own),
+      (markers) => Arr.headNonEmpty(markers).begin && Arr.lastNonEmpty(markers).depth === 0,
+    )
+      ? Result.succeed(withNestedAsText(own))
+      : Result.fail(failure("VCARD not closed", open.offset));
+  };
 
   const readCard = (
     markers: Arr.NonEmptyReadonlyArray<Marker>,
@@ -658,12 +670,13 @@ export const parseResult = (text: string): Result.Result<ReadonlyArray<VCard>, V
     if (close.depth > 0) {
       return Result.fail(fail("VCARD not closed"));
     }
+    const ownLines = Option.isSome(version) ? legacyLines(open, close) : Result.succeed(firstLines);
     return Result.flatMap(
-      Result.all(
-        Arr.map(
-          Option.isSome(version) ? legacyLines(open, close) : firstLines,
-          ({ parsed, offset }) =>
+      Result.flatMap(ownLines, (own) =>
+        Result.all(
+          Arr.map(own, ({ parsed, offset }) =>
             Result.mapError(parsed, (error) => failure(error.message, offset)),
+          ),
         ),
       ),
       (cardLines) =>

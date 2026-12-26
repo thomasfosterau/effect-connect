@@ -138,6 +138,10 @@ describe("vCard 2.1", () => {
     ).toEqual(["N:Müller;J;;;", "TITLE:Café", "NOTE:Café\\, one\\n two = 2"]);
   });
 
+  it("removes the folds of a quoted-printable value too", () => {
+    expect(v2("NOTE;QUOTED-PRINTABLE:a=20", " b")).toEqual(["NOTE:a b"]);
+  });
+
   it.each([
     "NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=SHIFT_JIS:=83=65",
     "NOTE;ENCODING=QUOTED-PRINTABLE:=E9",
@@ -205,5 +209,10 @@ describe("failures", () => {
     const nested = ["FN:A", "AGENT:", "BEGIN:VCARD", "END:VCARD"];
     expect(failure(card("3.0", nested))).toEqual(["Nested VCARD is not supported", 5, 1]);
     expect(failure(card("2.1", ["AGENT:", "BEGIN:VCARD"]))).toEqual(["VCARD not closed", 1, 1]);
+  });
+
+  it("rejects a card whose nested BEGIN is part of a quoted-printable value", () => {
+    const lines = ["FN:A", "NOTE;QUOTED-PRINTABLE:a=", "BEGIN:VCARD", "END:VCARD"];
+    expect(failure(card("2.1", lines))).toEqual(["VCARD not closed", 1, 1]);
   });
 });
