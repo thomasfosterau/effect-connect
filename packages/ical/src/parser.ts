@@ -7,8 +7,7 @@
  * unfolded (RFC 5545 §3.1), component names are matched whatever their case,
  * property names are lower-cased into field names,
  * and `ATTENDEE`, `CATEGORIES`, `RDATE` and `EXDATE` collect into arrays.
- * TEXT values (`SUMMARY`, `DESCRIPTION`, `LOCATION`, `COMMENT`, `CONTACT`,
- * `NAME`, `TZNAME`, `X-WR-CALNAME`, `X-WR-CALDESC`) are unescaped, and each
+ * TEXT values (`SUMMARY`, `UID`, `TZID`, …) are unescaped, and each
  * `CATEGORIES` line splits at its unescaped commas. Other values are kept
  * verbatim: dates, durations and recurrence rules are not decoded. Parameters
  * of the typed fields (`DTSTART;TZID=…`, `ATTENDEE;CN=…`) are kept in each
@@ -39,10 +38,10 @@ import * as ContentLine from "./ContentLine.js";
 import {
   fieldName,
   isArrayProperty,
+  isIntegerProperty,
   isKnownChild,
+  isTextProperty,
   isTypedProperty,
-  type NameSet,
-  nameSet,
   subComponents,
 } from "./properties.js";
 import type * as Types from "./types.js";
@@ -180,31 +179,6 @@ const parseContentLine = (line: string): Result.Result<NameValue, ParseError> =>
       }),
   });
 
-/** Properties whose value is parsed as an integer (kept as text if it is not one). */
-const numericProperties: NameSet = /*#__PURE__*/ nameSet([
-  "PERCENT",
-  "PERCENT-COMPLETE",
-  "PRIORITY",
-  "REPEAT",
-  "SEQUENCE",
-]);
-
-/** TEXT properties (RFC 5545 §3.3.11) whose value is unescaped. */
-const textProperties: NameSet = /*#__PURE__*/ nameSet([
-  "SUMMARY",
-  "DESCRIPTION",
-  "LOCATION",
-  "COMMENT",
-  "CONTACT",
-  "NAME",
-  "TZNAME",
-  "X-WR-CALNAME",
-  "X-WR-CALDESC",
-]);
-
-/** TEXT-list properties: split at unescaped commas, then each item unescaped. */
-const textListProperties: NameSet = /*#__PURE__*/ nameSet(["CATEGORIES"]);
-
 /**
  * The integer a numeric property's value starts with, read as
  * `Number.parseInt` always read it: leading whitespace skipped, an optional
@@ -219,9 +193,9 @@ const leadingInteger = /*#__PURE__*/ Compiler.jit(
 );
 
 const propertyValue = (name: string, value: string): string | number =>
-  R.has(textProperties, name)
+  isTextProperty(name)
     ? ContentLine.unescapeText(value)
-    : R.has(numericProperties, name)
+    : isIntegerProperty(name)
       ? Result.getOrElse(Parser.parse(leadingInteger, value), (): string | number => value)
       : value;
 
@@ -270,7 +244,7 @@ const collectProperties = (lines: ReadonlyArray<NameValue>) => {
     ...singles,
     ...R.map(groups, (group) =>
       Arr.flatMap(group, ({ name, value }) =>
-        R.has(textListProperties, name)
+        isTextProperty(name)
           ? Arr.map(ContentLine.splitValue(value, ","), ContentLine.unescapeText)
           : [propertyValue(name, value)],
       ),

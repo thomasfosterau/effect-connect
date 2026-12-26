@@ -434,6 +434,36 @@
         "version": "2.0",
         "method": "REQUEST"
       }
+    },
+    "escapedIdentifiers": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Example, Inc.//App//EN",
+        "timezones": [
+          {
+            "component": "VTIMEZONE",
+            "tzid": "(UTC+10:00) Canberra, Melbourne, Sydney"
+          }
+        ],
+        "events": [
+          {
+            "component": "VEVENT",
+            "uid": "a,b;c",
+            "dtstart": "20240115T100000",
+            "parameters": {
+              "dtstart": [
+                [
+                  {
+                    "name": "TZID",
+                    "values": ["(UTC+10:00) Canberra, Melbourne, Sydney"]
+                  }
+                ]
+              ]
+            }
+          }
+        ]
+      }
     }
   },
   "decode": {
@@ -614,9 +644,19 @@
         "prodid": "urn:example:prodid",
         "method": "REQUEST"
       }
+    },
+    "escapedIdentifiers": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Example, Inc.//App//EN"
+      }
     }
   },
   "encode": {
+    "escapedIdentifiers": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example\\, Inc.//App//EN\r\nBEGIN:VTIMEZONE\r\nTZID:(UTC+10:00) Canberra\\, Melbourne\\, Sydney\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nDTSTART:20240115T100000\r\nUID:a\\,b\\;c\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    },
     "minimal": {
       "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nEND:VCALENDAR\r\n"
     },

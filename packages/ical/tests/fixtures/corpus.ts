@@ -146,6 +146,20 @@ export const parseInputs: R.ReadonlyRecord<string, string> = {
     "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Outer//EN\nBEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Inner//EN\nEND:VCALENDAR\nEND:VCALENDAR\n",
   calendarValuesWithColons:
     "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:urn:example:prodid\nMETHOD:REQUEST\nEND:VCALENDAR\n",
+  escapedIdentifiers: [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Example\\, Inc.//App//EN",
+    "BEGIN:VTIMEZONE",
+    "TZID:(UTC+10:00) Canberra\\, Melbourne\\, Sydney",
+    "END:VTIMEZONE",
+    "BEGIN:VEVENT",
+    "UID:a\\,b\\;c",
+    'DTSTART;TZID="(UTC+10:00) Canberra, Melbourne, Sydney":20240115T100000',
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\n"),
 };
 
 /** `calendar` with a required field unset at runtime, as a caller that bypassed the types (plain JS, a JSON payload) could pass it. */
@@ -166,6 +180,13 @@ export const encodeInputs: R.ReadonlyRecord<string, VCalendar> = {
     "version",
   ),
   missingProdid: erase({ component: "VCALENDAR", version: "2.0", prodid: "-//Test//EN" }, "prodid"),
+  escapedIdentifiers: {
+    component: "VCALENDAR",
+    version: "2.0",
+    prodid: "-//Example, Inc.//App//EN",
+    timezones: [{ component: "VTIMEZONE", tzid: "(UTC+10:00) Canberra, Melbourne, Sydney" }],
+    events: [{ component: "VEVENT", uid: "a,b;c", dtstart: "20240115T100000" }],
+  },
   emptyProdid: { component: "VCALENDAR", version: "2.0", prodid: "" },
   everything: {
     component: "VCALENDAR",

@@ -1,7 +1,7 @@
 /**
  * The property-name table the parser and the encoder share: how an RFC 5545
- * property name maps to its field in the object model, and which properties
- * repeat. Internal: not re-exported from the package index.
+ * property name maps to its field in the object model, what type its value has
+ * and which properties repeat. Internal: not re-exported from the package index.
  *
  * @module
  */
@@ -12,9 +12,9 @@ import * as R from "effect/Record";
 import * as Str from "effect/String";
 
 /** A set of names, as a record: one own-property lookup, which every parsed line does several of. */
-export type NameSet = R.ReadonlyRecord<string, boolean>;
+type NameSet = R.ReadonlyRecord<string, boolean>;
 
-export const nameSet = (names: ReadonlyArray<string>): NameSet =>
+const nameSet = (names: ReadonlyArray<string>): NameSet =>
   R.fromIterableWith(names, (name) => [name, true]);
 
 /** RFC property names whose field name is not simply the lower-cased name. */
@@ -31,16 +31,68 @@ const propertyNameMap: R.ReadonlyRecord<string, string> = {
 export const fieldName = (name: string): string =>
   Option.getOrElse(R.get(propertyNameMap, name), () => Str.toLowerCase(name));
 
-/** Properties that may repeat, collected into an array in order. */
-const arrayProperties: NameSet = /*#__PURE__*/ nameSet([
-  "ATTENDEE",
-  "CATEGORIES",
-  "RDATE",
-  "EXDATE",
-]);
+/** How a property's value is read and written. Any type but these is kept as given. */
+type ValueType = "TEXT" | "INTEGER";
+
+interface PropertyType {
+  readonly valueType?: ValueType;
+  /** Whether the property may repeat, and so collects into an array. */
+  readonly repeats?: boolean;
+}
+
+const text: PropertyType = { valueType: "TEXT" };
+const integer: PropertyType = { valueType: "INTEGER" };
+const repeated: PropertyType = { repeats: true };
+
+/**
+ * The value type (RFC 5545 §3.3) and cardinality of each property where they
+ * matter. A property that is not here holds one value, kept as given.
+ * A TEXT property that repeats is a list, split at its unescaped commas.
+ */
+const propertyTypes: R.ReadonlyRecord<string, PropertyType> = {
+  ACTION: text,
+  ATTENDEE: repeated,
+  CALSCALE: text,
+  CATEGORIES: { valueType: "TEXT", repeats: true },
+  CLASS: text,
+  COMMENT: text,
+  CONTACT: text,
+  DESCRIPTION: text,
+  EXDATE: repeated,
+  LOCATION: text,
+  METHOD: text,
+  NAME: text,
+  PERCENT: integer,
+  "PERCENT-COMPLETE": integer,
+  PRIORITY: integer,
+  PRODID: text,
+  RDATE: repeated,
+  REPEAT: integer,
+  SEQUENCE: integer,
+  STATUS: text,
+  SUMMARY: text,
+  TZID: text,
+  TZNAME: text,
+  UID: text,
+  VERSION: text,
+  "X-WR-CALDESC": text,
+  "X-WR-CALNAME": text,
+};
+
+const noType: PropertyType = {};
+
+const propertyType = (name: string): PropertyType =>
+  Option.getOrElse(R.get(propertyTypes, name), () => noType);
 
 /** Whether an (upper-cased) property name repeats into an array field. */
-export const isArrayProperty = (name: string): boolean => R.has(arrayProperties, name);
+export const isArrayProperty = (name: string): boolean => propertyType(name).repeats === true;
+
+/** Whether an (upper-cased) property's value is TEXT: escaped when written, unescaped when read. */
+export const isTextProperty = (name: string): boolean => propertyType(name).valueType === "TEXT";
+
+/** Whether an (upper-cased) property's value is read as an integer. */
+export const isIntegerProperty = (name: string): boolean =>
+  propertyType(name).valueType === "INTEGER";
 
 /**
  * The properties each component type types (and the encoder writes), by
