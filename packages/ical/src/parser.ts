@@ -4,7 +4,8 @@
  *
  * The parser is a pure function returning a `Result` (`parseResult`), with an
  * `Effect` wrapper (`parse`) for use inside Effect programs. Content lines are
- * unfolded (RFC 5545 §3.1), property names are lower-cased into field names,
+ * unfolded (RFC 5545 §3.1), component names are matched whatever their case,
+ * property names are lower-cased into field names,
  * and `ATTENDEE`, `CATEGORIES`, `RDATE` and `EXDATE` collect into arrays.
  * TEXT values (`SUMMARY`, `DESCRIPTION`, `LOCATION`, `COMMENT`, `CONTACT`,
  * `NAME`, `TZNAME`, `X-WR-CALNAME`, `X-WR-CALDESC`) are unescaped, and each
@@ -40,6 +41,8 @@ import {
   isArrayProperty,
   isKnownChild,
   isTypedProperty,
+  type NameSet,
+  nameSet,
   subComponents,
 } from "./properties.js";
 import type * as Types from "./types.js";
@@ -178,21 +181,16 @@ const parseContentLine = (line: string): Result.Result<NameValue, ParseError> =>
   });
 
 /** Properties whose value is parsed as an integer (kept as text if it is not one). */
-const numericProperties = [
+const numericProperties: NameSet = /*#__PURE__*/ nameSet([
   "PERCENT",
   "PERCENT-COMPLETE",
   "PRIORITY",
   "REPEAT",
   "SEQUENCE",
-] as const;
-
-const isOneOf =
-  (names: ReadonlyArray<string>) =>
-  (name: string): boolean =>
-    Arr.contains(names, name);
+]);
 
 /** TEXT properties (RFC 5545 §3.3.11) whose value is unescaped. */
-const textProperties = [
+const textProperties: NameSet = /*#__PURE__*/ nameSet([
   "SUMMARY",
   "DESCRIPTION",
   "LOCATION",
@@ -202,14 +200,10 @@ const textProperties = [
   "TZNAME",
   "X-WR-CALNAME",
   "X-WR-CALDESC",
-] as const;
+]);
 
 /** TEXT-list properties: split at unescaped commas, then each item unescaped. */
-const textListProperties = ["CATEGORIES"] as const;
-
-const isNumericProperty = isOneOf(numericProperties);
-const isTextProperty = isOneOf(textProperties);
-const isTextListProperty = isOneOf(textListProperties);
+const textListProperties: NameSet = /*#__PURE__*/ nameSet(["CATEGORIES"]);
 
 /**
  * The integer a numeric property's value starts with, read as
@@ -225,11 +219,17 @@ const leadingInteger = /*#__PURE__*/ Compiler.jit(
 );
 
 const propertyValue = (name: string, value: string): string | number =>
-  isTextProperty(name)
+  R.has(textProperties, name)
     ? ContentLine.unescapeText(value)
-    : isNumericProperty(name)
+    : R.has(numericProperties, name)
       ? Result.getOrElse(Parser.parse(leadingInteger, value), (): string | number => value)
       : value;
+
+/** Whether a component of type `componentType` types a line's property. */
+const isTypedLine = (componentType: string): ((line: NameValue) => boolean) => {
+  const isTyped = isTypedProperty(componentType);
+  return ({ name }) => isTyped(name);
+};
 
 /**
  * The parameters of a component's typed property lines, by field (see
@@ -243,10 +243,7 @@ const fieldParameters = (
 ): Types.FieldParameters =>
   R.filter(
     R.map(
-      Arr.groupBy(
-        Arr.filter(lines, ({ name }) => isTypedProperty(componentType)(name)),
-        ({ name }) => fieldName(name),
-      ),
+      Arr.groupBy(Arr.filter(lines, isTypedLine(componentType)), ({ name }) => fieldName(name)),
       (group): ReadonlyArray<ReadonlyArray<ContentLine.Parameter>> =>
         isArrayProperty(group[0].name)
           ? Arr.map(group, ({ parameters }) => parameters)
@@ -273,7 +270,7 @@ const collectProperties = (lines: ReadonlyArray<NameValue>) => {
     ...singles,
     ...R.map(groups, (group) =>
       Arr.flatMap(group, ({ name, value }) =>
-        isTextListProperty(name)
+        R.has(textListProperties, name)
           ? Arr.map(ContentLine.splitValue(value, ","), ContentLine.unescapeText)
           : [propertyValue(name, value)],
       ),
@@ -297,6 +294,7 @@ const preserved = (
   children: ReadonlyArray<ParsedComponent>,
 ): Types.Preserved => {
   const parameters = fieldParameters(componentType, lines);
+  const isTyped = isTypedLine(componentType);
   // One `getSomes` per field: each record is homogeneous in its value type.
   return {
     ...R.getSomes({
@@ -304,8 +302,8 @@ const preserved = (
     }),
     ...R.getSomes({
       extra: nonEmpty(
-        Arr.filterMap(lines, ({ name, content }) =>
-          isTypedProperty(componentType)(name) ? Result.failVoid : Result.succeed(content),
+        Arr.filterMap(lines, (line) =>
+          isTyped(line) ? Result.failVoid : Result.succeed(line.content),
         ),
       ),
     }),
@@ -371,6 +369,12 @@ const propertiesOf = (steps: ReadonlyArray<Step>): ReadonlyArray<NameValue> =>
 type Contents = ReadonlyArray<ReturnType<typeof parseContentLine>>;
 
 /**
+ * The component type a `BEGIN` or `END` line names, upper-cased: names are
+ * case-insensitive (RFC 5545 §2).
+ */
+const componentName = ({ value }: NameValue): string => Str.toUpperCase(value.trim());
+
+/**
  * Where a scan reaching a line ends: for each component type, the index of
  * the first `END:<type>` the scan meets before a line that fails or the end
  * of the input.
@@ -392,8 +396,11 @@ const closeOf = (
  * The line a scan moves to after line `index`: past the whole child a `BEGIN`
  * opens, or the next line when that child does not close.
  */
-const nextIndex = (ends: ReadonlyArray<Ends>, index: number, { name, value }: NameValue): number =>
-  1 + (name === "BEGIN" ? Option.getOrElse(closeOf(ends, index, value), () => index) : index);
+const nextIndex = (ends: ReadonlyArray<Ends>, index: number, line: NameValue): number =>
+  1 +
+  (line.name === "BEGIN"
+    ? Option.getOrElse(closeOf(ends, index, componentName(line)), () => index)
+    : index);
 
 /**
  * The {@link Ends} of every line, found from the last line back, so a child
@@ -410,7 +417,7 @@ const scanEnds = (contents: Contents): ReadonlyArray<Ends> =>
         onFailure: () => noEnds,
         onSuccess: (line) => {
           const rest = endsAt(ends, nextIndex(ends, index, line));
-          return line.name === "END" ? HashMap.set(rest, line.value, index) : rest;
+          return line.name === "END" ? HashMap.set(rest, componentName(line), index) : rest;
         },
       });
       return ends;
@@ -482,8 +489,8 @@ const parseCalendar = (
           : Option.map(contentAt(index), (line) => [
               line.name === "BEGIN"
                 ? Arr.fromOption(
-                    Option.map(closeOf(ends, index, line.value), (close) =>
-                      Result.map(build(line.value, index, close, depth + 1), (parsed) =>
+                    Option.map(closeOf(ends, index, componentName(line)), (close) =>
+                      Result.map(build(componentName(line), index, close, depth + 1), (parsed) =>
                         Step.Child({ parsed }),
                       ),
                     ),
@@ -519,7 +526,7 @@ const parseCalendar = (
 const isCalendarBegin = (line: Line): boolean =>
   Result.match(parseContentLine(line.text), {
     onFailure: () => false,
-    onSuccess: ({ name, value }) => name === "BEGIN" && value === "VCALENDAR",
+    onSuccess: (content) => content.name === "BEGIN" && componentName(content) === "VCALENDAR",
   });
 
 /**
