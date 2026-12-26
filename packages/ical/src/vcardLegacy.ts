@@ -1,9 +1,10 @@
 /**
- * Reading vCard 3.0 (RFC 2426) and 2.1: rewrites a card's content lines as
- * the vCard 4.0 (RFC 6350) lines that say the same, for the 4.0 reader.
+ * Older vCard versions: rewrites the content lines of a vCard 3.0 (RFC 2426)
+ * or 2.1 card as the vCard 4.0 (RFC 6350) lines that say the same, for the 4.0
+ * reader, and the lines of the 4.0 writer as vCard 3.0 ones.
  *
- * A line with no 4.0 equivalent, or whose value cannot be decoded, is left
- * as it was, so the reader keeps it.
+ * A line with no equivalent, or whose value cannot be decoded, is left as it
+ * was, so nothing is lost.
  */
 
 import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
@@ -53,32 +54,42 @@ const quotedPrintableHead = /*#__PURE__*/ Parser.filter(
   (head) => Str.includes("QUOTED-PRINTABLE")(Str.toUpperCase(head)),
 );
 
-/**
- * A quoted-printable line, its soft line breaks (`=` at a line's end)
- * and folds removed. White space after a soft line break is text.
- */
-const quotedPrintableLine = /*#__PURE__*/ Parser.map(
-  /*#__PURE__*/ Parser.seq(
-    quotedPrintableHead,
-    /*#__PURE__*/ Parser.fold(
-      /*#__PURE__*/ Parser.alt(
-        /*#__PURE__*/ Token.takeTill("=\r\n", { min: 1 }),
-        /*#__PURE__*/ Parser.as(
-          /*#__PURE__*/ Parser.seq(/*#__PURE__*/ Token.literal("="), Ascii.lineEnding),
-          "",
-        ),
-        /*#__PURE__*/ Token.literal("="),
-        /*#__PURE__*/ Parser.as(
-          /*#__PURE__*/ Parser.seq(Ascii.lineEnding, /*#__PURE__*/ Token.oneOf(" \t")),
-          "",
-        ),
-        loneCr,
-      ),
-      { init: () => "", f: (text: string, chunk: string) => text + chunk },
-    ),
-  ),
-  ([head, rest]) => Arr.of(head + rest),
+const softBreak = /*#__PURE__*/ Parser.as(
+  /*#__PURE__*/ Parser.seq(/*#__PURE__*/ Token.literal("="), Ascii.lineEnding),
+  "",
 );
+
+/**
+ * How a quoted-printable value breaks over lines: `=` at a line's end. After
+ * one, vCard 2.1 reads white space as text. vCard 3.0 folds every line, so
+ * there it is a fold that happens to follow an `=`.
+ */
+const softBreaks: Readonly<Record<LegacyVersion, Parser.Parser<string>>> = {
+  "2.1": softBreak,
+  "3.0": /*#__PURE__*/ Parser.terminated(
+    softBreak,
+    /*#__PURE__*/ Parser.not(/*#__PURE__*/ Token.oneOf(" \t")),
+  ),
+};
+
+/** A quoted-printable line, its soft line breaks and folds removed. */
+const quotedPrintableLine = (version: LegacyVersion) =>
+  Parser.map(
+    Parser.seq(
+      quotedPrintableHead,
+      Parser.fold(
+        Parser.alt(
+          Token.takeTill("=\r\n", { min: 1 }),
+          softBreaks[version],
+          Token.literal("="),
+          Parser.as(Parser.seq(Ascii.lineEnding, Token.oneOf(" \t")), ""),
+          loneCr,
+        ),
+        { init: () => "", f: (text: string, chunk: string) => text + chunk },
+      ),
+    ),
+    ([head, rest]) => Arr.of(head + rest),
+  );
 
 /** Any other line with its folds, unfolded; nothing for an empty line. */
 const foldedLine = /*#__PURE__*/ Parser.map(
@@ -97,19 +108,28 @@ const foldedLine = /*#__PURE__*/ Parser.map(
   (text) => Arr.map(ContentLine.unfold(text), (line) => line.text),
 );
 
-const unfoldedLines = /*#__PURE__*/ Compiler.jit(
-  /*#__PURE__*/ Parser.separated(
-    /*#__PURE__*/ Parser.struct({
-      offset: Parser.location,
-      texts: /*#__PURE__*/ Parser.alt(quotedPrintableLine, foldedLine),
-    }),
-    Ascii.lineEnding,
-  ),
-);
+const unfoldedLines = (version: LegacyVersion) =>
+  Compiler.jit(
+    Parser.separated(
+      Parser.struct({
+        offset: Parser.location,
+        texts: Parser.alt(quotedPrintableLine(version), foldedLine),
+      }),
+      Ascii.lineEnding,
+    ),
+  );
+
+const unfoldedLinesOf = {
+  "2.1": /*#__PURE__*/ unfoldedLines("2.1"),
+  "3.0": /*#__PURE__*/ unfoldedLines("3.0"),
+};
 
 /** `ContentLine.unfold`, joining the lines of a quoted-printable value too. */
-export const unfold = (text: string): ReadonlyArray<ContentLine.UnfoldedLine> =>
-  Result.match(Parser.parse(unfoldedLines, text), {
+export const unfold = (
+  version: LegacyVersion,
+  text: string,
+): ReadonlyArray<ContentLine.UnfoldedLine> =>
+  Result.match(Parser.parse(unfoldedLinesOf[version], text), {
     onFailure: () => ContentLine.unfold(text),
     onSuccess: Arr.flatMap(({ offset, texts }) =>
       Arr.map(texts, (line) => ({ text: line, offset })),
@@ -290,7 +310,7 @@ const normaliseMedia = (line: Line): Line =>
         isPlace(type) ? Result.succeed(type) : Result.fail(type),
       );
       const format = Option.map(Arr.head(formats), (type) => mediaType(top, type));
-      const typed = withTypes(line, places);
+      const typed = withTypes(line, [...Arr.drop(formats, 1), ...places]);
       return isBase64(line.parameters)
         ? {
             ...typed,
@@ -576,3 +596,227 @@ export const toVersion4 = (
       ),
     ),
   );
+
+// ---------------------------------------------------------------------------
+// Writing vCard 3.0
+// ---------------------------------------------------------------------------
+
+const parameterValues = (line: Line, name: string): ReadonlyArray<string> =>
+  Option.getOrElse(ContentLine.getParameter(line, name), () => []);
+
+const withoutParameters = (line: Line, ...names: ReadonlyArray<string>): Line => ({
+  ...line,
+  parameters: without(line.parameters, ...names),
+});
+
+/** The `TYPE` that stands for a media type; none for data of an unknown type. */
+const typeOfMedia = (top: string, type: string): ReadonlyArray<string> =>
+  type === "" || type === "application/octet-stream"
+    ? []
+    : [
+        Option.getOrElse(
+          R.findFirst(keyTypes, (known) => known === type).pipe(Option.map(([key]) => key)),
+          () =>
+            Str.startsWith(`${top}/`)(type) ? Str.toUpperCase(type.slice(top.length + 1)) : type,
+        ),
+      ];
+
+/** The media type and the data of a base64 `data:` URI. */
+const inlineData = /*#__PURE__*/ matching(
+  /*#__PURE__*/ Parser.seq(
+    /*#__PURE__*/ Parser.preceded(
+      /*#__PURE__*/ Token.literal("data:"),
+      /*#__PURE__*/ Token.takeTill(";,"),
+    ),
+    /*#__PURE__*/ Parser.preceded(/*#__PURE__*/ Token.literal(";base64,"), Token.rest),
+  ),
+);
+
+const media3 =
+  (top: string) =>
+  (line: Line): Line => {
+    const typed = (types: ReadonlyArray<string>): Line =>
+      withTypes(withoutParameters(line, "MEDIATYPE", "VALUE"), [...types, ...typesOf(line)]);
+    return Option.match(inlineData(line.value), {
+      onSome: ([type, value]) =>
+        withParameter({ ...typed(typeOfMedia(top, type)), value }, "ENCODING", "b"),
+      onNone: () =>
+        isBase64(line.parameters)
+          ? withoutParameters(line, "VALUE")
+          : Arr.contains(upperValues(line.parameters, "VALUE"), "TEXT")
+            ? line
+            : withParameter(
+                typed(
+                  Arr.flatMap(parameterValues(line, "MEDIATYPE"), (type) => typeOfMedia(top, type)),
+                ),
+                "VALUE",
+                "uri",
+              ),
+    });
+  };
+
+const geoUri = /*#__PURE__*/ matching(
+  /*#__PURE__*/ Parser.allConsuming(
+    /*#__PURE__*/ Parser.map(
+      /*#__PURE__*/ Parser.preceded(
+        /*#__PURE__*/ Token.literal("geo:"),
+        /*#__PURE__*/ Parser.separatedPair(number, /*#__PURE__*/ Token.literal(","), number),
+      ),
+      ([latitude, longitude]) => `${latitude};${longitude}`,
+    ),
+  ),
+);
+
+/** A `tel:` URI that is only a number. */
+const telUri = /*#__PURE__*/ matching(
+  /*#__PURE__*/ Parser.allConsuming(
+    /*#__PURE__*/ Parser.preceded(
+      /*#__PURE__*/ Token.literal("tel:"),
+      /*#__PURE__*/ Token.takeTill(";", { min: 1 }),
+    ),
+  ),
+);
+
+/** `19960415` as `1996-04-15`, the form vCard 3.0 readers expect. */
+const basicDate = /*#__PURE__*/ matching(
+  /*#__PURE__*/ Parser.allConsuming(
+    /*#__PURE__*/ Parser.map(
+      /*#__PURE__*/ Parser.seq(twoDigits, twoDigits, twoDigits, twoDigits),
+      ([century, year, month, day]) => `${century}${year}-${month}-${day}`,
+    ),
+  ),
+);
+
+/** `-0500` as `-05:00`. */
+const basicOffset = /*#__PURE__*/ matching(
+  /*#__PURE__*/ Parser.allConsuming(
+    /*#__PURE__*/ Parser.map(
+      /*#__PURE__*/ Parser.seq(
+        /*#__PURE__*/ Token.oneOf("+-"),
+        twoDigits,
+        /*#__PURE__*/ Parser.preceded(colon, /*#__PURE__*/ Parser.opt(twoDigits)),
+      ),
+      ([sign, hours, minutes]) => `${sign}${hours}:${Option.getOrElse(minutes, () => "00")}`,
+    ),
+  ),
+);
+
+/** The line with the value `parse` gives and no `VALUE`, or `otherwise` when it gives none. */
+const plainValue =
+  (parse: (value: string) => Option.Option<string>, otherwise: (line: Line) => Line) =>
+  (line: Line): Line =>
+    Option.match(parse(line.value), {
+      onNone: () => otherwise(line),
+      onSome: (value) => ({ ...withoutParameters(line, "VALUE"), value }),
+    });
+
+const unchanged = (line: Line): Line => line;
+
+const formats3: R.ReadonlyRecord<string, (line: Line) => Line> = {
+  ...R.map(media, media3),
+  BDAY: /*#__PURE__*/ plainValue(basicDate, unchanged),
+  GEO: /*#__PURE__*/ plainValue(geoUri, unchanged),
+  TEL: /*#__PURE__*/ plainValue(telUri, unchanged),
+  TZ: /*#__PURE__*/ plainValue(basicOffset, (line) =>
+    hasValueType(line) ? line : withParameter(line, "VALUE", "text"),
+  ),
+  UID: (line) =>
+    Arr.contains(upperValues(line.parameters, "VALUE"), "TEXT")
+      ? withoutParameters(line, "VALUE")
+      : line,
+  RELATED: (line) => {
+    const [agents, types] = Arr.partition(typesOf(line), (type) =>
+      Str.toUpperCase(type) === "AGENT" ? Result.succeed(type) : Result.fail(type),
+    );
+    return Arr.isReadonlyArrayNonEmpty(agents) &&
+      !Arr.contains(upperValues(line.parameters, "VALUE"), "TEXT")
+      ? withParameter(
+          withoutParameters(withTypes({ ...line, name: "AGENT" }, types), "VALUE"),
+          "VALUE",
+          "uri",
+        )
+      : line;
+  },
+};
+
+/** A line's `PREF`, when it is a number. */
+const preferenceOf = (line: Line): Option.Option<number> =>
+  Option.flatMap(Arr.head(parameterValues(line, "PREF")), preferenceNumber);
+
+const preferenceNumber = /*#__PURE__*/ matching(/*#__PURE__*/ Parser.allConsuming(Ascii.decUint));
+
+/**
+ * `PREF` as `TYPE=pref`, which has no degrees: only the most preferred lines
+ * of a property get it.
+ */
+const flagPreferred = (lines: ReadonlyArray<Line>): ReadonlyArray<Line> => {
+  const best = R.map(
+    Arr.groupBy(lines, ({ name }) => name),
+    (same) =>
+      Arr.reduce(Arr.getSomes(Arr.map(same, preferenceOf)), Infinity, (a, b) => Math.min(a, b)),
+  );
+  return Arr.map(lines, (line) =>
+    Option.match(preferenceOf(line), {
+      onNone: () => line,
+      onSome: (preference) => {
+        const plain = withoutParameters(line, "PREF");
+        return preference === best[line.name]
+          ? withTypes(plain, [...typesOf(plain), "pref"])
+          : plain;
+      },
+    }),
+  );
+};
+
+/** The line, then the line its `parameter` becomes, which `build` starts. */
+const splitParameter = (
+  line: Line,
+  parameter: string,
+  build: (value: string) => Line,
+): ReadonlyArray<Line> => {
+  const values = parameterValues(line, parameter);
+  return Arr.isReadonlyArrayNonEmpty(values)
+    ? [withoutParameters(line, parameter), build(ContentLine.escapeText(Arr.join(values, ",")))]
+    : [line];
+};
+
+const splitParameters = (line: Line): ReadonlyArray<Line> =>
+  line.name === "ADR"
+    ? splitParameter(line, "LABEL", (value) =>
+        withTypes({ ...line, name: "LABEL", parameters: [], value }, typesOf(line)),
+      )
+    : line.name === "N"
+      ? splitParameter(line, "SORT-AS", (value) => ({
+          name: "SORT-STRING",
+          parameters: [],
+          value,
+        }))
+      : [line];
+
+/** Every parameter with a name, and its `TYPE` as {@link normaliseTypes} leaves it. A repeated `VERSION` would contradict the card's own. */
+const normaliseLine = (line: Line): Result.Result<Line, void> => {
+  const named: Line = { ...line, parameters: Arr.map(line.parameters, nameBare) };
+  return line.name === "VERSION" ? Result.failVoid : Result.succeed(normaliseTypes(named));
+};
+
+/**
+ * The vCard 3.0 lines that say what vCard 4.0 lines say. vCard 3.0 requires
+ * `N`, so a card without one gets an empty one. A property that 3.0 does not
+ * define keeps its 4.0 form, which readers may ignore.
+ */
+export const toVersion3 = (lines: ReadonlyArray<Line>): ReadonlyArray<Line> => {
+  const [names, others] = Arr.partition(lines, (line) =>
+    line.name === "FN" ? Result.succeed(line) : Result.fail(line),
+  );
+  const named = Arr.some(others, ({ name }) => name === "N")
+    ? lines
+    : [...names, { name: "N", parameters: [], value: ";;;;" }, ...others];
+  return Arr.flatMap(flagPreferred(Arr.filterMap(named, normaliseLine)), (line) =>
+    splitParameters(
+      Option.match(R.get(formats3, line.name), {
+        onNone: () => line,
+        onSome: (format) => format(line),
+      }),
+    ),
+  );
+};

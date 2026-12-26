@@ -45,6 +45,22 @@ const encodeParsedCalendar = (text: string) => Result.flatMap(parseResult(text),
 const encodeParsedCards = (text: string) =>
   Result.flatMap(VCard.parseResult(text), VCard.encodeResult);
 
+const writeVersion3 = (text: string) =>
+  Result.flatMap(VCard.parseResult(text), (parsed) =>
+    VCard.encodeResult(parsed, { version: "3.0" }),
+  );
+
+/**
+ * Twice, because the first card written can still gain an `N` or have its
+ * `LABEL`s and types put in order when it is read.
+ */
+const encodeParsedCards3 = (text: string) =>
+  Result.map(writeVersion3(text), (once) => {
+    const twice = writeVersion3(once);
+    assert(Result.isSuccess(twice));
+    return twice.success;
+  });
+
 describe("mutated input", () => {
   it("parses or fails, and an encoded calendar reads back the same", () => {
     expect(failingSeeds(calendars, encodeParsedCalendar)).toStrictEqual([]);
@@ -52,6 +68,10 @@ describe("mutated input", () => {
 
   it("parses or fails, and an encoded vCard reads back the same", () => {
     expect(failingSeeds(cards, encodeParsedCards)).toStrictEqual([]);
+  });
+
+  it("parses or fails, and a vCard encoded as 3.0 reads back the same", () => {
+    expect(failingSeeds(cards, encodeParsedCards3)).toStrictEqual([]);
   });
 });
 
