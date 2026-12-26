@@ -11,7 +11,8 @@
  * kept in order in `extra` and written back, so a parse → encode
  * round-trip loses nothing.
  *
- * Only `VERSION:4.0` cards are read.
+ * vCard 3.0 (RFC 2426) and 2.1 cards are read into the same model, with their
+ * version in `sourceVersion`; only vCard 4.0 is written.
  *
  * @module
  */
@@ -30,6 +31,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as ContentLine from "./ContentLine.js";
+import * as Legacy from "./vcardLegacy.js";
 
 // ---------------------------------------------------------------------------
 // Model
@@ -101,6 +103,8 @@ export interface Gender {
  */
 export interface VCard {
   readonly version: "4.0";
+  /** The version the card was read from, when that was not 4.0. The encoder ignores it. */
+  readonly sourceVersion?: "2.1" | "3.0";
   readonly fn: Arr.NonEmptyReadonlyArray<Property>;
   readonly n?: Property<Name>;
   readonly nickname?: ReadonlyArray<Property<ReadonlyArray<string>>>;
@@ -142,7 +146,7 @@ export interface VCard {
 
 /**
  * The parser's failure: a line is not a valid content line, a card is never
- * closed or is nested, or a card has no `VERSION:4.0` or no `FN`.
+ * closed or is nested, or a card has no known `VERSION` or no `FN`.
  *
  * `line` and `column` (both 1-based) locate the failing line, or the card's
  * `BEGIN` line for a card-level failure.
@@ -380,9 +384,18 @@ const one = <K extends string, A>(field: K, taken: Taken<A>): { readonly [P in K
 
 /** One unfolded line, parsed or not, and its offset in the input. */
 interface Located {
+  readonly text: string;
   readonly parsed: Result.Result<ContentLine.ContentLine, ContentLine.ContentLineError>;
   readonly offset: number;
 }
+
+const locate =
+  (start: number) =>
+  ({ text, offset }: ContentLine.UnfoldedLine): Located => ({
+    text,
+    parsed: ContentLine.parse(text),
+    offset: start + offset,
+  });
 
 const isMarker =
   (marker: "BEGIN" | "END") =>
@@ -390,6 +403,87 @@ const isMarker =
     Result.isSuccess(parsed) &&
     parsed.success.name === marker &&
     Str.toUpperCase(parsed.success.value) === "VCARD";
+
+const isBegin = /*#__PURE__*/ isMarker("BEGIN");
+
+const isEnd = /*#__PURE__*/ isMarker("END");
+
+/** A `BEGIN:VCARD` or `END:VCARD` line. */
+interface Marker {
+  readonly begin: boolean;
+  readonly index: number;
+  readonly offset: number;
+  /** How many cards are open after it. */
+  readonly depth: number;
+  /** Which outermost card it belongs to. */
+  readonly card: number;
+}
+
+interface OpenCards {
+  readonly depth: number;
+  readonly card: number;
+}
+
+/** The markers of each outermost card, in order; an `END` with no card open stands alone. */
+const markersByCard = (
+  lines: ReadonlyArray<Located>,
+): ReadonlyArray<Arr.NonEmptyReadonlyArray<Marker>> => {
+  const markers = Arr.filterMap(lines, (located, index) =>
+    isBegin(located) || isEnd(located)
+      ? Result.succeed({ begin: isBegin(located), index, offset: located.offset })
+      : Result.failVoid,
+  );
+  const [, placed] = Arr.mapAccum(markers, { depth: 0, card: 0 }, (state: OpenCards, marker) => {
+    const next: OpenCards = {
+      depth: marker.begin ? state.depth + 1 : Math.max(0, state.depth - 1),
+      card: state.depth === 0 ? state.card + 1 : state.card,
+    };
+    return [next, { ...marker, ...next }];
+  });
+  return R.values(Arr.groupBy(placed, ({ card }) => String(card)));
+};
+
+/** The version of the card these lines start, when it is one that `Legacy` reads. */
+const legacyVersion = (lines: ReadonlyArray<Located>): Option.Option<Legacy.LegacyVersion> =>
+  Arr.findFirst(lines, ({ parsed }) =>
+    Option.filter(Result.getSuccess(parsed), (line) => line.name === "VERSION"),
+  ).pipe(
+    Option.map((line) => Str.trim(line.value)),
+    Option.filter((version) => version === "2.1" || version === "3.0"),
+  );
+
+/**
+ * The card's own lines, with each card nested in it (a vCard 2.1 `AGENT`) as
+ * one `AGENT` line that holds the card as text, as vCard 3.0 writes it.
+ */
+const withNestedAsText = (lines: ReadonlyArray<Located>): ReadonlyArray<Located> => {
+  const [, nested] = Arr.mapAccum(lines, 0, (depth: number, located) => [
+    isBegin(located) ? depth + 1 : isEnd(located) ? depth - 1 : depth,
+    { located, inner: depth > 0 || isBegin(located) },
+  ]);
+  const runs = Arr.isReadonlyArrayNonEmpty(nested)
+    ? Arr.groupWith(nested, (a, b) => a.inner === b.inner)
+    : [];
+  return Arr.flatMap(runs, (run) => {
+    const located = Arr.map(run, (line) => line.located);
+    const text = Arr.join(
+      Arr.map(located, (line) => line.text),
+      "\n",
+    );
+    return run[0].inner
+      ? [
+          locate(run[0].located.offset)({
+            text: `AGENT:${ContentLine.escapeText(text)}`,
+            offset: 0,
+          }),
+        ]
+      : Arr.filter(located, (line) => !isEmptyAgent(line));
+  });
+};
+
+/** The `AGENT:` line before a nested card. */
+const isEmptyAgent = ({ parsed }: Located): boolean =>
+  Result.isSuccess(parsed) && parsed.success.name === "AGENT" && parsed.success.value === "";
 
 /** Build one card from the lines between its `BEGIN` and `END`. */
 const toCard = (
@@ -401,7 +495,7 @@ const toCard = (
     return Result.fail(
       fail(
         Arr.isReadonlyArrayNonEmpty(versions)
-          ? `VERSION must be "4.0", got "${versions[0].value}" (vCard 3.0 and 2.1 are not read yet)`
+          ? `VERSION must be "4.0", "3.0" or "2.1", got "${versions[0].value}"`
           : "VERSION property is required",
       ),
     );
@@ -511,8 +605,13 @@ const toCard = (
  *
  * The input may hold any number of cards; lines outside a card are ignored,
  * even malformed ones. It fails on a line inside a card that is not a valid
- * content line, a card that is never closed or is nested in another, and a
- * card without `VERSION:4.0` or `FN`.
+ * content line, a card that is never closed, a card nested in another (except
+ * a vCard 2.1 `AGENT`), and a card without a known `VERSION` or an `FN`.
+ *
+ * A vCard 3.0 or 2.1 card is rewritten as the vCard 4.0 that says the same:
+ * `TYPE=PREF` is `PREF=1`, an inline photo is a `data:` URI, `LABEL` is a
+ * parameter of its `ADR`, and a missing `FN` is made from `N` or `ORG`. What
+ * 4.0 has no place for stays in `extra`.
  *
  * @example
  * ```ts
@@ -528,49 +627,58 @@ const toCard = (
  * @category parsing
  */
 export const parseResult = (text: string): Result.Result<ReadonlyArray<VCard>, VCardParseError> => {
-  const at = (offset: number) => ContentLine.positionOf(text, offset);
-  const lines = Arr.map(ContentLine.unfold(text), ({ text: line, offset }): Located => ({
-    parsed: ContentLine.parse(line),
-    offset,
-  }));
-  const markers = Arr.filterMap(lines, (located, index) =>
-    isMarker("BEGIN")(located)
-      ? Result.succeed({ begin: true, index, offset: located.offset })
-      : isMarker("END")(located)
-        ? Result.succeed({ begin: false, index, offset: located.offset })
-        : Result.failVoid,
-  );
-  return Result.all(
-    Arr.map(Arr.chunksOf(markers, 2), ([open, close]) => {
-      if (!open.begin) {
-        return Result.fail(
-          new VCardParseError({ message: "END:VCARD without BEGIN:VCARD", ...at(open.offset) }),
-        );
-      }
-      if (close === undefined) {
-        return Result.fail(
-          new VCardParseError({ message: "VCARD not closed", ...at(open.offset) }),
-        );
-      }
-      if (close.begin) {
-        return Result.fail(
-          new VCardParseError({ message: "Nested VCARD is not supported", ...at(close.offset) }),
-        );
-      }
-      return Result.flatMap(
-        Result.all(
-          Arr.map(lines.slice(open.index + 1, close.index), ({ parsed, offset }) =>
-            Result.mapError(
-              parsed,
-              (error) => new VCardParseError({ message: error.message, ...at(offset) }),
-            ),
-          ),
+  const failure = (message: string, offset: number) =>
+    new VCardParseError({ message, ...ContentLine.positionOf(text, offset) });
+  const lines = Arr.map(ContentLine.unfold(text), locate(0));
+
+  /** Unfolded again as its version folds, with its nested cards as text. */
+  const legacyLines = (open: Marker, close: Marker): ReadonlyArray<Located> =>
+    withNestedAsText(
+      Arr.drop(
+        Arr.map(Legacy.unfold(text.slice(open.offset, close.offset)), locate(open.offset)),
+        1,
+      ),
+    );
+
+  const readCard = (
+    markers: Arr.NonEmptyReadonlyArray<Marker>,
+  ): Result.Result<VCard, VCardParseError> => {
+    const open = Arr.headNonEmpty(markers);
+    const fail = (message: string) => failure(message, open.offset);
+    const close = Arr.lastNonEmpty(markers);
+    if (!open.begin) {
+      return Result.fail(fail("END:VCARD without BEGIN:VCARD"));
+    }
+    const nested = Arr.findFirst(Arr.tailNonEmpty(markers), ({ begin }) => begin);
+    const firstLines = lines.slice(open.index + 1, Option.getOrElse(nested, () => close).index);
+    const version = legacyVersion(firstLines);
+    if (Option.isSome(nested) && !Option.contains(version, "2.1")) {
+      return Result.fail(failure("Nested VCARD is not supported", nested.value.offset));
+    }
+    if (close.depth > 0) {
+      return Result.fail(fail("VCARD not closed"));
+    }
+    return Result.flatMap(
+      Result.all(
+        Arr.map(
+          Option.isSome(version) ? legacyLines(open, close) : firstLines,
+          ({ parsed, offset }) =>
+            Result.mapError(parsed, (error) => failure(error.message, offset)),
         ),
-        (cardLines) =>
-          toCard(cardLines, (message) => new VCardParseError({ message, ...at(open.offset) })),
-      );
-    }),
-  );
+      ),
+      (cardLines) =>
+        Option.match(version, {
+          onNone: () => toCard(cardLines, fail),
+          onSome: (sourceVersion) =>
+            Result.map(toCard(Legacy.toVersion4(sourceVersion, cardLines), fail), (card) => ({
+              ...card,
+              sourceVersion,
+            })),
+        }),
+    );
+  };
+
+  return Result.all(Arr.map(markersByCard(lines), readCard));
 };
 
 /**
