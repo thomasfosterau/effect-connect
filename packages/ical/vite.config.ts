@@ -164,6 +164,7 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
       Calendar: "src/Calendar.ts",
+      Conformance: "src/Conformance.ts",
       ContentLine: "src/ContentLine.ts",
       Event: "src/Event.ts",
       Todo: "src/Todo.ts",

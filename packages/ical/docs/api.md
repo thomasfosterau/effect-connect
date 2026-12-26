@@ -208,6 +208,30 @@ const text = Result.getOrThrow(VCard.encodeResult(VCard.make("John Doe")));
 // "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:John Doe\r\nEND:VCARD\r\n"
 ```
 
+## Conformance checks: `Conformance`
+
+The parsers accept what real files contain, so a value they return may break the specifications. `Conformance` says where. Nothing else in the package calls it.
+
+| Export | Signature | Notes |
+| --- | --- | --- |
+| `Conformance.validate` | `(calendar: VCalendar, options?: Options) => ReadonlyArray<Issue>` | RFC 5545: required properties, properties that repeat or occur together when they must not, `DTEND` / `DUE` against `DTSTART`, and what an alarm's `ACTION` requires. `{ caldav: true }` adds the rules for a CalDAV resource (RFC 4791 §4.1): no `METHOD`, one type of component, one `UID`, one component without a `RECURRENCE-ID`, and a `VTIMEZONE` for every `TZID`. |
+| `Conformance.validateCard` | `(card: VCard) => ReadonlyArray<Issue>` | RFC 6350: `FN`, properties that may occur once (instances that share an `ALTID` count as one), and `MEMBER` only on a group. |
+| `Conformance.orFail` | `(issues: ReadonlyArray<Issue>) => Effect<ReadonlyArray<Issue>, ConformanceError>` | Fails when an issue is an error; otherwise succeeds with the warnings. |
+| `Issue` | `severity` (`"error"` or `"warning"`), `path`, `property`, `section`, `message` | `path` leads to the component, such as `["events", 0, "alarms", 1]`. |
+| `ConformanceError` | tagged error, `_tag: "ConformanceError"`, `message`, `issues` | `issues` holds the warnings too. |
+
+A repeated property that the model holds once is found only where it is kept in `extra`. Two times in different zones are not compared.
+
+```ts
+import { Conformance, parse } from "@thomasfosterau/effect-ical";
+import * as Effect from "effect/Effect";
+
+const readForServer = (text: string) =>
+  parse(text).pipe(
+    Effect.tap((calendar) => Conformance.orFail(Conformance.validate(calendar, { caldav: true }))),
+  );
+```
+
 ## Standards
 
 Implements RFC 5545 content lines, components and escaping. `ContentLine` implements RFC 6868 parameter value encoding. Extensions from RFC 5546 (iTIP), RFC 7529 (non-Gregorian recurrence) and RFC 7986 (new properties) are not implemented, though their properties pass through the parser as plain fields.
