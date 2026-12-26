@@ -31,6 +31,37 @@ if (Result.isSuccess(result)) {
 }
 ```
 
+### Streaming
+
+| Export | Signature | Notes |
+| --- | --- | --- |
+| `parseStream` | `(text: Stream<string, E, R>) => Stream<CalendarPart, ParseError \| E, R>` | Emits each component as soon as its `END` line arrives. Chunks may split the text anywhere. |
+| `CalendarPart` | `Calendar { calendar }`, `Component { component }` or `Unknown { component }` | A tagged union, with `$is` and `$match`. |
+
+Use `parseStream` for a feed too large to hold in memory. It holds only the component it is reading.
+
+- The first part is always `Calendar`: the calendar's own properties, without its components. If any property comes after a component, a last `Calendar` part has them all.
+- `Component` holds a `VTIMEZONE`, `VEVENT`, `VTODO`, `VJOURNAL` or `VFREEBUSY`, as `parse` would return it, and `Unknown` any other component, verbatim.
+- `VERSION` and `PRODID` must come before the first component, as RFC 5545 says; `parse` accepts them anywhere.
+- An error comes after the parts that were read before it.
+- A component that is never closed is held to the end of the input, because only then is it known that its lines belong to the calendar.
+
+```ts
+import { CalendarPart, parseStream } from "@thomasfosterau/effect-ical";
+import * as Console from "effect/Console";
+import * as Stream from "effect/Stream";
+
+const printSummaries = (bytes: Stream.Stream<Uint8Array>) =>
+  bytes.pipe(
+    Stream.decodeText,
+    parseStream,
+    Stream.filter(CalendarPart.$is("Component")),
+    Stream.runForEach(({ component }) =>
+      component.component === "VEVENT" ? Console.log(component.summary) : Console.log("other"),
+    ),
+  );
+```
+
 ## Encoding
 
 | Export | Signature | Notes |

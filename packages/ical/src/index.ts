@@ -16,7 +16,8 @@ export * as Todo from "./Todo.js";
 export * as VCard from "./VCard.js";
 
 // The plain object model, its parser and encoder, and the fluent builders.
-export * from "./parser.js";
+export { parse, ParseError, parseResult } from "./parser.js";
+export * from "./stream.js";
 export * from "./encoder.js";
 export * from "./types.js";
 export * from "./builder.js";
