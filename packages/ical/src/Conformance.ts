@@ -21,7 +21,7 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import type * as ContentLine from "./ContentLine.js";
+import * as ContentLine from "./ContentLine.js";
 import { fieldName, isTypedProperty } from "./properties.js";
 import type * as Types from "./types.js";
 import type * as VCard from "./VCard.js";
@@ -475,7 +475,10 @@ const unknownParameters = ({
 ];
 
 const checkTimezonesDefined = (calendar: Types.VCalendar): Issues => {
-  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid);
+  // `tzid` keeps its TEXT escapes; the parameter that refers to it has none.
+  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) =>
+    ContentLine.unescapeText(tzid ?? ""),
+  );
   const alarms = Arr.flatMap(
     [...(calendar.events ?? []), ...(calendar.todos ?? [])],
     (component) => component.alarms ?? [],

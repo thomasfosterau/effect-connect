@@ -175,6 +175,21 @@ describe("validate for CalDAV", () => {
     ).toEqual([]);
   });
 
+  it("matches a TZID whose definition is escaped", () => {
+    expect(
+      issuesOf(
+        [
+          "BEGIN:VTIMEZONE",
+          "TZID:Canberra\\, Melbourne",
+          ...standard,
+          "END:VTIMEZONE",
+          ...component("VEVENT", 'DTSTART;TZID="Canberra, Melbourne":20240115T100000'),
+        ],
+        caldav,
+      ),
+    ).toEqual([]);
+  });
+
   it.each<[string, ReadonlyArray<string>, string]>([
     ["a METHOD", ["METHOD:PUBLISH", ...event()], "METHOD"],
     ["two UIDs", [...event(), ...event().with(1, "UID:b")], "UID"],
