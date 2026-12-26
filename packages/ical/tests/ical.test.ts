@@ -4,6 +4,14 @@ import { parseResult } from "../src/parser";
 import { encodeSync } from "../src/encoder";
 import type { VCalendar, VEvent } from "../src/types";
 
+/** The only item of a list the parser may have left out. */
+const only = <A>(items: ReadonlyArray<A> = []): A => {
+  expect(items).toHaveLength(1);
+  const [item] = items;
+  assert(item !== undefined);
+  return item;
+};
+
 describe("iCalendar Parser", () => {
   it("should parse a simple VCALENDAR", () => {
     const ical = `BEGIN:VCALENDAR
@@ -38,16 +46,13 @@ END:VCALENDAR
     const result = parseResult(ical);
     assert(Result.isSuccess(result));
     const calendar = result.success;
-    expect(calendar.events).toBeDefined();
-    expect(calendar.events?.length).toBe(1);
-
-    const event = calendar.events?.[0];
-    expect(event?.uid).toBe("event123");
-    expect(event?.dtstart).toBe("20240101T120000Z");
-    expect(event?.dtend).toBe("20240101T130000Z");
-    expect(event?.summary).toBe("Test Event");
-    expect(event?.description).toBe("This is a test event");
-    expect(event?.location).toBe("Test Location");
+    const event = only(calendar.events);
+    expect(event.uid).toBe("event123");
+    expect(event.dtstart).toBe("20240101T120000Z");
+    expect(event.dtend).toBe("20240101T130000Z");
+    expect(event.summary).toBe("Test Event");
+    expect(event.description).toBe("This is a test event");
+    expect(event.location).toBe("Test Location");
   });
 
   it("should parse folded lines correctly", () => {
@@ -115,11 +120,9 @@ END:VCALENDAR
 
     const result = parseResult(ical);
     assert(Result.isSuccess(result));
-    const event = result.success.events?.[0];
-    expect(event?.alarms).toBeDefined();
-    expect(event?.alarms?.length).toBe(1);
-    expect(event?.alarms?.[0]?.action).toBe("DISPLAY");
-    expect(event?.alarms?.[0]?.trigger).toBe("-PT15M");
+    const alarm = only(only(result.success.events).alarms);
+    expect(alarm.action).toBe("DISPLAY");
+    expect(alarm.trigger).toBe("-PT15M");
   });
 
   it("should fail on invalid iCalendar (missing VERSION)", () => {

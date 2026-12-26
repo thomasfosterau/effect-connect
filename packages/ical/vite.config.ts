@@ -1,6 +1,22 @@
 import { defineConfig } from "vite-plus";
 import { recommended } from "@effect/tsgo/oxlint-presets";
 import effect from "@enfect/oxlint";
+import * as Arr from "effect/Array";
+import * as R from "effect/Record";
+
+type Preset = typeof recommended;
+
+/** A preset with its `warn` rules raised to `error`: `vp check` passes on warnings, so one gates nothing. */
+const atError = (preset: Preset): Preset => ({
+  ...preset,
+  rules: R.map(preset.rules ?? {}, (setting) =>
+    setting === "warn"
+      ? "error"
+      : Arr.isArray(setting) && setting[0] === "warn"
+        ? ["error", ...setting.slice(1)]
+        : setting,
+  ),
+});
 
 // Auto tracking minus node_modules churn, with the lockfile back so a
 // dependency upgrade still invalidates cached tasks.
@@ -24,7 +40,7 @@ export default defineConfig({
   },
   lint: {
     ignorePatterns: ["**/dist/**", "**/coverage/**", "**/node_modules/**"],
-    extends: [recommended, effect.configs.recommended],
+    extends: [atError(recommended), atError(effect.configs.recommended)],
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "vitest", "jsdoc"],
     categories: {
       correctness: "error",
@@ -33,13 +49,13 @@ export default defineConfig({
     },
     rules: {
       "eslint/no-unused-vars": [
-        "warn",
+        "error",
         {
           argsIgnorePattern: "^_",
           varsIgnorePattern: "^_",
         },
       ],
-      "eslint/prefer-const": "warn",
+      "eslint/prefer-const": "error",
       // The `Buffer` global is typed `any` wherever a consumer loads
       // @cloudflare/workers-types next to @types/node, so every call on it is
       // unchecked there. Use Uint8Array / TextEncoder / DataView instead.
