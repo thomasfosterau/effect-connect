@@ -15,6 +15,7 @@ import { describe, expect, it } from "vite-plus/test";
 import * as ContentLine from "../src/ContentLine.ts";
 import { encodeResult } from "../src/encoder.ts";
 import { parseResult } from "../src/parser.ts";
+import type { VCalendar } from "../src/types.ts";
 import * as VCard from "../src/VCard.ts";
 import { counterexample } from "./helpers/effect.ts";
 
@@ -130,30 +131,51 @@ describe("content lines", () => {
   });
 });
 
+/** A calendar with `value` in every TEXT field. */
+const calendar = (value: string): VCalendar => ({
+  component: "VCALENDAR",
+  version: "2.0",
+  prodid: "-//Test//EN",
+  name: value,
+  description: value,
+  timezones: [
+    {
+      component: "VTIMEZONE",
+      tzid: "UTC",
+      standard: [
+        {
+          dtstart: "19700101T000000",
+          tzoffsetfrom: "+0000",
+          tzoffsetto: "+0000",
+          tzname: value,
+        },
+      ],
+    },
+  ],
+  events: [
+    {
+      component: "VEVENT",
+      dtstart: "20240101",
+      summary: value,
+      description: value,
+      location: value,
+      categories: [value, value],
+    },
+  ],
+});
+
 describe("encoders", () => {
   it("keep any text in a calendar's TEXT fields", () => {
     expect(
       counterexample(nonEmptyText, (value) => {
-        const encoded = encodeResult({
-          component: "VCALENDAR",
-          version: "2.0",
-          prodid: "-//Test//EN",
-          name: value,
-          events: [
-            { component: "VEVENT", dtstart: "20240101", summary: value, categories: [value] },
-          ],
-        });
-        const read = Option.getOrUndefined(Result.getSuccess(Result.flatMap(encoded, parseResult)));
+        const read = Result.flatMap(encodeResult(calendar(value)), parseResult);
+        // Compared as text, since the parser tags an observance with its component name.
         return (
-          read?.name === newlines(value) &&
-          Eq.equals(read.events, [
-            {
-              component: "VEVENT",
-              dtstart: "20240101",
-              summary: newlines(value),
-              categories: [newlines(value)],
-            },
-          ])
+          Eq.equals(Result.flatMap(read, encodeResult), encodeResult(calendar(newlines(value)))) &&
+          Eq.equals(
+            Result.map(read, ({ events }) => events),
+            Result.succeed(calendar(newlines(value)).events),
+          )
         );
       }),
     ).toEqual(Option.none());
