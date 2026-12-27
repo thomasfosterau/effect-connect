@@ -1,0 +1,182 @@
+{
+  "$schema": "https://www.schemastore.org/package",
+  "name": "@thomasfosterau/effect-ical",
+  "version": "0.1.2",
+  "description": "iCalendar (RFC 5545) and vCard (RFC 6350) encoding and decoding for Effect: typed components, parsers, encoders and pipeable builders.",
+  "keywords": [
+    "calendar",
+    "decoder",
+    "effect",
+    "effect-ts",
+    "encoder",
+    "ical",
+    "icalendar",
+    "parser",
+    "rfc5545",
+    "rfc6350",
+    "vcard"
+  ],
+  "homepage": "https://www.npmjs.com/package/@thomasfosterau/effect-ical",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-ical/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thomasfosterau/effect-ical.git"
+  },
+  "files": [
+    "dist",
+    "docs/api.md",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./Calendar": {
+      "types": "./dist/Calendar.d.ts",
+      "import": "./dist/Calendar.js"
+    },
+    "./CalDav": {
+      "types": "./dist/CalDav.d.ts",
+      "import": "./dist/CalDav.js"
+    },
+    "./CalendarFeed": {
+      "types": "./dist/CalendarFeed.d.ts",
+      "import": "./dist/CalendarFeed.js"
+    },
+    "./CardDav": {
+      "types": "./dist/CardDav.d.ts",
+      "import": "./dist/CardDav.js"
+    },
+    "./Conformance": {
+      "types": "./dist/Conformance.d.ts",
+      "import": "./dist/Conformance.js"
+    },
+    "./ContentLine": {
+      "types": "./dist/ContentLine.d.ts",
+      "import": "./dist/ContentLine.js"
+    },
+    "./DavAuth": {
+      "types": "./dist/DavAuth.d.ts",
+      "import": "./dist/DavAuth.js"
+    },
+    "./DavDiscovery": {
+      "types": "./dist/DavDiscovery.d.ts",
+      "import": "./dist/DavDiscovery.js"
+    },
+    "./DavLock": {
+      "types": "./dist/DavLock.d.ts",
+      "import": "./dist/DavLock.js"
+    },
+    "./DavServer": {
+      "types": "./dist/DavServer.d.ts",
+      "import": "./dist/DavServer.js"
+    },
+    "./DavStorage": {
+      "types": "./dist/DavStorage.d.ts",
+      "import": "./dist/DavStorage.js"
+    },
+    "./DavSync": {
+      "types": "./dist/DavSync.d.ts",
+      "import": "./dist/DavSync.js"
+    },
+    "./DavXml": {
+      "types": "./dist/DavXml.d.ts",
+      "import": "./dist/DavXml.js"
+    },
+    "./Event": {
+      "types": "./dist/Event.d.ts",
+      "import": "./dist/Event.js"
+    },
+    "./FreeBusy": {
+      "types": "./dist/FreeBusy.d.ts",
+      "import": "./dist/FreeBusy.js"
+    },
+    "./Itip": {
+      "types": "./dist/Itip.d.ts",
+      "import": "./dist/Itip.js"
+    },
+    "./JCal": {
+      "types": "./dist/JCal.d.ts",
+      "import": "./dist/JCal.js"
+    },
+    "./JCard": {
+      "types": "./dist/JCard.d.ts",
+      "import": "./dist/JCard.js"
+    },
+    "./Recurrence": {
+      "types": "./dist/Recurrence.d.ts",
+      "import": "./dist/Recurrence.js"
+    },
+    "./TimeZone": {
+      "types": "./dist/TimeZone.d.ts",
+      "import": "./dist/TimeZone.js"
+    },
+    "./Todo": {
+      "types": "./dist/Todo.d.ts",
+      "import": "./dist/Todo.js"
+    },
+    "./Value": {
+      "types": "./dist/Value.d.ts",
+      "import": "./dist/Value.js"
+    },
+    "./VCard": {
+      "types": "./dist/VCard.d.ts",
+      "import": "./dist/VCard.js"
+    },
+    "./WebDav": {
+      "types": "./dist/WebDav.d.ts",
+      "import": "./dist/WebDav.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
+  },
+  "devDependencies": {
+    "@changesets/cli": "catalog:",
+    "@effect/docgen": "catalog:",
+    "@effect/language-service": "catalog:",
+    "@effect/tsgo": "catalog:",
+    "@enfect/oxlint": "catalog:",
+    "@thomasfosterau/effect-parse": "catalog:",
+    "@thomasfosterau/effect-xml": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript/native": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "effect": "catalog:",
+    "fallow": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@thomasfosterau/effect-parse": "catalog:peers",
+    "@thomasfosterau/effect-xml": "catalog:peers",
+    "effect": "catalog:peers"
+  },
+  "peerDependenciesMeta": {
+    "@thomasfosterau/effect-xml": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.21.0+sha512.66fd8278ee28935ce951792d34367ff3af5c432a2756445823029533835b8da529bbe0be5130afd56ed0713fb8789e47bad82d93bd5ae2fe54b15562d6276ef0"
+}

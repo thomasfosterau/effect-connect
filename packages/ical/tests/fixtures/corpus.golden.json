@@ -1,0 +1,1530 @@
+{
+  "parse": {
+    "simple": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//Test//EN",
+        "version": "2.0"
+      }
+    },
+    "crlf": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "events": [
+          {
+            "uid": "a",
+            "dtstart": "20240101T120000Z",
+            "component": "VEVENT"
+          }
+        ]
+      }
+    },
+    "folded": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "events": [
+          {
+            "uid": "e",
+            "dtstart": "20240101T120000Z",
+            "summary": "This is a very long summary that has been folded according to RFC 5545 line folding rules",
+            "description": "tabcontinued",
+            "component": "VEVENT"
+          }
+        ]
+      }
+    },
+    "everyComponent": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "calscale": "GREGORIAN",
+        "method": "PUBLISH",
+        "name": "Work",
+        "description": "Work calendar",
+        "timezones": [
+          {
+            "tzid": "Europe/London",
+            "lastmod": "20240101T000000Z",
+            "tzurl": "http://tz.example/london",
+            "component": "VTIMEZONE",
+            "standard": [
+              {
+                "dtstart": "19701025T020000",
+                "tzoffsetfrom": "+0100",
+                "tzoffsetto": "+0000",
+                "tzname": "GMT",
+                "rrule": "FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
+                "component": "STANDARD"
+              }
+            ],
+            "daylight": [
+              {
+                "dtstart": "19700329T010000",
+                "tzoffsetfrom": "+0000",
+                "tzoffsetto": "+0100",
+                "tzname": "BST",
+                "component": "DAYLIGHT"
+              }
+            ]
+          }
+        ],
+        "events": [
+          {
+            "uid": "event1",
+            "dtstamp": "20240101T000000Z",
+            "dtstart": "20240101T120000",
+            "dtend": "20240101T130000Z",
+            "summary": "Event, escaped",
+            "attendee": ["mailto:john@example.com", "mailto:jane@example.com"],
+            "categories": ["WORK", "MEETING", "EXTRA"],
+            "rdate": ["20240201T120000Z"],
+            "exdate": ["20240301T120000Z", "20240401T120000Z"],
+            "priority": 5,
+            "sequence": 2,
+            "geo": {
+              "lat": 37.386013,
+              "lon": -122.082932
+            },
+            "status": "CONFIRMED",
+            "class": "PRIVATE",
+            "component": "VEVENT",
+            "alarms": [
+              {
+                "action": "DISPLAY",
+                "trigger": "-PT15M",
+                "repeat": 3,
+                "duration": "PT5M",
+                "component": "VALARM"
+              },
+              {
+                "action": "AUDIO",
+                "trigger": "-PT5M",
+                "component": "VALARM"
+              }
+            ],
+            "parameters": {
+              "dtstart": [
+                [
+                  {
+                    "name": "TZID",
+                    "values": ["Europe/London"]
+                  }
+                ]
+              ],
+              "attendee": [
+                [
+                  {
+                    "name": "CN",
+                    "values": ["Doe, John"]
+                  },
+                  {
+                    "name": "ROLE",
+                    "values": ["REQ-PARTICIPANT"]
+                  }
+                ],
+                []
+              ]
+            }
+          }
+        ],
+        "todos": [
+          {
+            "uid": "todo1",
+            "percent": 40,
+            "priority": "high",
+            "component": "VTODO",
+            "alarms": [
+              {
+                "action": "DISPLAY",
+                "trigger": "-PT1H",
+                "component": "VALARM"
+              }
+            ]
+          }
+        ],
+        "journals": [
+          {
+            "uid": "journal1",
+            "summary": "Notes",
+            "component": "VJOURNAL"
+          }
+        ],
+        "freebusys": [
+          {
+            "uid": "fb1",
+            "dtstart": "20240101T000000Z",
+            "dtend": "20240102T000000Z",
+            "freebusy": [
+              {
+                "type": "BUSY",
+                "periods": [
+                  {
+                    "start": "20240101T090000Z",
+                    "end": "20240101T100000Z"
+                  }
+                ]
+              }
+            ],
+            "component": "VFREEBUSY",
+            "parameters": {
+              "freebusy": [
+                [
+                  {
+                    "name": "FBTYPE",
+                    "values": ["BUSY"]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "extra": [
+          {
+            "name": "X-WR-CALNAME",
+            "parameters": [],
+            "value": "Custom"
+          }
+        ],
+        "components": [
+          {
+            "component": "X-CUSTOM",
+            "properties": [
+              {
+                "name": "FOO",
+                "parameters": [],
+                "value": "bar"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "lowercaseNames": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "events": [
+          {
+            "summary": "lower",
+            "dtstart": "20240101",
+            "component": "VEVENT"
+          }
+        ]
+      }
+    },
+    "junkAround": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0"
+      }
+    },
+    "noCalendar": {
+      "err": {
+        "tag": "ParseError",
+        "message": "No VCALENDAR component found"
+      }
+    },
+    "empty": {
+      "err": {
+        "tag": "ParseError",
+        "message": "No VCALENDAR component found"
+      }
+    },
+    "missingVersion": {
+      "err": {
+        "tag": "ParseError",
+        "message": "VERSION property is required"
+      }
+    },
+    "wrongVersion": {
+      "err": {
+        "tag": "ParseError",
+        "message": "VERSION must be \"2.0\", got \"1.0\""
+      }
+    },
+    "missingProdid": {
+      "err": {
+        "tag": "ParseError",
+        "message": "PRODID property is required"
+      }
+    },
+    "invalidLineInCalendar": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 3: Invalid content line: not a content line"
+      }
+    },
+    "invalidLineInEvent": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 5: Invalid content line: broken"
+      }
+    },
+    "invalidLineInAlarm": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 7: Invalid content line: broken"
+      }
+    },
+    "unclosedEvent": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "extra": [
+          {
+            "name": "SUMMARY",
+            "parameters": [],
+            "value": "leaks"
+          },
+          {
+            "name": "DTSTART",
+            "parameters": [],
+            "value": "20240101"
+          }
+        ]
+      }
+    },
+    "unclosedCalendar": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Component VCALENDAR not closed"
+      }
+    },
+    "mismatchedEnd": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "events": [
+          {
+            "dtstart": "20240101",
+            "end": "VCALENDAR",
+            "component": "VEVENT",
+            "extra": [
+              {
+                "name": "END",
+                "parameters": [],
+                "value": "VCALENDAR"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "unclosedEventThenInvalid": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "extra": [
+          {
+            "name": "DTSTART",
+            "parameters": [],
+            "value": "20240101"
+          }
+        ]
+      }
+    },
+    "leadingContinuation": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0"
+      }
+    },
+    "whitespaceOnlyLine": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 3: Invalid content line: //EN"
+      }
+    },
+    "duplicateProperty": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//First//EN",
+        "version": "2.0",
+        "extra": [
+          {
+            "name": "PRODID",
+            "parameters": [],
+            "value": "-//Second//EN"
+          }
+        ],
+        "events": [
+          {
+            "dtstart": "1",
+            "summary": "a",
+            "component": "VEVENT",
+            "extra": [
+              {
+                "name": "DTSTART",
+                "parameters": [],
+                "value": "2"
+              },
+              {
+                "name": "SUMMARY",
+                "parameters": [],
+                "value": "b"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "oddParameters": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "events": [
+          {
+            "dtstart": "20240101",
+            "url": "https://example.com/a:b",
+            "component": "VEVENT"
+          }
+        ]
+      }
+    },
+    "emptyBegin": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "components": [
+          {
+            "component": "",
+            "properties": []
+          }
+        ]
+      }
+    },
+    "descriptionAfterEvent": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "description": "calendar description",
+        "events": [
+          {
+            "dtstart": "20240101",
+            "description": "event description",
+            "component": "VEVENT"
+          }
+        ]
+      }
+    },
+    "nestedCalendar": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Outer//EN",
+        "version": "2.0",
+        "components": [
+          {
+            "component": "VCALENDAR",
+            "properties": [
+              {
+                "name": "VERSION",
+                "parameters": [],
+                "value": "2.0"
+              },
+              {
+                "name": "PRODID",
+                "parameters": [],
+                "value": "-//Inner//EN"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "calendarValuesWithColons": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "urn:example:prodid",
+        "version": "2.0",
+        "method": "REQUEST"
+      }
+    },
+    "escapedIdentifiers": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Example, Inc.//App//EN",
+        "timezones": [
+          {
+            "component": "VTIMEZONE",
+            "tzid": "(UTC+10:00) Canberra, Melbourne, Sydney"
+          }
+        ],
+        "events": [
+          {
+            "component": "VEVENT",
+            "uid": "a,b;c",
+            "dtstart": "20240115T100000",
+            "parameters": {
+              "dtstart": [
+                [
+                  {
+                    "name": "TZID",
+                    "values": ["(UTC+10:00) Canberra, Melbourne, Sydney"]
+                  }
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "everyProperty": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "uid": "cal",
+        "url": "https://example.com/",
+        "lastmod": "20240101T000000Z",
+        "categories": ["Team", "Public"],
+        "refresh": "PT12H",
+        "source": "https://example.com/c.ics",
+        "color": "navy",
+        "image": ["https://example.com/c.png"],
+        "parameters": {
+          "refresh": [
+            [
+              {
+                "name": "VALUE",
+                "values": ["DURATION"]
+              }
+            ]
+          ],
+          "source": [
+            [
+              {
+                "name": "VALUE",
+                "values": ["URI"]
+              }
+            ]
+          ],
+          "image": [
+            [
+              {
+                "name": "VALUE",
+                "values": ["URI"]
+              }
+            ]
+          ]
+        },
+        "extra": [
+          {
+            "name": "X-WR-CALNAME",
+            "parameters": [],
+            "value": "Kept in extra"
+          }
+        ],
+        "timezones": [
+          {
+            "tzid": "A",
+            "component": "VTIMEZONE",
+            "standard": [
+              {
+                "dtstart": "19701025T020000",
+                "tzoffsetfrom": "+0100",
+                "tzoffsetto": "+0000",
+                "rdate": ["19711031T020000", "19721029T020000"],
+                "comment": ["Winter"],
+                "component": "STANDARD"
+              }
+            ]
+          }
+        ],
+        "events": [
+          {
+            "uid": "e",
+            "dtstart": "20240115T100000Z",
+            "organizer": "mailto:ann@example.com",
+            "class": "PRIVATE",
+            "url": "https://example.com/1",
+            "rrule": "FREQ=DAILY;COUNT=3",
+            "sequence": 2,
+            "created": "20240101T080000Z",
+            "lastmod": "20240102T080000Z",
+            "recurid": "20240115T100000Z",
+            "color": "turquoise",
+            "geo": {
+              "lat": -42.88,
+              "lon": 147.33
+            },
+            "transp": "TRANSPARENT",
+            "attendee": ["mailto:bob@example.com"],
+            "categories": ["Work", "Plan, B"],
+            "rdate": ["20240201,20240202"],
+            "exdate": ["20240203T090000"],
+            "related": ["a,b", "c"],
+            "attach": ["https://example.com/a.txt", "AAEC"],
+            "comment": ["One, two", "Three"],
+            "contact": ["Jim, 555-1234"],
+            "rstatus": ["2.0;Success", "3.1;Invalid property value;DTSTART:96-Apr-01"],
+            "image": ["https://example.com/i.png"],
+            "resources": ["Projector", "Room 1"],
+            "conference": ["https://meet.example.com/a", "tel:+1-555"],
+            "component": "VEVENT",
+            "alarms": [
+              {
+                "action": "DISPLAY",
+                "trigger": "-PT5M",
+                "uid": "alarm",
+                "acknowledged": "20240115T095500Z",
+                "related": ["other"],
+                "component": "VALARM",
+                "parameters": {
+                  "related": [
+                    [
+                      {
+                        "name": "RELTYPE",
+                        "values": ["SNOOZE"]
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "parameters": {
+              "organizer": [
+                [
+                  {
+                    "name": "CN",
+                    "values": ["Ann"]
+                  }
+                ]
+              ],
+              "attendee": [
+                [
+                  {
+                    "name": "PARTSTAT",
+                    "values": ["ACCEPTED"]
+                  }
+                ]
+              ],
+              "categories": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ]
+              ],
+              "rdate": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["DATE"]
+                  }
+                ]
+              ],
+              "exdate": [
+                [
+                  {
+                    "name": "TZID",
+                    "values": ["Europe/Paris"]
+                  }
+                ]
+              ],
+              "recurid": [
+                [
+                  {
+                    "name": "RANGE",
+                    "values": ["THISANDFUTURE"]
+                  }
+                ]
+              ],
+              "related": [
+                [
+                  {
+                    "name": "RELTYPE",
+                    "values": ["SIBLING"]
+                  }
+                ],
+                []
+              ],
+              "attach": [
+                [
+                  {
+                    "name": "FMTTYPE",
+                    "values": ["text/plain"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["BINARY"]
+                  },
+                  {
+                    "name": "ENCODING",
+                    "values": ["BASE64"]
+                  }
+                ]
+              ],
+              "comment": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ],
+                []
+              ],
+              "image": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "DISPLAY",
+                    "values": ["BADGE"]
+                  }
+                ]
+              ],
+              "conference": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "FEATURE",
+                    "values": ["AUDIO", "VIDEO"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "todos": [
+          {
+            "uid": "t",
+            "organizer": "mailto:ann@example.com",
+            "class": "PRIVATE",
+            "url": "https://example.com/1",
+            "rrule": "FREQ=DAILY;COUNT=3",
+            "sequence": 2,
+            "created": "20240101T080000Z",
+            "lastmod": "20240102T080000Z",
+            "recurid": "20240115T100000Z",
+            "color": "turquoise",
+            "geo": {
+              "lat": -42.88,
+              "lon": 147.33
+            },
+            "attendee": ["mailto:bob@example.com"],
+            "categories": ["Work", "Plan, B"],
+            "rdate": ["20240201,20240202"],
+            "exdate": ["20240203T090000"],
+            "related": ["a,b", "c"],
+            "attach": ["https://example.com/a.txt", "AAEC"],
+            "comment": ["One, two", "Three"],
+            "contact": ["Jim, 555-1234"],
+            "rstatus": ["2.0;Success", "3.1;Invalid property value;DTSTART:96-Apr-01"],
+            "image": ["https://example.com/i.png"],
+            "resources": ["Projector", "Room 1"],
+            "conference": ["https://meet.example.com/a", "tel:+1-555"],
+            "component": "VTODO",
+            "parameters": {
+              "organizer": [
+                [
+                  {
+                    "name": "CN",
+                    "values": ["Ann"]
+                  }
+                ]
+              ],
+              "attendee": [
+                [
+                  {
+                    "name": "PARTSTAT",
+                    "values": ["ACCEPTED"]
+                  }
+                ]
+              ],
+              "categories": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ]
+              ],
+              "rdate": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["DATE"]
+                  }
+                ]
+              ],
+              "exdate": [
+                [
+                  {
+                    "name": "TZID",
+                    "values": ["Europe/Paris"]
+                  }
+                ]
+              ],
+              "recurid": [
+                [
+                  {
+                    "name": "RANGE",
+                    "values": ["THISANDFUTURE"]
+                  }
+                ]
+              ],
+              "related": [
+                [
+                  {
+                    "name": "RELTYPE",
+                    "values": ["SIBLING"]
+                  }
+                ],
+                []
+              ],
+              "attach": [
+                [
+                  {
+                    "name": "FMTTYPE",
+                    "values": ["text/plain"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["BINARY"]
+                  },
+                  {
+                    "name": "ENCODING",
+                    "values": ["BASE64"]
+                  }
+                ]
+              ],
+              "comment": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ],
+                []
+              ],
+              "image": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "DISPLAY",
+                    "values": ["BADGE"]
+                  }
+                ]
+              ],
+              "conference": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "FEATURE",
+                    "values": ["AUDIO", "VIDEO"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "journals": [
+          {
+            "uid": "j",
+            "organizer": "mailto:ann@example.com",
+            "class": "PRIVATE",
+            "url": "https://example.com/1",
+            "rrule": "FREQ=DAILY;COUNT=3",
+            "sequence": 2,
+            "created": "20240101T080000Z",
+            "lastmod": "20240102T080000Z",
+            "recurid": "20240115T100000Z",
+            "color": "turquoise",
+            "attendee": ["mailto:bob@example.com"],
+            "categories": ["Work", "Plan, B"],
+            "rdate": ["20240201,20240202"],
+            "exdate": ["20240203T090000"],
+            "related": ["a,b", "c"],
+            "attach": ["https://example.com/a.txt", "AAEC"],
+            "comment": ["One, two", "Three"],
+            "contact": ["Jim, 555-1234"],
+            "rstatus": ["2.0;Success", "3.1;Invalid property value;DTSTART:96-Apr-01"],
+            "image": ["https://example.com/i.png"],
+            "component": "VJOURNAL",
+            "parameters": {
+              "organizer": [
+                [
+                  {
+                    "name": "CN",
+                    "values": ["Ann"]
+                  }
+                ]
+              ],
+              "attendee": [
+                [
+                  {
+                    "name": "PARTSTAT",
+                    "values": ["ACCEPTED"]
+                  }
+                ]
+              ],
+              "categories": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ]
+              ],
+              "rdate": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["DATE"]
+                  }
+                ]
+              ],
+              "exdate": [
+                [
+                  {
+                    "name": "TZID",
+                    "values": ["Europe/Paris"]
+                  }
+                ]
+              ],
+              "recurid": [
+                [
+                  {
+                    "name": "RANGE",
+                    "values": ["THISANDFUTURE"]
+                  }
+                ]
+              ],
+              "related": [
+                [
+                  {
+                    "name": "RELTYPE",
+                    "values": ["SIBLING"]
+                  }
+                ],
+                []
+              ],
+              "attach": [
+                [
+                  {
+                    "name": "FMTTYPE",
+                    "values": ["text/plain"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["BINARY"]
+                  },
+                  {
+                    "name": "ENCODING",
+                    "values": ["BASE64"]
+                  }
+                ]
+              ],
+              "comment": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ],
+                []
+              ],
+              "image": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "DISPLAY",
+                    "values": ["BADGE"]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "freebusys": [
+          {
+            "uid": "f",
+            "dtstart": "20240115T000000Z",
+            "dtend": "20240116T000000Z",
+            "contact": "Jim",
+            "freebusy": [
+              {
+                "type": "BUSY-TENTATIVE",
+                "periods": [
+                  {
+                    "start": "20240115T090000Z",
+                    "end": "PT1H"
+                  },
+                  {
+                    "start": "20240115T140000Z",
+                    "end": "20240115T150000Z"
+                  }
+                ]
+              },
+              {
+                "periods": [
+                  {
+                    "start": "20240115T160000Z",
+                    "end": "PT1H"
+                  }
+                ]
+              }
+            ],
+            "comment": ["One", "Two"],
+            "rstatus": ["2.0;Success"],
+            "component": "VFREEBUSY",
+            "parameters": {
+              "freebusy": [
+                [
+                  {
+                    "name": "FBTYPE",
+                    "values": ["BUSY-TENTATIVE"]
+                  }
+                ],
+                []
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "lackingProperties": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN",
+        "method": "CANCEL",
+        "timezones": [
+          {
+            "component": "VTIMEZONE",
+            "standard": [{ "component": "STANDARD", "tzname": "X" }]
+          }
+        ],
+        "events": [
+          {
+            "component": "VEVENT",
+            "uid": "e",
+            "alarms": [{ "component": "VALARM", "description": "Soon" }]
+          }
+        ],
+        "freebusys": [{ "component": "VFREEBUSY", "uid": "f" }]
+      }
+    }
+  },
+  "decode": {
+    "simple": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//Test//EN"
+      }
+    },
+    "crlf": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "folded": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "everyComponent": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN",
+        "calscale": "GREGORIAN",
+        "method": "PUBLISH",
+        "name": "Work",
+        "description": "Work calendar"
+      }
+    },
+    "lowercaseNames": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "junkAround": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "noCalendar": {
+      "err": {
+        "tag": "ParseError",
+        "message": "No VCALENDAR component found"
+      }
+    },
+    "empty": {
+      "err": {
+        "tag": "ParseError",
+        "message": "No VCALENDAR component found"
+      }
+    },
+    "missingVersion": {
+      "err": {
+        "tag": "ParseError",
+        "message": "VERSION property is required"
+      }
+    },
+    "wrongVersion": {
+      "err": {
+        "tag": "ParseError",
+        "message": "VERSION must be \"2.0\", got \"1.0\""
+      }
+    },
+    "missingProdid": {
+      "err": {
+        "tag": "ParseError",
+        "message": "PRODID property is required"
+      }
+    },
+    "invalidLineInCalendar": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 3: Invalid content line: not a content line"
+      }
+    },
+    "invalidLineInEvent": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 5: Invalid content line: broken"
+      }
+    },
+    "invalidLineInAlarm": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 7: Invalid content line: broken"
+      }
+    },
+    "unclosedEvent": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "unclosedCalendar": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Component VCALENDAR not closed"
+      }
+    },
+    "mismatchedEnd": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "unclosedEventThenInvalid": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "leadingContinuation": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "whitespaceOnlyLine": {
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 3: Invalid content line: //EN"
+      }
+    },
+    "duplicateProperty": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//First//EN"
+      }
+    },
+    "oddParameters": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "emptyBegin": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
+      }
+    },
+    "descriptionAfterEvent": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN",
+        "description": "calendar description"
+      }
+    },
+    "nestedCalendar": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Outer//EN"
+      }
+    },
+    "calendarValuesWithColons": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "urn:example:prodid",
+        "method": "REQUEST"
+      }
+    },
+    "escapedIdentifiers": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Example, Inc.//App//EN"
+      }
+    },
+    "everyProperty": {
+      "ok": {
+        "uid": "cal",
+        "url": "https://example.com/",
+        "lastmod": "20240101T000000Z",
+        "categories": ["Team", "Public"],
+        "color": "navy",
+        "image": ["https://example.com/c.png"],
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN",
+        "refresh": "PT12H",
+        "source": "https://example.com/c.ics"
+      }
+    },
+    "lackingProperties": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN",
+        "method": "CANCEL"
+      }
+    }
+  },
+  "encode": {
+    "escapedIdentifiers": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example\\, Inc.//App//EN\r\nBEGIN:VTIMEZONE\r\nTZID:(UTC+10:00) Canberra\\, Melbourne\\, Sydney\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nDTSTART:20240115T100000\r\nUID:a\\,b\\;c\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    },
+    "minimal": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nEND:VCALENDAR\r\n"
+    },
+    "missingVersion": {
+      "err": {
+        "tag": "EncodeError",
+        "message": "VERSION property is required"
+      }
+    },
+    "missingProdid": {
+      "err": {
+        "tag": "EncodeError",
+        "message": "PRODID property is required"
+      }
+    },
+    "emptyProdid": {
+      "err": {
+        "tag": "EncodeError",
+        "message": "PRODID property is required"
+      }
+    },
+    "everything": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nNAME:Name\\; with\\, specials\\\\\r\nDESCRIPTION:Line one\\nLine two\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/London\r\nLAST-MODIFIED:20240101T000000Z\r\nTZURL:http://tz.example/london\r\nBEGIN:STANDARD\r\nDTSTART:19701025T020000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nTZNAME:GMT\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:19700329T010000\r\nTZOFFSETFROM:+0000\r\nTZOFFSETTO:+0100\r\nEND:DAYLIGHT\r\nEND:VTIMEZONE\r\nBEGIN:VTIMEZONE\r\nTZID:UTC\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nDTSTART:20240101T120000Z\r\nUID:event1\r\nDTSTAMP:20240101T000000Z\r\nDTEND:20240101T130000Z\r\nDURATION:PT1H\r\nSUMMARY:Summary\\; with\\, specials\r\nDESCRIPTION:Description\\nwith newline\r\nLOCATION:Room\\, 1\r\nORGANIZER:mailto:org@example.com\r\nATTENDEE:mailto:a@example.com\r\nATTENDEE:mailto:b@example.com\r\nCATEGORIES:WORK,MEETING\r\nSTATUS:CONFIRMED\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nRDATE:20240201T120000Z\r\nEXDATE:20240301T120000Z\r\nEXDATE:20240401T120000Z\r\nURL:https://example.com/event\r\nGEO:37.386013;-122.082932\r\nPRIORITY:0\r\nCLASS:PUBLIC\r\nBEGIN:VALARM\r\nACTION:EMAIL\r\nTRIGGER:-PT15M\r\nDURATION:PT5M\r\nREPEAT:0\r\nDESCRIPTION:Alarm\\; description\r\nSUMMARY:Alarm\\, summary\r\nATTENDEE:mailto:a@example.com\r\nATTACH:https://example.com/sound.wav\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240102\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240103\r\nSUMMARY:This is a very long summary that should be folded according to RFC \r\n 5545 line folding rules to ensure proper formatting\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240104\r\nDESCRIPTION:Café ☕ réunion — 東京 meeting with 🎉 emoji and ümla\r\n uts Café ☕ réunion — 東京 meeting with 🎉 emoji and ümlauts Caf\r\n é ☕ réunion — 東京 meeting with 🎉 emoji and ümlauts Café ☕ \r\n réunion — 東京 meeting with 🎉 emoji and ümlauts \r\nEND:VEVENT\r\nBEGIN:VTODO\r\nUID:todo1\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101T090000Z\r\nDUE:20240105T170000Z\r\nDURATION:P1D\r\nSUMMARY:Todo\\; summary\r\nDESCRIPTION:Todo\\, description\r\nLOCATION:Desk\r\nSTATUS:IN-PROCESS\r\nPERCENT-COMPLETE:0\r\nCOMPLETED:20240104T170000Z\r\nPRIORITY:9\r\nRRULE:FREQ=DAILY\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VTODO\r\nBEGIN:VTODO\r\nEND:VTODO\r\nBEGIN:VJOURNAL\r\nUID:journal1\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101\r\nSUMMARY:Journal\\; summary\r\nDESCRIPTION:Journal\\, description\r\nSTATUS:FINAL\r\nCLASS:CONFIDENTIAL\r\nEND:VJOURNAL\r\nBEGIN:VJOURNAL\r\nEND:VJOURNAL\r\nBEGIN:VFREEBUSY\r\nUID:fb1\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101T000000Z\r\nDTEND:20240102T000000Z\r\nORGANIZER:mailto:org@example.com\r\nURL:https://example.com/fb\r\nATTENDEE:mailto:a@example.com\r\nFREEBUSY;FBTYPE=BUSY:20240101T090000Z/20240101T100000Z,20240101T110000Z/202\r\n 40101T120000Z\r\nFREEBUSY:20240101T130000Z/PT1H\r\nEND:VFREEBUSY\r\nBEGIN:VFREEBUSY\r\nDTSTART:20240101\r\nDTEND:20240102\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+    },
+    "exactly75": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\r\nEND:VCALENDAR\r\n"
+    },
+    "exactly76": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\r\n X\r\nEND:VCALENDAR\r\n"
+    },
+    "veryLong": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY\r\n YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY\r\n YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY\r\n YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY\r\n YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY\r\n YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY\r\nEND:VCALENDAR\r\n"
+    }
+  },
+  "builder": {
+    "calendarWithEverything": {
+      "component": "VCALENDAR",
+      "version": "2.0",
+      "prodid": "-//Test//EN",
+      "calscale": "GREGORIAN",
+      "method": "PUBLISH",
+      "name": "Name",
+      "description": "Description",
+      "events": [
+        {
+          "component": "VEVENT",
+          "uid": "e1",
+          "dtstart": "20240101T120000Z",
+          "dtend": "20240101T130000Z",
+          "duration": "PT1H",
+          "summary": "Summary",
+          "description": "Description",
+          "location": "Location",
+          "organizer": "mailto:org@example.com",
+          "attendee": ["mailto:a@example.com", "mailto:b@example.com"],
+          "categories": ["A", "B"],
+          "status": "TENTATIVE",
+          "rrule": "FREQ=DAILY",
+          "url": "https://example.com",
+          "geo": {
+            "lat": 1.5,
+            "lon": -2.25
+          },
+          "priority": 3,
+          "class": "PRIVATE",
+          "dtstamp": "20240101T000000Z",
+          "alarms": [
+            {
+              "component": "VALARM",
+              "action": "DISPLAY",
+              "trigger": "-PT15M",
+              "description": "Reminder"
+            },
+            {
+              "component": "VALARM",
+              "action": "DISPLAY",
+              "trigger": "-PT5M"
+            },
+            {
+              "component": "VALARM",
+              "action": "AUDIO",
+              "trigger": "-PT1M"
+            }
+          ]
+        },
+        {
+          "component": "VEVENT",
+          "dtstart": "20240105"
+        }
+      ],
+      "todos": [
+        {
+          "component": "VTODO",
+          "uid": "t1",
+          "dtstart": "20240101",
+          "due": "20240102",
+          "duration": "P1D",
+          "summary": "Todo",
+          "description": "Todo description",
+          "location": "Desk",
+          "status": "COMPLETED",
+          "percent": 100,
+          "completed": "20240102",
+          "priority": 2,
+          "dtstamp": "20240101T000000Z",
+          "rrule": "FREQ=WEEKLY",
+          "alarms": [
+            {
+              "component": "VALARM",
+              "action": "DISPLAY",
+              "trigger": "-PT1H"
+            }
+          ]
+        },
+        {
+          "component": "VTODO",
+          "uid": "t2"
+        }
+      ],
+      "journals": [
+        {
+          "component": "VJOURNAL",
+          "uid": "j1",
+          "summary": "Journal"
+        }
+      ],
+      "timezones": [
+        {
+          "component": "VTIMEZONE",
+          "tzid": "UTC"
+        }
+      ]
+    },
+    "toICalString": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nNAME:Calendar\r\nBEGIN:VEVENT\r\nDTSTART:20240101T120000Z\r\nUID:e\r\nSUMMARY:Meeting\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+    "attendeesReplace": {
+      "component": "VEVENT",
+      "attendee": ["mailto:b@example.com"],
+      "dtstart": "1"
+    },
+    "negativePercent": {
+      "component": "VTODO",
+      "percent": 0
+    },
+    "emptyTodo": {
+      "component": "VTODO"
+    },
+    "eventWithoutStart": {
+      "thrown": "Event requires dtstart"
+    },
+    "calendarWithoutProdid": {
+      "thrown": "Calendar requires prodid"
+    },
+    "eventBuilderWithoutStartInCalendar": {
+      "thrown": "Event requires dtstart"
+    },
+    "revisionProperties": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nUID:cal\r\nURL:https://example.com/\r\nLAST-MODIFIED:20240101T000000Z\r\nCATEGORIES:Team\r\nREFRESH-INTERVAL;VALUE=DURATION:PT12H\r\nSOURCE;VALUE=URI:https://example.com/c.ics\r\nCOLOR:navy\r\nIMAGE;VALUE=URI:https://example.com/c.png\r\nBEGIN:VEVENT\r\nDTSTART:20240115T100000Z\r\nRDATE:20240201T100000Z\r\nEXDATE:20240202T100000Z\r\nGEO:-42.88;147.33\r\nTRANSP:TRANSPARENT\r\nRESOURCES:Projector,Room 1\r\nCONFERENCE;VALUE=URI:https://meet.example.com/a\r\nSEQUENCE:1\r\nCREATED:20240101T080000Z\r\nLAST-MODIFIED:20240102T080000Z\r\nRECURRENCE-ID:20240115T100000Z\r\nRELATED-TO:a\r\nRELATED-TO:b\r\nATTACH:https://example.com/a.txt\r\nCOMMENT:One\\, two\r\nCONTACT:Jim\r\nREQUEST-STATUS:2.0;Success\r\nCOLOR:turquoise\r\nIMAGE;VALUE=URI:https://example.com/i.png\r\nEND:VEVENT\r\nBEGIN:VTODO\r\nDTSTART:20240115T100000Z\r\nORGANIZER:mailto:org@example.com\r\nATTENDEE:mailto:a@example.com\r\nCATEGORIES:A\r\nURL:https://example.com\r\nRDATE:20240201T100000Z\r\nEXDATE:20240202T100000Z\r\nCLASS:PUBLIC\r\nGEO:-42.88;147.33\r\nRESOURCES:Projector,Room 1\r\nCONFERENCE;VALUE=URI:https://meet.example.com/a\r\nSEQUENCE:1\r\nCREATED:20240101T080000Z\r\nLAST-MODIFIED:20240102T080000Z\r\nRECURRENCE-ID:20240115T100000Z\r\nRELATED-TO:a\r\nRELATED-TO:b\r\nATTACH:https://example.com/a.txt\r\nCOMMENT:One\\, two\r\nCONTACT:Jim\r\nREQUEST-STATUS:2.0;Success\r\nCOLOR:turquoise\r\nIMAGE;VALUE=URI:https://example.com/i.png\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VTODO\r\nBEGIN:VFREEBUSY\r\nDTSTART:20240115T000000Z\r\nDTEND:20240116T000000Z\r\nFREEBUSY;FBTYPE=FREE:20240115T090000Z/PT1H\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+  },
+  "modules": {
+    "eventEverything": {
+      "event": {
+        "component": "VEVENT",
+        "dtstart": "20240101T120000Z",
+        "uid": "e1",
+        "dtend": "20240101T130000Z",
+        "duration": "PT1H",
+        "summary": "Summary",
+        "description": "Description",
+        "location": "Location",
+        "organizer": "mailto:org@example.com",
+        "attendee": ["mailto:a@example.com", "mailto:b@example.com"],
+        "categories": ["A", "B"],
+        "status": "CANCELLED",
+        "rrule": "FREQ=DAILY",
+        "url": "https://example.com",
+        "priority": 0,
+        "class": "CONFIDENTIAL"
+      },
+      "encoded": {
+        "ok": [
+          "BEGIN:VEVENT",
+          "DTSTART:20240101T120000Z",
+          "UID:e1",
+          "DTEND:20240101T130000Z",
+          "DURATION:PT1H",
+          "SUMMARY:Summary",
+          "DESCRIPTION:Description",
+          "LOCATION:Location",
+          "ORGANIZER:mailto:org@example.com",
+          "ATTENDEE:mailto:a@example.com",
+          "ATTENDEE:mailto:b@example.com",
+          "CATEGORIES:A,B",
+          "STATUS:CANCELLED",
+          "RRULE:FREQ=DAILY",
+          "URL:https://example.com",
+          "PRIORITY:0",
+          "CLASS:CONFIDENTIAL",
+          "END:VEVENT"
+        ]
+      }
+    },
+    "eventMinimal": {
+      "ok": ["BEGIN:VEVENT", "DTSTART:20240101", "END:VEVENT"]
+    },
+    "todoEverything": {
+      "todo": {
+        "component": "VTODO",
+        "uid": "t1",
+        "dtstart": "20240101",
+        "due": "20240102",
+        "summary": "Todo",
+        "description": "Description",
+        "location": "Desk",
+        "status": "NEEDS-ACTION",
+        "percent": 100,
+        "completed": "20240102",
+        "priority": 0,
+        "rrule": "FREQ=WEEKLY"
+      },
+      "encoded": {
+        "ok": [
+          "BEGIN:VTODO",
+          "UID:t1",
+          "DTSTART:20240101",
+          "DUE:20240102",
+          "SUMMARY:Todo",
+          "DESCRIPTION:Description",
+          "LOCATION:Desk",
+          "STATUS:NEEDS-ACTION",
+          "PERCENT-COMPLETE:100",
+          "COMPLETED:20240102",
+          "PRIORITY:0",
+          "RRULE:FREQ=WEEKLY",
+          "END:VTODO"
+        ]
+      }
+    },
+    "todoNegativePercent": {
+      "component": "VTODO",
+      "percent": 0
+    },
+    "calendarDefaults": {
+      "made": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Made//EN"
+      },
+      "built": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//effect-ical//EN"
+      }
+    },
+    "calendarEverything": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Piped//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:REQUEST\r\nNAME:Name\r\nDESCRIPTION:Description\r\nBEGIN:VEVENT\r\nDTSTART:20240101T120000Z\r\nUID:e1\r\nDTEND:20240101T130000Z\r\nSUMMARY:Summary\r\nDESCRIPTION:Desc\r\nLOCATION:Room\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240102\r\nEND:VEVENT\r\nBEGIN:VTODO\r\nUID:t1\r\nDTSTART:20240102\r\nDUE:20240103\r\nSUMMARY:Todo\r\nSTATUS:IN-PROCESS\r\nPERCENT-COMPLETE:0\r\nEND:VTODO\r\nBEGIN:VTODO\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"
+    },
+    "revisionProperties": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//effect-ical//EN\r\nUID:cal\r\nURL:https://example.com/\r\nLAST-MODIFIED:20240101T000000Z\r\nCATEGORIES:Team\r\nREFRESH-INTERVAL;VALUE=DURATION:PT12H\r\nSOURCE;VALUE=URI:https://example.com/c.ics\r\nCOLOR:navy\r\nIMAGE;VALUE=URI:https://example.com/c.png\r\nBEGIN:VEVENT\r\nDTSTART:20240115T100000Z\r\nDTSTAMP:20240101T000000Z\r\nRDATE:20240201T100000Z\r\nEXDATE:20240202T100000Z\r\nGEO:-42.88;147.33\r\nTRANSP:TRANSPARENT\r\nRESOURCES:Projector,Room 1\r\nCONFERENCE;VALUE=URI:https://meet.example.com/a\r\nSEQUENCE:1\r\nCREATED:20240101T080000Z\r\nLAST-MODIFIED:20240102T080000Z\r\nRECURRENCE-ID:20240115T100000Z\r\nRELATED-TO:a\r\nRELATED-TO:b\r\nATTACH:https://example.com/a.txt\r\nCOMMENT:One\\, two\r\nCONTACT:Jim\r\nREQUEST-STATUS:2.0;Success\r\nCOLOR:turquoise\r\nIMAGE;VALUE=URI:https://example.com/i.png\r\nEND:VEVENT\r\nBEGIN:VTODO\r\nDTSTAMP:20240101T000000Z\r\nDURATION:P1D\r\nORGANIZER:mailto:org@example.com\r\nATTENDEE:mailto:a@example.com\r\nCATEGORIES:A\r\nURL:https://example.com\r\nRDATE:20240201T100000Z\r\nEXDATE:20240202T100000Z\r\nCLASS:PUBLIC\r\nGEO:-42.88;147.33\r\nRESOURCES:Projector,Room 1\r\nCONFERENCE;VALUE=URI:https://meet.example.com/a\r\nSEQUENCE:1\r\nCREATED:20240101T080000Z\r\nLAST-MODIFIED:20240102T080000Z\r\nRECURRENCE-ID:20240115T100000Z\r\nRELATED-TO:a\r\nRELATED-TO:b\r\nATTACH:https://example.com/a.txt\r\nCOMMENT:One\\, two\r\nCONTACT:Jim\r\nREQUEST-STATUS:2.0;Success\r\nCOLOR:turquoise\r\nIMAGE;VALUE=URI:https://example.com/i.png\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"
+    }
+  }
+}
