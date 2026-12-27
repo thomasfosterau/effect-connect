@@ -147,7 +147,9 @@ describe("parseStream", () => {
     );
     expect(parts).toEqual([]);
     expect(result).toEqual(
-      Result.fail(new ParseError({ message: "VERSION property is required" })),
+      Result.fail(
+        new ParseError({ reason: "MissingVersion", message: "VERSION property is required" }),
+      ),
     );
   });
 
@@ -158,6 +160,7 @@ describe("parseStream", () => {
     expect(result).toEqual(
       Result.fail(
         new ParseError({
+          reason: "InvalidLine",
           message: "Error parsing content line at index 9: Invalid content line: ab",
           line: 10,
           column: 1,
@@ -176,7 +179,9 @@ describe("parseStream", () => {
 
   it("fails when the input has no calendar", () => {
     expect(runChunks("BEGIN:VEVENT\nEND:VEVENT\n", 4).result).toEqual(
-      Result.fail(new ParseError({ message: "No VCALENDAR component found" })),
+      Result.fail(
+        new ParseError({ reason: "NoCalendar", message: "No VCALENDAR component found" }),
+      ),
     );
   });
 

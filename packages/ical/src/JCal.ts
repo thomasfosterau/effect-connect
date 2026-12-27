@@ -218,7 +218,9 @@ const linesOf = ([name, properties, components]: Component): Result.Result<
  */
 export const parseResult = (json: Schema.Json): Result.Result<Types.VCalendar, ParseError> => {
   if (!JsonLines.isShallow(json)) {
-    return Result.fail(new ParseError({ message: "The JSON is nested too deeply" }));
+    return Result.fail(
+      new ParseError({ reason: "TooDeep", message: "The JSON is nested too deeply" }),
+    );
   }
   const text = Result.gen(function* () {
     const component = yield* Result.mapError(decode(json), ({ message }) => message);
@@ -233,7 +235,8 @@ export const parseResult = (json: Schema.Json): Result.Result<Types.VCalendar, P
   });
   return Result.flatMap(
     Result.mapBoth(text, {
-      onFailure: (message) => new ParseError({ message: `Invalid jCal: ${message}` }),
+      onFailure: (message) =>
+        new ParseError({ reason: "InvalidJson", message: `Invalid jCal: ${message}` }),
       onSuccess: Arr.join("\r\n"),
     }),
     parseText,

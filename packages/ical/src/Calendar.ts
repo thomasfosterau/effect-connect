@@ -289,7 +289,10 @@ export const decode = (icalString: string): Effect.Effect<Calendar, ParseError> 
               calendar.calscale === undefined ? undefined : Str.toUpperCase(calendar.calscale),
           }),
           () =>
-            new ParseError({ message: `CALSCALE must be GREGORIAN, got "${calendar.calscale}"` }),
+            new ParseError({
+              reason: "UnsupportedCalscale",
+              message: `CALSCALE must be GREGORIAN, got "${calendar.calscale}"`,
+            }),
         ),
       ),
     ),

@@ -58,7 +58,16 @@ import type * as Types from "./types.js";
  * The parser's failure: the input is not a well-formed `VCALENDAR` (no
  * calendar, an unclosed calendar, a line without a `:`, components nested
  * more than 100 levels deep, or a missing or wrong `VERSION` / `PRODID`).
- * `message` says which.
+ * `message` says which, for people, and `reason` for code:
+ *
+ * - `NoCalendar`: nothing opens a `VCALENDAR`.
+ * - `UnclosedCalendar`: its `END` is missing.
+ * - `InvalidLine`: a line is not a content line.
+ * - `TooDeep`: components are nested too deeply.
+ * - `MissingVersion`, `UnsupportedVersion`, `MissingProdid`: what `VERSION` and
+ *   `PRODID` lack.
+ * - `UnsupportedCalscale`: a `CALSCALE` that `Calendar.decode` does not take.
+ * - `InvalidJson`: the JSON given to `JCal` is not jCal.
  *
  * When the failure belongs to one content line, `line` and `column` (both
  * 1-based) locate where that line starts in the input: the line without a
@@ -70,6 +79,17 @@ import type * as Types from "./types.js";
 export class ParseError extends Schema.TaggedError<ParseError, { readonly brand: unique symbol }>()(
   "ParseError",
   {
+    reason: Schema.Literals([
+      "NoCalendar",
+      "UnclosedCalendar",
+      "InvalidLine",
+      "TooDeep",
+      "MissingVersion",
+      "UnsupportedVersion",
+      "MissingProdid",
+      "UnsupportedCalscale",
+      "InvalidJson",
+    ]),
     message: Schema.String,
     line: Schema.optional(Schema.Int),
     column: Schema.optional(Schema.Int),
@@ -156,7 +176,8 @@ const nameAndValue = /*#__PURE__*/ Compiler.jit(
 /** A line without its parameters, read by {@link nameAndValue}. */
 const parseLegacyLine = (line: string): Result.Result<NameValue, ParseError> =>
   Result.mapBoth(Parser.parse(nameAndValue, line), {
-    onFailure: () => new ParseError({ message: `Invalid content line: ${line}` }),
+    onFailure: () =>
+      new ParseError({ reason: "InvalidLine", message: `Invalid content line: ${line}` }),
     onSuccess: ({ name, value }) => {
       const upper = Str.toUpperCase(name);
       return {
@@ -517,6 +538,7 @@ export const reader = (contents: Contents, locate: Locate) => {
     depth > MAX_DEPTH
       ? Result.fail(
           new ParseError({
+            reason: "TooDeep",
             message: `Components are nested more than ${MAX_DEPTH} levels deep`,
             ...locate(begin),
           }),
@@ -561,9 +583,15 @@ export const unclosed = (
   offset = 0,
 ): ParseError =>
   Option.match(broken, {
-    onNone: () => new ParseError({ message: "Component VCALENDAR not closed", ...begin }),
+    onNone: () =>
+      new ParseError({
+        reason: "UnclosedCalendar",
+        message: "Component VCALENDAR not closed",
+        ...begin,
+      }),
     onSome: ([index, { message }]) =>
       new ParseError({
+        reason: "InvalidLine",
         message: `Error parsing content line at index ${offset + index}: ${message}`,
         ...locate(index),
       }),
@@ -624,15 +652,22 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
   const version = calendar["version"];
   const prodid = calendar["prodid"];
   if (!version) {
-    return Result.fail(new ParseError({ message: "VERSION property is required" }));
+    return Result.fail(
+      new ParseError({ reason: "MissingVersion", message: "VERSION property is required" }),
+    );
   }
   if (version !== "2.0") {
     return Result.fail(
-      new ParseError({ message: `VERSION must be "2.0", got "${describeField(version)}"` }),
+      new ParseError({
+        reason: "UnsupportedVersion",
+        message: `VERSION must be "2.0", got "${describeField(version)}"`,
+      }),
     );
   }
   if (!prodid || !P.isString(prodid)) {
-    return Result.fail(new ParseError({ message: "PRODID property is required" }));
+    return Result.fail(
+      new ParseError({ reason: "MissingProdid", message: "PRODID property is required" }),
+    );
   }
   const properties = R.filter(
     {
@@ -676,7 +711,10 @@ const parseFirst = (icalString: string): Result.Result<ParsedComponent, ParseErr
       onSome: ({ offset }) => ContentLine.positionOf(icalString, offset),
     });
   return Option.match(Arr.findFirstIndex(contents, isCalendarBegin), {
-    onNone: () => Result.fail(new ParseError({ message: "No VCALENDAR component found" })),
+    onNone: () =>
+      Result.fail(
+        new ParseError({ reason: "NoCalendar", message: "No VCALENDAR component found" }),
+      ),
     onSome: (start) => parseCalendar(contents, start, locate),
   });
 };
