@@ -215,8 +215,13 @@ const canonicalUrl = (url: string): string =>
 export const isSameUrl = (self: string, that: string): boolean =>
   canonicalUrl(self) === canonicalUrl(that);
 
-/** `href` in full. One that is not a URL is left for the request to fail with. */
-const resolve = (href: string, base: string): string =>
+/**
+ * An `href` in full, resolved against the URL of the resource it came with. One
+ * that is not a URL stays as it is, so that a request to it fails.
+ *
+ * @category urls
+ */
+export const resolveUrl = (href: string, base: string): string =>
   Result.match(Url.fromString(href, base), {
     onFailure: () => href,
     onSuccess: (url) => url.href,
@@ -457,7 +462,7 @@ const readResources = (
       ...multistatus,
       responses: Arr.map(multistatus.responses, (resource) => ({
         ...resource,
-        url: resolve(resource.href, url),
+        url: resolveUrl(resource.href, url),
       })),
     };
   });
@@ -522,7 +527,10 @@ export const make = ({
       href,
       { headers = {}, body, contentType = xmlType } = {},
     ) => {
-      const plain = HttpClientRequest.setHeaders(request(method, resolve(href, baseUrl)), headers);
+      const plain = HttpClientRequest.setHeaders(
+        request(method, resolveUrl(href, baseUrl)),
+        headers,
+      );
       return Effect.filterOrElse(
         client.execute(
           // Not `bodyText`: its bytes can be sent only once, so Node's `fetch`
@@ -559,7 +567,7 @@ export const make = ({
         Effect.flatMap(
           execute(method, href, {
             headers: {
-              destination: resolve(destination, baseUrl),
+              destination: resolveUrl(destination, baseUrl),
               overwrite: overwriteHeader(overwrite),
               depth: `${depth}`,
             },

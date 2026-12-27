@@ -59,6 +59,10 @@
       "types": "./dist/DavAuth.d.ts",
       "import": "./dist/DavAuth.js"
     },
+    "./DavDiscovery": {
+      "types": "./dist/DavDiscovery.d.ts",
+      "import": "./dist/DavDiscovery.js"
+    },
     "./DavXml": {
       "types": "./dist/DavXml.d.ts",
       "import": "./dist/DavXml.js"
