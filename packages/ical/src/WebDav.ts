@@ -198,7 +198,14 @@ const canonicalSegment = (segment: string): string =>
     () => segment,
   );
 
-const canonicalUrl = (url: string): string =>
+/**
+ * An absolute URL with one spelling for each character, for use as a key: two
+ * URLs that {@link isSameUrl} takes to be the same have the same one. Send
+ * requests to the URL as the server wrote it.
+ *
+ * @category urls
+ */
+export const normalizeUrl = (url: string): string =>
   Result.match(Url.fromString(url), {
     onFailure: () => url,
     onSuccess: ({ origin, pathname, search }) =>
@@ -213,7 +220,7 @@ const canonicalUrl = (url: string): string =>
  * @category urls
  */
 export const isSameUrl = (self: string, that: string): boolean =>
-  canonicalUrl(self) === canonicalUrl(that);
+  normalizeUrl(self) === normalizeUrl(that);
 
 /**
  * An `href` in full, resolved against the URL of the resource it came with. One

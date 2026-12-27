@@ -1,6 +1,6 @@
 # API reference
 
-Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`DavAuth`](#webdav-sign-in-davauth) and [`DavDiscovery`](#server-discovery-davdiscovery).
+Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`DavSync`](#keeping-a-copy-davsync), [`DavAuth`](#webdav-sign-in-davauth) and [`DavDiscovery`](#server-discovery-davdiscovery).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
@@ -466,6 +466,29 @@ Each `href` is resolved against `baseUrl`. One that names another server is sent
 In a multistatus each response also has a `url`, its `href` in full. Compare URLs with `isSameUrl(a, b)`, because servers differ in what they percent-encode. `resolveUrl(href, resource.url)` does the same for an `href` in a property. A property or resource that failed inside a multistatus is not an error.
 
 **Errors.** `DavNotFound` (404), `DavPreconditionFailed` (412), `DavForbidden` (403), `DavConflict` (409), `DavInsufficientStorage` (507) and `DavUnexpectedStatus` (any other) have the `method`, `url`, `status` and `body`, and the `conditions` of a `DAV:error` body: `hasCondition(error, DavXml.dav("valid-sync-token"))`. `DavPartialFailure` is a `DELETE`, `COPY` or `MOVE` that failed for some members of a collection, listed in `failures`. `DavMalformedResponse` is a multistatus that cannot be read. When there is no response at all, the error is the `HttpClientError` of `effect/http`.
+
+## Keeping a copy: `DavSync`
+
+`sync` gives what changed in a calendar or address book since a `SyncState`, as a stream of batches. Store each batch with its `state`; the next sync starts there.
+
+```ts
+import * as DavSync from "@thomasfosterau/effect-ical/DavSync";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+
+const pull = (
+  calendar: string,
+  state: DavSync.SyncState,
+  store: (batch: DavSync.Batch) => Effect.Effect<void>,
+) => DavSync.sync(calendar, state, { data: "calendar" }).pipe(Stream.runForEach(store));
+```
+
+- Start with `DavSync.empty`. `SyncState` is a schema, so you can store it as JSON.
+- A batch has `changed` (URL, ETag and, with `data`, the iCalendar or vCard text), `deleted` (URLs), `failed` and `state`. It holds at most `batchSize` changes, 50 by default, and is fetched only when you take it.
+- The state's sync token moves on only once everything before it is in a batch. If you stop in the middle, the next sync carries on from the last `state` you stored.
+- `failed` lists members that the server listed but did not give. The sync carries on without them and keeps the old token, so the next one tries them again.
+- It uses `sync-collection` (RFC 6578) and follows lists that the server cuts short. When the server no longer knows the token, it reads the whole list, still gives only the differences, and sets `hasExpiredToken`. Where the server has no `sync-collection`, it compares `getctag` and then every ETag.
+- It leaves out collections inside the collection. For a single report of your own, use `WebDav.report` with `DavXml.syncCollection`.
 
 ## WebDAV sign-in: `DavAuth`
 
