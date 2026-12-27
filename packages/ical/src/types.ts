@@ -14,7 +14,7 @@ import type * as ContentLine from "./ContentLine.js";
  * `attendee`, …), as the parser read them and the encoder writes them back.
  *
  * Each field holds one parameter list per content line its value came from:
- * a single-valued field has one (the line whose value was kept); `attendee`,
+ * a single-valued field has one (the first line with a value; repeats are in `extra`); `attendee`,
  * `rdate` and `exdate` have one per value, in order; `categories` has one per
  * `CATEGORIES` line (the encoder writes one line, with the first list). The
  * parser sets a field only when one of its lines carried parameters, and sets
@@ -59,10 +59,11 @@ export interface Preserved {
   /** Parameters of the typed fields (`DTSTART;TZID=…`, `ATTENDEE;CN=…`). */
   parameters?: FieldParameters;
   /**
-   * The properties the component does not type (`X-` and IANA properties
-   * such as `SEQUENCE`, `CREATED`, `TRANSP`, `GEO`, `FREEBUSY`), in order,
-   * as read: raw (still escaped) values, parameters included. The encoder
-   * writes them after the typed fields.
+   * The property lines no field holds: the properties the component does not
+   * type (`X-` and IANA properties such as `SEQUENCE`, `CREATED`, `TRANSP`,
+   * `GEO`, `FREEBUSY`), and the repeats of one it holds once. They are in
+   * order and as read: raw (still escaped) values, parameters included. The
+   * encoder writes them after the typed fields.
    */
   extra?: ReadonlyArray<ContentLine.ContentLine>;
   /** Sub-components of a type the model does not hold here, verbatim, in order. */

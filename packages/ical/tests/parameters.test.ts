@@ -69,10 +69,10 @@ describe("parameters", () => {
     expect(calendarValue.events?.[0]).not.toHaveProperty("parameters");
   });
 
-  it("keeps the parameters of the line whose value is kept", () => {
-    const event = parsed(calendar("BEGIN:VEVENT", "DTSTART;TZID=A:1", "DTSTART:2", "END:VEVENT"))
+  it("keeps the parameters of the line the field holds", () => {
+    const event = parsed(calendar("BEGIN:VEVENT", "DTSTART:1", "DTSTART;TZID=A:2", "END:VEVENT"))
       .events?.[0];
-    expect(event?.dtstart).toBe("2");
+    expect(event?.dtstart).toBe("1");
     expect(event).not.toHaveProperty("parameters");
   });
 

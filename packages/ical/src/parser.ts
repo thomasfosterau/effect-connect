@@ -207,7 +207,7 @@ const isTypedLine = (componentType: string): ((line: NameValue) => boolean) => {
 
 /**
  * The parameters of a component's typed property lines, by field (see
- * {@link Types.FieldParameters}): the kept line's for a single-valued
+ * {@link Types.FieldParameters}): the held line's for a single-valued
  * property, every line's for a repeatable one, and only the fields where some
  * line carried parameters.
  */
@@ -221,16 +221,16 @@ const fieldParameters = (
       (group): ReadonlyArray<ReadonlyArray<ContentLine.Parameter>> =>
         isArrayProperty(group[0].name)
           ? Arr.map(group, ({ parameters }) => parameters)
-          : [Arr.lastNonEmpty(group).parameters],
+          : [Arr.headNonEmpty(group).parameters],
     ),
     (lists) => Arr.some(lists, Arr.isReadonlyArrayNonEmpty),
   );
 
 /**
- * Collect a component's property lines into fields: the last occurrence of a
- * single-valued property wins; repeatable ones collect into arrays in order.
- * Untyped properties are collected too, under their lower-cased names, as
- * they always were; {@link preserved} keeps them as read in `extra`.
+ * Collect a component's property lines into fields; repeatable properties
+ * collect into arrays in order. Untyped properties are collected too, under
+ * their lower-cased names, the last occurrence winning; {@link preserved}
+ * keeps them as read in `extra`.
  */
 const collectProperties = (lines: ReadonlyArray<NameValue>) => {
   const [repeated, single] = Arr.partition(lines, (line) =>
@@ -257,30 +257,46 @@ const nonEmpty = <A>(values: ReadonlyArray<A>): Option.Option<ReadonlyArray<A>> 
   Arr.isReadonlyArrayNonEmpty(values) ? Option.some(values) : Option.none();
 
 /**
+ * Whether a line repeats a property the component types but holds once. The
+ * field takes the first line with a value, because the encoder leaves an empty
+ * one out.
+ */
+const isRepeat = (
+  componentType: string,
+  lines: ReadonlyArray<NameValue>,
+): ((line: NameValue) => boolean) => {
+  const isTyped = isTypedLine(componentType);
+  const isHeldOnce = (line: NameValue): boolean => isTyped(line) && !isArrayProperty(line.name);
+  const held = R.map(
+    Arr.groupBy(Arr.filter(lines, isHeldOnce), ({ name }) => name),
+    (group) =>
+      Option.getOrElse(
+        Arr.findFirst(group, ({ value }) => value !== ""),
+        () => group[0],
+      ),
+  );
+  return (line) => isHeldOnce(line) && held[line.name] !== line;
+};
+
+/**
  * The {@link Types.Preserved} fields of a component, each set only when
- * non-empty: its typed fields' `parameters`, its untyped property lines as
- * read (`extra`), and its children of a type it does not hold in a field,
- * verbatim (`components`).
+ * non-empty: its typed fields' `parameters`, the property lines that no field
+ * holds, as read (`extra`), and its children of a type it does not hold in a
+ * field, verbatim (`components`).
  */
 const preserved = (
   componentType: string,
-  lines: ReadonlyArray<NameValue>,
+  held: ReadonlyArray<NameValue>,
+  extra: ReadonlyArray<NameValue>,
   children: ReadonlyArray<ParsedComponent>,
 ): Types.Preserved => {
-  const parameters = fieldParameters(componentType, lines);
-  const isTyped = isTypedLine(componentType);
+  const parameters = fieldParameters(componentType, held);
   // One `getSomes` per field: each record is homogeneous in its value type.
   return {
     ...R.getSomes({
       parameters: R.isEmptyRecord(parameters) ? Option.none() : Option.some(parameters),
     }),
-    ...R.getSomes({
-      extra: nonEmpty(
-        Arr.filterMap(lines, (line) =>
-          isTyped(line) ? Result.failVoid : Result.succeed(line.content),
-        ),
-      ),
-    }),
+    ...R.getSomes({ extra: nonEmpty(Arr.map(extra, ({ content }) => content)) }),
     ...R.getSomes({
       components: nonEmpty(
         Arr.filterMap(children, (child) =>
@@ -409,17 +425,23 @@ export const assemble = (
   componentType: string,
   lines: ReadonlyArray<NameValue>,
   children: ReadonlyArray<ParsedComponent>,
-): ParsedComponent => ({
-  component: {
-    ...collectProperties(lines),
-    component: componentType,
-    ...subComponentFields(componentType, children),
-    ...preserved(componentType, lines, children),
-  },
-  raw: verbatim(componentType, lines, children),
-  componentType,
-  children,
-});
+): ParsedComponent => {
+  const isTyped = isTypedLine(componentType);
+  const repeats = isRepeat(componentType, lines);
+  const held = Arr.filter(lines, (line) => !repeats(line));
+  const extra = Arr.filter(lines, (line) => !isTyped(line) || repeats(line));
+  return {
+    component: {
+      ...collectProperties(held),
+      component: componentType,
+      ...subComponentFields(componentType, children),
+      ...preserved(componentType, held, extra, children),
+    },
+    raw: verbatim(componentType, lines, children),
+    componentType,
+    children,
+  };
+};
 
 /**
  * Reads the components in `contents`.

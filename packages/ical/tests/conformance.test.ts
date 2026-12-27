@@ -105,6 +105,11 @@ describe("validate", () => {
       ["error events.0 SEQUENCE"],
     ],
     [
+      "a repeated property the model holds once",
+      event("DTSTART:20240115T100000Z", "RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY"),
+      ["error events.0 DTSTART", "warning events.0 RRULE"],
+    ],
+    [
       "DTEND with DURATION",
       event("DTEND:20240115T110000Z", "DURATION:PT1H"),
       ["error events.0 DTEND"],

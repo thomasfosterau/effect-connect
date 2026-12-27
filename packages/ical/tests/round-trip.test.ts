@@ -279,4 +279,46 @@ describe("lossless round-trip", () => {
       ].join("\r\n"),
     );
   });
+
+  it("keeps every line of a property the model holds once", () => {
+    const text = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Test//EN",
+      "BEGIN:VTIMEZONE",
+      "TZID:A",
+      "BEGIN:STANDARD",
+      "DTSTART:19701025T020000",
+      "TZOFFSETFROM:+0100",
+      "TZOFFSETTO:+0000",
+      "TZNAME;LANGUAGE=en:GMT",
+      "TZNAME;LANGUAGE=fr:HMG",
+      "END:STANDARD",
+      "END:VTIMEZONE",
+      "BEGIN:VEVENT",
+      "DTSTART:20240101",
+      "BEGIN:VALARM",
+      "ACTION:EMAIL",
+      "TRIGGER:-PT5M",
+      "ATTACH:https://example.com/a",
+      "ATTACH:https://example.com/b",
+      "END:VALARM",
+      "END:VEVENT",
+      "BEGIN:VJOURNAL",
+      "DESCRIPTION:",
+      "DESCRIPTION:one\\, two",
+      "DESCRIPTION:three",
+      "END:VJOURNAL",
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n");
+    const calendar = parsed(text);
+    expect(calendar.timezones?.[0]?.standard?.[0]?.tzname).toBe("GMT");
+    expect(calendar.events?.[0]?.alarms?.[0]?.attach).toBe("https://example.com/a");
+    expect(calendar.journals?.[0]).toMatchObject({
+      description: "one, two",
+      extra: [{ value: "" }, { value: "three" }],
+    });
+    expect(canonical(encodeSync(calendar))).toEqual(canonical(text));
+  });
 });
