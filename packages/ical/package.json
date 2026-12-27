@@ -75,6 +75,10 @@
       "types": "./dist/Todo.d.ts",
       "import": "./dist/Todo.js"
     },
+    "./Value": {
+      "types": "./dist/Value.d.ts",
+      "import": "./dist/Value.js"
+    },
     "./VCard": {
       "types": "./dist/VCard.d.ts",
       "import": "./dist/VCard.js"

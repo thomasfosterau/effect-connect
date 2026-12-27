@@ -16,6 +16,7 @@ import * as ContentLine from "../src/ContentLine.ts";
 import { encodeResult } from "../src/encoder.ts";
 import { parseResult } from "../src/parser.ts";
 import type { VCalendar } from "../src/types.ts";
+import * as Value from "../src/Value.ts";
 import * as VCard from "../src/VCard.ts";
 import { counterexample } from "./helpers/effect.ts";
 
@@ -187,6 +188,58 @@ describe("encoders", () => {
         Eq.equals(
           Result.flatMap(VCard.encodeResult(VCard.make(value)), VCard.parseResult),
           Result.succeed([VCard.make(newlines(value))]),
+        ),
+      ),
+    ).toEqual(Option.none());
+  });
+});
+
+/** Finds a value that does not read back as it was written. */
+const unstable = <A>(
+  schema: Schema.Codec<A, string>,
+  values: Arbitrary.Arbitrary<A> = Arbitrary.schema(Schema.toType(schema)),
+) =>
+  counterexample(values, (value) =>
+    Eq.equals(
+      Result.flatMap(Schema.encodeResult(schema)(value), Schema.decodeResult(schema)),
+      Result.succeed(value),
+    ),
+  );
+
+describe("typed values", () => {
+  // Weeks alone, or no weeks.
+  const durations = Arbitrary.map(
+    Arbitrary.schema(Schema.Struct({ ...Value.IsoDuration.fields, isInWeeks: Schema.Boolean })),
+    ({ isInWeeks, weeks, ...rest }): Value.IsoDuration =>
+      isInWeeks
+        ? { ...rest, weeks, days: 0, hours: 0, minutes: 0, seconds: 0 }
+        : { ...rest, weeks: 0 },
+  );
+
+  it("read back as they were written", () => {
+    expect([
+      unstable(Value.CalendarDateFromString),
+      unstable(Value.DateTimeFromString),
+      unstable(Value.IsoDurationFromString, durations),
+      unstable(Value.PeriodFromString),
+      unstable(Value.UtcOffsetFromString),
+      unstable(Value.BooleanFromString),
+      unstable(Value.IntegerFromString),
+      unstable(Value.RecurrenceRuleFromString),
+    ]).toEqual(Arr.replicate(Option.none(), 8));
+  });
+
+  it("read back from a component with the parameters formatDate gives", () => {
+    expect(
+      counterexample(Arbitrary.schema(Value.DateValue), (value) =>
+        Eq.equals(
+          Result.flatMap(Value.formatDate(value), ({ value: line, parameters }) =>
+            Value.readDates(
+              { component: "VEVENT", extra: [{ name: "X-DATE", parameters, value: line }] },
+              "X-DATE",
+            ),
+          ),
+          Result.succeed([value]),
         ),
       ),
     ).toEqual(Option.none());

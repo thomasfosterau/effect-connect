@@ -25,7 +25,7 @@ type Unset = undefined;
  * parsed component may lack one its type requires, and every list is
  * read-only, so the Schema classes fit too.
  */
-type Encodable<T> = { readonly [K in keyof T]?: EncodableField<T[K]> | Unset };
+export type Encodable<T> = { readonly [K in keyof T]?: EncodableField<T[K]> | Unset };
 
 type EncodableField<V> =
   V extends ReadonlyArray<infer A>

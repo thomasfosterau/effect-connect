@@ -110,6 +110,11 @@ describe("validate", () => {
       ["error events.0 DTSTART", "warning events.0 RRULE"],
     ],
     [
+      "dates that are malformed or do not exist",
+      event("DTEND:20240230T100000Z").concat(component("VTODO", "DUE:2024-01-15")),
+      ["error events.0 DTEND", "error todos.0 DUE"],
+    ],
+    [
       "DTEND with DURATION",
       event("DTEND:20240115T110000Z", "DURATION:PT1H"),
       ["error events.0 DTEND"],

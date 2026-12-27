@@ -229,6 +229,7 @@ export default defineConfig({
       DavXml: "src/DavXml.ts",
       Event: "src/Event.ts",
       Todo: "src/Todo.ts",
+      Value: "src/Value.ts",
       VCard: "src/VCard.ts",
       WebDav: "src/WebDav.ts",
     },

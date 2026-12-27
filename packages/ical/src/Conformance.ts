@@ -9,10 +9,6 @@
  * @module
  */
 
-import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
-import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
-import * as Parser from "@thomasfosterau/effect-parse/Parser";
-import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -22,8 +18,10 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as ContentLine from "./ContentLine.js";
-import { fieldName, isTypedProperty } from "./properties.js";
+import { extraLines, type Typed, typedValues } from "./fields.js";
+import { fieldName } from "./properties.js";
 import type * as Types from "./types.js";
+import * as Value from "./Value.js";
 import type * as VCard from "./VCard.js";
 
 /**
@@ -70,11 +68,10 @@ type Path = Issue["path"];
 
 type Issues = ReadonlyArray<Issue>;
 
-/** One component to check: its name, where it is and its fields. */
-interface Subject {
-  readonly type: string;
-  readonly path: Path;
+/** One component to check, and where it is. */
+interface Subject extends Typed {
   readonly component: Types.Preserved;
+  readonly path: Path;
 }
 
 const issueAt =
@@ -206,26 +203,6 @@ const propertyTables: R.ReadonlyRecord<string, PropertyTable> = {
   },
 };
 
-/** The untyped lines of a component with this property name. */
-const extraLines = (component: Types.Preserved, name: string) =>
-  Arr.filter(component.extra ?? [], (line) => line.group === undefined && line.name === name);
-
-/**
- * The typed field's values. A field the component does not type is ignored:
- * the parser fills it from a line `extra` holds too. A structured `geo` is
- * the exception, since it has no such line.
- */
-const typedValues = ({ type, component }: Subject, name: string): ReadonlyArray<unknown> => {
-  const field = fieldName(name);
-  const value = P.hasProperty(component, field) ? component[field] : undefined;
-  return isTypedProperty(type)(name) || (name === "GEO" && P.isObject(value))
-    ? Arr.filter(
-        Arr.isArray(value) ? value : [value],
-        (item) => P.isNotNullish(item) && item !== "",
-      )
-    : [];
-};
-
 /** How many times a component holds a property. */
 const occurrences = (subject: Subject, name: string): number =>
   typedValues(subject, name).length + extraLines(subject.component, name).length;
@@ -264,27 +241,14 @@ const checkTable = (subject: Subject, table: PropertyTable): Issues => {
 // Dates
 // ---------------------------------------------------------------------------
 
-const digits = (count: number) => Token.takeWhile(Ascii.isDigit, { min: count, max: count });
+const decodeDate = /*#__PURE__*/ Schema.decodeOption(Value.CalendarDateFromString);
+const decodeDateTime = /*#__PURE__*/ Schema.decodeOption(Value.DateTimeFromString);
 
-/** The value type of a `DATE` or `DATE-TIME`, by its shape. */
-const dateKind = /*#__PURE__*/ Compiler.jit(
-  /*#__PURE__*/ Parser.allConsuming(
-    /*#__PURE__*/ Parser.preceded(
-      /*#__PURE__*/ digits(8),
-      /*#__PURE__*/ Parser.alt(
-        /*#__PURE__*/ Parser.as(
-          /*#__PURE__*/ Parser.seq(
-            /*#__PURE__*/ Token.literal("T"),
-            /*#__PURE__*/ digits(6),
-            /*#__PURE__*/ Parser.opt(/*#__PURE__*/ Token.literal("Z")),
-          ),
-          "DATE-TIME",
-        ),
-        /*#__PURE__*/ Parser.as(Parser.eof, "DATE"),
-      ),
-    ),
-  ),
-);
+/** The value type of a `DATE` or `DATE-TIME`, or `None` when the text is neither. */
+const dateKind = (value: string): Option.Option<string> =>
+  Option.orElse(Option.as(decodeDate(value), "DATE"), () =>
+    Option.as(decodeDateTime(value), "DATE-TIME"),
+  );
 
 /** The value of a date property, its value type and its `TZID`. */
 interface DateValue {
@@ -307,9 +271,10 @@ const parameterOf = (component: Types.Preserved, name: string, parameter: string
 
 const dateOf = (subject: Subject, name: string): Option.Option<Result.Result<DateValue, string>> =>
   Option.map(Option.filter(Arr.head(typedValues(subject, name)), P.isString), (value) =>
-    Result.mapBoth(Parser.parse(dateKind, value), {
-      onFailure: () => value,
-      onSuccess: (kind) => ({ value, kind, zone: parameterOf(subject.component, name, "TZID") }),
+    Option.match(dateKind(value), {
+      onNone: () => Result.fail(value),
+      onSome: (kind) =>
+        Result.succeed({ value, kind, zone: parameterOf(subject.component, name, "TZID") }),
     }),
   );
 
