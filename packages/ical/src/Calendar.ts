@@ -10,18 +10,13 @@
  * @module
  */
 
-import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
-import * as Parser from "@thomasfosterau/effect-parse/Parser";
-import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
-import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import { calendarLines, formatOrDie, joinLines } from "./components.js";
 import { Event } from "./Event.js";
-import { ParseError } from "./parser.js";
+import { ParseError, parseResult } from "./parser.js";
 import { Todo } from "./Todo.js";
 
 /**
@@ -196,88 +191,38 @@ export const encode = ({
     ),
   );
 
-/** The top-level calendar properties `decode` reads. */
-const decodedProperties = [
-  "PRODID",
-  "VERSION",
-  "NAME",
-  "DESCRIPTION",
-  "CALSCALE",
-  "METHOD",
-] as const;
-
-/** Text up to a line ending; a lone `CR` is content. */
-const lineText = (stop: string) =>
-  Parser.fold(
-    Parser.alt(
-      Token.takeTill(`${stop}\r\n`, { min: 1 }),
-      Parser.terminated(Token.literal("\r"), Parser.not(Token.literal("\n"))),
-    ),
-    { init: () => "", f: (text: string, chunk: string) => text + chunk },
-  );
+const decodeCalendar = /*#__PURE__*/ Schema.decodeUnknownResult(Calendar);
 
 /**
- * The physical lines of a text (split at `\r\n` or `\n`, not unfolded), each
- * as the key before its first `:` and, when it has one, the value after it.
- */
-const keyValueLines = /*#__PURE__*/ Compiler.jit(
-  /*#__PURE__*/ Parser.separated(
-    /*#__PURE__*/ Parser.struct({
-      key: /*#__PURE__*/ lineText(":"),
-      value: /*#__PURE__*/ Parser.opt(
-        /*#__PURE__*/ Parser.preceded(/*#__PURE__*/ Token.literal(":"), /*#__PURE__*/ lineText("")),
-      ),
-    }),
-    /*#__PURE__*/ Parser.alt(
-      /*#__PURE__*/ Token.literal("\r\n"),
-      /*#__PURE__*/ Token.literal("\n"),
-    ),
-  ),
-);
-
-/**
- * Read a calendar's top-level properties (`PRODID`, `VERSION`, `NAME`,
- * `DESCRIPTION`, `CALSCALE`, `METHOD`) from iCalendar text, failing with a
- * `ParseError` when `PRODID` is missing or `VERSION` is not `2.0`.
+ * Read a calendar's own properties (`PRODID`, `VERSION`, `CALSCALE`,
+ * `METHOD`, `NAME`, `DESCRIPTION`) from iCalendar text.
  *
- * A shallow reader: it does not unfold lines or descend into components, so
- * the returned calendar has no events or to-dos, and a property line inside a
- * component counts as the calendar's own (the last occurrence wins). For a
- * full parse, use `parse` from the package root.
+ * The text is read as the `parse` function at the package root reads it, and
+ * fails with a `ParseError` where that does, or when `CALSCALE` is not
+ * `GREGORIAN` (in any case). The returned calendar has no events, to-dos or
+ * other components: use `parse` for those.
  *
  * @category decoding
  */
 export const decode = (icalString: string): Effect.Effect<Calendar, ParseError> =>
-  Effect.suspend(() => {
-    const properties = R.fromEntries(
-      Arr.filterMap(
-        Result.getOrElse(Parser.parse(keyValueLines, icalString), () => []),
-        ({ key, value }) =>
-          Arr.contains(decodedProperties, key)
-            ? Result.succeed([key, Option.getOrElse(value, () => "")] as const)
-            : Result.failVoid,
+  Effect.suspend(() =>
+    Effect.fromResult(
+      Result.flatMap(
+        parseResult(icalString),
+        ({ prodid, version, calscale, method, name, description }) =>
+          Result.mapError(
+            // Decoding (not `new Calendar`) because the parser keeps any CALSCALE.
+            decodeCalendar({
+              component: "VCALENDAR",
+              version,
+              prodid,
+              calscale: calscale === undefined ? undefined : Str.toUpperCase(calscale),
+              method,
+              name,
+              description,
+            }),
+            () => new ParseError({ message: `CALSCALE must be GREGORIAN, got "${calscale}"` }),
+          ),
       ),
-    );
-    const property = (key: (typeof decodedProperties)[number]) => R.get(properties, key);
-    const prodid = Option.getOrElse(property("PRODID"), () => "");
-    const version = Option.getOrElse(property("VERSION"), () => "2.0");
-    if (!prodid) {
-      return Effect.fail(new ParseError({ message: "PRODID is required" }));
-    }
-    if (version !== "2.0") {
-      return Effect.fail(new ParseError({ message: "VERSION must be 2.0" }));
-    }
-    // Decoding (not `new Calendar`) because CALSCALE is read as free text: a
-    // value other than GREGORIAN is a defect.
-    return Effect.orDie(
-      Schema.decodeUnknownEffect(Calendar)({
-        component: "VCALENDAR",
-        version,
-        prodid,
-        calscale: Option.getOrUndefined(property("CALSCALE")),
-        method: Option.getOrUndefined(property("METHOD")),
-        name: Option.getOrUndefined(property("NAME")),
-        description: Option.getOrUndefined(property("DESCRIPTION")),
-      }),
-    );
-  });
+    ),
+  );

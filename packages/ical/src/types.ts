@@ -43,7 +43,7 @@ export interface FieldParameters {
  * sub-components, in order.
  */
 export interface UnknownComponent {
-  /** The component type, as its `BEGIN` line names it */
+  /** The component type its `BEGIN` line names, upper-cased */
   readonly component: string;
   /** Its property lines, in order, with raw (still escaped) values */
   readonly properties: ReadonlyArray<ContentLine.ContentLine>;

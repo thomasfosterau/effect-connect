@@ -455,8 +455,7 @@
       "ok": {
         "component": "VCALENDAR",
         "version": "2.0",
-        "prodid": "-//Test//EN",
-        "description": "tab"
+        "prodid": "-//Test//EN"
       }
     },
     "everyComponent": {
@@ -471,9 +470,10 @@
       }
     },
     "lowercaseNames": {
-      "err": {
-        "tag": "ParseError",
-        "message": "PRODID is required"
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN"
       }
     },
     "junkAround": {
@@ -486,53 +486,49 @@
     "noCalendar": {
       "err": {
         "tag": "ParseError",
-        "message": "PRODID is required"
+        "message": "No VCALENDAR component found"
       }
     },
     "empty": {
       "err": {
         "tag": "ParseError",
-        "message": "PRODID is required"
+        "message": "No VCALENDAR component found"
       }
     },
     "missingVersion": {
-      "ok": {
-        "component": "VCALENDAR",
-        "version": "2.0",
-        "prodid": "-//Test//EN"
+      "err": {
+        "tag": "ParseError",
+        "message": "VERSION property is required"
       }
     },
     "wrongVersion": {
       "err": {
         "tag": "ParseError",
-        "message": "VERSION must be 2.0"
+        "message": "VERSION must be \"2.0\", got \"1.0\""
       }
     },
     "missingProdid": {
       "err": {
         "tag": "ParseError",
-        "message": "PRODID is required"
+        "message": "PRODID property is required"
       }
     },
     "invalidLineInCalendar": {
-      "ok": {
-        "component": "VCALENDAR",
-        "version": "2.0",
-        "prodid": "-//Test//EN"
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 3: Invalid content line: not a content line"
       }
     },
     "invalidLineInEvent": {
-      "ok": {
-        "component": "VCALENDAR",
-        "version": "2.0",
-        "prodid": "-//Test//EN"
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 5: Invalid content line: broken"
       }
     },
     "invalidLineInAlarm": {
-      "ok": {
-        "component": "VCALENDAR",
-        "version": "2.0",
-        "prodid": "-//Test//EN"
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 7: Invalid content line: broken"
       }
     },
     "unclosedEvent": {
@@ -543,10 +539,9 @@
       }
     },
     "unclosedCalendar": {
-      "ok": {
-        "component": "VCALENDAR",
-        "version": "2.0",
-        "prodid": "-//Test//EN"
+      "err": {
+        "tag": "ParseError",
+        "message": "Component VCALENDAR not closed"
       }
     },
     "mismatchedEnd": {
@@ -571,10 +566,9 @@
       }
     },
     "whitespaceOnlyLine": {
-      "ok": {
-        "component": "VCALENDAR",
-        "version": "2.0",
-        "prodid": "-//Test"
+      "err": {
+        "tag": "ParseError",
+        "message": "Error parsing content line at index 3: Invalid content line: //EN"
       }
     },
     "duplicateProperty": {
@@ -610,7 +604,7 @@
       "ok": {
         "component": "VCALENDAR",
         "version": "2.0",
-        "prodid": "-//Inner//EN"
+        "prodid": "-//Outer//EN"
       }
     },
     "calendarValuesWithColons": {

@@ -11,6 +11,12 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Str from "effect/String";
 
+/** A set of names, as a record: one own-property lookup, which every parsed line does several of. */
+export type NameSet = R.ReadonlyRecord<string, boolean>;
+
+export const nameSet = (names: ReadonlyArray<string>): NameSet =>
+  R.fromIterableWith(names, (name) => [name, true]);
+
 /** RFC property names whose field name is not simply the lower-cased name. */
 const propertyNameMap: R.ReadonlyRecord<string, string> = {
   "PERCENT-COMPLETE": "percent",
@@ -26,10 +32,15 @@ export const fieldName = (name: string): string =>
   Option.getOrElse(R.get(propertyNameMap, name), () => Str.toLowerCase(name));
 
 /** Properties that may repeat, collected into an array in order. */
-const arrayProperties = ["ATTENDEE", "CATEGORIES", "RDATE", "EXDATE"] as const;
+const arrayProperties: NameSet = /*#__PURE__*/ nameSet([
+  "ATTENDEE",
+  "CATEGORIES",
+  "RDATE",
+  "EXDATE",
+]);
 
 /** Whether an (upper-cased) property name repeats into an array field. */
-export const isArrayProperty = (name: string): boolean => Arr.contains(arrayProperties, name);
+export const isArrayProperty = (name: string): boolean => R.has(arrayProperties, name);
 
 /**
  * The properties each component type types (and the encoder writes), by
@@ -37,9 +48,16 @@ export const isArrayProperty = (name: string): boolean => Arr.contains(arrayProp
  * and `FREEBUSY` are not in the table: the model types them as structures
  * the parser does not decode.
  */
-const typedProperties: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
-  VCALENDAR: ["VERSION", "PRODID", "CALSCALE", "METHOD", "NAME", "DESCRIPTION"],
-  VEVENT: [
+const typedProperties: R.ReadonlyRecord<string, NameSet> = {
+  VCALENDAR: /*#__PURE__*/ nameSet([
+    "VERSION",
+    "PRODID",
+    "CALSCALE",
+    "METHOD",
+    "NAME",
+    "DESCRIPTION",
+  ]),
+  VEVENT: /*#__PURE__*/ nameSet([
     "UID",
     "DTSTAMP",
     "DTSTART",
@@ -58,8 +76,8 @@ const typedProperties: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
     "URL",
     "PRIORITY",
     "CLASS",
-  ],
-  VTODO: [
+  ]),
+  VTODO: /*#__PURE__*/ nameSet([
     "UID",
     "DTSTAMP",
     "DTSTART",
@@ -73,13 +91,29 @@ const typedProperties: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
     "COMPLETED",
     "PRIORITY",
     "RRULE",
-  ],
-  VJOURNAL: ["UID", "DTSTAMP", "DTSTART", "SUMMARY", "DESCRIPTION", "STATUS", "CLASS"],
-  VFREEBUSY: ["UID", "DTSTAMP", "DTSTART", "DTEND", "ORGANIZER", "URL", "ATTENDEE"],
-  VTIMEZONE: ["TZID", "LAST-MODIFIED", "TZURL"],
-  STANDARD: ["DTSTART", "TZOFFSETFROM", "TZOFFSETTO", "RRULE", "TZNAME"],
-  DAYLIGHT: ["DTSTART", "TZOFFSETFROM", "TZOFFSETTO", "RRULE", "TZNAME"],
-  VALARM: [
+  ]),
+  VJOURNAL: /*#__PURE__*/ nameSet([
+    "UID",
+    "DTSTAMP",
+    "DTSTART",
+    "SUMMARY",
+    "DESCRIPTION",
+    "STATUS",
+    "CLASS",
+  ]),
+  VFREEBUSY: /*#__PURE__*/ nameSet([
+    "UID",
+    "DTSTAMP",
+    "DTSTART",
+    "DTEND",
+    "ORGANIZER",
+    "URL",
+    "ATTENDEE",
+  ]),
+  VTIMEZONE: /*#__PURE__*/ nameSet(["TZID", "LAST-MODIFIED", "TZURL"]),
+  STANDARD: /*#__PURE__*/ nameSet(["DTSTART", "TZOFFSETFROM", "TZOFFSETTO", "RRULE", "TZNAME"]),
+  DAYLIGHT: /*#__PURE__*/ nameSet(["DTSTART", "TZOFFSETFROM", "TZOFFSETTO", "RRULE", "TZNAME"]),
+  VALARM: /*#__PURE__*/ nameSet([
     "ACTION",
     "TRIGGER",
     "DURATION",
@@ -88,20 +122,19 @@ const typedProperties: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
     "SUMMARY",
     "ATTENDEE",
     "ATTACH",
-  ],
+  ]),
 };
+
+const noProperties: NameSet = /*#__PURE__*/ nameSet([]);
 
 /**
  * Whether a component of type `componentType` types the (upper-cased)
  * property `name`. A component type the model does not know types nothing.
  */
-export const isTypedProperty =
-  (componentType: string) =>
-  (name: string): boolean =>
-    Option.match(R.get(typedProperties, componentType), {
-      onNone: () => false,
-      onSome: (names) => Arr.contains(names, name),
-    });
+export const isTypedProperty = (componentType: string): ((name: string) => boolean) => {
+  const names = Option.getOrElse(R.get(typedProperties, componentType), () => noProperties);
+  return (name) => R.has(names, name);
+};
 
 /**
  * The sub-components each component type holds in a field, as `[field,
