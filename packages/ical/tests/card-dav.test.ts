@@ -5,72 +5,13 @@
  */
 
 import * as Arr from "effect/Array";
-import * as Effect from "effect/Effect";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import * as P from "effect/Predicate";
-import * as Result from "effect/Result";
-import { assert, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import * as CardDav from "../src/CardDav.ts";
 import * as VCard from "../src/VCard.ts";
-import * as WebDav from "../src/WebDav.ts";
+import { fail, found, multistatus, origin, refused, succeed } from "./helpers/dav.ts";
 import { runTest } from "./helpers/effect.ts";
 
-const origin = "https://dav.example.com";
 const friends = `${origin}/cards/friends/`;
-
-/** Runs an operation against a server that answers with this, and gives what was sent. */
-const run = async <A, E>(response: Response, operation: Effect.Effect<A, E, WebDav.WebDav>) => {
-  const sent: Array<{
-    readonly method: string;
-    readonly url: string;
-    readonly headers: { readonly [name: string]: string };
-    readonly body: string;
-  }> = [];
-  const client = HttpClient.make((request) =>
-    Effect.sync(() => {
-      sent.push({
-        method: request.method,
-        url: request.url,
-        headers: { ...request.headers },
-        body: P.isTagged(request.body, "Raw") ? String(request.body.body) : "",
-      });
-      return HttpClientResponse.fromWeb(request, response);
-    }),
-  );
-  const result = await runTest(
-    operation.pipe(
-      Effect.provideServiceEffect(WebDav.WebDav, WebDav.make({ baseUrl: origin })),
-      Effect.provideService(HttpClient.HttpClient, client),
-      Effect.result,
-    ),
-  );
-  return { result, sent };
-};
-
-const succeed = async <A, E>(response: Response, operation: Effect.Effect<A, E, WebDav.WebDav>) => {
-  const { result, sent } = await run(response, operation);
-  assert(Result.isSuccess(result));
-  return { value: result.success, sent };
-};
-
-const fail = async <A, E>(response: Response, operation: Effect.Effect<A, E, WebDav.WebDav>) => {
-  const { result, sent } = await run(response, operation);
-  assert(Result.isFailure(result));
-  return { error: result.failure, sent };
-};
-
-const multistatus = (body: string) =>
-  new Response(
-    `<multistatus xmlns="DAV:" xmlns:R="urn:ietf:params:xml:ns:carddav" xmlns:S="http://calendarserver.org/ns/">${body}</multistatus>`,
-    { status: 207 },
-  );
-
-const found = (href: string, props: string, status = "200 OK") =>
-  `<response><href>${href}</href><propstat><prop>${props}</prop><status>HTTP/1.1 ${status}</status></propstat></response>`;
-
-const refused = (href: string, status: string) =>
-  `<response><href>${href}</href><status>HTTP/1.1 ${status}</status></response>`;
 
 const vcard = (fn: string) => `BEGIN:VCARD\r\nVERSION:4.0\r\nFN:${fn}\r\nEND:VCARD\r\n`;
 

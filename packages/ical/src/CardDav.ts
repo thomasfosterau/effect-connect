@@ -14,13 +14,12 @@
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as HashSet from "effect/HashSet";
-import * as Url from "effect/http/Url";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import * as Objects from "./davObjects.js";
 import * as DavXml from "./DavXml.js";
 import * as VCard from "./VCard.js";
 import * as WebDav from "./WebDav.js";
@@ -128,25 +127,18 @@ export interface AddressBookProperties {
   readonly description?: string;
 }
 
-/** The failures of a request whose response is a multistatus. */
-type ReadFailure = WebDav.DavError | WebDav.DavMalformedResponse | DavXml.DavXmlError;
-
 type WriteFailure = WebDav.DavError | CardUidConflict | VCard.VCardEncodeError;
 
 // ---------------------------------------------------------------------------
 // Address books
 // ---------------------------------------------------------------------------
 
-/** A property, or `None` also when the server gave something that it cannot be. */
-const read = <A>(response: DavXml.Response, property: DavXml.Property<A>): Option.Option<A> =>
-  Result.getOrElse(DavXml.readProperty(response, property), Option.none);
-
 const readAddressBook = (resource: WebDav.Resource): Result.Result<AddressBook, void> =>
-  Option.exists(read(resource, DavXml.resourceType), ({ isAddressBook }) => isAddressBook)
+  Option.exists(Objects.read(resource, DavXml.resourceType), ({ isAddressBook }) => isAddressBook)
     ? Result.succeed({
         url: resource.url,
         version: Option.exists(
-          read(resource, DavXml.supportedAddressData),
+          Objects.read(resource, DavXml.supportedAddressData),
           Arr.some(
             ({ contentType, version }) =>
               Str.toLowerCase(contentType) === "text/vcard" && version === "4.0",
@@ -155,12 +147,12 @@ const readAddressBook = (resource: WebDav.Resource): Result.Result<AddressBook, 
           ? "4.0"
           : "3.0",
         ...R.getSomes({
-          displayName: read(resource, DavXml.displayName),
-          description: read(resource, DavXml.addressBookDescription),
-          ctag: read(resource, DavXml.getCtag),
-          syncToken: read(resource, DavXml.syncToken),
+          displayName: Objects.read(resource, DavXml.displayName),
+          description: Objects.read(resource, DavXml.addressBookDescription),
+          ctag: Objects.read(resource, DavXml.getCtag),
+          syncToken: Objects.read(resource, DavXml.syncToken),
         }),
-        ...R.getSomes({ maxResourceSize: read(resource, DavXml.maxResourceSize) }),
+        ...R.getSomes({ maxResourceSize: Objects.read(resource, DavXml.maxResourceSize) }),
       })
     : Result.failVoid;
 
@@ -172,7 +164,7 @@ const readAddressBook = (resource: WebDav.Resource): Result.Result<AddressBook, 
  */
 export const listAddressBooks = Effect.fn("CardDav.listAddressBooks")(function* (
   home: string,
-): Effect.fn.Return<ReadonlyArray<AddressBook>, ReadFailure, WebDav.WebDav> {
+): Effect.fn.Return<ReadonlyArray<AddressBook>, Objects.ReadFailure, WebDav.WebDav> {
   const dav = yield* WebDav.WebDav;
   const { responses } = yield* dav.propfind(
     home,
@@ -192,16 +184,9 @@ export const listAddressBooks = Effect.fn("CardDav.listAddressBooks")(function* 
   return Arr.filterMap(responses, readAddressBook);
 });
 
-const propertyValues = ({
-  displayName,
-  description,
-}: AddressBookProperties): ReadonlyArray<Xml.XmlElement> => [
-  ...(displayName === undefined
-    ? []
-    : [DavXml.propertyValue(DavXml.displayName.name, displayName)]),
-  ...(description === undefined
-    ? []
-    : [DavXml.propertyValue(DavXml.addressBookDescription.name, description)]),
+const propertyValues = ({ displayName, description }: AddressBookProperties) => [
+  ...Objects.setValue(DavXml.displayName, displayName),
+  ...Objects.setValue(DavXml.addressBookDescription, description),
 ];
 
 /**
@@ -233,27 +218,12 @@ export const makeAddressBook = Effect.fn("CardDav.makeAddressBook")(function* (
 export const updateAddressBook = Effect.fn("CardDav.updateAddressBook")(function* (
   url: string,
   properties: AddressBookProperties,
-): Effect.fn.Return<void, ReadFailure | CardDavError, WebDav.WebDav> {
-  const set = propertyValues(properties);
-  if (Arr.isReadonlyArrayEmpty(set)) {
-    return;
-  }
-  const dav = yield* WebDav.WebDav;
-  const { responses } = yield* dav.proppatch(url, set);
-  const refused = Arr.flatMap(responses, ({ propstats, status = 200 }) => [
-    ...(status >= 300 ? [`status ${status}`] : []),
-    ...Arr.flatMap(propstats, (propstat) =>
-      propstat.status >= 300
-        ? Arr.map(propstat.props, ({ name }) => `${name.local} (${propstat.status})`)
-        : [],
-    ),
-  ]);
-  yield* Arr.isReadonlyArrayNonEmpty(refused)
-    ? new CardDavError({
-        message: `The server refused the change: ${Arr.join(refused, ", ")}`,
-        url,
-      })
-    : Effect.void;
+): Effect.fn.Return<void, Objects.ReadFailure | CardDavError, WebDav.WebDav> {
+  yield* Objects.setProperties(
+    url,
+    propertyValues(properties),
+    (message) => new CardDavError({ message, url }),
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -292,40 +262,15 @@ export const getCard = Effect.fn("CardDav.getCard")(function* (
   const dav = yield* WebDav.WebDav;
   const { text, etag } = yield* dav.get(url);
   const card = yield* Effect.fromResult(readCard(url, text));
-  return { url, card, ...R.getSomes({ etag: Option.fromUndefinedOr(etag) }) };
+  return { url, card, ...Objects.withEtag(Option.fromUndefinedOr(etag)) };
 });
 
-const readStored = (
-  resource: WebDav.Resource,
-): Result.Result<StoredCard, Cards["failed"][number]> => {
-  const { url, status = 200 } = resource;
-  if (status >= 300) {
-    return Result.fail({ url, status, message: `The server answered with status ${status}` });
-  }
-  return Option.match(read(resource, DavXml.addressData), {
-    onNone: () => Result.fail({ url, message: "The server gave no content" }),
-    onSome: (text) =>
-      Result.mapBoth(readCard(url, text), {
-        onFailure: ({ message }) => ({ url, message }),
-        onSuccess: (card) => ({
-          url,
-          card,
-          ...R.getSomes({ etag: read(resource, DavXml.getEtag) }),
-        }),
-      }),
-  });
-};
+const reader: Objects.Reader<VCard.VCard> = { property: DavXml.addressData, parse: readCard };
 
-// A 507 is for the address book itself, and says that the results are cut short.
-const isLimit = ({ status }: WebDav.Resource): boolean => status === 507;
-
-const readCards = (responses: ReadonlyArray<WebDav.Resource>): Cards => {
-  const [cards, failed] = Arr.partition(
-    Arr.filter(responses, (response) => !isLimit(response)),
-    readStored,
-  );
-  return { cards, failed, isTruncated: Arr.some(responses, isLimit) };
-};
+const toCards = ({ objects, ...rest }: Objects.Found<VCard.VCard>): Cards => ({
+  cards: Arr.map(objects, ({ value, ...stored }) => ({ ...stored, card: value })),
+  ...rest,
+});
 
 /** Asks for cards in the newest version, or a server may turn them into 3.0. */
 const cardProperties = ({ version = "3.0" }: Target): ReadonlyArray<DavXml.Requested> => [
@@ -367,22 +312,15 @@ export const queryCards = Effect.fn("CardDav.queryCards")(function* (
     readonly test?: "anyof" | "allof";
     readonly limit?: number;
   } = {},
-): Effect.fn.Return<Cards, ReadFailure, WebDav.WebDav> {
+): Effect.fn.Return<Cards, Objects.ReadFailure, WebDav.WebDav> {
   const dav = yield* WebDav.WebDav;
   const { responses } = yield* dav.report(
     addressBook.url,
     DavXml.addressBookQuery({ filters: [], ...query, prop: cardProperties(addressBook) }),
     { depth: 1 },
   );
-  return readCards(responses);
+  return toCards(Objects.readObjects(responses, reader));
 });
-
-/** The path of a URL, which is how servers expect the members of a multiget. */
-const pathOf = (url: string): string =>
-  Result.match(Url.fromString(url), {
-    onFailure: () => url,
-    onSuccess: ({ pathname, search }) => `${pathname}${search}`,
-  });
 
 /**
  * Read several cards in one request. Give their URLs in full, as the other
@@ -393,53 +331,28 @@ const pathOf = (url: string): string =>
 export const getCards = Effect.fn("CardDav.getCards")(function* (
   addressBook: Target,
   urls: ReadonlyArray<string>,
-): Effect.fn.Return<Cards, ReadFailure, WebDav.WebDav> {
-  if (Arr.isReadonlyArrayEmpty(urls)) {
-    return { cards: [], failed: [], isTruncated: false };
-  }
-  const dav = yield* WebDav.WebDav;
-  const { responses } = yield* dav.report(
+): Effect.fn.Return<Cards, Objects.ReadFailure, WebDav.WebDav> {
+  const found = yield* Objects.multiget(
     addressBook.url,
-    DavXml.addressBookMultiget({ prop: cardProperties(addressBook), hrefs: Arr.map(urls, pathOf) }),
+    urls,
+    (hrefs) => DavXml.addressBookMultiget({ prop: cardProperties(addressBook), hrefs }),
+    reader,
   );
-  const found = readCards(responses);
-  const answered = HashSet.fromIterable(Arr.map(responses, ({ url }) => WebDav.normalizeUrl(url)));
-  const missing = Arr.filter(urls, (url) => !HashSet.has(answered, WebDav.normalizeUrl(url)));
-  return {
-    ...found,
-    failed: [
-      ...found.failed,
-      ...Arr.map(missing, (url) => ({ url, message: "The server left it out" })),
-    ],
-  };
+  return toCards(found);
 });
 
 // ---------------------------------------------------------------------------
 // Writing cards
 // ---------------------------------------------------------------------------
 
-const uidConflict = /*#__PURE__*/ DavXml.carddav("no-uid-conflict");
-
-const isUidConflict = (error: WebDav.DavError): error is WebDav.DavRefusal =>
-  "conditions" in error && WebDav.hasCondition(error, uidConflict);
-
-/** The conflict that a refusal is, with the URL it names. */
-const toUidConflict = ({ body, url }: WebDav.DavRefusal): Effect.Effect<never, CardUidConflict> =>
-  Effect.gen(function* () {
-    const conditions = yield* Effect.orElseSucceed(DavXml.parseError(body), () => []);
-    const existing = Arr.head(
-      Arr.flatMap(conditions, (condition) => condition.childElements(DavXml.dav("href"))),
-    );
-    return yield* new CardUidConflict({
+const conflict = {
+  name: /*#__PURE__*/ DavXml.carddav("no-uid-conflict"),
+  toError: (fields: { readonly url: string; readonly existing?: string }) =>
+    new CardUidConflict({
       message: "The address book already has a card with this UID",
-      url,
-      ...R.getSomes({
-        existing: Option.map(existing, ({ textContent }) =>
-          WebDav.resolveUrl(Str.trim(textContent), url),
-        ),
-      }),
-    });
-  });
+      ...fields,
+    }),
+};
 
 const putCard = (
   { version = "3.0" }: Target,
@@ -447,27 +360,14 @@ const putCard = (
   card: VCard.VCard,
   condition: { readonly ifMatch: string } | { readonly ifNoneMatch: "*" },
 ): Effect.Effect<Omit<StoredCard, "card">, WriteFailure, WebDav.WebDav> =>
-  Effect.gen(function* () {
-    const dav = yield* WebDav.WebDav;
-    const text = yield* VCard.encode(card, { version });
-    const etag = yield* dav
-      .put(url, text, { contentType: "text/vcard; charset=utf-8", ...condition })
-      .pipe(Effect.catchIf(isUidConflict, toUidConflict));
-    return { url, ...R.getSomes({ etag }) };
-  });
-
-/** `None` for text that is not well-formed, which no URL can hold. */
-const encodeComponent = (text: string): Option.Option<string> =>
-  Result.getSuccess(Result.try({ try: () => encodeURIComponent(text), catch: () => text }));
-
-/** A resource name for a card: its `UID`, without the prefix that a URN has. */
-const nameOf = (uid: VCard.Property): Option.Option<string> => {
-  const { value } = uid;
-  const name = Str.startsWith("urn:uuid:")(Str.toLowerCase(value)) ? value.slice(9) : value;
-  return Str.isNonEmpty(name)
-    ? Option.map(encodeComponent(name), (encoded) => `${encoded}.vcf`)
-    : Option.none();
-};
+  Effect.flatMap(VCard.encode(card, { version }), (text) =>
+    Objects.putObject(
+      url,
+      text,
+      { contentType: "text/vcard; charset=utf-8", ...condition },
+      conflict,
+    ),
+  );
 
 /**
  * Add a card to an address book, at a URL made from its `UID`. It never
@@ -484,15 +384,16 @@ export const createCard = Effect.fn("CardDav.createCard")(function* (
   addressBook: Target,
   card: VCard.VCard,
 ): Effect.fn.Return<Omit<StoredCard, "card">, WriteFailure | CardDavError, WebDav.WebDav> {
-  const name = yield* Effect.fromOption(
-    Option.flatMap(Option.fromUndefinedOr(card.uid), nameOf),
+  const url = yield* Effect.fromOption(
+    Option.flatMap(Option.fromUndefinedOr(card.uid), ({ value }) =>
+      Objects.memberUrl(addressBook.url, value, ".vcf"),
+    ),
   ).pipe(
     Effect.mapError(
       () => new CardDavError({ message: "The card needs a UID", url: addressBook.url }),
     ),
   );
-  const base = Str.endsWith("/")(addressBook.url) ? addressBook.url : `${addressBook.url}/`;
-  return yield* putCard(addressBook, `${base}${name}`, card, { ifNoneMatch: "*" });
+  return yield* putCard(addressBook, url, card, { ifNoneMatch: "*" });
 });
 
 /**

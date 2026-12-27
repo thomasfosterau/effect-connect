@@ -122,18 +122,17 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
-      // Sync reads URLs with `effect/http/Url`, and its tests play the server
-      // with a stub `HttpClient`.
+      // The tests of sync play the server with a stub `HttpClient`.
       {
-        files: ["src/DavSync.ts", "tests/dav-sync.test.ts"],
+        files: ["tests/dav-sync.test.ts"],
         rules: {
           "effecttsgo/unstable-api-usage": "off",
         },
       },
-      // The CardDAV client reads URLs with `effect/http/Url`, and its tests stub
-      // the `HttpClient`.
+      // The CalDAV and CardDAV clients read URLs with `effect/http/Url`, and
+      // their tests share a stub of the `HttpClient`.
       {
-        files: ["src/CardDav.ts", "tests/card-dav.test.ts"],
+        files: ["src/davObjects.ts", "tests/helpers/dav.ts"],
         rules: {
           "effecttsgo/unstable-api-usage": "off",
         },
@@ -238,6 +237,7 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
       Calendar: "src/Calendar.ts",
+      CalDav: "src/CalDav.ts",
       CardDav: "src/CardDav.ts",
       Conformance: "src/Conformance.ts",
       ContentLine: "src/ContentLine.ts",

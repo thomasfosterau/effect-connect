@@ -530,6 +530,35 @@ export const supportedComponents: Property<ReadonlyArray<string>> = /*#__PURE__*
 );
 
 /**
+ * `CALDAV:calendar-description`: what a calendar is for.
+ *
+ * @category properties
+ */
+export const calendarDescription: Property<string> = /*#__PURE__*/ textProperty(
+  /*#__PURE__*/ caldav("calendar-description"),
+);
+
+/**
+ * `CALDAV:calendar-timezone`: the zone of the floating times in a calendar, as
+ * the text of an iCalendar object with one `VTIMEZONE`.
+ *
+ * @category properties
+ */
+export const calendarTimezone: Property<string> = /*#__PURE__*/ property(
+  /*#__PURE__*/ caldav("calendar-timezone"),
+  ({ textContent }) => textContent,
+);
+
+/**
+ * `calendar-order`, Apple's: the calendar's place in a list, lowest first.
+ *
+ * @category properties
+ */
+export const calendarOrder: Property<number> = /*#__PURE__*/ integerProperty(
+  /*#__PURE__*/ appleIcal("calendar-order"),
+);
+
+/**
  * `calendar-color`, Apple's: usually `#RRGGBBAA`.
  *
  * @category properties

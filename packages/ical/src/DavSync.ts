@@ -15,12 +15,12 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
-import * as Url from "effect/http/Url";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Objects from "./davObjects.js";
 import * as DavXml from "./DavXml.js";
 import * as WebDav from "./WebDav.js";
 
@@ -339,13 +339,6 @@ const contents = {
   addressBook: { property: DavXml.addressData, multiget: DavXml.addressBookMultiget },
 };
 
-/** The path of a URL, which is how servers expect the members of a multiget. */
-const pathOf = (url: string): string =>
-  Result.match(Url.fromString(url), {
-    onFailure: () => url,
-    onSuccess: ({ pathname, search }) => `${pathname}${search}`,
-  });
-
 /** Fetches the content of members. One that the response leaves out has failed. */
 const fetchContent = (
   dav: WebDav.Service,
@@ -359,7 +352,7 @@ const fetchContent = (
       collection,
       multiget({
         prop: [DavXml.getEtag, property],
-        hrefs: Arr.map(changed, ({ url }) => pathOf(url)),
+        hrefs: Arr.map(changed, ({ url }) => Objects.pathOf(url)),
       }),
     );
     const byKey = HashMap.fromIterable(
