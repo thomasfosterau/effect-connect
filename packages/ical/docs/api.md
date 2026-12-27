@@ -1,6 +1,6 @@
 # API reference
 
-Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml).
+Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav) and [`DavAuth`](#webdav-sign-in-davauth).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
@@ -340,6 +340,93 @@ Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, 
 | `calendarMultiget({ prop, hrefs })`, `addressBookMultiget({ prop, hrefs })` | `REPORT` |
 | `syncCollection({ prop, syncToken?, level?, limit? })` | `REPORT` |
 | `freeBusyQuery({ start?, end? })` | `REPORT`; the response is iCalendar text |
+
+## WebDAV client: `WebDav`
+
+A client for WebDAV servers, as an Effect service. It sends its requests with the `HttpClient` of `effect/http`, which you provide: add authentication, retries, timeouts and tracing there. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml`:
+
+```ts
+import * as DavXml from "@thomasfosterau/effect-ical/DavXml";
+import * as WebDav from "@thomasfosterau/effect-ical/WebDav";
+import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as Layer from "effect/Layer";
+
+const signedIn = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.map(
+    HttpClient.HttpClient,
+    HttpClient.mapRequest(HttpClientRequest.basicAuth("user", "password")),
+  ),
+);
+
+const layer = WebDav.layer({ baseUrl: "https://dav.example.com" }).pipe(
+  Layer.provide(signedIn),
+  Layer.provide(FetchHttpClient.layer),
+);
+
+const program = Effect.gen(function* () {
+  const dav = yield* WebDav.WebDav;
+  const members = yield* dav.propfind("/cal/", { prop: [DavXml.getEtag] }, { depth: 1 });
+  yield* dav.put("/cal/a.ics", "BEGIN:VCALENDAR…", {
+    contentType: "text/calendar; charset=utf-8",
+    ifNoneMatch: "*",
+  });
+  return members.responses;
+}).pipe(Effect.provide(layer));
+```
+
+Each `href` is resolved against `baseUrl`. One that names another server is sent there, with whatever credentials your `HttpClient` adds. Redirects keep the method and the body.
+
+| Operation | Result |
+| --- | --- |
+| `propfind(href, request, { depth? })` | The multistatus. `depth` is `0` (the default), `1` or `"infinity"`. |
+| `proppatch(href, set, remove?)` | The multistatus, with the status of each property |
+| `report(href, body, { depth? })` | The multistatus. `body` is one of the `REPORT` bodies of `DavXml`. |
+| `mkcol(href, set?)` |  |
+| `get(href)` | `{ text, etag?, contentType? }` |
+| `put(href, body, { contentType, ifMatch?, ifNoneMatch? })` | `Option` of the new ETag. When it is `None` the server may have changed what it stored, so read the resource again. |
+| `delete(href, { ifMatch? })` |  |
+| `copy(href, destination, { overwrite?, depth? })`, `move(href, destination, { overwrite? })` |  |
+| `options(href)` | `{ compliance, allow }`: the `DAV` classes and the methods |
+| `execute(method, href, { headers?, body?, contentType? })` | The response of any other request, such as `MKCALENDAR` or a `free-busy-query` |
+
+In a multistatus each response also has a `url`, its `href` in full. Compare URLs with `isSameUrl(a, b)`, because servers differ in what they percent-encode. A property or resource that failed inside a multistatus is not an error.
+
+**Errors.** `DavNotFound` (404), `DavPreconditionFailed` (412), `DavForbidden` (403), `DavConflict` (409), `DavInsufficientStorage` (507) and `DavUnexpectedStatus` (any other) have the `method`, `url`, `status` and `body`, and the `conditions` of a `DAV:error` body: `hasCondition(error, DavXml.dav("valid-sync-token"))`. `DavPartialFailure` is a `DELETE`, `COPY` or `MOVE` that failed for some members of a collection, listed in `failures`. `DavMalformedResponse` is a multistatus that cannot be read. When there is no response at all, the error is the `HttpClientError` of `effect/http`.
+
+## WebDAV sign-in: `DavAuth`
+
+Each scheme gives a transform of the `HttpClient` of `effect/http`, to apply below [`WebDav`](#webdav-client-webdav) or any other client. Import it from its own path:
+
+```ts
+import * as DavAuth from "@thomasfosterau/effect-ical/DavAuth";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as HttpClient from "effect/http/HttpClient";
+import * as Layer from "effect/Layer";
+
+const signedIn = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.gen(function* () {
+    const password = yield* Config.Redacted("DAV_PASSWORD");
+    const signIn = DavAuth.basic({ username: "me", password, hosts: ["example.com"] });
+    return signIn(yield* HttpClient.HttpClient);
+  }),
+);
+```
+
+| Scheme | Notes |
+| --- | --- |
+| `basic({ username, password, hosts, isPreemptive? })` | Sends the password with every request. With `isPreemptive: false` it waits for the server to ask, each time. |
+| `bearer({ token, refresh, hosts })` | OAuth 2 access tokens. After a 401 it runs `refresh` and tries once more. |
+| `digest({ username, password, hosts, allowMd5? })` | An Effect, because it remembers the server's challenge. It needs `Digest` and `SecureRandom` of `effect/crypto`. It answers SHA-256, and MD5, which is broken, only with `allowMd5: true`. |
+
+**Hosts.** A server's responses can link to any other server, so each scheme signs in only to `hosts`. A domain (`"icloud.com"`) stands for itself and its subdomains, over HTTPS only. An origin (`"http://localhost:5232"`) stands for exactly that, and is the only way to sign in over plain HTTP.
+
+After a 401, a request is sent again, so its body must not be a stream. `effect/http` redacts the `Authorization` header in traces and logs.
 
 ## Standards
 

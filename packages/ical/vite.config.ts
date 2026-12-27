@@ -106,6 +106,24 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // Sign-in is a transform of the `HttpClient` of `effect/http`, and Digest
+      // needs `effect/crypto`; both are still marked unstable.
+      {
+        files: ["src/DavAuth.ts", "tests/dav-auth.test.ts"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
+      // The WebDAV client is built on `effect/http`, which is still marked
+      // unstable. Its tests run it against a `node:http` server, because only a
+      // real transport shows that WebDAV's methods and the redirects work.
+      {
+        files: ["src/WebDav.ts", "tests/web-dav.test.ts"],
+        rules: {
+          "effect/use-http-client-service": "off",
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
     ],
     // `typeCheck` is off: the `check` task (Effect-patched native tsc) is the
     // type gate, and would only be run twice.
@@ -198,10 +216,12 @@ export default defineConfig({
       Calendar: "src/Calendar.ts",
       Conformance: "src/Conformance.ts",
       ContentLine: "src/ContentLine.ts",
+      DavAuth: "src/DavAuth.ts",
       DavXml: "src/DavXml.ts",
       Event: "src/Event.ts",
       Todo: "src/Todo.ts",
       VCard: "src/VCard.ts",
+      WebDav: "src/WebDav.ts",
     },
     format: "esm",
     platform: "neutral",

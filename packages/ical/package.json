@@ -55,6 +55,10 @@
       "types": "./dist/ContentLine.d.ts",
       "import": "./dist/ContentLine.js"
     },
+    "./DavAuth": {
+      "types": "./dist/DavAuth.d.ts",
+      "import": "./dist/DavAuth.js"
+    },
     "./DavXml": {
       "types": "./dist/DavXml.d.ts",
       "import": "./dist/DavXml.js"
@@ -70,6 +74,10 @@
     "./VCard": {
       "types": "./dist/VCard.d.ts",
       "import": "./dist/VCard.js"
+    },
+    "./WebDav": {
+      "types": "./dist/WebDav.d.ts",
+      "import": "./dist/WebDav.js"
     },
     "./package.json": "./package.json"
   },

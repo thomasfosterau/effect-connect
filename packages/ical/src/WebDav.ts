@@ -1,0 +1,679 @@
+/**
+ * A WebDAV client (RFC 4918, and `REPORT` from RFC 3253) as an Effect service.
+ * It sends its requests with the `HttpClient` of `effect/http`, so
+ * authentication, retries, timeouts and tracing are that client's middleware.
+ *
+ * This module needs `@thomasfosterau/effect-xml`, an optional peer dependency.
+ * Import it from `@thomasfosterau/effect-ical/WebDav`; the package root does
+ * not export it.
+ *
+ * @module
+ */
+
+import * as Arr from "effect/Array";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Headers from "effect/http/Headers";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import type { HttpClientError } from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import type { HttpClientResponse } from "effect/http/HttpClientResponse";
+import type { HttpMethod } from "effect/http/HttpMethod";
+import * as Url from "effect/http/Url";
+import * as UrlParams from "effect/http/UrlParams";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as R from "effect/Record";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
+import type * as Xml from "@thomasfosterau/effect-xml/Xml";
+import * as DavXml from "./DavXml.js";
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+/** What every refusal says. */
+const refusal = {
+  message: Schema.String,
+  method: Schema.String,
+  url: Schema.String,
+  status: Schema.Int,
+  /**
+   * The conditions the body's `DAV:error` names, as `{namespace}local`. Use
+   * {@link hasCondition} to look for one.
+   */
+  conditions: Schema.Array(Schema.String),
+  /** The body as text, whatever it holds. */
+  body: Schema.String,
+};
+
+/**
+ * There is no resource at that URL (404).
+ *
+ * @category errors
+ */
+export class DavNotFound extends Schema.TaggedError<
+  DavNotFound,
+  { readonly brand: unique symbol }
+>()("DavNotFound", refusal) {}
+
+/**
+ * A condition of the request does not hold (412): the resource has changed
+ * since `ifMatch` was read, or it exists although the request said
+ * `ifNoneMatch: "*"` or `overwrite: false`. Read it again before you retry.
+ *
+ * @category errors
+ */
+export class DavPreconditionFailed extends Schema.TaggedError<
+  DavPreconditionFailed,
+  { readonly brand: unique symbol }
+>()("DavPreconditionFailed", refusal) {}
+
+/**
+ * The server refuses the request (403). `conditions` may say why, such as
+ * `{DAV:}valid-sync-token`.
+ *
+ * @category errors
+ */
+export class DavForbidden extends Schema.TaggedError<
+  DavForbidden,
+  { readonly brand: unique symbol }
+>()("DavForbidden", refusal) {}
+
+/**
+ * The request conflicts with the state of the server (409), such as a `PUT`
+ * into a collection that does not exist.
+ *
+ * @category errors
+ */
+export class DavConflict extends Schema.TaggedError<
+  DavConflict,
+  { readonly brand: unique symbol }
+>()("DavConflict", refusal) {}
+
+/**
+ * The server has no room for the resource (507).
+ *
+ * @category errors
+ */
+export class DavInsufficientStorage extends Schema.TaggedError<
+  DavInsufficientStorage,
+  { readonly brand: unique symbol }
+>()("DavInsufficientStorage", refusal) {}
+
+/**
+ * The server answered with any other status that the request does not expect:
+ * 401, 423 (locked), 500, or a success that is not the one the method has.
+ *
+ * @category errors
+ */
+export class DavUnexpectedStatus extends Schema.TaggedError<
+  DavUnexpectedStatus,
+  { readonly brand: unique symbol }
+>()("DavUnexpectedStatus", refusal) {}
+
+/**
+ * A `DELETE`, `COPY` or `MOVE` of a collection failed for some of its members
+ * (207), and was done for the others. `failures` says for which.
+ *
+ * @category errors
+ */
+export class DavPartialFailure extends Schema.TaggedError<
+  DavPartialFailure,
+  { readonly brand: unique symbol }
+>()("DavPartialFailure", {
+  message: Schema.String,
+  method: Schema.String,
+  url: Schema.String,
+  failures: Schema.Array(Schema.Struct({ url: Schema.String, status: Schema.Int })),
+}) {}
+
+/**
+ * The server answered with a body that is not the XML it should be.
+ *
+ * @category errors
+ */
+export class DavMalformedResponse extends Schema.TaggedError<
+  DavMalformedResponse,
+  { readonly brand: unique symbol }
+>()("DavMalformedResponse", {
+  message: Schema.String,
+  method: Schema.String,
+  url: Schema.String,
+  body: Schema.String,
+}) {}
+
+/**
+ * A response whose status is a refusal.
+ *
+ * @category errors
+ */
+export type DavRefusal =
+  | DavNotFound
+  | DavPreconditionFailed
+  | DavForbidden
+  | DavConflict
+  | DavInsufficientStorage
+  | DavUnexpectedStatus;
+
+/**
+ * Any failure of a request: a refusal, or an `HttpClientError` when there was
+ * no response.
+ *
+ * @category errors
+ */
+export type DavError = DavRefusal | HttpClientError;
+
+/**
+ * Whether a refusal names a condition:
+ * `hasCondition(error, DavXml.dav("valid-sync-token"))`.
+ *
+ * @category errors
+ */
+export const hasCondition = (
+  error: Pick<DavRefusal, "conditions">,
+  name: ReturnType<Xml.Ns.Namespace>,
+): boolean => Arr.contains(error.conditions, name.clark);
+
+const refusals = {
+  403: DavForbidden,
+  404: DavNotFound,
+  409: DavConflict,
+  412: DavPreconditionFailed,
+  507: DavInsufficientStorage,
+};
+
+// ---------------------------------------------------------------------------
+// URLs
+// ---------------------------------------------------------------------------
+
+/** A path segment with one spelling for each character. */
+const canonicalSegment = (segment: string): string =>
+  Result.getOrElse(
+    Result.try(() => encodeURIComponent(decodeURIComponent(segment))),
+    // Not valid percent-encoding, so it has no other spelling.
+    () => segment,
+  );
+
+const canonicalUrl = (url: string): string =>
+  Result.match(Url.fromString(url), {
+    onFailure: () => url,
+    onSuccess: ({ origin, pathname, search }) =>
+      `${origin}${Arr.join(Arr.map(Str.split(pathname, "/"), canonicalSegment), "/")}${search}`,
+  });
+
+/**
+ * Whether two absolute URLs name the same resource, however each is
+ * percent-encoded: `/caf%C3%A9` is `/caf%c3%a9` and `/café`, and `/a%40b` is
+ * `/a@b`. An encoded `/` (`%2F`) stays distinct from a `/`, and `/a` from `/a/`.
+ *
+ * @category urls
+ */
+export const isSameUrl = (self: string, that: string): boolean =>
+  canonicalUrl(self) === canonicalUrl(that);
+
+/** `href` in full. One that is not a URL is left for the request to fail with. */
+const resolve = (href: string, base: string): string =>
+  Result.match(Url.fromString(href, base), {
+    onFailure: () => href,
+    onSuccess: (url) => url.href,
+  });
+
+// ---------------------------------------------------------------------------
+// The service
+// ---------------------------------------------------------------------------
+
+/**
+ * How far a request reaches: the resource, also its members, or everything
+ * below it.
+ *
+ * @category models
+ */
+export type Depth = 0 | 1 | "infinity";
+
+/**
+ * What a multistatus says about one resource, with its `href` resolved.
+ *
+ * @category models
+ */
+export interface Resource extends DavXml.Response {
+  /**
+   * The `href` in full, for further requests. Compare it with
+   * {@link isSameUrl}, because servers differ in what they percent-encode.
+   */
+  readonly url: string;
+}
+
+/**
+ * A `207 Multi-Status` response. A property or a resource in it may have a
+ * status of its own that is a failure; {@link DavXml.readProperty} reads only
+ * those that succeeded.
+ *
+ * @category models
+ */
+export interface Resources extends Omit<DavXml.Multistatus, "responses"> {
+  readonly responses: ReadonlyArray<Resource>;
+}
+
+/**
+ * A resource's content.
+ *
+ * @category models
+ */
+export interface Content {
+  readonly text: string;
+  /** For a later `ifMatch`. */
+  readonly etag?: string;
+  readonly contentType?: string;
+}
+
+/**
+ * What a server supports for a resource.
+ *
+ * @category models
+ */
+export interface Capabilities {
+  /** The compliance classes of the `DAV` header: `1`, `calendar-access`, … */
+  readonly compliance: ReadonlyArray<string>;
+  /** The methods of the `Allow` header. */
+  readonly allow: ReadonlyArray<string>;
+}
+
+/**
+ * The methods that WebDAV and its extensions add to HTTP.
+ *
+ * @category models
+ */
+export type DavMethod =
+  | "ACL"
+  | "COPY"
+  | "LOCK"
+  | "MKCALENDAR"
+  | "MKCOL"
+  | "MOVE"
+  | "PROPFIND"
+  | "PROPPATCH"
+  | "REPORT"
+  | "UNLOCK";
+
+/**
+ * The operations of {@link WebDav}. Each `href` is a path or a URL, resolved
+ * against the client's `baseUrl`. One that names another server is sent there,
+ * with whatever credentials the `HttpClient` adds.
+ *
+ * @category models
+ */
+export interface Service {
+  /**
+   * Read properties of a resource and, with a `depth`, of those below it. The
+   * default `depth` is 0. Many servers refuse `"infinity"`.
+   */
+  readonly propfind: (
+    href: string,
+    request: Parameters<typeof DavXml.propfind>[0],
+    options?: { readonly depth?: Depth },
+  ) => Effect.Effect<Resources, DavError | DavMalformedResponse | DavXml.DavXmlError>;
+  /**
+   * Set some properties (made with `DavXml.propertyValue`) and remove others.
+   * The server does all of it or none; the result has the status of each.
+   */
+  readonly proppatch: (
+    href: string,
+    set: ReadonlyArray<Xml.XmlElement>,
+    remove?: Parameters<typeof DavXml.propertyUpdate>[1],
+  ) => Effect.Effect<Resources, DavError | DavMalformedResponse | DavXml.DavXmlError>;
+  /**
+   * Run a report: `report("/cal/", DavXml.syncCollection({ prop }))`. For one
+   * whose response is not a multistatus, such as `free-busy-query`, use
+   * `execute`. The default `depth` is 0.
+   */
+  readonly report: <E>(
+    href: string,
+    body: Effect.Effect<string, E>,
+    options?: { readonly depth?: Depth },
+  ) => Effect.Effect<Resources, DavError | DavMalformedResponse | E>;
+  /** Make a collection, with these properties if there are any (RFC 5689). */
+  readonly mkcol: (
+    href: string,
+    set?: ReadonlyArray<Xml.XmlElement>,
+  ) => Effect.Effect<void, DavError | DavXml.DavXmlError>;
+  readonly get: (href: string) => Effect.Effect<Content, DavError>;
+  /**
+   * Write a resource. `ifMatch` replaces it only if it still has that ETag,
+   * and `ifNoneMatch: "*"` only creates it.
+   *
+   * The result is its new ETag. It is `None` when the server does not say,
+   * which means that it may have stored something else than `body`: read the
+   * resource again to get both.
+   */
+  readonly put: (
+    href: string,
+    body: string,
+    options: {
+      readonly contentType: string;
+      readonly ifMatch?: string;
+      readonly ifNoneMatch?: "*";
+    },
+  ) => Effect.Effect<Option.Option<string>, DavError>;
+  /** Delete a resource and, if it is a collection, everything below it. */
+  readonly delete: (
+    href: string,
+    options?: { readonly ifMatch?: string },
+  ) => Effect.Effect<void, DavError | DavPartialFailure | DavMalformedResponse>;
+  /** Copy a resource. It replaces one at `destination` unless `overwrite` is `false`. */
+  readonly copy: (
+    href: string,
+    destination: string,
+    options?: { readonly overwrite?: boolean; readonly depth?: 0 | "infinity" },
+  ) => Effect.Effect<void, DavError | DavPartialFailure | DavMalformedResponse>;
+  /** Move a resource. It replaces one at `destination` unless `overwrite` is `false`. */
+  readonly move: (
+    href: string,
+    destination: string,
+    options?: { readonly overwrite?: boolean },
+  ) => Effect.Effect<void, DavError | DavPartialFailure | DavMalformedResponse>;
+  readonly options: (href: string) => Effect.Effect<Capabilities, DavError>;
+  /**
+   * Send any request, such as a `MKCALENDAR`, and get its response. It fails
+   * as the other operations do when the status is not a 2xx.
+   */
+  readonly execute: (
+    method: DavMethod | HttpMethod,
+    href: string,
+    options?: {
+      readonly headers?: Headers.Input;
+      readonly body?: string;
+      /** The default is XML. */
+      readonly contentType?: string;
+    },
+  ) => Effect.Effect<HttpClientResponse, DavError>;
+}
+
+// `HttpClientRequest.make` takes only the methods of HTTP itself.
+const request = (
+  method: DavMethod | HttpMethod,
+  url: string,
+): HttpClientRequest.HttpClientRequest =>
+  HttpClientRequest.makeWith(
+    method,
+    url,
+    UrlParams.empty,
+    Option.none(),
+    Headers.empty,
+    HttpBody.empty,
+  );
+
+const isSuccess = ({ status }: HttpClientResponse): boolean => status >= 200 && status < 300;
+
+/** Where a response came from, after any redirect. */
+const urlOf = (response: HttpClientResponse): string =>
+  Str.isNonEmpty(response.url) ? response.url : response.request.url;
+
+const xmlType = "application/xml; charset=utf-8";
+
+/** The refusal a response is. A body that cannot be read, or is no `DAV:error`, names no conditions. */
+const refuse = (response: HttpClientResponse): Effect.Effect<never, DavRefusal> =>
+  Effect.gen(function* () {
+    const { status } = response;
+    const { method } = response.request;
+    const url = urlOf(response);
+    const body = yield* Effect.orElseSucceed(response.text, () => "");
+    const error = yield* Effect.orElseSucceed(DavXml.parseError(body), () => []);
+    const conditions = Arr.map(error, ({ name }) => name.clark);
+    const Refusal = Option.getOrElse(
+      R.get<string, (typeof refusals)[keyof typeof refusals] | typeof DavUnexpectedStatus>(
+        refusals,
+        `${status}`,
+      ),
+      () => DavUnexpectedStatus,
+    );
+    return yield* new Refusal({
+      message: `${method} ${url} failed with status ${status}${
+        Arr.isArrayNonEmpty(conditions) ? `: ${Arr.join(conditions, ", ")}` : ""
+      }`,
+      method,
+      url,
+      status,
+      conditions,
+      body,
+    });
+  });
+
+const readResources = (
+  response: HttpClientResponse,
+): Effect.Effect<Resources, HttpClientError | DavMalformedResponse> =>
+  Effect.gen(function* () {
+    const url = urlOf(response);
+    const body = yield* response.text;
+    const multistatus = yield* Effect.mapError(
+      DavXml.parseMultistatus(body),
+      ({ message }) =>
+        new DavMalformedResponse({ message, method: response.request.method, url, body }),
+    );
+    return {
+      ...multistatus,
+      responses: Arr.map(multistatus.responses, (resource) => ({
+        ...resource,
+        url: resolve(resource.href, url),
+      })),
+    };
+  });
+
+const multistatusOf = (
+  response: HttpClientResponse,
+): Effect.Effect<Resources, DavError | DavMalformedResponse> =>
+  response.status === 207 ? readResources(response) : refuse(response);
+
+/** Fails when a request on a whole collection failed for some of its members. */
+const checkMembers = (
+  response: HttpClientResponse,
+): Effect.Effect<void, HttpClientError | DavPartialFailure | DavMalformedResponse> =>
+  response.status === 207
+    ? Effect.flatMap(readResources(response), ({ responses }) => {
+        const failures = Arr.filterMap(responses, ({ url, status = 200 }) =>
+          status >= 300 ? Result.succeed({ url, status }) : Result.failVoid,
+        );
+        const { method } = response.request;
+        const url = urlOf(response);
+        return Arr.isArrayNonEmpty(failures)
+          ? new DavPartialFailure({
+              message: `${method} ${url} failed for ${failures.length} of its members`,
+              method,
+              url,
+              failures,
+            })
+          : Effect.void;
+      })
+    : Effect.void;
+
+/** The items of a comma-separated header, or none. */
+const listHeader = (response: HttpClientResponse, name: string): ReadonlyArray<string> =>
+  Option.match(Headers.get(response.headers, name), {
+    onNone: () => [],
+    onSome: (value) => Arr.filter(Arr.map(Str.split(value, ","), Str.trim), Str.isNonEmpty),
+  });
+
+const optionalHeaders = (values: {
+  readonly [name: string]: Option.Option<string>;
+}): Headers.Input => R.getSomes(values);
+
+const overwriteHeader = (overwrite = true): string => (overwrite ? "T" : "F");
+
+/**
+ * Make a client that sends its requests with the `HttpClient` in the context.
+ *
+ * @category constructors
+ */
+export const make = ({
+  baseUrl,
+}: {
+  /** What each `href` is resolved against. */
+  readonly baseUrl: string;
+}): Effect.Effect<Service, never, HttpClient.HttpClient> =>
+  Effect.map(HttpClient.HttpClient, (httpClient): Service => {
+    // `fetch` follows redirects itself; this is for a client that does not.
+    const client = HttpClient.followRedirects(httpClient);
+
+    const execute: Service["execute"] = (
+      method,
+      href,
+      { headers = {}, body, contentType = xmlType } = {},
+    ) => {
+      const plain = HttpClientRequest.setHeaders(request(method, resolve(href, baseUrl)), headers);
+      return Effect.filterOrElse(
+        client.execute(
+          // Not `bodyText`: its bytes can be sent only once, so Node's `fetch`
+          // fails when it follows a redirect.
+          body === undefined
+            ? plain
+            : HttpClientRequest.setBody(plain, HttpBody.raw(body, { contentType })),
+        ),
+        isSuccess,
+        refuse,
+      );
+    };
+
+    const multistatus = <E>(
+      method: DavMethod,
+      href: string,
+      body: Effect.Effect<string, E>,
+      headers: Headers.Input,
+    ): Effect.Effect<Resources, DavError | DavMalformedResponse | E> =>
+      Effect.flatMap(body, (xml) =>
+        Effect.flatMap(execute(method, href, { headers, body: xml }), multistatusOf),
+      );
+
+    const transfer =
+      (method: "COPY" | "MOVE") =>
+      (
+        href: string,
+        destination: string,
+        {
+          overwrite,
+          depth = "infinity",
+        }: { readonly overwrite?: boolean; readonly depth?: Depth } = {},
+      ) =>
+        Effect.flatMap(
+          execute(method, href, {
+            headers: {
+              destination: resolve(destination, baseUrl),
+              overwrite: overwriteHeader(overwrite),
+              depth: `${depth}`,
+            },
+          }),
+          checkMembers,
+        );
+
+    return {
+      execute,
+      propfind: (href, properties, { depth = 0 } = {}) =>
+        multistatus("PROPFIND", href, DavXml.propfind(properties), { depth: `${depth}` }),
+      proppatch: (href, set, remove) =>
+        multistatus("PROPPATCH", href, DavXml.propertyUpdate(set, remove), {}),
+      report: (href, body, { depth = 0 } = {}) =>
+        multistatus("REPORT", href, body, { depth: `${depth}` }),
+      mkcol: (href, set = []) =>
+        Effect.asVoid(
+          Arr.isReadonlyArrayNonEmpty(set)
+            ? Effect.flatMap(DavXml.mkcol(set), (body) => execute("MKCOL", href, { body }))
+            : execute("MKCOL", href),
+        ),
+      get: (href) =>
+        Effect.flatMap(execute("GET", href), (response) =>
+          Effect.map(response.text, (text) => ({
+            text,
+            ...R.getSomes({
+              etag: Headers.get(response.headers, "etag"),
+              contentType: Headers.get(response.headers, "content-type"),
+            }),
+          })),
+        ),
+      put: (href, body, { contentType, ifMatch, ifNoneMatch }) =>
+        Effect.map(
+          execute("PUT", href, {
+            body,
+            contentType,
+            headers: optionalHeaders({
+              "if-match": Option.fromUndefinedOr(ifMatch),
+              "if-none-match": Option.fromUndefinedOr(ifNoneMatch),
+            }),
+          }),
+          (response) => Headers.get(response.headers, "etag"),
+        ),
+      delete: (href, { ifMatch } = {}) =>
+        Effect.flatMap(
+          execute("DELETE", href, {
+            headers: optionalHeaders({ "if-match": Option.fromUndefinedOr(ifMatch) }),
+          }),
+          checkMembers,
+        ),
+      copy: transfer("COPY"),
+      move: transfer("MOVE"),
+      options: (href) =>
+        Effect.map(execute("OPTIONS", href), (response) => ({
+          compliance: listHeader(response, "dav"),
+          allow: listHeader(response, "allow"),
+        })),
+    };
+  });
+
+/**
+ * A WebDAV client, as a service.
+ *
+ * @example
+ * ```ts
+ * import * as DavXml from "@thomasfosterau/effect-ical/DavXml"
+ * import * as WebDav from "@thomasfosterau/effect-ical/WebDav"
+ * import * as Effect from "effect/Effect"
+ *
+ * const etags = Effect.gen(function* () {
+ *   const dav = yield* WebDav.WebDav
+ *   const { responses } = yield* dav.propfind(
+ *     "/calendars/work/",
+ *     { prop: [DavXml.getEtag] },
+ *     { depth: 1 },
+ *   )
+ *   return responses.map((resource) => [resource.url, DavXml.readProperty(resource, DavXml.getEtag)])
+ * })
+ * ```
+ *
+ * @category services
+ */
+export class WebDav extends Context.Service<WebDav, Service>()(
+  "@thomasfosterau/effect-ical/WebDav",
+) {}
+
+/**
+ * Provides {@link WebDav} with {@link make}.
+ *
+ * @example
+ * ```ts
+ * import * as WebDav from "@thomasfosterau/effect-ical/WebDav"
+ * import * as Effect from "effect/Effect"
+ * import * as FetchHttpClient from "effect/http/FetchHttpClient"
+ * import * as HttpClient from "effect/http/HttpClient"
+ * import * as HttpClientRequest from "effect/http/HttpClientRequest"
+ * import * as Layer from "effect/Layer"
+ *
+ * const signedIn = Layer.effect(
+ *   HttpClient.HttpClient,
+ *   Effect.map(
+ *     HttpClient.HttpClient,
+ *     HttpClient.mapRequest(HttpClientRequest.basicAuth("user", "password")),
+ *   ),
+ * )
+ *
+ * const layer = WebDav.layer({ baseUrl: "https://dav.example.com" }).pipe(
+ *   Layer.provide(signedIn),
+ *   Layer.provide(FetchHttpClient.layer),
+ * )
+ * ```
+ *
+ * @category services
+ */
+export const layer = (
+  options: Parameters<typeof make>[0],
+): Layer.Layer<WebDav, never, HttpClient.HttpClient> => Layer.effect(WebDav, make(options));
