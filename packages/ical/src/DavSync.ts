@@ -425,13 +425,16 @@ const applyWork = (
     const { changed } = fetched;
     const failed = [...work.failed, ...fetched.failed];
     // Under the URL that the copy has, which may be spelled differently.
-    const gone = Arr.filterMap([...work.deleted, ...fetched.deleted], (url) => {
-      const key = WebDav.normalizeUrl(url);
-      return Result.fromOption(
+    // A list of everything may also name what is gone, so that it is here twice.
+    const goneKeys = Arr.dedupe(
+      Arr.map([...work.deleted, ...fetched.deleted], WebDav.normalizeUrl),
+    );
+    const gone = Arr.filterMap(goneKeys, (key) =>
+      Result.fromOption(
         Option.map(HashMap.get(progress.members, key), (member) => ({ key, url: member.url })),
         () => undefined,
-      );
-    });
+      ),
+    );
     const kept = HashMap.removeMany(
       progress.members,
       Arr.map(gone, ({ key }) => key),

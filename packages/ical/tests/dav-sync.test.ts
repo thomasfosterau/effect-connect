@@ -75,12 +75,7 @@ const makeServer = ({
     return reply(
       [
         ...Arr.map(names, (name) =>
-          etags[name] === undefined
-            ? // A list of everything does not say what is gone.
-              token === undefined
-              ? ""
-              : status(collection + name, "404 Not Found")
-            : member(name),
+          etags[name] === undefined ? status(collection + name, "404 Not Found") : member(name),
         ),
         ...(end < log.length ? [status(collection, "507 Insufficient Storage")] : []),
         omitsToken ? "" : `<sync-token>t${end}</sync-token>`,
