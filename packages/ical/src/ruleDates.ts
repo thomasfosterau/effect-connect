@@ -241,9 +241,14 @@ const dayFilter = (rule: Rule): ((day: number) => boolean) => {
 // The times of a rule
 // ---------------------------------------------------------------------------
 
-/** One period of a rule: its times, in order, and the number of the next one to look at. */
+/**
+ * One period of a rule: when it begins, its times and the number of the next
+ * one to look at. The times are each of `times` after each of `bases`, both in
+ * order. They are not worked out, because a year can have 31 million.
+ */
 interface Period {
   readonly begins: number;
+  readonly bases: ReadonlyArray<number>;
   readonly times: ReadonlyArray<number>;
   readonly next: number;
 }
@@ -305,7 +310,8 @@ const coarsePeriods = (rule: Rule, start: number, isDate: boolean) => {
     );
     return {
       begins: first * dayLength,
-      times: Arr.flatMap(days, (at) => Arr.map(timesOfDay, (time) => at * dayLength + time)),
+      bases: Arr.map(days, (at) => at * dayLength),
+      times: timesOfDay,
       next: index + 1,
     };
   };
@@ -322,12 +328,19 @@ const finePeriods = (rule: Rule, unit: number, start: number) => {
   const length = (rule.interval ?? 1) * unit;
   const origin = Math.floor(start / unit) * unit;
   const seconds = sorted(Arr.map(rule.bySecond ?? [second], (at) => Math.min(at, 59)));
+  const times =
+    unit === hourLength
+      ? combine(combine([0], sorted(rule.byMinute ?? [minute]), minuteLength), seconds, 1)
+      : unit === minuteLength
+        ? seconds
+        : [0];
   return (index: number): Period => {
     const begins = origin + index * length;
     const at = fromSeconds(begins);
     /** Nothing until the next multiple of `span`, so look there next. */
     const skip = (span: number): Period => ({
       begins,
+      bases: [],
       times: [],
       next: Math.max(
         index + 1,
@@ -343,24 +356,37 @@ const finePeriods = (rule: Rule, unit: number, start: number) => {
     if (unit < hourLength && !allows(at.minute, rule.byMinute)) {
       return skip(minuteLength);
     }
-    const times =
-      unit === hourLength
-        ? combine(combine([begins], sorted(rule.byMinute ?? [minute]), minuteLength), seconds, 1)
-        : unit === minuteLength
-          ? combine([begins], seconds, 1)
-          : rule.bySecond === undefined || Arr.contains(seconds, at.second)
-            ? [begins]
-            : [];
-    return { begins, times, next: index + 1 };
+    if (unit === 1 && rule.bySecond !== undefined && !Arr.contains(seconds, at.second)) {
+      return skip(1);
+    }
+    return { begins, bases: [begins], times, next: index + 1 };
   };
 };
 
-/** The times at these positions, counted from 1 or, when negative, from the end. */
-const atPositions = (
-  times: ReadonlyArray<number>,
-  positions: ReadonlyArray<number>,
-): ReadonlyArray<number> =>
-  Arr.filter(times, (_, index) => hasPosition(positions, index + 1, times.length));
+/** The times of a period from `start` on: all of them, or those at the positions of BYSETPOS. */
+const timesIn = (
+  { bases, times }: Period,
+  start: number,
+  positions?: ReadonlyArray<number>,
+): Iterable<number> => {
+  if (positions === undefined) {
+    const later = Arr.filter(bases, (base) => base + dayLength > start);
+    return Iterable.flatMap(later, (base) => Iterable.map(times, (time) => base + time));
+  }
+  const total = bases.length * times.length;
+  const indexes = sorted(
+    Arr.map(positions, (position) => (position > 0 ? position - 1 : total + position)),
+  );
+  return Arr.getSomes(
+    Arr.map(indexes, (index) =>
+      Option.zipWith(
+        Arr.get(bases, Math.floor(index / times.length)),
+        Arr.get(times, modulo(index, times.length)),
+        Num.sum,
+      ),
+    ),
+  );
+};
 
 /**
  * How many periods in a row may have no time before the rule is given up. The
@@ -419,26 +445,26 @@ export const ruleTimes = (
   const later = Iterable.unfold(
     initial,
     Option.flatMap(({ index, empty }) => {
-      const { begins, times, next } = periodAt(index);
-      if (begins > end) {
+      const period = periodAt(index);
+      if (period.begins > end) {
         return Option.none();
       }
       if (empty >= patience[frequency]) {
-        const failure: ReadonlyArray<Result.Result<number, string>> = [
+        const failure: Iterable<Result.Result<number, string>> = [
           Result.fail("The rule has no more dates that could be found"),
         ];
         const over: Search = Option.none();
         return Option.some([failure, over] as const);
       }
-      const chosen = Arr.filter(
-        bySetPosition === undefined ? times : atPositions(times, bySetPosition),
+      const chosen = Iterable.filter(
+        timesIn(period, start, bySetPosition),
         (time) => time > start && time <= end,
       );
       const search: Search = Option.some({
-        index: next,
-        empty: Arr.isReadonlyArrayEmpty(chosen) ? empty + 1 : 0,
+        index: period.next,
+        empty: Option.isNone(Iterable.head(chosen)) ? empty + 1 : 0,
       });
-      return Option.some([Arr.map(chosen, (time) => Result.succeed(time)), search] as const);
+      return Option.some([Iterable.map(chosen, (time) => Result.succeed(time)), search] as const);
     }),
   );
   const all = Iterable.appendAll(

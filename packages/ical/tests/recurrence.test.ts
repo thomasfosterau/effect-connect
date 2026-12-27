@@ -334,6 +334,16 @@ describe("dates", () => {
     expect(messageOf(rule, start)).toContain("no more dates");
   });
 
+  it("reads one time of a rule that has every second of the year", () => {
+    const sixty = Arr.makeBy(60, String).join(",");
+    const hours = Arr.makeBy(24, String).join(",");
+    const every = `FREQ=YEARLY;BYDAY=SU,MO,TU,WE,TH,FR,SA;BYHOUR=${hours};BYMINUTE=${sixty};BYSECOND=${sixty}`;
+    expect(messageOf(every, "20240101T000000", 2)).toBe("20240101T000000 20240101T000001");
+    expect(messageOf(`${every};BYSETPOS=-1`, "20240101T000000", 2)).toBe(
+      "20240101T000000 20241231T235959",
+    );
+  });
+
   it.each([
     ["FREQ=HOURLY", "20240101", "not a date"],
     ["FREQ=MONTHLY;BYWEEKNO=2", "20240101", "BYWEEKNO"],
