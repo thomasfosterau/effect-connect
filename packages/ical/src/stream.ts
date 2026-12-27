@@ -312,7 +312,8 @@ const readLine = (state: State, input: InputLine): Next =>
 /** The input ends here. */
 const endInput = (state: State): Next =>
   State.$match(state, {
-    Outside: () => failed(new ParseError({ message: "No VCALENDAR component found" })),
+    Outside: () =>
+      failed(new ParseError({ reason: "NoCalendar", message: "No VCALENDAR component found" })),
     Inside: ({ calendar }) => settle(calendar),
   });
 
