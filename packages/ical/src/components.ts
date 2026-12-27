@@ -11,7 +11,7 @@ import * as Effect from "effect/Effect";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as ContentLine from "./ContentLine.js";
-import { fieldName } from "./properties.js";
+import { fieldName, isTextProperty } from "./properties.js";
 import type * as Types from "./types.js";
 
 /** Content lines still to be formatted. */
@@ -42,14 +42,19 @@ const contentLine = (
 ): ContentLine.ContentLine => ({ name, parameters, value });
 
 /**
- * The property-line writers for one component, each writing the parameters
- * `parameters` keeps for its field (see {@link Types.FieldParameters}).
+ * The property-line writers for one component, each escaping a TEXT value and
+ * writing the parameters `parameters` keeps for its field (see
+ * {@link Types.FieldParameters}).
  */
 const writers = (parameters: Types.FieldParameters = {}) => {
   const parametersOf = (name: string, index = 0): Parameters =>
     parameters[fieldName(name)]?.[index] ?? [];
   const line = (name: string, value: string): ContentLine.ContentLine =>
-    contentLine(name, value, parametersOf(name));
+    contentLine(
+      name,
+      isTextProperty(name) ? ContentLine.escapeText(value) : value,
+      parametersOf(name),
+    );
   return {
     /**
      * A property line, written even when `value` is empty. A parsed component
@@ -59,9 +64,6 @@ const writers = (parameters: Types.FieldParameters = {}) => {
       value === undefined ? [] : [line(name, value)],
     /** A property line when `value` is a non-empty string, otherwise nothing. */
     optional: (name: string, value?: string): Lines => (value ? [line(name, value)] : []),
-    /** An escaped TEXT property line when `value` is a non-empty string, otherwise nothing. */
-    optionalText: (name: string, value?: string): Lines =>
-      value ? [line(name, ContentLine.escapeText(value))] : [],
     /** A property line when `value` is a number (zero included), otherwise nothing. */
     optionalNumber: (name: string, value?: number): Lines =>
       value === undefined ? [] : [line(name, value.toString())],
@@ -70,7 +72,15 @@ const writers = (parameters: Types.FieldParameters = {}) => {
       Arr.map(values, (value, index) => contentLine(name, value, parametersOf(name, index))),
     /** One TEXT-list line (`CATEGORIES`): every item escaped, joined with `,`. */
     textList: (name: string, values?: ReadonlyArray<string>): Lines =>
-      values ? [line(name, Arr.join(Arr.map(values, ContentLine.escapeText), ","))] : [],
+      values
+        ? [
+            contentLine(
+              name,
+              Arr.join(Arr.map(values, ContentLine.escapeText), ","),
+              parametersOf(name),
+            ),
+          ]
+        : [],
   };
 };
 
@@ -116,8 +126,8 @@ const alarmLines = (alarm: Encodable<Types.VAlarm>): Lines => {
       write.required("TRIGGER", alarm.trigger),
       write.optional("DURATION", alarm.duration),
       write.optionalNumber("REPEAT", alarm.repeat),
-      write.optionalText("DESCRIPTION", alarm.description),
-      write.optionalText("SUMMARY", alarm.summary),
+      write.optional("DESCRIPTION", alarm.description),
+      write.optional("SUMMARY", alarm.summary),
       write.each("ATTENDEE", alarm.attendee),
       write.optional("ATTACH", alarm.attach),
     ]),
@@ -141,9 +151,9 @@ export const eventLines = (event: Encodable<Types.VEvent>): Lines => {
         write.optional("DTSTAMP", event.dtstamp),
         write.optional("DTEND", event.dtend),
         write.optional("DURATION", event.duration),
-        write.optionalText("SUMMARY", event.summary),
-        write.optionalText("DESCRIPTION", event.description),
-        write.optionalText("LOCATION", event.location),
+        write.optional("SUMMARY", event.summary),
+        write.optional("DESCRIPTION", event.description),
+        write.optional("LOCATION", event.location),
         write.optional("ORGANIZER", event.organizer),
         write.each("ATTENDEE", event.attendee),
         write.textList("CATEGORIES", event.categories),
@@ -176,9 +186,9 @@ export const todoLines = (todo: Encodable<Types.VTodo>): Lines => {
         write.optional("DTSTART", todo.dtstart),
         write.optional("DUE", todo.due),
         write.optional("DURATION", todo.duration),
-        write.optionalText("SUMMARY", todo.summary),
-        write.optionalText("DESCRIPTION", todo.description),
-        write.optionalText("LOCATION", todo.location),
+        write.optional("SUMMARY", todo.summary),
+        write.optional("DESCRIPTION", todo.description),
+        write.optional("LOCATION", todo.location),
         write.optional("STATUS", todo.status),
         write.optionalNumber("PERCENT-COMPLETE", todo.percent),
         write.optional("COMPLETED", todo.completed),
@@ -198,8 +208,8 @@ const journalLines = (journal: Encodable<Types.VJournal>): Lines => {
       write.optional("UID", journal.uid),
       write.optional("DTSTAMP", journal.dtstamp),
       write.optional("DTSTART", journal.dtstart),
-      write.optionalText("SUMMARY", journal.summary),
-      write.optionalText("DESCRIPTION", journal.description),
+      write.optional("SUMMARY", journal.summary),
+      write.optional("DESCRIPTION", journal.description),
       write.optional("STATUS", journal.status),
       write.optional("CLASS", journal.class),
     ]),
@@ -253,7 +263,7 @@ const observanceLines =
         write.required("TZOFFSETFROM", observance.tzoffsetfrom),
         write.required("TZOFFSETTO", observance.tzoffsetto),
         write.optional("RRULE", observance.rrule),
-        write.optionalText("TZNAME", observance.tzname),
+        write.optional("TZNAME", observance.tzname),
       ]),
     );
   };
@@ -293,8 +303,8 @@ export const calendarLines = (calendar: Encodable<Types.VCalendar>): Lines => {
         write.required("PRODID", calendar.prodid),
         write.optional("CALSCALE", calendar.calscale),
         write.optional("METHOD", calendar.method),
-        write.optionalText("NAME", calendar.name),
-        write.optionalText("DESCRIPTION", calendar.description),
+        write.optional("NAME", calendar.name),
+        write.optional("DESCRIPTION", calendar.description),
       ],
       [
         Arr.flatMap(calendar.timezones ?? [], timezoneLines),

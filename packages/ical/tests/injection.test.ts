@@ -42,12 +42,33 @@ describe.each(breaks)("a %s in a value", (_, eol) => {
     ["dtstart", withEvent({ dtstart: attack })],
     ["extra", withEvent({ extra: [{ name: "X-A", parameters: [], value: attack }] })],
     ["component name", calendar({ components: [{ component: attack, properties: [] }] })],
-    ["method", calendar({ method: attack })],
-    ["tzid", calendar({ timezones: [{ component: "VTIMEZONE", tzid: attack }] })],
+    ["lastmod", calendar({ timezones: [{ component: "VTIMEZONE", tzid: "A", lastmod: attack }] })],
+    ["tzurl", calendar({ timezones: [{ component: "VTIMEZONE", tzid: "A", tzurl: attack }] })],
   ])("fails the root encoder: %s", (_field, value) => {
     const result = encodeResult(value);
     assert(Result.isFailure(result));
     expect(result.failure._tag).toBe("EncodeError");
+  });
+
+  it("is escaped by the root encoder in every TEXT value", () => {
+    const written = calendar({
+      prodid: attack,
+      method: attack,
+      timezones: [{ component: "VTIMEZONE", tzid: attack }],
+      events: [
+        {
+          component: "VEVENT",
+          dtstart: "20240101",
+          uid: attack,
+        },
+      ],
+    });
+    const lines = encodeResult(written).pipe(Result.map((text) => text.split("\r\n")));
+    assert(Result.isSuccess(lines));
+    expect(lines.success.filter((line) => line.startsWith("ATTENDEE"))).toEqual([]);
+    expect(
+      lines.success.filter((line) => line.endsWith(":x\\nATTENDEE:mailto:mallory@example.com")),
+    ).toHaveLength(4);
   });
 
   it.each<[string, VCard.VCard]>([

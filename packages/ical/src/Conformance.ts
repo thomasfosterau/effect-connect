@@ -475,10 +475,7 @@ const unknownParameters = ({
 ];
 
 const checkTimezonesDefined = (calendar: Types.VCalendar): Issues => {
-  // `tzid` keeps its TEXT escapes; the parameter that refers to it has none.
-  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) =>
-    ContentLine.unescapeText(tzid ?? ""),
-  );
+  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid);
   const alarms = Arr.flatMap(
     [...(calendar.events ?? []), ...(calendar.todos ?? [])],
     (component) => component.alarms ?? [],

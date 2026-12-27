@@ -3,9 +3,8 @@
  * (RFC 5545) text.
  *
  * Output uses CRLF line endings and folds every content line longer than 75
- * octets (UTF-8) onto continuation lines. Text-valued properties (`SUMMARY`,
- * `DESCRIPTION`, `LOCATION`, `NAME`, `TZNAME` and each `CATEGORIES` item) are
- * escaped; every other value is written verbatim, and one that contains a line
+ * octets (UTF-8) onto continuation lines. TEXT values (`SUMMARY`, `UID`,
+ * `TZID`, …) and each `CATEGORIES` item are escaped; every other value is written verbatim, and one that contains a line
  * break fails the encoding: written as it is, it would add content lines of its
  * own. Optional string properties that are empty are omitted.
  * Each typed field's line carries the parameters its component's
