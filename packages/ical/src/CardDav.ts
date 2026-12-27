@@ -342,6 +342,7 @@ const cardProperties = ({ version = "3.0" }: Target): ReadonlyArray<DavXml.Reque
 /**
  * Search an address book on the server: the cards that match `anyof` (the
  * default) or `allof` the filters, or every card when there are none.
+ * Some servers ignore `limit`.
  *
  * @example
  * ```ts

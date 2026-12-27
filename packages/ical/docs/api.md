@@ -517,7 +517,7 @@ const program = Effect.gen(function* () {
 | `listAddressBooks(home)` | `{ url, version, displayName?, description?, maxResourceSize?, ctag?, syncToken? }` for each. `version` is `"4.0"` if the server says that it takes vCard 4.0, otherwise `"3.0"`. |
 | `makeAddressBook(url, { displayName?, description? })`, `updateAddressBook(url, …)` |  |
 | `getCard(url)` | `{ url, card, etag? }` |
-| `queryCards(addressBook, { filters?, test?, limit? })` | `{ cards, failed, isTruncated }`. The filters are those of `DavXml.addressBookQuery`. |
+| `queryCards(addressBook, { filters?, test?, limit? })` | `{ cards, failed, isTruncated }`. The filters are those of `DavXml.addressBookQuery`. Some servers ignore `limit`. |
 | `getCards(addressBook, urls)` | The same, in one request. A card that is gone is in `failed` with `status` 404. |
 | `createCard(addressBook, card)` | `{ url, etag? }`. The URL is made from the card's `uid`. It never replaces a card. |
 | `updateCard(addressBook, { url, card, etag })` | `{ url, etag? }`. Only if the card still has that `etag`. |
