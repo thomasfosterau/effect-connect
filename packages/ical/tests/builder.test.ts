@@ -1,7 +1,13 @@
 import { assert, describe, expect, it } from "vite-plus/test";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { createCalendar, createEvent, createTodo, CalendarBuilder } from "../src/builder";
 import { parseResult } from "../src/parser";
+import { failureTag } from "./helpers/effect.ts";
+
+/** The message of the error, or nothing for a success. */
+const messageOf = <A>(result: Result.Result<A, { readonly message: string }>) =>
+  Result.match(result, { onSuccess: () => "", onFailure: ({ message }) => message });
 
 describe("Builder API", () => {
   describe("CalendarBuilder", () => {
@@ -9,7 +15,7 @@ describe("Builder API", () => {
       const calendar = createCalendar("-//Test//Test//EN")
         .name("My Calendar")
         .description("Test calendar")
-        .build();
+        .buildUnsafe();
 
       expect(calendar.component).toBe("VCALENDAR");
       expect(calendar.version).toBe("2.0");
@@ -24,7 +30,7 @@ describe("Builder API", () => {
           e.uid("event1").dtstart("20240101T120000Z").dtend("20240101T130000Z").summary("Meeting"),
         )
         .event((e) => e.uid("event2").dtstart("20240102T140000Z").summary("Another Meeting"))
-        .build();
+        .buildUnsafe();
 
       expect(calendar.events?.length).toBe(2);
       expect(calendar.events?.[0]?.uid).toBe("event1");
@@ -34,7 +40,7 @@ describe("Builder API", () => {
     it("should create a calendar with todos", () => {
       const calendar = createCalendar("-//Test//Test//EN")
         .todo((t) => t.uid("todo1").summary("Complete task").status("NEEDS-ACTION").priority(1))
-        .build();
+        .buildUnsafe();
 
       expect(calendar.todos?.length).toBe(1);
       expect(calendar.todos?.[0]?.uid).toBe("todo1");
@@ -56,9 +62,26 @@ describe("Builder API", () => {
       expect(icalString).toContain("SUMMARY:Test Event");
     });
 
-    it("should throw error if prodid is missing", () => {
+    it("fails without a prodid", () => {
       const builder = new CalendarBuilder();
-      expect(() => builder.build()).toThrow("Calendar requires prodid");
+      expect(messageOf(builder.build())).toBe("Calendar requires prodid");
+      expect(() => builder.buildUnsafe()).toThrow("Calendar requires prodid");
+    });
+
+    it("reports the first incomplete event it was given when it is built", () => {
+      const builder = createCalendar("-//Test//Test//EN")
+        .event((e) => e.summary("No start"))
+        .event((e) => e.dtstart("20240101T120000Z"));
+      expect(messageOf(builder.build())).toBe("Event requires dtstart");
+      expect(() => builder.buildUnsafe()).toThrow("Event requires dtstart");
+    });
+
+    it("encodes, or fails with the error of build()", () => {
+      const builder = createCalendar("-//Test//Test//EN");
+      expect(failureTag(builder.toICalEffect())).toEqual(Option.none());
+      builder.event((e) => e.summary("No start"));
+      expect(failureTag(builder.toICalEffect())).toEqual(Option.some("BuildError"));
+      expect(() => builder.toICalString()).toThrow("Event requires dtstart");
     });
   });
 
@@ -71,7 +94,7 @@ describe("Builder API", () => {
         .summary("Test Event")
         .description("Event description")
         .location("Test Location")
-        .build();
+        .buildUnsafe();
 
       expect(event.component).toBe("VEVENT");
       expect(event.uid).toBe("test-event");
@@ -87,7 +110,7 @@ describe("Builder API", () => {
         .dtstart("20240101T120000Z")
         .addAttendee("mailto:user1@example.com")
         .addAttendee("mailto:user2@example.com")
-        .build();
+        .buildUnsafe();
 
       expect(event.attendee?.length).toBe(2);
       expect(event.attendee?.[0]).toBe("mailto:user1@example.com");
@@ -103,7 +126,7 @@ describe("Builder API", () => {
         .categories(["Work", "Meeting"])
         .geo(40.7128, -74.006)
         .url("https://example.com")
-        .build();
+        .buildUnsafe();
 
       expect(event.status).toBe("CONFIRMED");
       expect(event.priority).toBe(5);
@@ -118,7 +141,7 @@ describe("Builder API", () => {
         .dtstart("20240101T120000Z")
         .addDisplayAlarm("-PT15M", "15 minutes before")
         .addDisplayAlarm("-PT1H", "1 hour before")
-        .build();
+        .buildUnsafe();
 
       expect(event.alarms?.length).toBe(2);
       expect(event.alarms?.[0]?.action).toBe("DISPLAY");
@@ -126,9 +149,9 @@ describe("Builder API", () => {
       expect(event.alarms?.[1]?.trigger).toBe("-PT1H");
     });
 
-    it("should throw error if dtstart is missing", () => {
-      const builder = createEvent();
-      expect(() => builder.build()).toThrow("Event requires dtstart");
+    it.each([createEvent(), createEvent().dtstart("")])("fails without a dtstart", (builder) => {
+      expect(messageOf(builder.build())).toBe("Event requires dtstart");
+      expect(() => builder.buildUnsafe()).toThrow("Event requires dtstart");
     });
   });
 

@@ -13,34 +13,38 @@ import { createCalendar, createEvent, createTodo } from "../src/index.js";
 export const main = Effect.fn("examples/builder")(function* () {
   yield* Console.log("=== Example 1: Creating a calendar with events using builder ===\n");
 
-  const calendar1 = createCalendar("-//My Company//My App//EN")
-    .name("Work Calendar")
-    .description("My work schedule")
-    .calscale("GREGORIAN")
-    .event((e) =>
-      e
-        .uid("meeting-001")
-        .dtstart("20240115T100000Z")
-        .dtend("20240115T110000Z")
-        .summary("Team Standup")
-        .description("Daily team sync")
-        .location("Conference Room A")
-        .status("CONFIRMED")
-        .priority(5)
-        .addDisplayAlarm("-PT15M", "Meeting starts in 15 minutes"),
-    )
-    .event((e) =>
-      e
-        .uid("meeting-002")
-        .dtstart("20240115T140000Z")
-        .dtend("20240115T150000Z")
-        .summary("Code Review")
-        .location("Online")
-        .status("TENTATIVE")
-        .addAttendee("mailto:alice@example.com")
-        .addAttendee("mailto:bob@example.com"),
-    )
-    .build();
+  // `build()` gives a `Result`: an event without a `dtstart`, or a calendar
+  // without a `prodid`, is a `BuildError`.
+  const calendar1 = yield* Effect.fromResult(
+    createCalendar("-//My Company//My App//EN")
+      .name("Work Calendar")
+      .description("My work schedule")
+      .calscale("GREGORIAN")
+      .event((e) =>
+        e
+          .uid("meeting-001")
+          .dtstart("20240115T100000Z")
+          .dtend("20240115T110000Z")
+          .summary("Team Standup")
+          .description("Daily team sync")
+          .location("Conference Room A")
+          .status("CONFIRMED")
+          .priority(5)
+          .addDisplayAlarm("-PT15M", "Meeting starts in 15 minutes"),
+      )
+      .event((e) =>
+        e
+          .uid("meeting-002")
+          .dtstart("20240115T140000Z")
+          .dtend("20240115T150000Z")
+          .summary("Code Review")
+          .location("Online")
+          .status("TENTATIVE")
+          .addAttendee("mailto:alice@example.com")
+          .addAttendee("mailto:bob@example.com"),
+      )
+      .build(),
+  );
 
   yield* Console.log("Calendar created:");
   yield* Console.log(`- Name: ${calendar1.name}`);
@@ -54,6 +58,7 @@ export const main = Effect.fn("examples/builder")(function* () {
 
   yield* Console.log("\n=== Example 2: Creating a calendar with todos ===\n");
 
+  // `buildUnsafe()` throws instead, for values that are certain to be complete.
   const calendar2 = createCalendar("-//My Company//My App//EN")
     .name("Task List")
     .todo((t) =>
@@ -75,7 +80,7 @@ export const main = Effect.fn("examples/builder")(function* () {
         .status("NEEDS-ACTION")
         .priority(2),
     )
-    .build();
+    .buildUnsafe();
 
   yield* Console.log("Task list created:");
   yield* Console.log(`- Name: ${calendar2.name}`);
@@ -150,7 +155,7 @@ export const main = Effect.fn("examples/builder")(function* () {
     .todo((t) =>
       t.uid("todo-routine").summary("Update documentation").status("NEEDS-ACTION").priority(5),
     )
-    .build();
+    .buildUnsafe();
 
   yield* Console.log("Complex calendar created:");
   yield* Console.log(`- Name: ${complexCalendar.name}`);
@@ -176,7 +181,7 @@ export const main = Effect.fn("examples/builder")(function* () {
       "mailto:team1@example.com",
       "mailto:team2@example.com",
     ])
-    .build();
+    .buildUnsafe();
 
   // Create a todo independently
   const standaloneTodo = createTodo()
@@ -192,7 +197,7 @@ export const main = Effect.fn("examples/builder")(function* () {
     .name("Client Meeting Calendar")
     .addEvent(standaloneEvent)
     .addTodo(standaloneTodo)
-    .build();
+    .buildUnsafe();
 
   yield* Console.log("Calendar with standalone components:");
   yield* Console.log(`- Event: ${calendar5.events?.[0]?.summary}`);

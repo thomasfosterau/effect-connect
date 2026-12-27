@@ -551,7 +551,7 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
       .addTimezone({ component: "VTIMEZONE", tzid: "UTC" })
       .addEvent({ component: "VEVENT", dtstart: "20240105" })
       .addTodo({ component: "VTODO", uid: "t2" })
-      .build(),
+      .buildUnsafe(),
   toICalString: () =>
     createCalendar("-//Test//EN")
       .name("Calendar")
@@ -628,16 +628,16 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
       .addAttendee("mailto:a@example.com")
       .attendees(["mailto:b@example.com"])
       .dtstart("1")
-      .build(),
+      .buildUnsafe(),
   negativePercent: () => createTodo().percentComplete(-20).build(),
   emptyTodo: () => createTodo().build(),
-  eventWithoutStart: () => attempt(() => createEvent().summary("No start").build()),
-  calendarWithoutProdid: () => attempt(() => createCalendar("").build()),
+  eventWithoutStart: () => attempt(() => createEvent().summary("No start").buildUnsafe()),
+  calendarWithoutProdid: () => attempt(() => createCalendar("").buildUnsafe()),
   eventBuilderWithoutStartInCalendar: () =>
     attempt(() =>
       createCalendar("-//Test//EN")
         .event((e) => e.summary("x"))
-        .build(),
+        .buildUnsafe(),
     ),
 };
 
