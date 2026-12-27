@@ -47,6 +47,10 @@
       "types": "./dist/Calendar.d.ts",
       "import": "./dist/Calendar.js"
     },
+    "./CardDav": {
+      "types": "./dist/CardDav.d.ts",
+      "import": "./dist/CardDav.js"
+    },
     "./Conformance": {
       "types": "./dist/Conformance.d.ts",
       "import": "./dist/Conformance.js"

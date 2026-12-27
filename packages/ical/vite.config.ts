@@ -130,6 +130,14 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // The CardDAV client reads URLs with `effect/http/Url`, and its tests stub
+      // the `HttpClient`.
+      {
+        files: ["src/CardDav.ts", "tests/card-dav.test.ts"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
       // The WebDAV client is built on `effect/http`, which is still marked
       // unstable. Its tests run it against a `node:http` server, because only a
       // real transport shows that WebDAV's methods and the redirects work.
@@ -230,6 +238,7 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
       Calendar: "src/Calendar.ts",
+      CardDav: "src/CardDav.ts",
       Conformance: "src/Conformance.ts",
       ContentLine: "src/ContentLine.ts",
       DavAuth: "src/DavAuth.ts",

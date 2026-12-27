@@ -479,6 +479,40 @@ export const scheduleOutbox: Property<Option.Option<string>> = /*#__PURE__*/ pro
 );
 
 /**
+ * `CARDDAV:addressbook-description`: what an address book is for.
+ *
+ * @category properties
+ */
+export const addressBookDescription: Property<string> = /*#__PURE__*/ textProperty(
+  /*#__PURE__*/ carddav("addressbook-description"),
+);
+
+/**
+ * `CARDDAV:max-resource-size`: the size of the largest card an address book
+ * accepts, in octets.
+ *
+ * @category properties
+ */
+export const maxResourceSize: Property<number> = /*#__PURE__*/ integerProperty(
+  /*#__PURE__*/ carddav("max-resource-size"),
+);
+
+/**
+ * `CARDDAV:supported-address-data`: the formats an address book accepts, such
+ * as `text/vcard` `4.0`.
+ *
+ * @category properties
+ */
+export const supportedAddressData: Property<
+  ReadonlyArray<{ readonly contentType: string; readonly version: string }>
+> = /*#__PURE__*/ property(/*#__PURE__*/ carddav("supported-address-data"), (element) =>
+  Arr.map(element.childElements(carddav("address-data-type")), (type) => ({
+    contentType: Option.getOrElse(type.attribute("content-type"), () => "text/vcard"),
+    version: Option.getOrElse(type.attribute("version"), () => "3.0"),
+  })),
+);
+
+/**
  * `CALDAV:supported-calendar-component-set`: the component names a calendar
  * accepts, upper-cased (`VEVENT`, `VTODO`).
  *
