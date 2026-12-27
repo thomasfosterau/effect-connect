@@ -12,5 +12,8 @@ CREATE TABLE IF NOT EXISTS cards (id INTEGER PRIMARY KEY, addressbookid INTEGER,
 CREATE TABLE IF NOT EXISTS addressbookchanges (id INTEGER PRIMARY KEY, uri TEXT, synctoken INTEGER, addressbookid INTEGER, operation INTEGER);
 INSERT OR IGNORE INTO principals (uri, email, displayname) VALUES
   ('principals/me', 'me@example.com', 'Me'),
+  ('principals/you', 'you@example.com', 'You'),
   ('principals/me/calendar-proxy-read', NULL, NULL),
-  ('principals/me/calendar-proxy-write', NULL, NULL);
+  ('principals/me/calendar-proxy-write', NULL, NULL),
+  ('principals/you/calendar-proxy-read', NULL, NULL),
+  ('principals/you/calendar-proxy-write', NULL, NULL);

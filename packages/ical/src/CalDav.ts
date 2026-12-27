@@ -13,8 +13,10 @@
 
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
 import * as Arr from "effect/Array";
+import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Random from "effect/Random";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -23,8 +25,11 @@ import * as Struct from "effect/Struct";
 import * as Objects from "./davObjects.js";
 import * as DavXml from "./DavXml.js";
 import * as Encoder from "./encoder.js";
+import * as FreeBusy from "./FreeBusy.js";
 import * as Parser from "./parser.js";
+import * as Scheduled from "./scheduled.js";
 import type * as Types from "./types.js";
+import type { ValueError } from "./Value.js";
 import * as WebDav from "./WebDav.js";
 
 // ---------------------------------------------------------------------------
@@ -106,6 +111,8 @@ export interface StoredObject {
   readonly calendar: Types.VCalendar;
   /** Its version, for {@link updateObject}. */
   readonly etag?: string;
+  /** Its version for an attendee, for {@link updateParticipation}. */
+  readonly scheduleTag?: string;
 }
 
 /**
@@ -134,6 +141,9 @@ export interface CalendarObjects {
  * @category models
  */
 export type Span = Required<DavXml.TimeRange>;
+
+/** What a write says about the object. */
+type Written = Omit<StoredObject, "calendar">;
 
 type WriteFailure = WebDav.DavError | CalendarUidConflict | CalDavError | Encoder.EncodeError;
 
@@ -292,6 +302,9 @@ const toObjects = ({ objects, ...rest }: Objects.Found<Types.VCalendar>): Calend
   ...rest,
 });
 
+/** What to ask of each object. */
+const objectProperties = [DavXml.getEtag, DavXml.scheduleTag, DavXml.calendarData];
+
 /**
  * Read an object.
  *
@@ -301,9 +314,9 @@ export const getObject = Effect.fn("CalDav.getObject")(function* (
   url: string,
 ): Effect.fn.Return<StoredObject, WebDav.DavError | Parser.ParseError, WebDav.WebDav> {
   const dav = yield* WebDav.WebDav;
-  const { text, etag } = yield* dav.get(url);
-  const calendar = yield* Parser.parse(text);
-  return { url, calendar, ...Objects.withEtag(Option.fromUndefinedOr(etag)) };
+  const response = yield* dav.execute("GET", url);
+  const calendar = yield* Parser.parse(yield* response.text);
+  return { url, calendar, ...Objects.versionsOf(response) };
 });
 
 /**
@@ -319,7 +332,7 @@ export const getObjects = Effect.fn("CalDav.getObjects")(function* (
   const found = yield* Objects.multiget(
     calendar,
     urls,
-    (hrefs) => DavXml.calendarMultiget({ prop: [DavXml.getEtag, DavXml.calendarData], hrefs }),
+    (hrefs) => DavXml.calendarMultiget({ prop: objectProperties, hrefs }),
     reader,
   );
   return toObjects(found);
@@ -388,9 +401,7 @@ export const queryObjects = Effect.fn("CalDav.queryObjects")(function* (
   const { responses } = yield* dav.report(
     calendar,
     DavXml.calendarQuery({
-      prop: Arr.isReadonlyArrayNonEmpty(partial)
-        ? [Arr.headNonEmpty(partial)]
-        : [DavXml.getEtag, DavXml.calendarData],
+      prop: Arr.isReadonlyArrayNonEmpty(partial) ? [Arr.headNonEmpty(partial)] : objectProperties,
       filter: { name: "VCALENDAR", compFilters: filter === undefined ? [] : [filter] },
       ...R.getSomes({ timezone: Option.fromUndefinedOr(timezone) }),
     }),
@@ -544,6 +555,14 @@ const objectUid = (calendar: Types.VCalendar): Result.Result<string, string> => 
   });
 };
 
+/** Fails for a calendar that cannot be stored as one object. */
+const checkObject = (url: string, calendar: Types.VCalendar) =>
+  Effect.fromResult(
+    Result.mapError(objectUid(calendar), (message) => new CalDavError({ message, url })),
+  );
+
+const calendarType = "text/calendar; charset=utf-8";
+
 const conflict = {
   name: /*#__PURE__*/ DavXml.caldav("no-uid-conflict"),
   toError: (fields: { readonly url: string; readonly existing?: string }) =>
@@ -557,14 +576,9 @@ const putObject = (
   url: string,
   calendar: Types.VCalendar,
   condition: { readonly ifMatch: string } | { readonly ifNoneMatch: "*" },
-): Effect.Effect<Omit<StoredObject, "calendar">, WriteFailure, WebDav.WebDav> =>
+): Effect.Effect<Written, WriteFailure, WebDav.WebDav> =>
   Effect.flatMap(Encoder.encode(calendar), (text) =>
-    Objects.putObject(
-      url,
-      text,
-      { contentType: "text/calendar; charset=utf-8", ...condition },
-      conflict,
-    ),
+    Objects.putObject(url, text, { contentType: calendarType, ...condition }, conflict),
   );
 
 /**
@@ -582,7 +596,7 @@ const putObject = (
 export const createObject = Effect.fn("CalDav.createObject")(function* (
   calendar: string,
   object: Types.VCalendar,
-): Effect.fn.Return<Omit<StoredObject, "calendar">, WriteFailure, WebDav.WebDav> {
+): Effect.fn.Return<Written, WriteFailure, WebDav.WebDav> {
   const toError = (message: string) => new CalDavError({ message, url: calendar });
   const uid = yield* Effect.fromResult(Result.mapError(objectUid(object), toError));
   const url = yield* Effect.fromOption(Objects.memberUrl(calendar, uid, ".ics")).pipe(
@@ -606,13 +620,255 @@ export const updateObject = Effect.fn("CalDav.updateObject")(function* ({
   url,
   calendar,
   etag,
-}: Required<StoredObject>): Effect.fn.Return<
-  Omit<StoredObject, "calendar">,
+}: StoredObject & { readonly etag: string }): Effect.fn.Return<
+  Written,
   WriteFailure,
   WebDav.WebDav
 > {
-  yield* Effect.fromResult(
-    Result.mapError(objectUid(calendar), (message) => new CalDavError({ message, url })),
-  );
+  yield* checkObject(url, calendar);
   return yield* putObject(url, calendar, { ifMatch: etag });
 });
+
+// ---------------------------------------------------------------------------
+// Scheduling
+// ---------------------------------------------------------------------------
+
+/**
+ * Replace the copy that an attendee has of an object, such as the `calendar`
+ * of `Itip.reply`, only if the organizer has not changed it since you read it.
+ * It succeeds where {@link updateObject} fails because someone else answered.
+ *
+ * Use it only when nothing but the user's own answer and alarms has changed.
+ * On a server that does scheduling, this also sends the answer.
+ *
+ * It fails with `DavPreconditionFailed` when the organizer has changed the
+ * object: read it again and redo the answer.
+ *
+ * @category scheduling
+ */
+export const updateParticipation = Effect.fn("CalDav.updateParticipation")(function* ({
+  url,
+  calendar,
+  scheduleTag,
+}: StoredObject & { readonly scheduleTag: string }): Effect.fn.Return<
+  Written,
+  WriteFailure,
+  WebDav.WebDav
+> {
+  yield* checkObject(url, calendar);
+  const dav = yield* WebDav.WebDav;
+  const response = yield* dav.execute("PUT", url, {
+    headers: { "if-schedule-tag-match": scheduleTag },
+    contentType: calendarType,
+    body: yield* Encoder.encode(calendar),
+  });
+  return { url, ...Objects.versionsOf(response) };
+});
+
+/**
+ * What the server knows about when one person is busy.
+ *
+ * @category models
+ */
+export interface Availability {
+  /** Their address as the server writes it, such as `mailto:me@example.com`. */
+  readonly attendee: string;
+  /** A status of iTIP: `2.0;Success`, or why there is no answer. */
+  readonly requestStatus: string;
+  /** The answer, for `FreeBusy.read`. `None` when the server has none. */
+  readonly freebusy: Option.Option<Types.VFreeBusy>;
+}
+
+/**
+ * What {@link availability} asks. Addresses include their `mailto:`.
+ *
+ * @category models
+ */
+export interface AvailabilityOptions {
+  /** One of the user's own addresses. */
+  readonly organizer: string;
+  readonly attendees: ReadonlyArray<string>;
+  readonly from: DateTime.DateTime;
+  readonly to: DateTime.DateTime;
+}
+
+/** The first `VFREEBUSY` of an answer, or `None` also when it cannot be read. */
+const readAnswer = (text: string): Option.Option<Types.VFreeBusy> =>
+  Option.flatMap(Option.getSuccess(Parser.parseResult(text)), ({ freebusys = [] }) =>
+    Arr.head(freebusys),
+  );
+
+/**
+ * Ask the server when people are busy, for example to find a time for a
+ * meeting. `outbox` is the user's scheduling outbox: `scheduleOutbox` of a
+ * `DavDiscovery` account, which also has the user's `addresses`.
+ *
+ * There is an answer for each attendee, but for people on other servers it
+ * usually has no `freebusy`: that does not mean that they are free.
+ *
+ * @example
+ * ```ts
+ * import * as CalDav from "@thomasfosterau/effect-ical/CalDav"
+ * import * as DateTime from "effect/DateTime"
+ *
+ * const whenBusy = (outbox: string) =>
+ *   CalDav.availability(outbox, {
+ *     organizer: "mailto:me@example.com",
+ *     attendees: ["mailto:ann@example.com", "mailto:bob@example.com"],
+ *     from: DateTime.makeUnsafe("2024-01-15T00:00:00Z"),
+ *     to: DateTime.makeUnsafe("2024-01-16T00:00:00Z"),
+ *   })
+ * ```
+ *
+ * @category scheduling
+ */
+export const availability = Effect.fn("CalDav.availability")(function* (
+  outbox: string,
+  { organizer, attendees, from, to }: AvailabilityOptions,
+): Effect.fn.Return<
+  ReadonlyArray<Availability>,
+  WebDav.DavError | DavXml.DavXmlError | Encoder.EncodeError | ValueError,
+  WebDav.WebDav
+> {
+  const dav = yield* WebDav.WebDav;
+  const question = yield* FreeBusy.make([], {
+    uid: `freebusy-${yield* Random.nextInt}`,
+    from,
+    to,
+    organizer,
+    attendee: [...attendees],
+  });
+  const body = yield* Encoder.encode({
+    component: "VCALENDAR",
+    version: "2.0",
+    prodid: "-//thomasfosterau//effect-ical//EN",
+    method: "REQUEST",
+    freebusys: [question],
+  });
+  const response = yield* dav.execute("POST", outbox, { contentType: calendarType, body });
+  const answers = yield* DavXml.parseScheduleResponse(yield* response.text);
+  return Arr.map(answers, ({ recipient, requestStatus, calendarData = "" }) => ({
+    attendee: recipient,
+    requestStatus,
+    freebusy: readAnswer(calendarData),
+  }));
+});
+
+/**
+ * Who sends the messages to someone: the server, the client itself, or nobody.
+ *
+ * @category models
+ */
+export type ScheduleAgent = "SERVER" | "CLIENT" | "NONE";
+
+/**
+ * How messages to the organizer or an attendee are sent (RFC 6638 §7).
+ *
+ * @category models
+ */
+export interface Delivery {
+  /** Their address as the object has it. */
+  readonly address: string;
+  readonly agent: ScheduleAgent;
+  /**
+   * What became of the last message, as statuses of iTIP: `1.2` is delivered,
+   * `3.7` an address that does not exist, `5.1` one that cannot be reached.
+   * Empty when the server has not said.
+   */
+  readonly statuses: ReadonlyArray<string>;
+}
+
+type Component = Types.VEvent | Types.VTodo | Types.VJournal;
+
+const toAgent = (agent: string): ScheduleAgent =>
+  // RFC 6638 §7.1: one that is not known counts as NONE.
+  Option.getOrElse(
+    Arr.findFirst(["SERVER", "CLIENT"] as const, (known) => known === Str.toUpperCase(agent)),
+    () => "NONE",
+  );
+
+/** The organizer, if there is one, and then the attendees. */
+const people = (component: Component): ReadonlyArray<Scheduled.Attendee> => [
+  ...Arr.map(Option.toArray(Option.fromUndefinedOr(component.organizer)), (address) => ({
+    address,
+    parameters: component.parameters?.["organizer"]?.[0] ?? [],
+  })),
+  ...Scheduled.attendeesOf(component),
+];
+
+const statusesOf = (person: Scheduled.Attendee): ReadonlyArray<string> =>
+  Option.match(Scheduled.parameterOf(person, "SCHEDULE-STATUS"), {
+    onNone: () => [],
+    onSome: (list) => Arr.filter(Arr.map(Str.split(list, ","), Str.trim), Str.isNonEmpty),
+  });
+
+/**
+ * How messages to the organizer and to each attendee of a component are sent,
+ * and what became of the last one.
+ *
+ * @category scheduling
+ */
+export const deliveries = (component: Component): ReadonlyArray<Delivery> =>
+  Arr.map(people(component), (person) => ({
+    address: person.address,
+    agent: Option.match(Scheduled.parameterOf(person, "SCHEDULE-AGENT"), {
+      onNone: () => "SERVER",
+      onSome: toAgent,
+    }),
+    statuses: statusesOf(person),
+  }));
+
+/**
+ * Say who sends the messages about a component. On a server that does
+ * scheduling, storing an event invites its attendees: with the agent `NONE`
+ * nobody is told, such as for an imported event, and with `CLIENT` you send
+ * the messages yourself, with `Itip`.
+ *
+ * `forceSend` has the server send a message again when you store the
+ * component, although nothing in it has changed: `REQUEST` to an attendee, or
+ * `REPLY` to the organizer.
+ *
+ * Without `to`, it is for the organizer and every attendee. A component that
+ * does not have that address stays as it is.
+ *
+ * @category scheduling
+ */
+export const setDelivery = <A extends Component>(
+  component: A,
+  {
+    to,
+    agent,
+    forceSend,
+  }: {
+    readonly to?: string;
+    readonly agent?: ScheduleAgent;
+    readonly forceSend?: "REQUEST" | "REPLY";
+  },
+): A => {
+  const change = (person: Scheduled.Attendee): Scheduled.Attendee["parameters"] =>
+    to !== undefined && !Scheduled.isSameAddress(person.address, to)
+      ? person.parameters
+      : Arr.reduce(
+          [
+            { name: "SCHEDULE-AGENT", value: agent },
+            { name: "SCHEDULE-FORCE-SEND", value: forceSend },
+          ],
+          person,
+          (changed, { name, value }) =>
+            value === undefined
+              ? changed
+              : Scheduled.withParameter(changed, name, Option.some(value)),
+        ).parameters;
+  const [organizer, attendee] = [
+    component.organizer === undefined ? [] : Arr.map(Arr.take(people(component), 1), change),
+    Arr.map(Scheduled.attendeesOf(component), change),
+  ];
+  return {
+    ...component,
+    parameters: {
+      ...component.parameters,
+      ...(Arr.isArrayNonEmpty(organizer) && { organizer }),
+      ...(Arr.isArrayNonEmpty(attendee) && { attendee }),
+    },
+  };
+};

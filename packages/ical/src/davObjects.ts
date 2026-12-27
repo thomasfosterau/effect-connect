@@ -7,6 +7,8 @@ import type * as Xml from "@thomasfosterau/effect-xml/Xml";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
+import * as Headers from "effect/http/Headers";
+import type { HttpClientResponse } from "effect/http/HttpClientResponse";
 import * as Url from "effect/http/Url";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
@@ -22,6 +24,7 @@ export type ReadFailure = WebDav.DavError | WebDav.DavMalformedResponse | DavXml
 export interface Stored {
   readonly url: string;
   readonly etag?: string;
+  readonly scheduleTag?: string;
 }
 
 /** A member that could not be read. */
@@ -90,6 +93,19 @@ export interface Found<A> {
 /** `{ etag }`, if there is one. */
 export const withEtag = (etag: Option.Option<string>): Pick<Stored, "etag"> => R.getSomes({ etag });
 
+/** The versions that the headers of a response give. */
+export const versionsOf = ({ headers }: HttpClientResponse): Pick<Stored, "etag" | "scheduleTag"> =>
+  R.getSomes({
+    etag: Headers.get(headers, "etag"),
+    scheduleTag: Headers.get(headers, "schedule-tag"),
+  });
+
+const versionsIn = (resource: WebDav.Resource): Pick<Stored, "etag" | "scheduleTag"> =>
+  R.getSomes({
+    etag: read(resource, DavXml.getEtag),
+    scheduleTag: read(resource, DavXml.scheduleTag),
+  });
+
 const readObject =
   <A>({ property, parse }: Reader<A>) =>
   (resource: WebDav.Resource): Result.Result<Stored & { readonly value: A }, Failed> => {
@@ -102,7 +118,7 @@ const readObject =
       onSome: (text) =>
         Result.mapBoth(parse(url, text), {
           onFailure: ({ message }) => ({ url, message }),
-          onSuccess: (value) => ({ url, value, ...withEtag(read(resource, DavXml.getEtag)) }),
+          onSuccess: (value) => ({ url, value, ...versionsIn(resource) }),
         }),
     });
   };

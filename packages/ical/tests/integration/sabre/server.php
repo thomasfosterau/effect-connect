@@ -1,8 +1,8 @@
 <?php
 
 /**
- * A SabreDAV server for the integration tests, with one user, `me`, whose
- * password is `secret`. SabreDAV is what Baïkal and Nextcloud are built on.
+ * A SabreDAV server for the integration tests, with the users `me` and `you`,
+ * whose password is `secret`. SabreDAV is what Baïkal and Nextcloud are built on.
  *
  * Run it with `php -S 127.0.0.1:5233 server.php` after `composer install`. It
  * keeps its data in the file that `SABRE_DB` names.
@@ -34,7 +34,7 @@ $server = new DAV\Server([
 $server->setBaseUri('/');
 
 $server->addPlugin(new DAV\Auth\Plugin(new DAV\Auth\Backend\BasicCallBack(
-    fn (string $user, string $password): bool => $user === 'me' && $password === 'secret',
+    fn (string $user, string $password): bool => in_array($user, ['me', 'you'], true) && $password === 'secret',
 )));
 $server->addPlugin(new DAVACL\Plugin());
 $server->addPlugin(new CalDAV\Plugin());
