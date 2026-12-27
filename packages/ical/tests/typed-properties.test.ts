@@ -6,6 +6,7 @@
 
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
+import * as Str from "effect/String";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { encodeResult, encodeSync } from "../src/encoder.ts";
 import { parseResult } from "../src/parser.ts";
@@ -65,6 +66,29 @@ describe("lists", () => {
       "RELATED-TO:a\\;b\r\nCOMMENT:a\\,b\\nATTENDEE:x\r\n",
     );
     expect(Result.isFailure(encodeResult(calendarOf({ rstatus: ["2.0;ok\r\nX:1"] })))).toBe(true);
+  });
+});
+
+describe("properties with known values", () => {
+  it("keep a value that RFC 5545 does not name", () => {
+    const read = event(
+      "STATUS:x-held",
+      "CLASS:X-SECRET",
+      "TRANSP:maybe",
+      "BEGIN:VALARM",
+      "ACTION:PROCEDURE",
+      "END:VALARM",
+    );
+    // The types have to allow any string here.
+    const unknown: VEvent = {
+      component: "VEVENT",
+      dtstart: "20240101",
+      status: Str.toLowerCase("X-HELD"),
+      class: Str.toUpperCase("x-secret"),
+      transp: Str.trim(" maybe"),
+      alarms: [{ component: "VALARM", action: Str.toUpperCase("procedure") }],
+    };
+    expect(read).toEqual(unknown);
   });
 });
 

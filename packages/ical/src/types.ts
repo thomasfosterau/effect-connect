@@ -71,6 +71,12 @@ export interface Preserved {
 }
 
 /**
+ * One of the values that RFC 5545 names, or any other text: a file may have an
+ * `X-` name, or a value written in lower case, and the parser keeps it.
+ */
+export type Known<Value extends string> = Value | (string & Record<never, never>);
+
+/**
  * Properties every scheduling component (event, to-do, journal, free/busy) may carry.
  */
 export interface BaseProperties extends Preserved {
@@ -99,7 +105,7 @@ export interface SchedulingProperties extends BaseProperties {
   /** Categories */
   categories?: string[];
   /** Classification */
-  class?: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL";
+  class?: Known<"PUBLIC" | "PRIVATE" | "CONFIDENTIAL">;
   /** Associated URL */
   url?: string;
   /** Recurrence rule */
@@ -172,9 +178,9 @@ export interface VEvent extends ActionProperties {
   /** Date-time when the event ends */
   dtend?: string;
   /** Status of the event */
-  status?: "TENTATIVE" | "CONFIRMED" | "CANCELLED";
+  status?: Known<"TENTATIVE" | "CONFIRMED" | "CANCELLED">;
   /** Whether the event takes up time on a calendar (default: OPAQUE) */
-  transp?: "OPAQUE" | "TRANSPARENT";
+  transp?: Known<"OPAQUE" | "TRANSPARENT">;
 }
 
 /**
@@ -186,7 +192,7 @@ export interface VTodo extends ActionProperties {
   /** Date-time when the to-do is due */
   due?: string;
   /** Status of the to-do */
-  status?: "NEEDS-ACTION" | "COMPLETED" | "IN-PROCESS" | "CANCELLED";
+  status?: Known<"NEEDS-ACTION" | "COMPLETED" | "IN-PROCESS" | "CANCELLED">;
   /** Percent complete (0-100) */
   percent?: number;
   /** Date-time when completed */
@@ -200,7 +206,7 @@ export interface VJournal extends SchedulingProperties {
   /** Component type identifier */
   readonly component: "VJOURNAL";
   /** Status of the journal */
-  status?: "DRAFT" | "FINAL" | "CANCELLED";
+  status?: Known<"DRAFT" | "FINAL" | "CANCELLED">;
 }
 
 /** The periods of one `FREEBUSY` line, and their type (`FBTYPE`; default: BUSY). */
@@ -281,7 +287,7 @@ export interface VAlarm extends Preserved {
   /** Component type identifier */
   readonly component: "VALARM";
   /** Action to perform when alarm triggers */
-  action?: "AUDIO" | "DISPLAY" | "EMAIL";
+  action?: Known<"AUDIO" | "DISPLAY" | "EMAIL">;
   /** Trigger time relative to event or absolute */
   trigger?: string;
   /** Duration for alarm repetition */

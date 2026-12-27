@@ -5,7 +5,7 @@ Everything is exported from the package root, except [`DavXml`](#webdav-xml-davx
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
 - TEXT values round-trip through `parse(encode(calendar))`. Other values stay verbatim strings: dates, durations and recurrence rules are decoded only by [`Value`](#typed-values-value).
-- Only what `parse` checks is required in the types: `VERSION` and `PRODID`. Any other property may be missing from a file, also the `DTSTART` of an event, which a message such as a `CANCEL` need not have. [`Conformance`](#conformance-checks-conformance) says what is missing.
+- Only what `parse` checks is required in the types: `VERSION` and `PRODID`. Any other property may be missing from a file, also the `DTSTART` of an event, which a message such as a `CANCEL` need not have. [`Conformance`](#conformance-checks-conformance) says what is missing. `status`, `class`, `transp` and the `action` of an alarm may be a value that RFC 5545 does not name.
 - Failures are tagged errors (`ParseError`, `EncodeError`, `BuildError`).
 
 ## Parsing
