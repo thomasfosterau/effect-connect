@@ -106,6 +106,20 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // The WebDAV client is built on `effect/http`, which is still marked
+      // unstable, and casts a method such as `PROPFIND` to its `HttpMethod`,
+      // which lists only the methods of HTTP itself. Its tests run it against a
+      // `node:http` server, because only a real transport shows that those
+      // methods and the redirects work.
+      {
+        files: ["src/WebDav.ts", "tests/web-dav.test.ts"],
+        rules: {
+          "effect/casting-awareness": "off",
+          "effect/use-http-client-service": "off",
+          "effecttsgo/unstable-api-usage": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
     ],
     // `typeCheck` is off: the `check` task (Effect-patched native tsc) is the
     // type gate, and would only be run twice.
@@ -202,6 +216,7 @@ export default defineConfig({
       Event: "src/Event.ts",
       Todo: "src/Todo.ts",
       VCard: "src/VCard.ts",
+      WebDav: "src/WebDav.ts",
     },
     format: "esm",
     platform: "neutral",

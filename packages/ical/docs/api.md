@@ -1,6 +1,6 @@
 # API reference
 
-Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml).
+Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml) and [`WebDav`](#webdav-client-webdav).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
@@ -341,6 +341,62 @@ Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, 
 | `calendarMultiget({ prop, hrefs })`, `addressBookMultiget({ prop, hrefs })` | `REPORT` |
 | `syncCollection({ prop, syncToken?, level?, limit? })` | `REPORT` |
 | `freeBusyQuery({ start?, end? })` | `REPORT`; the response is iCalendar text |
+
+## WebDAV client: `WebDav`
+
+A client for WebDAV servers, as an Effect service. It sends its requests with the `HttpClient` of `effect/http`, which you provide: add authentication, retries, timeouts and tracing there. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml`:
+
+```ts
+import * as DavXml from "@thomasfosterau/effect-ical/DavXml";
+import * as WebDav from "@thomasfosterau/effect-ical/WebDav";
+import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as Layer from "effect/Layer";
+
+const signedIn = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.map(
+    HttpClient.HttpClient,
+    HttpClient.mapRequest(HttpClientRequest.basicAuth("user", "password")),
+  ),
+);
+
+const layer = WebDav.layer({ baseUrl: "https://dav.example.com" }).pipe(
+  Layer.provide(signedIn),
+  Layer.provide(FetchHttpClient.layer),
+);
+
+const program = Effect.gen(function* () {
+  const dav = yield* WebDav.WebDav;
+  const members = yield* dav.propfind("/cal/", { prop: [DavXml.getEtag] }, { depth: 1 });
+  yield* dav.put("/cal/a.ics", "BEGIN:VCALENDAR…", {
+    contentType: "text/calendar; charset=utf-8",
+    ifNoneMatch: "*",
+  });
+  return members.responses;
+}).pipe(Effect.provide(layer));
+```
+
+Each `href` is resolved against `baseUrl`. One that names another server is sent there, with whatever credentials your `HttpClient` adds. Redirects keep the method and the body.
+
+| Operation | Result |
+| --- | --- |
+| `propfind(href, request, { depth? })` | The multistatus. `depth` is `0` (the default), `1` or `"infinity"`. |
+| `proppatch(href, set, remove?)` | The multistatus, with the status of each property |
+| `report(href, body, { depth? })` | The multistatus. `body` is one of the `REPORT` bodies of `DavXml`. |
+| `mkcol(href, set?)` |  |
+| `get(href)` | `{ text, etag?, contentType? }` |
+| `put(href, body, { contentType, ifMatch?, ifNoneMatch? })` | `Option` of the new ETag. When it is `None` the server may have changed what it stored, so read the resource again. |
+| `delete(href, { ifMatch? })` |  |
+| `copy(href, destination, { overwrite?, depth? })`, `move(href, destination, { overwrite? })` |  |
+| `options(href)` | `{ compliance, allow }`: the `DAV` classes and the methods |
+| `execute(method, href, { headers?, body?, contentType? })` | The response of any other request, such as `MKCALENDAR` or a `free-busy-query` |
+
+In a multistatus each response also has a `url`, its `href` in full. Compare URLs with `isSameUrl(a, b)`, because servers differ in what they percent-encode. A property or resource that failed inside a multistatus is not an error.
+
+**Errors.** `DavNotFound` (404), `DavPreconditionFailed` (412), `DavForbidden` (403), `DavConflict` (409), `DavInsufficientStorage` (507) and `DavUnexpectedStatus` (any other) have the `method`, `url`, `status` and `body`, and the `conditions` of a `DAV:error` body: `hasCondition(error, DavXml.dav("valid-sync-token"))`. `DavPartialFailure` is a `DELETE`, `COPY` or `MOVE` that failed for some members of a collection, listed in `failures`. `DavMalformedResponse` is a multistatus that cannot be read. When there is no response at all, the error is the `HttpClientError` of `effect/http`.
 
 ## Standards
 

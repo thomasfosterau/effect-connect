@@ -71,6 +71,10 @@
       "types": "./dist/VCard.d.ts",
       "import": "./dist/VCard.js"
     },
+    "./WebDav": {
+      "types": "./dist/WebDav.d.ts",
+      "import": "./dist/WebDav.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
