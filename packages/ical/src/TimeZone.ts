@@ -19,6 +19,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as RuleDates from "./ruleDates.js";
+import { describe } from "./timeZoneRules.js";
 import type * as Types from "./types.js";
 import * as Value from "./Value.js";
 import { windowsZones } from "./windowsZones.js";
@@ -293,6 +294,50 @@ export const fromVTimezone = (
   );
 };
 
+/**
+ * What {@link toVTimezone} has to be right about.
+ *
+ * @category models
+ */
+export interface ToVTimezoneOptions {
+  /** The first instant that the calendar uses the zone for. */
+  readonly from: DateTime.DateTime;
+  /** The last one, not counting the dates of an endless rule. */
+  readonly to: DateTime.DateTime;
+  /** The `TZID` to write, which is otherwise the zone's own `id`. */
+  readonly tzid?: string;
+}
+
+/**
+ * A `VTIMEZONE` for a zone, which RFC 5545 §3.6.5 asks of a calendar for each
+ * `TZID` that it uses.
+ *
+ * It has the offsets between `from` and `to`. After that it goes on with the
+ * yearly rule the zone then has, for the sake of endless rules. A zone whose
+ * changes no such rule can say (in Morocco they go by the moon) is written for
+ * another 28 years.
+ *
+ * @example
+ * ```ts
+ * import { TimeZone } from "@thomasfosterau/effect-ical"
+ * import * as DateTime from "effect/DateTime"
+ *
+ * const paris = TimeZone.fromZone(DateTime.zoneMakeNamedUnsafe("Europe/Paris"))
+ * const definition = TimeZone.toVTimezone(paris, {
+ *   from: DateTime.makeUnsafe("2024-01-01T00:00:00Z"),
+ *   to: DateTime.makeUnsafe("2024-12-31T00:00:00Z"),
+ * })
+ * definition.daylight?.[0]?.rrule // "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3"
+ * ```
+ *
+ * @category conversions
+ */
+export const toVTimezone = (
+  { id, offsetAt }: TimeZone,
+  { from, to, tzid = id }: ToVTimezoneOptions,
+): Types.VTimezone =>
+  describe(tzid, offsetAt, DateTime.toEpochSeconds(from), DateTime.toEpochSeconds(to));
+
 // ---------------------------------------------------------------------------
 // Resolving
 // ---------------------------------------------------------------------------
@@ -333,6 +378,82 @@ export const Resolver: Context.Reference<ResolverService> = /*#__PURE__*/ Contex
  */
 export const resolve = (tzid: string): Effect.Effect<TimeZone, TimeZoneError> =>
   Effect.flatMap(Resolver, (resolver) => resolver.resolve(tzid));
+
+const zonedProperties = ["DTSTART", "DTEND", "DUE", "RECURRENCE-ID", "RDATE", "EXDATE"];
+
+const zonedIn = (value: Value.DateValue): ReadonlyArray<Value.Zoned> => {
+  const times: ReadonlyArray<Value.DateValue | Value.IsoDuration> = P.isTagged(value, "Period")
+    ? [value.start, value.end]
+    : [value];
+  return Arr.filter(times, (time) => P.isTagged(time, "Zoned"));
+};
+
+/** Every time of a calendar that has a `TZID`. */
+const zonedTimes = (
+  calendar: Types.VCalendar,
+): Result.Result<ReadonlyArray<Value.Zoned>, Value.ValueError> => {
+  const components: ReadonlyArray<Value.Component> = [
+    ...(calendar.events ?? []),
+    ...(calendar.todos ?? []),
+    ...(calendar.journals ?? []),
+    ...(calendar.freebusys ?? []),
+  ];
+  return Result.map(
+    Result.all(
+      Arr.flatMap(components, (component) =>
+        Arr.map(zonedProperties, (property) => Value.readDates(component, property)),
+      ),
+    ),
+    (all) => Arr.flatMap(Arr.flatten(all), zonedIn),
+  );
+};
+
+/**
+ * The calendar with a `VTIMEZONE` for each `TZID` that its dates use and it
+ * does not define, as RFC 5545 §3.6.5 asks. Do this before you encode a
+ * calendar for others to read.
+ *
+ * The zones come from the {@link Resolver}, and are written with
+ * {@link toVTimezone} for the dates that use them. Leave it out for a CalDAV
+ * server that takes calendars without definitions (RFC 7809).
+ *
+ * @example
+ * ```ts
+ * import { encode, TimeZone, type VCalendar } from "@thomasfosterau/effect-ical"
+ * import * as Effect from "effect/Effect"
+ *
+ * const write = (calendar: VCalendar) =>
+ *   Effect.flatMap(TimeZone.addVTimezones(calendar), (complete) => encode(complete))
+ * ```
+ *
+ * @category resolving
+ */
+export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
+  calendar: Types.VCalendar,
+): Effect.fn.Return<Types.VCalendar, TimeZoneError | Value.ValueError> {
+  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid);
+  const times = Arr.filter(
+    yield* Effect.fromResult(zonedTimes(calendar)),
+    ({ tzid }) => !Arr.contains(defined, tzid),
+  );
+  const added = yield* Effect.forEach(
+    R.values(Arr.groupBy(times, ({ tzid }) => tzid)),
+    Effect.fn(function* (used) {
+      const { tzid } = used[0];
+      const zone = yield* resolve(tzid);
+      const instants = yield* Effect.forEach(used, (time) => toUtc(time), { concurrency: 1 });
+      return toVTimezone(zone, {
+        from: Arr.min(instants, DateTime.Order),
+        to: Arr.max(instants, DateTime.Order),
+        tzid,
+      });
+    }),
+    { concurrency: 1 },
+  );
+  return Arr.isReadonlyArrayEmpty(added)
+    ? calendar
+    : { ...calendar, timezones: [...(calendar.timezones ?? []), ...added] };
+});
 
 /**
  * Run an effect in which a `TZID` means what the calendar's own `VTIMEZONE`

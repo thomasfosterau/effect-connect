@@ -410,6 +410,7 @@ Otherwise the effect fails with a `TimeZoneError`. With `{ local, unknownAsFloat
 - **A floating time** needs `local`, and fails without it.
 - **At a change of the clocks** (RFC 5545 §3.3.5): a time that is skipped has the offset from before the change, and one that is repeated is the first of the two.
 - `TimeZone.fromUtc(instant, zone)` goes the other way, and `TimeZone.resolve(tzid)` gives the `TimeZone` itself.
+- `TimeZone.addVTimezones(calendar)` adds a `VTIMEZONE` for each `TZID` that the calendar uses and does not define, which RFC 5545 asks for. Do it before you encode a calendar for others. `TimeZone.toVTimezone(zone, { from, to })` makes one. After `to` it goes on with the zone's yearly rule, so that endless events stay right.
 - `TimeZone.fromVTimezone(definition)` reads one `VTIMEZONE`, and `TimeZone.fromZone(zone)` takes a zone of `effect/DateTime`.
 
 ## WebDAV XML: `DavXml`

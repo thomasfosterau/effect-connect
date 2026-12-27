@@ -310,3 +310,115 @@ it("gives the wall-clock time of an instant", () => {
     "Romance Standard Time",
   );
 });
+
+/** The changes a definition has, as `from to start rule`. */
+const changesOf = ({ standard = [], daylight = [] }: VTimezone) =>
+  Arr.map([...standard, ...daylight], ({ dtstart, tzoffsetfrom, tzoffsetto, rrule }) =>
+    Arr.join([tzoffsetfrom, tzoffsetto, dtstart, rrule ?? ""], " ").trim(),
+  );
+
+describe("toVTimezone", () => {
+  const from = DateTime.makeUnsafe("2024-02-01");
+  const to = DateTime.makeUnsafe("2024-12-01");
+
+  it.each([
+    [
+      "Europe/Paris",
+      [
+        "+0200 +0100 20231029T030000 FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10",
+        "+0100 +0200 20230326T020000 FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3",
+      ],
+    ],
+    [
+      "America/New_York",
+      [
+        "-0400 -0500 20231105T020000 FREQ=YEARLY;BYDAY=1SU;BYMONTH=11",
+        "-0500 -0400 20230312T020000 FREQ=YEARLY;BYDAY=2SU;BYMONTH=3",
+      ],
+    ],
+    // The Friday before the last Sunday of March.
+    [
+      "Asia/Jerusalem",
+      [
+        "+0300 +0200 20231029T020000 FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10",
+        "+0200 +0300 20230324T020000 FREQ=YEARLY;BYDAY=FR;BYMONTHDAY=23,24,25,26,27,28,29;BYMONTH=3",
+      ],
+    ],
+    ["Asia/Tokyo", ["+0900 +0900 19700101T000000"]],
+  ])("writes the rules of %s", (name, expected) => {
+    expect(changesOf(TimeZone.toVTimezone(zoneOf(name), { from, to }))).toEqual(expected);
+  });
+
+  it.each([
+    // Rules that change, one that ends, none at all, and changes that no rule can say.
+    ["America/New_York", "1975-01-01", "2024-12-01"],
+    ["Europe/Istanbul", "2010-01-01", "2024-12-01"],
+    ["Asia/Kolkata", "2020-01-01", "2020-01-02"],
+    ["Africa/Casablanca", "2015-01-01", "2024-12-01"],
+    ["Australia/Lord_Howe", "2020-01-01", "2020-01-02"],
+  ])("makes a definition of %s that reads back the same", (name, start, end) => {
+    const zone = zoneOf(name);
+    const own = definedBy(
+      TimeZone.toVTimezone(zone, {
+        from: DateTime.makeUnsafe(start),
+        to: DateTime.makeUnsafe(end),
+      }),
+    );
+    const days = (instant("2047-01-01T00:00:00Z") - instant(start)) / (24 * hour);
+    const wrong = Arr.filter(
+      Arr.makeBy(days, (index) => instant(start) + index * 24 * hour),
+      (at) => own.offsetAt(at) !== zone.offsetAt(at),
+    );
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe("addVTimezones", () => {
+  const calendar: VCalendar = {
+    component: "VCALENDAR",
+    version: "2.0",
+    prodid: "x",
+    timezones: [newYork],
+    events: [
+      {
+        component: "VEVENT",
+        dtstart: "20240115T100000",
+        rdate: ["20180115T100000Z/20180115T110000Z", "20180116T100000/PT1H"],
+        parameters: {
+          dtstart: [[{ name: "TZID", values: ["America/New_York"] }]],
+          rdate: [[], [{ name: "TZID", values: ["W. Europe Standard Time"] }]],
+        },
+      },
+    ],
+  };
+
+  it("adds the ones that are missing, under the names that are used", () => {
+    const complete = runResult(TimeZone.addVTimezones(calendar));
+    expect(
+      Result.map(complete, ({ timezones = [] }) =>
+        Arr.map(timezones, ({ tzid, standard }) => `${tzid} ${standard?.[0]?.dtstart}`),
+      ),
+    ).toEqual(
+      Result.succeed([
+        "America/New_York 19671029T020000",
+        "W. Europe Standard Time 20171029T030000",
+      ]),
+    );
+    expect(Result.flatMap(complete, (added) => runResult(TimeZone.addVTimezones(added)))).toEqual(
+      complete,
+    );
+  });
+
+  it("fails for a name nobody knows", () => {
+    const events = [
+      {
+        component: "VEVENT" as const,
+        dtstart: "20240115T100000",
+        parameters: { dtstart: [[{ name: "TZID", values: ["Mars"] }]] },
+      },
+    ];
+    expect(runResult(TimeZone.addVTimezones({ ...calendar, events }))).toMatchObject({
+      failure: { _tag: "TimeZoneError", tzid: "Mars" },
+    });
+  });
+});
