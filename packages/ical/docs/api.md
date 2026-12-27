@@ -1,6 +1,6 @@
 # API reference
 
-Everything is exported from the package root.
+Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
@@ -292,6 +292,54 @@ const readForServer = (text: string) =>
     Effect.tap((calendar) => Conformance.orFail(Conformance.validate(calendar, { caldav: true }))),
   );
 ```
+
+## WebDAV XML: `DavXml`
+
+The request and response bodies of WebDAV, CalDAV, CardDAV and collection sync. It does no I/O. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml`:
+
+```ts
+import * as DavXml from "@thomasfosterau/effect-ical/DavXml";
+import * as Effect from "effect/Effect";
+
+const request = DavXml.propfind({ prop: [DavXml.displayName, DavXml.resourceType] });
+
+const calendars = (body: string) =>
+  DavXml.parseMultistatus(body).pipe(
+    Effect.flatMap(({ responses }) =>
+      Effect.filter(responses, (response) =>
+        Effect.map(
+          Effect.fromResult(DavXml.readProperty(response, DavXml.resourceType)),
+          (type) => type._tag === "Some" && type.value.isCalendar,
+        ),
+      ),
+    ),
+  );
+```
+
+Names are compared by namespace, whatever the prefix. `DavXml.dav("getetag")` makes a name in `DAV:`; `caldav`, `carddav`, `calendarServer` and `appleIcal` do the same for theirs.
+
+**Reading.** Every function that takes or gives a body returns an Effect that fails with a `DavXmlError`.
+
+| Export | Notes |
+| --- | --- |
+| `parseMultistatus(xml)` | `{ responses, syncToken?, responseDescription? }`. A response has an `href` as the server wrote it, `propstats` (`{ props, status }`), and a `status` when it has one for the whole resource. Several `href`s in one response become a response each. Each of the `props` is an XML element, so an unknown property is not lost. |
+| `parseError(xml)`, `hasCondition(error, name)` | The conditions in a `DAV:error`, such as `dav("valid-sync-token")`. |
+| `readProperty(response, property)` | `Result<Option<A>, DavXmlError>`: `None` unless the server returned the property with a 2xx status. |
+
+Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, `getLastModified`, `currentUserPrincipal`, `calendarHomeSet`, `addressBookHomeSet`, `supportedComponents`, `calendarColor`, `getCtag`, `syncToken`, `currentUserPrivileges`, `quotaAvailableBytes`, `quotaUsedBytes`, `calendarData`, `addressData`. For another, write a `Property`: `{ name, decode }`.
+
+**Writing.** A `prop` list holds names, `Property` values or elements.
+
+| Export | Body |
+| --- | --- |
+| `propfind({ prop } \| "allprop" \| "propname")` | `PROPFIND` |
+| `propertyUpdate(set, remove?)` | `PROPPATCH`. Make the elements to set with `propertyValue(name, value)`. |
+| `mkcol(set)`, `mkcalendar(set)` | Extended `MKCOL`, `MKCALENDAR` |
+| `calendarQuery({ prop, filter, timezone? })` | `REPORT` with component, property, parameter, text and time-range filters |
+| `addressBookQuery({ prop, filters, test?, limit? })` | `REPORT` |
+| `calendarMultiget({ prop, hrefs })`, `addressBookMultiget({ prop, hrefs })` | `REPORT` |
+| `syncCollection({ prop, syncToken?, level?, limit? })` | `REPORT` |
+| `freeBusyQuery({ start?, end? })` | `REPORT`; the response is iCalendar text |
 
 ## Standards
 

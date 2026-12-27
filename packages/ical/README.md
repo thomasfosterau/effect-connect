@@ -11,7 +11,7 @@ iCalendar ([RFC 5545](https://datatracker.ietf.org/doc/html/rfc5545)) and vCard 
 pnpm add @thomasfosterau/effect-ical @thomasfosterau/effect-parse effect
 ```
 
-`effect` (`^4.0.0`) and `@thomasfosterau/effect-parse` (`^0.6.2`) are peer dependencies. ESM only.
+`effect` (`^4.0.0`) and `@thomasfosterau/effect-parse` (`^0.6.2`) are peer dependencies. `DavXml`, the WebDAV XML bodies, has its own import (`@thomasfosterau/effect-ical/DavXml`) and also needs `@thomasfosterau/effect-xml` (`^0.8.0`). ESM only.
 
 ## Example
 
