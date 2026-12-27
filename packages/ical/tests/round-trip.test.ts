@@ -153,6 +153,11 @@ describe("lossless round-trip", () => {
     expect(canonical(encodeSync(parsed(realWorld)))).toEqual(canonical(realWorld));
   });
 
+  it("writes back every line of a calendar with every typed property", () => {
+    const calendar = parsed(parseInputs["everyProperty"] ?? "");
+    expect(canonical(encodeSync(calendar))).toEqual(canonical(parseInputs["everyProperty"] ?? ""));
+  });
+
   it("is stable: parse → encode → parse gives the same model", () => {
     const once = parsed(realWorld);
     expect(parsed(encodeSync(once))).toEqual(once);
@@ -173,24 +178,18 @@ describe("lossless round-trip", () => {
     const event = parsed(realWorld).events?.[0];
     expect(Arr.map(event?.extra ?? [], ({ name }) => name)).toEqual([
       "X-MICROSOFT-CDO-OWNERAPPTID",
-      "CREATED",
-      "LAST-MODIFIED",
-      "SEQUENCE",
-      "TRANSP",
-      "GEO",
       "X-APPLE-STRUCTURED-LOCATION",
-      "CONFERENCE",
     ]);
     expect(
       Option.getOrUndefined(
         ContentLine.getParameter(
-          Option.getOrThrowWith(Option.fromUndefinedOr(event?.extra?.[6]), () => "no line"),
+          Option.getOrThrowWith(Option.fromUndefinedOr(event?.extra?.[1]), () => "no line"),
           "X-ADDRESS",
         ),
       ),
     ).toEqual(["1 Rue de Rivoli, Paris"]);
-    // The lower-cased untyped fields stay, as before.
-    expect(event).toMatchObject({ sequence: 3, transp: "OPAQUE" });
+    // An untyped property can also be read under its lower-cased name.
+    expect(event).toMatchObject({ "x-microsoft-cdo-ownerapptid": "-1234567" });
   });
 
   it("keeps unknown components verbatim, nested ones included", () => {
@@ -229,7 +228,7 @@ describe("lossless round-trip", () => {
     expect(calendar.journals?.[0]?.components?.[0]?.component).toBe("VALARM");
   });
 
-  it("writes GEO and FREEBUSY once: from `extra` after a parse, from the fields when built", () => {
+  it("writes GEO and FREEBUSY once, parsed or built", () => {
     const encoded = encodeSync(parsed(realWorld));
     expect(encoded.split("GEO:").length - 1).toBe(1);
     expect(encoded.split("\r\nFREEBUSY").length - 1).toBe(1);

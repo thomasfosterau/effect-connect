@@ -14,9 +14,11 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import * as Struct from "effect/Struct";
 import { calendarLines, type EncodeError, formatLines, joinLines } from "./components.js";
 import { Event } from "./Event.js";
 import { ParseError, parseResult } from "./parser.js";
+import { describedFields } from "./schemaFields.js";
 import { Todo } from "./Todo.js";
 
 /**
@@ -29,6 +31,7 @@ import { Todo } from "./Todo.js";
  */
 export class Calendar extends Schema.Class<Calendar, { readonly brand: unique symbol }>("Calendar")(
   {
+    ...describedFields,
     component: Schema.Literal("VCALENDAR"),
     version: Schema.Literal("2.0"),
     prodid: Schema.String,
@@ -36,6 +39,8 @@ export class Calendar extends Schema.Class<Calendar, { readonly brand: unique sy
     method: Schema.optional(Schema.String),
     name: Schema.optional(Schema.String),
     description: Schema.optional(Schema.String),
+    refresh: Schema.optional(Schema.String),
+    source: Schema.optional(Schema.String),
     events: Schema.optional(Schema.Array(Event)),
     todos: Schema.optional(Schema.Array(Todo)),
     journals: Schema.optional(Schema.Array(Schema.Any)),
@@ -120,6 +125,89 @@ export const withMethod =
   });
 
 /**
+ * Set the calendar's unique identifier (`UID`).
+ */
+export const withUid =
+  (uid: string) =>
+  (current: Builder): Builder => ({
+    ...current,
+    calendar: new Calendar({ ...current.calendar, uid }),
+  });
+
+/**
+ * Set where to view the calendar (`URL`).
+ */
+export const withUrl =
+  (url: string) =>
+  (current: Builder): Builder => ({
+    ...current,
+    calendar: new Calendar({ ...current.calendar, url }),
+  });
+
+/**
+ * Set the time of the calendar's last change (`LAST-MODIFIED`).
+ */
+export const withLastModified =
+  (lastmod: string) =>
+  (current: Builder): Builder => ({
+    ...current,
+    calendar: new Calendar({ ...current.calendar, lastmod }),
+  });
+
+/**
+ * Replace the calendar's categories (`CATEGORIES`).
+ */
+export const withCategories =
+  (categories: ReadonlyArray<string>) =>
+  (current: Builder): Builder => ({
+    ...current,
+    calendar: new Calendar({ ...current.calendar, categories }),
+  });
+
+/**
+ * Set how often to fetch the calendar again (`REFRESH-INTERVAL`, e.g. `PT12H`).
+ */
+export const withRefreshInterval =
+  (refresh: string) =>
+  (current: Builder): Builder => ({
+    ...current,
+    calendar: new Calendar({ ...current.calendar, refresh }),
+  });
+
+/**
+ * Set where to fetch the calendar from (`SOURCE`, a URI).
+ */
+export const withSource =
+  (source: string) =>
+  (current: Builder): Builder => ({
+    ...current,
+    calendar: new Calendar({ ...current.calendar, source }),
+  });
+
+/**
+ * Set the calendar's colour (`COLOR`, a CSS3 colour name).
+ */
+export const withColor =
+  (color: string) =>
+  (current: Builder): Builder => ({
+    ...current,
+    calendar: new Calendar({ ...current.calendar, color }),
+  });
+
+/**
+ * Append an image (`IMAGE`, a URI).
+ */
+export const withImage =
+  (uri: string) =>
+  (current: Builder): Builder => ({
+    ...current,
+    calendar: new Calendar({
+      ...current.calendar,
+      image: [...(current.calendar.image ?? []), uri],
+    }),
+  });
+
+/**
  * Append an event to the calendar's `events`.
  */
 export const withEvent =
@@ -163,41 +251,24 @@ export const build = (current: Builder): Calendar => current.calendar;
  *
  * @category encoding
  */
-export const encode = ({
-  version,
-  prodid,
-  calscale,
-  method,
-  name,
-  description,
-  events,
-  todos,
-}: Calendar): Effect.Effect<string, EncodeError> =>
+export const encode = (calendar: Calendar): Effect.Effect<string, EncodeError> =>
   Effect.suspend(() =>
     Effect.fromResult(
       Result.map(
-        formatLines(
-          calendarLines({
-            version,
-            prodid,
-            calscale,
-            method,
-            name,
-            description,
-            events,
-            todos,
-          }),
-        ),
+        formatLines(calendarLines(Struct.omit(calendar, ["journals", "freebusys", "timezones"]))),
         joinLines,
       ),
     ),
   );
 
+/** The fields of a parsed calendar that hold components. */
+const componentFields = ["events", "todos", "journals", "freebusys", "timezones"] as const;
+
 const decodeCalendar = /*#__PURE__*/ Schema.decodeUnknownResult(Calendar);
 
 /**
- * Read a calendar's own properties (`PRODID`, `VERSION`, `CALSCALE`,
- * `METHOD`, `NAME`, `DESCRIPTION`) from iCalendar text.
+ * Read a calendar's own properties (`PRODID`, `NAME`, `DESCRIPTION`,
+ * `COLOR`, …) from iCalendar text.
  *
  * The text is read as the `parse` function at the package root reads it, and
  * fails with a `ParseError` where that does, or when `CALSCALE` is not
@@ -209,22 +280,17 @@ const decodeCalendar = /*#__PURE__*/ Schema.decodeUnknownResult(Calendar);
 export const decode = (icalString: string): Effect.Effect<Calendar, ParseError> =>
   Effect.suspend(() =>
     Effect.fromResult(
-      Result.flatMap(
-        parseResult(icalString),
-        ({ prodid, version, calscale, method, name, description }) =>
-          Result.mapError(
-            // Decoding (not `new Calendar`) because the parser keeps any CALSCALE.
-            decodeCalendar({
-              component: "VCALENDAR",
-              version,
-              prodid,
-              calscale: calscale === undefined ? undefined : Str.toUpperCase(calscale),
-              method,
-              name,
-              description,
-            }),
-            () => new ParseError({ message: `CALSCALE must be GREGORIAN, got "${calscale}"` }),
-          ),
+      Result.flatMap(parseResult(icalString), (calendar) =>
+        Result.mapError(
+          // Decoding (not `new Calendar`) because the parser keeps any CALSCALE.
+          decodeCalendar({
+            ...Struct.omit(calendar, componentFields),
+            calscale:
+              calendar.calscale === undefined ? undefined : Str.toUpperCase(calendar.calscale),
+          }),
+          () =>
+            new ParseError({ message: `CALSCALE must be GREGORIAN, got "${calendar.calscale}"` }),
+        ),
       ),
     ),
   );

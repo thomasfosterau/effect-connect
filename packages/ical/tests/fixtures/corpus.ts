@@ -9,6 +9,7 @@
  */
 
 import type * as Effect from "effect/Effect";
+import { pipe } from "effect/Function";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import {
@@ -157,6 +158,139 @@ export const parseInputs: R.ReadonlyRecord<string, string> = {
     "UID:a\\,b\\;c",
     'DTSTART;TZID="(UTC+10:00) Canberra, Melbourne, Sydney":20240115T100000',
     "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\n"),
+  everyProperty: [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Test//EN",
+    "UID:cal",
+    "URL:https://example.com/",
+    "LAST-MODIFIED:20240101T000000Z",
+    "CATEGORIES:Team,Public",
+    "REFRESH-INTERVAL;VALUE=DURATION:PT12H",
+    "SOURCE;VALUE=URI:https://example.com/c.ics",
+    "COLOR:navy",
+    "IMAGE;VALUE=URI:https://example.com/c.png",
+    "X-WR-CALNAME:Kept in extra",
+    "BEGIN:VTIMEZONE",
+    "TZID:A",
+    "BEGIN:STANDARD",
+    "DTSTART:19701025T020000",
+    "TZOFFSETFROM:+0100",
+    "TZOFFSETTO:+0000",
+    "RDATE:19711031T020000",
+    "RDATE:19721029T020000",
+    "COMMENT:Winter",
+    "END:STANDARD",
+    "END:VTIMEZONE",
+    "BEGIN:VEVENT",
+    "UID:e",
+    "DTSTART:20240115T100000Z",
+    "ORGANIZER;CN=Ann:mailto:ann@example.com",
+    "ATTENDEE;PARTSTAT=ACCEPTED:mailto:bob@example.com",
+    "CATEGORIES;LANGUAGE=en:Work,Plan\\, B",
+    "CLASS:PRIVATE",
+    "URL:https://example.com/1",
+    "RRULE:FREQ=DAILY;COUNT=3",
+    "RDATE;VALUE=DATE:20240201,20240202",
+    "EXDATE;TZID=Europe/Paris:20240203T090000",
+    "SEQUENCE:2",
+    "CREATED:20240101T080000Z",
+    "LAST-MODIFIED:20240102T080000Z",
+    "RECURRENCE-ID;RANGE=THISANDFUTURE:20240115T100000Z",
+    "RELATED-TO;RELTYPE=SIBLING:a\\,b",
+    "RELATED-TO:c",
+    "ATTACH;FMTTYPE=text/plain:https://example.com/a.txt",
+    "ATTACH;VALUE=BINARY;ENCODING=BASE64:AAEC",
+    "COMMENT;LANGUAGE=en:One\\, two",
+    "COMMENT:Three",
+    "CONTACT:Jim\\, 555-1234",
+    "REQUEST-STATUS:2.0;Success",
+    "REQUEST-STATUS:3.1;Invalid property value;DTSTART:96-Apr-01",
+    "COLOR:turquoise",
+    "IMAGE;VALUE=URI;DISPLAY=BADGE:https://example.com/i.png",
+    "GEO:-42.88;147.33",
+    "RESOURCES:Projector,Room 1",
+    "CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://meet.example.com/a",
+    "CONFERENCE;VALUE=URI:tel:+1-555",
+    "TRANSP:TRANSPARENT",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT5M",
+    "UID:alarm",
+    "ACKNOWLEDGED:20240115T095500Z",
+    "RELATED-TO;RELTYPE=SNOOZE:other",
+    "END:VALARM",
+    "END:VEVENT",
+    "BEGIN:VTODO",
+    "UID:t",
+    "ORGANIZER;CN=Ann:mailto:ann@example.com",
+    "ATTENDEE;PARTSTAT=ACCEPTED:mailto:bob@example.com",
+    "CATEGORIES;LANGUAGE=en:Work,Plan\\, B",
+    "CLASS:PRIVATE",
+    "URL:https://example.com/1",
+    "RRULE:FREQ=DAILY;COUNT=3",
+    "RDATE;VALUE=DATE:20240201,20240202",
+    "EXDATE;TZID=Europe/Paris:20240203T090000",
+    "SEQUENCE:2",
+    "CREATED:20240101T080000Z",
+    "LAST-MODIFIED:20240102T080000Z",
+    "RECURRENCE-ID;RANGE=THISANDFUTURE:20240115T100000Z",
+    "RELATED-TO;RELTYPE=SIBLING:a\\,b",
+    "RELATED-TO:c",
+    "ATTACH;FMTTYPE=text/plain:https://example.com/a.txt",
+    "ATTACH;VALUE=BINARY;ENCODING=BASE64:AAEC",
+    "COMMENT;LANGUAGE=en:One\\, two",
+    "COMMENT:Three",
+    "CONTACT:Jim\\, 555-1234",
+    "REQUEST-STATUS:2.0;Success",
+    "REQUEST-STATUS:3.1;Invalid property value;DTSTART:96-Apr-01",
+    "COLOR:turquoise",
+    "IMAGE;VALUE=URI;DISPLAY=BADGE:https://example.com/i.png",
+    "GEO:-42.88;147.33",
+    "RESOURCES:Projector,Room 1",
+    "CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO:https://meet.example.com/a",
+    "CONFERENCE;VALUE=URI:tel:+1-555",
+    "END:VTODO",
+    "BEGIN:VJOURNAL",
+    "UID:j",
+    "ORGANIZER;CN=Ann:mailto:ann@example.com",
+    "ATTENDEE;PARTSTAT=ACCEPTED:mailto:bob@example.com",
+    "CATEGORIES;LANGUAGE=en:Work,Plan\\, B",
+    "CLASS:PRIVATE",
+    "URL:https://example.com/1",
+    "RRULE:FREQ=DAILY;COUNT=3",
+    "RDATE;VALUE=DATE:20240201,20240202",
+    "EXDATE;TZID=Europe/Paris:20240203T090000",
+    "SEQUENCE:2",
+    "CREATED:20240101T080000Z",
+    "LAST-MODIFIED:20240102T080000Z",
+    "RECURRENCE-ID;RANGE=THISANDFUTURE:20240115T100000Z",
+    "RELATED-TO;RELTYPE=SIBLING:a\\,b",
+    "RELATED-TO:c",
+    "ATTACH;FMTTYPE=text/plain:https://example.com/a.txt",
+    "ATTACH;VALUE=BINARY;ENCODING=BASE64:AAEC",
+    "COMMENT;LANGUAGE=en:One\\, two",
+    "COMMENT:Three",
+    "CONTACT:Jim\\, 555-1234",
+    "REQUEST-STATUS:2.0;Success",
+    "REQUEST-STATUS:3.1;Invalid property value;DTSTART:96-Apr-01",
+    "COLOR:turquoise",
+    "IMAGE;VALUE=URI;DISPLAY=BADGE:https://example.com/i.png",
+    "END:VJOURNAL",
+    "BEGIN:VFREEBUSY",
+    "UID:f",
+    "DTSTART:20240115T000000Z",
+    "DTEND:20240116T000000Z",
+    "FREEBUSY;FBTYPE=BUSY-TENTATIVE:20240115T090000Z/PT1H,20240115T140000Z/20240115T150000Z",
+    "FREEBUSY:20240115T160000Z/PT1H",
+    "CONTACT:Jim",
+    "COMMENT:One",
+    "COMMENT:Two",
+    "REQUEST-STATUS:2.0;Success",
+    "END:VFREEBUSY",
     "END:VCALENDAR",
     "",
   ].join("\n"),
@@ -423,6 +557,72 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
       .name("Calendar")
       .event((e) => e.uid("e").dtstart("20240101T120000Z").summary("Meeting"))
       .toICalString(),
+  revisionProperties: () =>
+    createCalendar("-//Test//EN")
+      .uid("cal")
+      .url("https://example.com/")
+      .lastModified("20240101T000000Z")
+      .categories(["Team"])
+      .refreshInterval("PT12H")
+      .source("https://example.com/c.ics")
+      .color("navy")
+      .addImage("https://example.com/c.png")
+      .event((e) =>
+        e
+          .dtstart("20240115T100000Z")
+          .rdates(["20240201T100000Z"])
+          .exdates(["20240202T100000Z"])
+          .geo(-42.88, 147.33)
+          .resources(["Projector", "Room 1"])
+          .sequence(1)
+          .created("20240101T080000Z")
+          .lastModified("20240102T080000Z")
+          .recurrenceId("20240115T100000Z")
+          .addRelatedTo("a")
+          .addRelatedTo("b")
+          .addAttachment("https://example.com/a.txt")
+          .addComment("One, two")
+          .addContact("Jim")
+          .addRequestStatus("2.0;Success")
+          .addConference("https://meet.example.com/a")
+          .color("turquoise")
+          .addImage("https://example.com/i.png")
+          .transparency("TRANSPARENT"),
+      )
+      .todo((t) =>
+        t
+          .dtstart("20240115T100000Z")
+          .rdates(["20240201T100000Z"])
+          .exdates(["20240202T100000Z"])
+          .geo(-42.88, 147.33)
+          .resources(["Projector", "Room 1"])
+          .sequence(1)
+          .created("20240101T080000Z")
+          .lastModified("20240102T080000Z")
+          .recurrenceId("20240115T100000Z")
+          .addRelatedTo("a")
+          .addRelatedTo("b")
+          .addAttachment("https://example.com/a.txt")
+          .addComment("One, two")
+          .addContact("Jim")
+          .addRequestStatus("2.0;Success")
+          .addConference("https://meet.example.com/a")
+          .color("turquoise")
+          .addImage("https://example.com/i.png")
+          .organizer("mailto:org@example.com")
+          .addAttendee("mailto:a@example.com")
+          .categories(["A"])
+          .url("https://example.com")
+          .classification("PUBLIC")
+          .addDisplayAlarm("-PT5M"),
+      )
+      .addFreeBusy({
+        component: "VFREEBUSY",
+        dtstart: "20240115T000000Z",
+        dtend: "20240116T000000Z",
+        freebusy: [{ type: "FREE", periods: [{ start: "20240115T090000Z", end: "PT1H" }] }],
+      })
+      .toICalString(),
   attendeesReplace: () =>
     createEvent()
       .addAttendee("mailto:a@example.com")
@@ -475,6 +675,78 @@ const moduleScenarios = (run: Run): R.ReadonlyRecord<string, () => Observed> => 
     );
     return { event: { ...event }, encoded: run(Event.encode(event)) };
   },
+  revisionProperties: () =>
+    run(
+      Calendar.encode(
+        pipe(
+          Calendar.builder(),
+          Calendar.withUid("cal"),
+          Calendar.withUrl("https://example.com/"),
+          Calendar.withLastModified("20240101T000000Z"),
+          Calendar.withCategories(["Team"]),
+          Calendar.withRefreshInterval("PT12H"),
+          Calendar.withSource("https://example.com/c.ics"),
+          Calendar.withColor("navy"),
+          Calendar.withImage("https://example.com/c.png"),
+          Calendar.withEvent(
+            pipe(
+              Event.make("20240115T100000Z"),
+              Event.withDtstamp("20240101T000000Z"),
+              Event.withRdate(["20240201T100000Z"]),
+              Event.withExdate(["20240202T100000Z"]),
+              Event.withGeo(-42.88, 147.33),
+              Event.withResources(["Projector", "Room 1"]),
+              Event.withSequence(1),
+              Event.withCreated("20240101T080000Z"),
+              Event.withLastModified("20240102T080000Z"),
+              Event.withRecurrenceId("20240115T100000Z"),
+              Event.withRelatedTo("a"),
+              Event.withRelatedTo("b"),
+              Event.withAttachment("https://example.com/a.txt"),
+              Event.withComment("One, two"),
+              Event.withContact("Jim"),
+              Event.withRequestStatus("2.0;Success"),
+              Event.withConference("https://meet.example.com/a"),
+              Event.withColor("turquoise"),
+              Event.withImage("https://example.com/i.png"),
+              Event.withTransparency("TRANSPARENT"),
+            ),
+          ),
+          Calendar.withTodo(
+            pipe(
+              pipe(
+                Todo.make(),
+                Todo.withDuration("P1D"),
+                Todo.withOrganizer("mailto:org@example.com"),
+                Todo.withAttendee("mailto:a@example.com"),
+                Todo.withCategories(["A"]),
+                Todo.withUrl("https://example.com"),
+                Todo.withClassification("PUBLIC"),
+              ),
+              Todo.withDtstamp("20240101T000000Z"),
+              Todo.withRdate(["20240201T100000Z"]),
+              Todo.withExdate(["20240202T100000Z"]),
+              Todo.withGeo(-42.88, 147.33),
+              Todo.withResources(["Projector", "Room 1"]),
+              Todo.withSequence(1),
+              Todo.withCreated("20240101T080000Z"),
+              Todo.withLastModified("20240102T080000Z"),
+              Todo.withRecurrenceId("20240115T100000Z"),
+              Todo.withRelatedTo("a"),
+              Todo.withRelatedTo("b"),
+              Todo.withAttachment("https://example.com/a.txt"),
+              Todo.withComment("One, two"),
+              Todo.withContact("Jim"),
+              Todo.withRequestStatus("2.0;Success"),
+              Todo.withConference("https://meet.example.com/a"),
+              Todo.withColor("turquoise"),
+              Todo.withImage("https://example.com/i.png"),
+            ),
+          ),
+          Calendar.build,
+        ),
+      ),
+    ),
   eventMinimal: () => run(Event.encode(Event.make("20240101"))),
   todoEverything: () => {
     const todo = Todo.withRrule("FREQ=WEEKLY")(

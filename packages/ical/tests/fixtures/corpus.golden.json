@@ -86,7 +86,10 @@
             "exdate": ["20240301T120000Z", "20240401T120000Z"],
             "priority": 5,
             "sequence": 2,
-            "geo": "37.386013;-122.082932",
+            "geo": {
+              "lat": 37.386013,
+              "lon": -122.082932
+            },
             "status": "CONFIRMED",
             "class": "PRIVATE",
             "component": "VEVENT",
@@ -126,19 +129,7 @@
                 ],
                 []
               ]
-            },
-            "extra": [
-              {
-                "name": "SEQUENCE",
-                "parameters": [],
-                "value": "2"
-              },
-              {
-                "name": "GEO",
-                "parameters": [],
-                "value": "37.386013;-122.082932"
-              }
-            ]
+            }
           }
         ],
         "todos": [
@@ -168,20 +159,28 @@
             "uid": "fb1",
             "dtstart": "20240101T000000Z",
             "dtend": "20240102T000000Z",
-            "freebusy": "20240101T090000Z/20240101T100000Z",
-            "component": "VFREEBUSY",
-            "extra": [
+            "freebusy": [
               {
-                "name": "FREEBUSY",
-                "parameters": [
+                "type": "BUSY",
+                "periods": [
+                  {
+                    "start": "20240101T090000Z",
+                    "end": "20240101T100000Z"
+                  }
+                ]
+              }
+            ],
+            "component": "VFREEBUSY",
+            "parameters": {
+              "freebusy": [
+                [
                   {
                     "name": "FBTYPE",
                     "values": ["BUSY"]
                   }
-                ],
-                "value": "20240101T090000Z/20240101T100000Z"
-              }
-            ]
+                ]
+              ]
+            }
           }
         ],
         "extra": [
@@ -352,15 +351,29 @@
         "component": "VCALENDAR",
         "prodid": "-//First//EN",
         "version": "2.0",
-        "extra": [{ "name": "PRODID", "parameters": [], "value": "-//Second//EN" }],
+        "extra": [
+          {
+            "name": "PRODID",
+            "parameters": [],
+            "value": "-//Second//EN"
+          }
+        ],
         "events": [
           {
             "dtstart": "1",
             "summary": "a",
             "component": "VEVENT",
             "extra": [
-              { "name": "DTSTART", "parameters": [], "value": "2" },
-              { "name": "SUMMARY", "parameters": [], "value": "b" }
+              {
+                "name": "DTSTART",
+                "parameters": [],
+                "value": "2"
+              },
+              {
+                "name": "SUMMARY",
+                "parameters": [],
+                "value": "b"
+              }
             ]
           }
         ]
@@ -464,6 +477,554 @@
                     "values": ["(UTC+10:00) Canberra, Melbourne, Sydney"]
                   }
                 ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "everyProperty": {
+      "ok": {
+        "component": "VCALENDAR",
+        "prodid": "-//Test//EN",
+        "version": "2.0",
+        "uid": "cal",
+        "url": "https://example.com/",
+        "lastmod": "20240101T000000Z",
+        "categories": ["Team", "Public"],
+        "refresh": "PT12H",
+        "source": "https://example.com/c.ics",
+        "color": "navy",
+        "image": ["https://example.com/c.png"],
+        "parameters": {
+          "refresh": [
+            [
+              {
+                "name": "VALUE",
+                "values": ["DURATION"]
+              }
+            ]
+          ],
+          "source": [
+            [
+              {
+                "name": "VALUE",
+                "values": ["URI"]
+              }
+            ]
+          ],
+          "image": [
+            [
+              {
+                "name": "VALUE",
+                "values": ["URI"]
+              }
+            ]
+          ]
+        },
+        "extra": [
+          {
+            "name": "X-WR-CALNAME",
+            "parameters": [],
+            "value": "Kept in extra"
+          }
+        ],
+        "timezones": [
+          {
+            "tzid": "A",
+            "component": "VTIMEZONE",
+            "standard": [
+              {
+                "dtstart": "19701025T020000",
+                "tzoffsetfrom": "+0100",
+                "tzoffsetto": "+0000",
+                "rdate": ["19711031T020000", "19721029T020000"],
+                "comment": ["Winter"],
+                "component": "STANDARD"
+              }
+            ]
+          }
+        ],
+        "events": [
+          {
+            "uid": "e",
+            "dtstart": "20240115T100000Z",
+            "organizer": "mailto:ann@example.com",
+            "class": "PRIVATE",
+            "url": "https://example.com/1",
+            "rrule": "FREQ=DAILY;COUNT=3",
+            "sequence": 2,
+            "created": "20240101T080000Z",
+            "lastmod": "20240102T080000Z",
+            "recurid": "20240115T100000Z",
+            "color": "turquoise",
+            "geo": {
+              "lat": -42.88,
+              "lon": 147.33
+            },
+            "transp": "TRANSPARENT",
+            "attendee": ["mailto:bob@example.com"],
+            "categories": ["Work", "Plan, B"],
+            "rdate": ["20240201,20240202"],
+            "exdate": ["20240203T090000"],
+            "related": ["a,b", "c"],
+            "attach": ["https://example.com/a.txt", "AAEC"],
+            "comment": ["One, two", "Three"],
+            "contact": ["Jim, 555-1234"],
+            "rstatus": ["2.0;Success", "3.1;Invalid property value;DTSTART:96-Apr-01"],
+            "image": ["https://example.com/i.png"],
+            "resources": ["Projector", "Room 1"],
+            "conference": ["https://meet.example.com/a", "tel:+1-555"],
+            "component": "VEVENT",
+            "alarms": [
+              {
+                "action": "DISPLAY",
+                "trigger": "-PT5M",
+                "uid": "alarm",
+                "acknowledged": "20240115T095500Z",
+                "related": ["other"],
+                "component": "VALARM",
+                "parameters": {
+                  "related": [
+                    [
+                      {
+                        "name": "RELTYPE",
+                        "values": ["SNOOZE"]
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "parameters": {
+              "organizer": [
+                [
+                  {
+                    "name": "CN",
+                    "values": ["Ann"]
+                  }
+                ]
+              ],
+              "attendee": [
+                [
+                  {
+                    "name": "PARTSTAT",
+                    "values": ["ACCEPTED"]
+                  }
+                ]
+              ],
+              "categories": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ]
+              ],
+              "rdate": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["DATE"]
+                  }
+                ]
+              ],
+              "exdate": [
+                [
+                  {
+                    "name": "TZID",
+                    "values": ["Europe/Paris"]
+                  }
+                ]
+              ],
+              "recurid": [
+                [
+                  {
+                    "name": "RANGE",
+                    "values": ["THISANDFUTURE"]
+                  }
+                ]
+              ],
+              "related": [
+                [
+                  {
+                    "name": "RELTYPE",
+                    "values": ["SIBLING"]
+                  }
+                ],
+                []
+              ],
+              "attach": [
+                [
+                  {
+                    "name": "FMTTYPE",
+                    "values": ["text/plain"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["BINARY"]
+                  },
+                  {
+                    "name": "ENCODING",
+                    "values": ["BASE64"]
+                  }
+                ]
+              ],
+              "comment": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ],
+                []
+              ],
+              "image": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "DISPLAY",
+                    "values": ["BADGE"]
+                  }
+                ]
+              ],
+              "conference": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "FEATURE",
+                    "values": ["AUDIO", "VIDEO"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "todos": [
+          {
+            "uid": "t",
+            "organizer": "mailto:ann@example.com",
+            "class": "PRIVATE",
+            "url": "https://example.com/1",
+            "rrule": "FREQ=DAILY;COUNT=3",
+            "sequence": 2,
+            "created": "20240101T080000Z",
+            "lastmod": "20240102T080000Z",
+            "recurid": "20240115T100000Z",
+            "color": "turquoise",
+            "geo": {
+              "lat": -42.88,
+              "lon": 147.33
+            },
+            "attendee": ["mailto:bob@example.com"],
+            "categories": ["Work", "Plan, B"],
+            "rdate": ["20240201,20240202"],
+            "exdate": ["20240203T090000"],
+            "related": ["a,b", "c"],
+            "attach": ["https://example.com/a.txt", "AAEC"],
+            "comment": ["One, two", "Three"],
+            "contact": ["Jim, 555-1234"],
+            "rstatus": ["2.0;Success", "3.1;Invalid property value;DTSTART:96-Apr-01"],
+            "image": ["https://example.com/i.png"],
+            "resources": ["Projector", "Room 1"],
+            "conference": ["https://meet.example.com/a", "tel:+1-555"],
+            "component": "VTODO",
+            "parameters": {
+              "organizer": [
+                [
+                  {
+                    "name": "CN",
+                    "values": ["Ann"]
+                  }
+                ]
+              ],
+              "attendee": [
+                [
+                  {
+                    "name": "PARTSTAT",
+                    "values": ["ACCEPTED"]
+                  }
+                ]
+              ],
+              "categories": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ]
+              ],
+              "rdate": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["DATE"]
+                  }
+                ]
+              ],
+              "exdate": [
+                [
+                  {
+                    "name": "TZID",
+                    "values": ["Europe/Paris"]
+                  }
+                ]
+              ],
+              "recurid": [
+                [
+                  {
+                    "name": "RANGE",
+                    "values": ["THISANDFUTURE"]
+                  }
+                ]
+              ],
+              "related": [
+                [
+                  {
+                    "name": "RELTYPE",
+                    "values": ["SIBLING"]
+                  }
+                ],
+                []
+              ],
+              "attach": [
+                [
+                  {
+                    "name": "FMTTYPE",
+                    "values": ["text/plain"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["BINARY"]
+                  },
+                  {
+                    "name": "ENCODING",
+                    "values": ["BASE64"]
+                  }
+                ]
+              ],
+              "comment": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ],
+                []
+              ],
+              "image": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "DISPLAY",
+                    "values": ["BADGE"]
+                  }
+                ]
+              ],
+              "conference": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "FEATURE",
+                    "values": ["AUDIO", "VIDEO"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "journals": [
+          {
+            "uid": "j",
+            "organizer": "mailto:ann@example.com",
+            "class": "PRIVATE",
+            "url": "https://example.com/1",
+            "rrule": "FREQ=DAILY;COUNT=3",
+            "sequence": 2,
+            "created": "20240101T080000Z",
+            "lastmod": "20240102T080000Z",
+            "recurid": "20240115T100000Z",
+            "color": "turquoise",
+            "attendee": ["mailto:bob@example.com"],
+            "categories": ["Work", "Plan, B"],
+            "rdate": ["20240201,20240202"],
+            "exdate": ["20240203T090000"],
+            "related": ["a,b", "c"],
+            "attach": ["https://example.com/a.txt", "AAEC"],
+            "comment": ["One, two", "Three"],
+            "contact": ["Jim, 555-1234"],
+            "rstatus": ["2.0;Success", "3.1;Invalid property value;DTSTART:96-Apr-01"],
+            "image": ["https://example.com/i.png"],
+            "component": "VJOURNAL",
+            "parameters": {
+              "organizer": [
+                [
+                  {
+                    "name": "CN",
+                    "values": ["Ann"]
+                  }
+                ]
+              ],
+              "attendee": [
+                [
+                  {
+                    "name": "PARTSTAT",
+                    "values": ["ACCEPTED"]
+                  }
+                ]
+              ],
+              "categories": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ]
+              ],
+              "rdate": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["DATE"]
+                  }
+                ]
+              ],
+              "exdate": [
+                [
+                  {
+                    "name": "TZID",
+                    "values": ["Europe/Paris"]
+                  }
+                ]
+              ],
+              "recurid": [
+                [
+                  {
+                    "name": "RANGE",
+                    "values": ["THISANDFUTURE"]
+                  }
+                ]
+              ],
+              "related": [
+                [
+                  {
+                    "name": "RELTYPE",
+                    "values": ["SIBLING"]
+                  }
+                ],
+                []
+              ],
+              "attach": [
+                [
+                  {
+                    "name": "FMTTYPE",
+                    "values": ["text/plain"]
+                  }
+                ],
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["BINARY"]
+                  },
+                  {
+                    "name": "ENCODING",
+                    "values": ["BASE64"]
+                  }
+                ]
+              ],
+              "comment": [
+                [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ],
+                []
+              ],
+              "image": [
+                [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "DISPLAY",
+                    "values": ["BADGE"]
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "freebusys": [
+          {
+            "uid": "f",
+            "dtstart": "20240115T000000Z",
+            "dtend": "20240116T000000Z",
+            "contact": "Jim",
+            "freebusy": [
+              {
+                "type": "BUSY-TENTATIVE",
+                "periods": [
+                  {
+                    "start": "20240115T090000Z",
+                    "end": "PT1H"
+                  },
+                  {
+                    "start": "20240115T140000Z",
+                    "end": "20240115T150000Z"
+                  }
+                ]
+              },
+              {
+                "periods": [
+                  {
+                    "start": "20240115T160000Z",
+                    "end": "PT1H"
+                  }
+                ]
+              }
+            ],
+            "comment": ["One", "Two"],
+            "rstatus": ["2.0;Success"],
+            "component": "VFREEBUSY",
+            "parameters": {
+              "freebusy": [
+                [
+                  {
+                    "name": "FBTYPE",
+                    "values": ["BUSY-TENTATIVE"]
+                  }
+                ],
+                []
               ]
             }
           }
@@ -656,6 +1217,21 @@
         "version": "2.0",
         "prodid": "-//Example, Inc.//App//EN"
       }
+    },
+    "everyProperty": {
+      "ok": {
+        "uid": "cal",
+        "url": "https://example.com/",
+        "lastmod": "20240101T000000Z",
+        "categories": ["Team", "Public"],
+        "color": "navy",
+        "image": ["https://example.com/c.png"],
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN",
+        "refresh": "PT12H",
+        "source": "https://example.com/c.ics"
+      }
     }
   },
   "encode": {
@@ -816,7 +1392,8 @@
     },
     "eventBuilderWithoutStartInCalendar": {
       "thrown": "Event requires dtstart"
-    }
+    },
+    "revisionProperties": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nUID:cal\r\nURL:https://example.com/\r\nLAST-MODIFIED:20240101T000000Z\r\nCATEGORIES:Team\r\nREFRESH-INTERVAL;VALUE=DURATION:PT12H\r\nSOURCE;VALUE=URI:https://example.com/c.ics\r\nCOLOR:navy\r\nIMAGE;VALUE=URI:https://example.com/c.png\r\nBEGIN:VEVENT\r\nDTSTART:20240115T100000Z\r\nRDATE:20240201T100000Z\r\nEXDATE:20240202T100000Z\r\nGEO:-42.88;147.33\r\nTRANSP:TRANSPARENT\r\nRESOURCES:Projector,Room 1\r\nCONFERENCE;VALUE=URI:https://meet.example.com/a\r\nSEQUENCE:1\r\nCREATED:20240101T080000Z\r\nLAST-MODIFIED:20240102T080000Z\r\nRECURRENCE-ID:20240115T100000Z\r\nRELATED-TO:a\r\nRELATED-TO:b\r\nATTACH:https://example.com/a.txt\r\nCOMMENT:One\\, two\r\nCONTACT:Jim\r\nREQUEST-STATUS:2.0;Success\r\nCOLOR:turquoise\r\nIMAGE;VALUE=URI:https://example.com/i.png\r\nEND:VEVENT\r\nBEGIN:VTODO\r\nDTSTART:20240115T100000Z\r\nORGANIZER:mailto:org@example.com\r\nATTENDEE:mailto:a@example.com\r\nCATEGORIES:A\r\nURL:https://example.com\r\nRDATE:20240201T100000Z\r\nEXDATE:20240202T100000Z\r\nCLASS:PUBLIC\r\nGEO:-42.88;147.33\r\nRESOURCES:Projector,Room 1\r\nCONFERENCE;VALUE=URI:https://meet.example.com/a\r\nSEQUENCE:1\r\nCREATED:20240101T080000Z\r\nLAST-MODIFIED:20240102T080000Z\r\nRECURRENCE-ID:20240115T100000Z\r\nRELATED-TO:a\r\nRELATED-TO:b\r\nATTACH:https://example.com/a.txt\r\nCOMMENT:One\\, two\r\nCONTACT:Jim\r\nREQUEST-STATUS:2.0;Success\r\nCOLOR:turquoise\r\nIMAGE;VALUE=URI:https://example.com/i.png\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VTODO\r\nBEGIN:VFREEBUSY\r\nDTSTART:20240115T000000Z\r\nDTEND:20240116T000000Z\r\nFREEBUSY;FBTYPE=FREE:20240115T090000Z/PT1H\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
   },
   "modules": {
     "eventEverything": {
@@ -915,6 +1492,9 @@
     },
     "calendarEverything": {
       "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Piped//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:REQUEST\r\nNAME:Name\r\nDESCRIPTION:Description\r\nBEGIN:VEVENT\r\nDTSTART:20240101T120000Z\r\nUID:e1\r\nDTEND:20240101T130000Z\r\nSUMMARY:Summary\r\nDESCRIPTION:Desc\r\nLOCATION:Room\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240102\r\nEND:VEVENT\r\nBEGIN:VTODO\r\nUID:t1\r\nDTSTART:20240102\r\nDUE:20240103\r\nSUMMARY:Todo\r\nSTATUS:IN-PROCESS\r\nPERCENT-COMPLETE:0\r\nEND:VTODO\r\nBEGIN:VTODO\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"
+    },
+    "revisionProperties": {
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//effect-ical//EN\r\nUID:cal\r\nURL:https://example.com/\r\nLAST-MODIFIED:20240101T000000Z\r\nCATEGORIES:Team\r\nREFRESH-INTERVAL;VALUE=DURATION:PT12H\r\nSOURCE;VALUE=URI:https://example.com/c.ics\r\nCOLOR:navy\r\nIMAGE;VALUE=URI:https://example.com/c.png\r\nBEGIN:VEVENT\r\nDTSTART:20240115T100000Z\r\nDTSTAMP:20240101T000000Z\r\nRDATE:20240201T100000Z\r\nEXDATE:20240202T100000Z\r\nGEO:-42.88;147.33\r\nTRANSP:TRANSPARENT\r\nRESOURCES:Projector,Room 1\r\nCONFERENCE;VALUE=URI:https://meet.example.com/a\r\nSEQUENCE:1\r\nCREATED:20240101T080000Z\r\nLAST-MODIFIED:20240102T080000Z\r\nRECURRENCE-ID:20240115T100000Z\r\nRELATED-TO:a\r\nRELATED-TO:b\r\nATTACH:https://example.com/a.txt\r\nCOMMENT:One\\, two\r\nCONTACT:Jim\r\nREQUEST-STATUS:2.0;Success\r\nCOLOR:turquoise\r\nIMAGE;VALUE=URI:https://example.com/i.png\r\nEND:VEVENT\r\nBEGIN:VTODO\r\nDTSTAMP:20240101T000000Z\r\nDURATION:P1D\r\nORGANIZER:mailto:org@example.com\r\nATTENDEE:mailto:a@example.com\r\nCATEGORIES:A\r\nURL:https://example.com\r\nRDATE:20240201T100000Z\r\nEXDATE:20240202T100000Z\r\nCLASS:PUBLIC\r\nGEO:-42.88;147.33\r\nRESOURCES:Projector,Room 1\r\nCONFERENCE;VALUE=URI:https://meet.example.com/a\r\nSEQUENCE:1\r\nCREATED:20240101T080000Z\r\nLAST-MODIFIED:20240102T080000Z\r\nRECURRENCE-ID:20240115T100000Z\r\nRELATED-TO:a\r\nRELATED-TO:b\r\nATTACH:https://example.com/a.txt\r\nCOMMENT:One\\, two\r\nCONTACT:Jim\r\nREQUEST-STATUS:2.0;Success\r\nCOLOR:turquoise\r\nIMAGE;VALUE=URI:https://example.com/i.png\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"
     }
   }
 }

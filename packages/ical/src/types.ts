@@ -15,8 +15,8 @@ import type * as ContentLine from "./ContentLine.js";
  *
  * Each field holds one parameter list per content line its value came from:
  * a single-valued field has one (the first line with a value; repeats are in `extra`); `attendee`,
- * `rdate` and `exdate` have one per value, in order; `categories` has one per
- * `CATEGORIES` line (the encoder writes one line, with the first list). The
+ * `comment` and the other lists have one per value, in order; `categories` and
+ * `resources` have one per line (the encoder writes one line, with the first list). The
  * parser sets a field only when one of its lines carried parameters, and sets
  * `parameters` only when some field did.
  *
@@ -60,9 +60,9 @@ export interface Preserved {
   parameters?: FieldParameters;
   /**
    * The property lines no field holds: the properties the component does not
-   * type (`X-` and IANA properties such as `SEQUENCE`, `CREATED`, `TRANSP`,
-   * `GEO`, `FREEBUSY`), and the repeats of one it holds once. They are in
-   * order and as read: raw (still escaped) values, parameters included. The
+   * type (`X-` and other IANA properties), the repeats of one it holds once,
+   * and a `GEO` or `FREEBUSY` whose value is malformed. They are in order and
+   * as read: raw (still escaped) values, parameters included. The
    * encoder writes them after the typed fields.
    */
   extra?: ReadonlyArray<ContentLine.ContentLine>;
@@ -81,97 +81,135 @@ export interface BaseProperties extends Preserved {
 }
 
 /**
+ * Properties an event, a to-do and a journal entry may all carry. A list whose
+ * values have parameters (the `RELTYPE` of a `RELATED-TO`, the `FMTTYPE` of an
+ * `ATTACH`) has one parameter list per value in `parameters`.
+ */
+export interface SchedulingProperties extends BaseProperties {
+  /** Date-time when the component begins */
+  dtstart?: string;
+  /** Short summary or subject */
+  summary?: string;
+  /** Complete description */
+  description?: string;
+  /** Organizer */
+  organizer?: string;
+  /** List of attendees */
+  attendee?: string[];
+  /** Categories */
+  categories?: string[];
+  /** Classification */
+  class?: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL";
+  /** Associated URL */
+  url?: string;
+  /** Recurrence rule */
+  rrule?: string;
+  /** Recurrence date-times, one string per `RDATE` line */
+  rdate?: string[];
+  /** Exception date-times, one string per `EXDATE` line */
+  exdate?: string[];
+  /** Revision number (`SEQUENCE`), which starts at 0 */
+  sequence?: number;
+  /** Date-time when it was created */
+  created?: string;
+  /** Date-time when it was last changed (`LAST-MODIFIED`) */
+  lastmod?: string;
+  /**
+   * Which occurrence of a recurring component this one replaces
+   * (`RECURRENCE-ID`): that occurrence's original start
+   */
+  recurid?: string;
+  /** Identifiers of related components (`RELATED-TO`) */
+  related?: string[];
+  /** Attachments: URIs, or binary data as base64 */
+  attach?: string[];
+  /** Comments */
+  comment?: string[];
+  /** Contact information */
+  contact?: string[];
+  /** Results of a scheduling request (`REQUEST-STATUS`), as written: `2.0;Success` */
+  rstatus?: string[];
+  /** Colour, as a CSS3 colour name (RFC 7986) */
+  color?: string;
+  /** Images: URIs, or binary data as base64 (RFC 7986) */
+  image?: string[];
+}
+
+/** A geographic position (`GEO`). */
+export interface Geo {
+  /** Latitude in degrees, positive north of the equator */
+  lat: number;
+  /** Longitude in degrees, positive east of Greenwich */
+  lon: number;
+}
+
+/**
+ * Properties an event and a to-do may both carry.
+ */
+export interface ActionProperties extends SchedulingProperties {
+  /** Duration (alternative to an end or due date) */
+  duration?: string;
+  /** Physical location */
+  location?: string;
+  /** Geographic position */
+  geo?: Geo;
+  /** Priority (0 = undefined, 1 = highest, 9 = lowest) */
+  priority?: number;
+  /** Equipment or resources it needs */
+  resources?: string[];
+  /** URIs of conferences to join (RFC 7986) */
+  conference?: string[];
+  /** Alarm components */
+  alarms?: VAlarm[];
+}
+
+/**
  * A `VEVENT` component: a scheduled event.
  */
-export interface VEvent extends BaseProperties {
+export interface VEvent extends ActionProperties {
   /** Component type identifier */
   readonly component: "VEVENT";
   /** Date-time when the event begins */
   dtstart: string;
   /** Date-time when the event ends */
   dtend?: string;
-  /** Duration of the event (alternative to dtend) */
-  duration?: string;
-  /** Short summary or subject for the event */
-  summary?: string;
-  /** Complete description of the event */
-  description?: string;
-  /** Physical location of the event */
-  location?: string;
-  /** Organizer of the event */
-  organizer?: string;
-  /** List of attendees */
-  attendee?: string[];
-  /** Categories for the event */
-  categories?: string[];
   /** Status of the event */
   status?: "TENTATIVE" | "CONFIRMED" | "CANCELLED";
-  /** Recurrence rule */
-  rrule?: string;
-  /** Recurrence date-times */
-  rdate?: string[];
-  /** Exception date-times */
-  exdate?: string[];
-  /** URL associated with the event */
-  url?: string;
-  /** Geographic position */
-  geo?: { lat: number; lon: number };
-  /** Priority (0 = undefined, 1 = highest, 9 = lowest) */
-  priority?: number;
-  /** Classification (PUBLIC, PRIVATE, CONFIDENTIAL) */
-  class?: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL";
-  /** Alarm components */
-  alarms?: VAlarm[];
+  /** Whether the event takes up time on a calendar (default: OPAQUE) */
+  transp?: "OPAQUE" | "TRANSPARENT";
 }
 
 /**
  * A `VTODO` component: an action item.
  */
-export interface VTodo extends BaseProperties {
+export interface VTodo extends ActionProperties {
   /** Component type identifier */
   readonly component: "VTODO";
-  /** Date-time when the to-do begins */
-  dtstart?: string;
   /** Date-time when the to-do is due */
   due?: string;
-  /** Duration of the to-do */
-  duration?: string;
-  /** Short summary or subject for the to-do */
-  summary?: string;
-  /** Complete description of the to-do */
-  description?: string;
-  /** Physical location */
-  location?: string;
   /** Status of the to-do */
   status?: "NEEDS-ACTION" | "COMPLETED" | "IN-PROCESS" | "CANCELLED";
   /** Percent complete (0-100) */
   percent?: number;
   /** Date-time when completed */
   completed?: string;
-  /** Priority (0 = undefined, 1 = highest, 9 = lowest) */
-  priority?: number;
-  /** Recurrence rule */
-  rrule?: string;
-  /** Alarm components */
-  alarms?: VAlarm[];
 }
 
 /**
  * A `VJOURNAL` component: a journal entry.
  */
-export interface VJournal extends BaseProperties {
+export interface VJournal extends SchedulingProperties {
   /** Component type identifier */
   readonly component: "VJOURNAL";
-  /** Date-time when the journal entry begins */
-  dtstart?: string;
-  /** Short summary or subject for the journal */
-  summary?: string;
-  /** Complete description of the journal */
-  description?: string;
   /** Status of the journal */
   status?: "DRAFT" | "FINAL" | "CANCELLED";
-  /** Classification */
-  class?: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL";
+}
+
+/** The periods of one `FREEBUSY` line, and their type (`FBTYPE`; default: BUSY). */
+export interface FreeBusyPeriods {
+  type?: "FREE" | "BUSY" | "BUSY-UNAVAILABLE" | "BUSY-TENTATIVE";
+  /** Each from a date-time to a date-time or, in `end`, for a duration (`PT1H`) */
+  periods: Array<{ start: string; end: string }>;
 }
 
 /**
@@ -191,10 +229,13 @@ export interface VFreeBusy extends BaseProperties {
   /** Attendees */
   attendee?: string[];
   /** Free/busy time periods */
-  freebusy?: Array<{
-    type?: "FREE" | "BUSY" | "BUSY-UNAVAILABLE" | "BUSY-TENTATIVE";
-    periods: Array<{ start: string; end: string }>;
-  }>;
+  freebusy?: FreeBusyPeriods[];
+  /** Contact information */
+  contact?: string;
+  /** Comments */
+  comment?: string[];
+  /** Results of a scheduling request (`REQUEST-STATUS`), as written */
+  rstatus?: string[];
 }
 
 /**
@@ -211,6 +252,10 @@ export interface Observance extends Preserved {
   rrule?: string;
   /** Customary name of the observance (e.g. `BST`) */
   tzname?: string;
+  /** Further onsets, one string per `RDATE` line */
+  rdate?: string[];
+  /** Comments */
+  comment?: string[];
 }
 
 /**
@@ -253,6 +298,12 @@ export interface VAlarm extends Preserved {
   attendee?: string[];
   /** Attachment for audio alarms */
   attach?: string;
+  /** Unique identifier for the alarm (RFC 9074) */
+  uid?: string;
+  /** Date-time when the alarm was last acknowledged (RFC 9074) */
+  acknowledged?: string;
+  /** Identifiers of related alarms (`RELATED-TO`, RFC 9074) */
+  related?: string[];
 }
 
 /**
@@ -278,6 +329,22 @@ export interface VCalendar extends Preserved {
   name?: string;
   /** Calendar description */
   description?: string;
+  /** Unique identifier for the calendar (RFC 7986) */
+  uid?: string;
+  /** Where to view the calendar (RFC 7986) */
+  url?: string;
+  /** Date-time when the calendar was last changed (`LAST-MODIFIED`, RFC 7986) */
+  lastmod?: string;
+  /** Categories (RFC 7986) */
+  categories?: string[];
+  /** How often to fetch the calendar again (`REFRESH-INTERVAL`, RFC 7986), a duration */
+  refresh?: string;
+  /** Where to fetch the calendar from (RFC 7986), a URI */
+  source?: string;
+  /** Colour, as a CSS3 colour name (RFC 7986) */
+  color?: string;
+  /** Images: URIs, or binary data as base64 (RFC 7986) */
+  image?: string[];
   /** Timezone components */
   timezones?: VTimezone[];
   /** Event components */

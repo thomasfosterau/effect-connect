@@ -34,6 +34,7 @@ import {
   dateTimeFields,
   dayExists,
   digits,
+  float,
   fromText,
   intBetween,
   pad,
@@ -543,22 +544,7 @@ export const FloatFromString = /*#__PURE__*/ fromText(
     ),
   ),
   "a FLOAT",
-  /*#__PURE__*/ Parser.map(
-    /*#__PURE__*/ Parser.taken(
-      /*#__PURE__*/ Parser.seq(
-        sign,
-        /*#__PURE__*/ Token.takeWhile(Ascii.isDigit, { min: 1 }),
-        /*#__PURE__*/ Parser.opt(
-          /*#__PURE__*/ Parser.seq(
-            /*#__PURE__*/ Token.literal("."),
-            /*#__PURE__*/ Token.takeWhile(Ascii.isDigit, { min: 1 }),
-          ),
-        ),
-      ),
-    ),
-    // `+ 0` turns -0 into 0.
-    (text) => Number(text) + 0,
-  ),
+  float,
   String,
 );
 
@@ -844,17 +830,13 @@ export type Component = Encodable<
 
 /** A property's values as text, each with the parameters of its line. */
 const valuesOf = (component: Component, property: string) =>
-  Arr.map(
-    fieldValues(
-      // `STANDARD` and `DAYLIGHT` do not name their type, and type the same properties.
-      {
-        type: ("component" in component ? component.component : undefined) ?? "STANDARD",
-        component,
-      },
-      Str.toUpperCase(property),
-    ),
-    // The parser reads an INTEGER as a number.
-    ({ value, parameters }) => ({ text: String(value), parameters }),
+  fieldValues(
+    // `STANDARD` and `DAYLIGHT` do not name their type, and type the same properties.
+    {
+      type: ("component" in component ? component.component : undefined) ?? "STANDARD",
+      component,
+    },
+    Str.toUpperCase(property),
   );
 
 const errorAt =

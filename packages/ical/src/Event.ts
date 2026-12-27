@@ -16,30 +16,18 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { type EncodeError, eventLines, formatLines } from "./components.js";
+import { actionFields } from "./schemaFields.js";
 
 /**
  * A `VEVENT` component: a scheduled event, as an Effect Schema class.
  */
 export class Event extends Schema.Class<Event, { readonly brand: unique symbol }>("Event")({
+  ...actionFields,
   component: Schema.Literal("VEVENT"),
-  uid: Schema.optional(Schema.String),
-  dtstamp: Schema.optional(Schema.String),
   dtstart: Schema.String,
   dtend: Schema.optional(Schema.String),
-  duration: Schema.optional(Schema.String),
-  summary: Schema.optional(Schema.String),
-  description: Schema.optional(Schema.String),
-  location: Schema.optional(Schema.String),
-  organizer: Schema.optional(Schema.String),
-  attendee: Schema.optional(Schema.Array(Schema.String)),
-  categories: Schema.optional(Schema.Array(Schema.String)),
   status: Schema.optional(Schema.Literals(["TENTATIVE", "CONFIRMED", "CANCELLED"])),
-  rrule: Schema.optional(Schema.String),
-  rdate: Schema.optional(Schema.Array(Schema.String)),
-  exdate: Schema.optional(Schema.Array(Schema.String)),
-  url: Schema.optional(Schema.String),
-  priority: Schema.optional(Schema.Finite),
-  class: Schema.optional(Schema.Literals(["PUBLIC", "PRIVATE", "CONFIDENTIAL"])),
+  transp: Schema.optional(Schema.Literals(["OPAQUE", "TRANSPARENT"])),
 }) {}
 
 /**
@@ -205,6 +193,151 @@ export const withClassification =
       ...event,
       class: classification,
     });
+
+/**
+ * Return a copy of the event with its time stamp (`DTSTAMP`) set.
+ */
+export const withDtstamp =
+  (dtstamp: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, dtstamp });
+
+/**
+ * Return a copy of the event with its time transparency (`TRANSP`) set: whether it takes up time on a calendar.
+ */
+export const withTransparency =
+  (transp: "OPAQUE" | "TRANSPARENT") =>
+  (event: Event): Event =>
+    new Event({ ...event, transp });
+
+/**
+ * Return a copy of the event with its recurrence dates (`RDATE`) replaced.
+ */
+export const withRdate =
+  (rdate: ReadonlyArray<string>) =>
+  (event: Event): Event =>
+    new Event({ ...event, rdate });
+
+/**
+ * Return a copy of the event with its exception dates (`EXDATE`) replaced.
+ */
+export const withExdate =
+  (exdate: ReadonlyArray<string>) =>
+  (event: Event): Event =>
+    new Event({ ...event, exdate });
+
+/**
+ * Return a copy of the event with its geographic position (`GEO`) set, in degrees.
+ */
+export const withGeo =
+  (lat: number, lon: number) =>
+  (event: Event): Event =>
+    new Event({ ...event, geo: { lat, lon } });
+
+/**
+ * Return a copy of the event with the resources it needs (`RESOURCES`) replaced.
+ */
+export const withResources =
+  (resources: ReadonlyArray<string>) =>
+  (event: Event): Event =>
+    new Event({ ...event, resources });
+
+/**
+ * Return a copy of the event with its revision number (`SEQUENCE`) set.
+ */
+export const withSequence =
+  (sequence: number) =>
+  (event: Event): Event =>
+    new Event({ ...event, sequence });
+
+/**
+ * Return a copy of the event with its creation time (`CREATED`) set.
+ */
+export const withCreated =
+  (created: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, created });
+
+/**
+ * Return a copy of the event with the time of its last change (`LAST-MODIFIED`) set.
+ */
+export const withLastModified =
+  (lastmod: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, lastmod });
+
+/**
+ * Return a copy of the event with the occurrence it replaces (`RECURRENCE-ID`) set, as that occurrence's
+ * original start.
+ */
+export const withRecurrenceId =
+  (recurid: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, recurid });
+
+/**
+ * Return a copy of the event with one more related component (`RELATED-TO`, its `UID`) appended.
+ */
+export const withRelatedTo =
+  (uid: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, related: [...(event.related ?? []), uid] });
+
+/**
+ * Return a copy of the event with one more attachment (`ATTACH`, a URI) appended.
+ */
+export const withAttachment =
+  (attachment: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, attach: [...(event.attach ?? []), attachment] });
+
+/**
+ * Return a copy of the event with one more comment (`COMMENT`) appended.
+ */
+export const withComment =
+  (comment: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, comment: [...(event.comment ?? []), comment] });
+
+/**
+ * Return a copy of the event with one more contact (`CONTACT`) appended.
+ */
+export const withContact =
+  (contact: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, contact: [...(event.contact ?? []), contact] });
+
+/**
+ * Return a copy of the event with one more request status (`REQUEST-STATUS`, e.g. `2.0;Success`) appended.
+ */
+export const withRequestStatus =
+  (rstatus: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, rstatus: [...(event.rstatus ?? []), rstatus] });
+
+/**
+ * Return a copy of the event with one more conference to join (`CONFERENCE`, a URI) appended.
+ */
+export const withConference =
+  (uri: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, conference: [...(event.conference ?? []), uri] });
+
+/**
+ * Return a copy of the event with its colour (`COLOR`, a CSS3 colour name) set.
+ */
+export const withColor =
+  (color: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, color });
+
+/**
+ * Return a copy of the event with one more image (`IMAGE`, a URI) appended.
+ */
+export const withImage =
+  (uri: string) =>
+  (event: Event): Event =>
+    new Event({ ...event, image: [...(event.image ?? []), uri] });
 
 /**
  * Render an event as its iCalendar content lines, from `BEGIN:VEVENT` to
