@@ -666,6 +666,25 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
   });
 };
 
+/** Parse the first calendar of an iCalendar string, before it is sorted into the model. */
+const parseFirst = (icalString: string): Result.Result<ParsedComponent, ParseError> => {
+  const lines = ContentLine.unfold(icalString);
+  const contents = Arr.map(lines, ({ text }) => parseContentLine(text));
+  const locate: Locate = (index) =>
+    Option.match(Arr.get(lines, index), {
+      onNone: () => ({}),
+      onSome: ({ offset }) => ContentLine.positionOf(icalString, offset),
+    });
+  return Option.match(Arr.findFirstIndex(contents, isCalendarBegin), {
+    onNone: () => Result.fail(new ParseError({ message: "No VCALENDAR component found" })),
+    onSome: (start) => parseCalendar(contents, start, locate),
+  });
+};
+
+/** Parse an iCalendar string into its lines and components, as they are. */
+export const parseTree = (icalString: string): Result.Result<Types.UnknownComponent, ParseError> =>
+  Result.map(parseFirst(icalString), ({ raw }) => raw);
+
 /**
  * Parse an iCalendar string into a {@link Types.VCalendar}, synchronously.
  *
@@ -686,19 +705,8 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
  *
  * @category parsing
  */
-export const parseResult = (icalString: string): Result.Result<Types.VCalendar, ParseError> => {
-  const lines = ContentLine.unfold(icalString);
-  const contents = Arr.map(lines, ({ text }) => parseContentLine(text));
-  const locate: Locate = (index) =>
-    Option.match(Arr.get(lines, index), {
-      onNone: () => ({}),
-      onSome: ({ offset }) => ContentLine.positionOf(icalString, offset),
-    });
-  return Option.match(Arr.findFirstIndex(contents, isCalendarBegin), {
-    onNone: () => Result.fail(new ParseError({ message: "No VCALENDAR component found" })),
-    onSome: (start) => Result.flatMap(parseCalendar(contents, start, locate), toCalendar),
-  });
-};
+export const parseResult = (icalString: string): Result.Result<Types.VCalendar, ParseError> =>
+  Result.flatMap(parseFirst(icalString), toCalendar);
 
 /**
  * Parse an iCalendar string into a {@link Types.VCalendar}, failing with a

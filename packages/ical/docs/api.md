@@ -437,6 +437,32 @@ Otherwise the effect fails with a `TimeZoneError`. With `{ local, unknownAsFloat
 - `TimeZone.addVTimezones(calendar)` adds a `VTIMEZONE` for each `TZID` that the calendar uses and does not define, which RFC 5545 asks for. Do it before you encode a calendar for others. `TimeZone.toVTimezone(zone, { from, to })` makes one. After `to` it goes on with the zone's yearly rule, so that endless events stay right.
 - `TimeZone.fromVTimezone(definition)` reads one `VTIMEZONE`, and `TimeZone.fromZone(zone)` takes a zone of `effect/DateTime`.
 
+## JSON: `JCal` and `JCard`
+
+`JCal` writes and reads a calendar as jCal ([RFC 7265](https://datatracker.ietf.org/doc/html/rfc7265)), and `JCard` a card as jCard ([RFC 7095](https://datatracker.ietf.org/doc/html/rfc7095)):
+
+```ts
+import { JCal, parse } from "@thomasfosterau/effect-ical";
+import * as Effect from "effect/Effect";
+
+const toJson = (text: string) => parse(text).pipe(Effect.flatMap(JCal.encode));
+// ["vcalendar", [["version", {}, "text", "2.0"], …], [["vevent", [["dtstart", {}, "date", "2024-01-15"], …], []]]]
+```
+
+| Export | Signature | Notes |
+| --- | --- | --- |
+| `JCal.encode` / `encodeResult` | `(calendar) => Effect<Component, EncodeError>` / `Result<…>` | Fails when `encode` would. The result goes to `JSON.stringify` as it is. |
+| `JCal.parse` / `parseResult` | `(json) => Effect<VCalendar, ParseError>` / `Result<…>` | Takes what `JSON.parse` gives. Fails on JSON that is not jCal, and when `parse` would fail on the same calendar as text. |
+| `JCard.encode` / `encodeResult` | `(card) => Effect<Card, VCardEncodeError>` / `Result<…>` | One card, as vCard 4.0. |
+| `JCard.parse` / `parseResult` | `(json) => Effect<VCard, VCardParseError>` / `Result<…>` |  |
+| `JCal.Component`, `JCard.Card`, `Property` | `Schema` | The JSON itself. |
+
+- **Everything is kept**: unknown properties, parameters and components, and vCard groups (as a `group` parameter). Dates come back in the form text has (`1985-04-12` as `19850412`), and escapes and the case of a `VALUE` in their usual form.
+- A property that is not known, and says no `VALUE`, has the type `unknown`, and its value is the text as it stands, escapes included.
+- A value that does not fit its type, such as `DTSTART:20240115` without `VALUE=DATE`, is a string of the text it has.
+- JSON cannot add a line, a property or a component of its own through a value, a name or a parameter.
+- The XML forms, xCal and xCard, are not implemented.
+
 ## WebDAV XML: `DavXml`
 
 The request and response bodies of WebDAV, CalDAV, CardDAV and collection sync. It does no I/O. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml`:

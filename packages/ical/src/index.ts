@@ -4,7 +4,9 @@
  * `Calendar`, `Event` and `Todo` modules, `ContentLine`, the line syntax
  * iCalendar shares with vCard, `VCard`, `Value`, the typed dates, durations
  * and recurrence rules, `Recurrence`, when events happen, `TimeZone`,
- * what a `TZID` means, and `Conformance`, the opt-in checks (all but the first two exported as namespaces).
+ * what a `TZID` means, `JCal` and `JCard`, both formats as JSON, and
+ * `Conformance`, the opt-in checks (all but the first two exported as
+ * namespaces).
  *
  * @module
  */
@@ -13,6 +15,8 @@ export * as Calendar from "./Calendar.js";
 export * as Conformance from "./Conformance.js";
 export * as ContentLine from "./ContentLine.js";
 export * as Event from "./Event.js";
+export * as JCal from "./JCal.js";
+export * as JCard from "./JCard.js";
 export * as Recurrence from "./Recurrence.js";
 export * as TimeZone from "./TimeZone.js";
 export * as Todo from "./Todo.js";
