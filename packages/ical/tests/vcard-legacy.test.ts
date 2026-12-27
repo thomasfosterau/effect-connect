@@ -1,6 +1,7 @@
 /**
- * Reading vCard 3.0 (RFC 2426) and 2.1 cards into the vCard 4.0 model. What
- * a card is read as is checked by the 4.0 lines it is written back as.
+ * Reading vCard 3.0 (RFC 2426) and 2.1 cards into the vCard 4.0 model, and
+ * writing 3.0. What a card is read as is checked by the 4.0 lines it is written
+ * back as.
  */
 
 import * as Arr from "effect/Array";
@@ -9,6 +10,7 @@ import * as Str from "effect/String";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as ContentLine from "../src/ContentLine.ts";
 import * as VCard from "../src/VCard.ts";
+import { runTest } from "./helpers/effect.ts";
 
 const read = (text: string): ReadonlyArray<VCard.VCard> => {
   const result = VCard.parseResult(text);
@@ -196,6 +198,111 @@ const failure = (text: string) => {
   const { message, line, column } = result.failure;
   return [message, line, column];
 };
+
+/** The lines a vCard 4.0 card is written as in 3.0, without those every card has. */
+const lines3 = (...lines: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const encoded = VCard.encodeResult(read(card("4.0", ["FN:J", "N:J;;;;", ...lines])), {
+    version: "3.0",
+  });
+  assert(Result.isSuccess(encoded));
+  return Arr.filter(
+    Arr.map(ContentLine.unfold(encoded.success), (line) => line.text),
+    (line) => !Arr.contains(["BEGIN:VCARD", "VERSION:3.0", "FN:J", "N:J;;;;", "END:VCARD"], line),
+  );
+};
+
+describe("writing vCard 3.0", () => {
+  it("reads back the card it wrote", () => {
+    const cards = read(
+      card("3.0", [
+        "FN:Jane",
+        "N:Doe;Jane;;;",
+        "SORT-STRING:Do\\, e",
+        "PHOTO;ENCODING=b;TYPE=JPEG:/9j/",
+        "LOGO;VALUE=uri;TYPE=PNG:https://example.com/logo",
+        "KEY;ENCODING=b;TYPE=PGP:AAAA",
+        "BDAY:1980-05-17",
+        "ADR;TYPE=home,pref:;;1 St\\, Unit 2;Town;;;",
+        "LABEL;TYPE=home,pref:1 St\\nTown",
+        "TEL;TYPE=cell:+61 400 000 000",
+        "GEO:37.386013;-122.082932",
+        "TZ:-05:00",
+        "AGENT;VALUE=uri:CID:a@example.com",
+        "NOTE:a\\;b",
+        "CLASS:PUBLIC",
+        "UID:1234",
+      ]),
+    );
+    expect(Result.map(VCard.encodeResult(cards, { version: "3.0" }), read)).toEqual(
+      Result.succeed(cards),
+    );
+  });
+
+  it.each<[string, ReadonlyArray<string>, ReadonlyArray<string>]>([
+    [
+      "only the most preferred of each property as preferred",
+      ["TEL;PREF=2:1", "TEL;TYPE=home;PREF=1:2", "EMAIL;PREF=5:a@example.com"],
+      ["TEL:1", "TEL;TYPE=home,pref:2", "EMAIL;TYPE=pref:a@example.com"],
+    ],
+    ["a type list in quotes as separate types", ['TEL;TYPE="home,fax":1'], ["TEL;TYPE=home,fax:1"]],
+    ["parameters without a name", ["TEL;HOME:1"], ["TEL;TYPE=HOME:1"]],
+    ["data that is already encoded", ["PHOTO;ENCODING=b:AAAA"], ["PHOTO;ENCODING=b:AAAA"]],
+    ["one VERSION", ["VERSION:4.0"], []],
+    ["a telephone URI as a number", ["TEL;VALUE=uri:tel:+1-555"], ["TEL:+1-555"]],
+    [
+      "a telephone URI with an extension as it is",
+      ["TEL;VALUE=uri:tel:+1-555;ext=5"],
+      ["TEL;VALUE=uri:tel:+1-555;ext=5"],
+    ],
+    [
+      "a media type that is not the property's own in full",
+      ["PHOTO:data:application/pdf;base64,AAAA", "SOUND:data:application/octet-stream;base64,AA"],
+      ["PHOTO;TYPE=application/pdf;ENCODING=b:AAAA", "SOUND;ENCODING=b:AA"],
+    ],
+    ["a photo link", ["PHOTO:https://example.com/a"], ["PHOTO;VALUE=uri:https://example.com/a"]],
+    [
+      "values that 3.0 has no format for as they are",
+      ["BDAY:--0412", "GEO:geo:1,2,3", "TZ:Australia/Hobart"],
+      ["BDAY:--0412", "TZ;VALUE=text:Australia/Hobart", "GEO:geo:1,2,3"],
+    ],
+    ["properties that 3.0 does not define", ["KIND:group", "GENDER:F"], ["GENDER:F", "KIND:group"]],
+  ])("writes %s", (_, lines, expected) => {
+    expect(lines3(...lines)).toEqual(expected);
+  });
+
+  it("folds a value it could not decode so that it reads back the same", () => {
+    const cards = read(
+      card("3.0", [
+        "FN:J",
+        "N:J;;;;",
+        `NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=SHIFT_JIS:${"=83=65".repeat(40)}`,
+        `TITLE;ENCODING=QUOTED-PRINTABLE;CHARSET=SHIFT_JIS:x${"=83=65".repeat(40)}`,
+        `ROLE;ENCODING=QUOTED-PRINTABLE;CHARSET=SHIFT_JIS:xx${"=83=65".repeat(40)}`,
+      ]),
+    );
+    expect(Result.map(VCard.encodeResult(cards, { version: "3.0" }), read)).toEqual(
+      Result.succeed(cards),
+    );
+  });
+
+  it("adds the N that vCard 3.0 requires", () => {
+    expect(VCard.encodeResult(VCard.make("Jane"), { version: "3.0" })).toEqual(
+      Result.succeed(card("3.0", ["FN:Jane", "N:;;;;"])),
+    );
+  });
+
+  it("writes vCard 4.0 when it is mapped over a list, which passes it an index", () => {
+    expect(Arr.map([VCard.make("Jane")], VCard.encodeResult)).toEqual([
+      Result.succeed(card("4.0", ["FN:Jane"])),
+    ]);
+  });
+
+  it("writes it with the Effect API too", async () => {
+    expect(await runTest(VCard.encode(VCard.make("Jane"), { version: "3.0" }))).toBe(
+      card("3.0", ["FN:Jane", "N:;;;;"]),
+    );
+  });
+});
 
 describe("failures", () => {
   it("locates a malformed line after a quoted-printable one", () => {

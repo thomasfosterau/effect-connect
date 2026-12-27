@@ -12,7 +12,7 @@
  * round-trip loses nothing.
  *
  * vCard 3.0 (RFC 2426) and 2.1 cards are read into the same model, with their
- * version in `sourceVersion`; only vCard 4.0 is written.
+ * version in `sourceVersion`. vCard 4.0 is written unless vCard 3.0 is asked for.
  *
  * @module
  */
@@ -637,11 +637,12 @@ export const parseResult = (text: string): Result.Result<ReadonlyArray<VCard>, V
    * are matched again.
    */
   const legacyLines = (
+    version: Legacy.LegacyVersion,
     open: Marker,
     close: Marker,
   ): Result.Result<ReadonlyArray<Located>, VCardParseError> => {
     const own = Arr.drop(
-      Arr.map(Legacy.unfold(text.slice(open.offset, close.offset)), locate(open.offset)),
+      Arr.map(Legacy.unfold(version, text.slice(open.offset, close.offset)), locate(open.offset)),
       1,
     );
     return Arr.every(
@@ -670,7 +671,9 @@ export const parseResult = (text: string): Result.Result<ReadonlyArray<VCard>, V
     if (close.depth > 0) {
       return Result.fail(fail("VCARD not closed"));
     }
-    const ownLines = Option.isSome(version) ? legacyLines(open, close) : Result.succeed(firstLines);
+    const ownLines = Option.isSome(version)
+      ? legacyLines(version.value, open, close)
+      : Result.succeed(firstLines);
     return Result.flatMap(
       Result.flatMap(ownLines, (own) =>
         Result.all(
@@ -783,56 +786,84 @@ const lines =
       }),
     );
 
-const encodeCard = (card: VCard): Result.Result<ReadonlyArray<string>, VCardEncodeError> =>
+/** The vCard 4.0 lines of a card, without its `VERSION`. */
+const cardLines = (card: VCard): ReadonlyArray<ContentLine.ContentLine> =>
+  Arr.flatten([
+    lines("FN", encodeText)(card.fn),
+    lines("N", encodeName)(card.n),
+    lines("NICKNAME", encodeTextList)(card.nickname),
+    lines("PHOTO", encodeRaw)(card.photo),
+    lines("BDAY", encodeRaw)(card.bday),
+    lines("ANNIVERSARY", encodeRaw)(card.anniversary),
+    lines("GENDER", encodeGender)(card.gender),
+    lines("ADR", encodeAddress)(card.adr),
+    lines("TEL", encodeRaw)(card.tel),
+    lines("EMAIL", encodeText)(card.email),
+    lines("IMPP", encodeRaw)(card.impp),
+    lines("LANG", encodeRaw)(card.lang),
+    lines("TZ", encodeRaw)(card.tz),
+    lines("GEO", encodeRaw)(card.geo),
+    lines("TITLE", encodeText)(card.title),
+    lines("ROLE", encodeText)(card.role),
+    lines("LOGO", encodeRaw)(card.logo),
+    lines("ORG", encodeOrganization)(card.org),
+    lines("MEMBER", encodeRaw)(card.member),
+    lines("RELATED", encodeRaw)(card.related),
+    lines("CATEGORIES", encodeTextList)(card.categories),
+    lines("NOTE", encodeText)(card.note),
+    lines("PRODID", encodeText)(card.prodid),
+    lines("REV", encodeRaw)(card.rev),
+    lines("SOUND", encodeRaw)(card.sound),
+    lines("UID", encodeRaw)(card.uid),
+    lines("CLIENTPIDMAP", encodeRaw)(card.clientpidmap),
+    lines("URL", encodeRaw)(card.url),
+    lines("KEY", encodeRaw)(card.key),
+    lines("FBURL", encodeRaw)(card.fburl),
+    lines("CALADRURI", encodeRaw)(card.caladruri),
+    lines("CALURI", encodeRaw)(card.caluri),
+    lines("KIND", encodeText)(card.kind),
+    lines("XML", encodeText)(card.xml),
+    lines("SOURCE", encodeRaw)(card.source),
+    card.extra ?? [],
+  ]);
+
+/**
+ * How to write a card.
+ *
+ * @category models
+ */
+export interface EncodeOptions {
+  /** The vCard version to write: `"4.0"` unless given. */
+  readonly version?: "3.0" | "4.0";
+}
+
+/**
+ * An encoder of one card or a list of cards. The overload without options
+ * comes last, so that `Arr.map(cards, VCard.encodeResult)` type-checks.
+ *
+ * @category models
+ */
+export interface EncodeCards<A> {
+  (cards: VCard | ReadonlyArray<VCard>, options: EncodeOptions): A;
+  (cards: VCard | ReadonlyArray<VCard>): A;
+}
+
+const encodeCard = (
+  card: VCard,
+  version: "3.0" | "4.0",
+): Result.Result<ReadonlyArray<string>, VCardEncodeError> =>
   !Arr.isReadonlyArrayNonEmpty(card.fn ?? [])
     ? Result.fail(new VCardEncodeError({ message: "FN property is required" }))
     : Result.mapBoth(
         Result.all(
           Arr.map(
-            Arr.flatten([
-              lines("FN", encodeText)(card.fn),
-              lines("N", encodeName)(card.n),
-              lines("NICKNAME", encodeTextList)(card.nickname),
-              lines("PHOTO", encodeRaw)(card.photo),
-              lines("BDAY", encodeRaw)(card.bday),
-              lines("ANNIVERSARY", encodeRaw)(card.anniversary),
-              lines("GENDER", encodeGender)(card.gender),
-              lines("ADR", encodeAddress)(card.adr),
-              lines("TEL", encodeRaw)(card.tel),
-              lines("EMAIL", encodeText)(card.email),
-              lines("IMPP", encodeRaw)(card.impp),
-              lines("LANG", encodeRaw)(card.lang),
-              lines("TZ", encodeRaw)(card.tz),
-              lines("GEO", encodeRaw)(card.geo),
-              lines("TITLE", encodeText)(card.title),
-              lines("ROLE", encodeText)(card.role),
-              lines("LOGO", encodeRaw)(card.logo),
-              lines("ORG", encodeOrganization)(card.org),
-              lines("MEMBER", encodeRaw)(card.member),
-              lines("RELATED", encodeRaw)(card.related),
-              lines("CATEGORIES", encodeTextList)(card.categories),
-              lines("NOTE", encodeText)(card.note),
-              lines("PRODID", encodeText)(card.prodid),
-              lines("REV", encodeRaw)(card.rev),
-              lines("SOUND", encodeRaw)(card.sound),
-              lines("UID", encodeRaw)(card.uid),
-              lines("CLIENTPIDMAP", encodeRaw)(card.clientpidmap),
-              lines("URL", encodeRaw)(card.url),
-              lines("KEY", encodeRaw)(card.key),
-              lines("FBURL", encodeRaw)(card.fburl),
-              lines("CALADRURI", encodeRaw)(card.caladruri),
-              lines("CALURI", encodeRaw)(card.caluri),
-              lines("KIND", encodeText)(card.kind),
-              lines("XML", encodeText)(card.xml),
-              lines("SOURCE", encodeRaw)(card.source),
-              card.extra ?? [],
-            ]),
+            version === "3.0" ? Legacy.toVersion3(cardLines(card)) : cardLines(card),
             ContentLine.formatResult,
           ),
         ),
         {
           onFailure: ({ message }) => new VCardEncodeError({ message }),
-          onSuccess: (body) => ["BEGIN:VCARD", "VERSION:4.0", ...body, "END:VCARD"],
+          onSuccess: (body) => ["BEGIN:VCARD", `VERSION:${version}`, ...body, "END:VCARD"],
         },
       );
 
@@ -840,13 +871,18 @@ const isCardList = (value: VCard | ReadonlyArray<VCard>): value is ReadonlyArray
   Arr.isArray(value);
 
 /**
- * Encode one card or a list of cards as vCard 4.0 text, synchronously.
+ * Encode one card or a list of cards as vCard text, synchronously: vCard 4.0
+ * unless `options` says otherwise.
  *
  * Each card is written `BEGIN:VCARD`, `VERSION:4.0`, its typed properties
  * in a fixed order, its `extra` properties in their order, `END:VCARD`;
  * lines are folded at 75 octets and end with CRLF. Fails when a card has no
  * `FN` (possible only for a value that bypassed the types), or when a value
  * that is not TEXT (`TEL`, `URL`, …) contains a line break.
+ *
+ * `{ version: "3.0" }` writes vCard 3.0, for servers and clients that accept
+ * nothing newer. It has one degree of preference, so only the most preferred
+ * of several properties stays marked; a card without `N` gets an empty one.
  *
  * @example
  * ```ts
@@ -859,17 +895,23 @@ const isCardList = (value: VCard | ReadonlyArray<VCard>): value is ReadonlyArray
  *
  * @category encoding
  */
-export const encodeResult = (
+export const encodeResult: EncodeCards<Result.Result<string, VCardEncodeError>> = (
   cards: VCard | ReadonlyArray<VCard>,
-): Result.Result<string, VCardEncodeError> =>
+  options?: EncodeOptions,
+) =>
   Result.map(
-    Result.all(Arr.map(isCardList(cards) ? cards : [cards], encodeCard)),
+    Result.all(
+      Arr.map(isCardList(cards) ? cards : [cards], (card) =>
+        encodeCard(card, options?.version ?? "4.0"),
+      ),
+    ),
     (encoded) => Arr.join(Arr.flatten(encoded), "\r\n") + "\r\n",
   );
 
 /**
- * Encode one card or a list of cards as vCard 4.0 text, failing with a
- * {@link VCardEncodeError}. The encoding runs when the Effect runs.
+ * Encode one card or a list of cards as vCard text, failing with a
+ * {@link VCardEncodeError}. The encoding runs when the Effect runs. The
+ * options are those of {@link encodeResult}.
  *
  * @example
  * ```ts
@@ -880,7 +922,10 @@ export const encodeResult = (
  *
  * @category encoding
  */
-export const encode = (
+export const encode: EncodeCards<Effect.Effect<string, VCardEncodeError>> = (
   cards: VCard | ReadonlyArray<VCard>,
-): Effect.Effect<string, VCardEncodeError> =>
-  Effect.suspend(() => Effect.fromResult(encodeResult(cards)));
+  options?: EncodeOptions,
+) =>
+  Effect.suspend(() =>
+    Effect.fromResult(options === undefined ? encodeResult(cards) : encodeResult(cards, options)),
+  );

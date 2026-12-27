@@ -179,7 +179,7 @@ The root `parse` reads every line with `ContentLine.parse`, falling back to its 
 | --- | --- | --- |
 | `VCard.parse` | `(text) => Effect<ReadonlyArray<VCard>, VCardParseError>` | Runs when the Effect runs. |
 | `VCard.parseResult` | `(text) => Result<ReadonlyArray<VCard>, VCardParseError>` | Synchronous. Lines outside cards are ignored. Fails on a malformed line inside a card (with `line` / `column`), an unclosed card, a card nested in another (except a vCard 2.1 `AGENT`), and a card without a known `VERSION` or an `FN`. |
-| `VCard.encode` / `encodeResult` | `(card \| cards) => Effect<string, VCardEncodeError>` / `Result<…>` | Writes `BEGIN`, `VERSION:4.0`, the typed properties in a fixed order, then `extra` in its order; folds at 75 octets; CRLF. Fails when a value that is not TEXT contains a line break. |
+| `VCard.encode` / `encodeResult` | `(card \| cards, options?) => Effect<string, VCardEncodeError>` / `Result<…>` | Writes `BEGIN`, `VERSION:4.0`, the typed properties in a fixed order, then `extra` in its order; folds at 75 octets; CRLF. Fails when a value that is not TEXT contains a line break. `{ version: "3.0" }` writes vCard 3.0. |
 | `VCard.make` | `(fn) => VCard` | A minimal card. |
 | `VCard.types` | `(property) => ReadonlyArray<string>` | The `TYPE` values, lower-cased, with `TYPE="work,voice"` split. |
 | `VCard.preferred` | `(properties) => Option<Property>` | The property with the lowest `PREF`. |
@@ -193,7 +193,7 @@ Every property instance is a `Property<A>`: `{ value, parameters?, group? }`. Fi
 
 ### Reading vCard 3.0 and 2.1
 
-A vCard 3.0 ([RFC 2426](https://datatracker.ietf.org/doc/html/rfc2426)) or 2.1 card is read as the 4.0 card that says the same, with `"3.0"` or `"2.1"` in `sourceVersion`. Only 4.0 is written.
+A vCard 3.0 ([RFC 2426](https://datatracker.ietf.org/doc/html/rfc2426)) or 2.1 card is read as the 4.0 card that says the same, with `"3.0"` or `"2.1"` in `sourceVersion`.
 
 - Types without a name (`TEL;HOME;FAX`) become `TYPE` values, and `TYPE=PREF` becomes `PREF=1`.
 - An inline `PHOTO`, `LOGO`, `SOUND` or `KEY` becomes a `data:` URI; the format of a linked one becomes its `MEDIATYPE`.
@@ -203,6 +203,22 @@ A vCard 3.0 ([RFC 2426](https://datatracker.ietf.org/doc/html/rfc2426)) or 2.1 c
 - A missing `FN` is made from `N`, or else from `ORG`.
 - In 2.1, `\;` is the only escape; commas and other backslashes are text.
 - What 4.0 has no place for stays in `extra`: `CLASS`, `MAILER`, `NAME`, an unmatched `LABEL`, and an `AGENT` card, as text.
+
+### Writing vCard 3.0
+
+`{ version: "3.0" }` reverses these rewrites, for servers and clients that accept nothing newer. A card that was read from 3.0 is written as a 3.0 card that reads back the same, apart from two cases:
+
+- 3.0 has one degree of preference: of the lines of one property, only those with the lowest `PREF` become `TYPE=pref`.
+- 3.0 requires `N`: a card without one gets an empty `N`.
+
+A property that 3.0 does not define (`KIND`, `GENDER`, `RELATED`, …) is written in its 4.0 form, which a 3.0 reader may ignore. 2.1 is not written.
+
+```ts
+import { VCard } from "@thomasfosterau/effect-ical";
+
+const card: VCard.VCard = { ...VCard.make("Jane Doe"), tel: [{ value: "+61 400 000 000" }] };
+const text = VCard.encodeResult(card, { version: "3.0" });
+```
 
 ```ts
 import { VCard } from "@thomasfosterau/effect-ical";
