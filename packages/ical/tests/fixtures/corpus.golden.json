@@ -1030,6 +1030,28 @@
           }
         ]
       }
+    },
+    "lackingProperties": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN",
+        "method": "CANCEL",
+        "timezones": [
+          {
+            "component": "VTIMEZONE",
+            "standard": [{ "component": "STANDARD", "tzname": "X" }]
+          }
+        ],
+        "events": [
+          {
+            "component": "VEVENT",
+            "uid": "e",
+            "alarms": [{ "component": "VALARM", "description": "Soon" }]
+          }
+        ],
+        "freebusys": [{ "component": "VFREEBUSY", "uid": "f" }]
+      }
     }
   },
   "decode": {
@@ -1231,6 +1253,14 @@
         "prodid": "-//Test//EN",
         "refresh": "PT12H",
         "source": "https://example.com/c.ics"
+      }
+    },
+    "lackingProperties": {
+      "ok": {
+        "component": "VCALENDAR",
+        "version": "2.0",
+        "prodid": "-//Test//EN",
+        "method": "CANCEL"
       }
     }
   },

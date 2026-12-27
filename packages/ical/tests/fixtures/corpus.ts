@@ -294,6 +294,29 @@ export const parseInputs: R.ReadonlyRecord<string, string> = {
     "END:VCALENDAR",
     "",
   ].join("\n"),
+  // An iTIP message need not have a DTSTART, and nothing makes a file complete.
+  lackingProperties: [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Test//EN",
+    "METHOD:CANCEL",
+    "BEGIN:VTIMEZONE",
+    "BEGIN:STANDARD",
+    "TZNAME:X",
+    "END:STANDARD",
+    "END:VTIMEZONE",
+    "BEGIN:VEVENT",
+    "UID:e",
+    "BEGIN:VALARM",
+    "DESCRIPTION:Soon",
+    "END:VALARM",
+    "END:VEVENT",
+    "BEGIN:VFREEBUSY",
+    "UID:f",
+    "END:VFREEBUSY",
+    "END:VCALENDAR",
+    "",
+  ].join("\n"),
 };
 
 /** `calendar` with a required field unset at runtime, as a caller that bypassed the types (plain JS, a JSON payload) could pass it. */

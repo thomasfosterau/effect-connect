@@ -193,6 +193,12 @@ describe("fromVTimezone", () => {
       failure: { message: expect.stringContaining("no STANDARD") },
     });
   });
+
+  it("refuses a definition without a name", () => {
+    expect(TimeZone.fromVTimezone({ component: "VTIMEZONE" })).toMatchObject({
+      failure: { _tag: "TimeZoneError", message: expect.stringContaining("no TZID") },
+    });
+  });
 });
 
 describe("toUtc", () => {
@@ -274,6 +280,7 @@ describe("withCalendar", () => {
     timezones: [
       definitionOf("Europe/Berlin", observance("STANDARD", "19700101T000000", "+0500", "+0500")),
       broken,
+      { component: "VTIMEZONE" },
       { ...broken, tzid: "Office" },
     ],
   };
@@ -314,7 +321,10 @@ it("gives the wall-clock time of an instant", () => {
 /** The changes a definition has, as `from to start rule`. */
 const changesOf = ({ standard = [], daylight = [] }: VTimezone) =>
   Arr.map([...standard, ...daylight], ({ dtstart, tzoffsetfrom, tzoffsetto, rrule }) =>
-    Arr.join([tzoffsetfrom, tzoffsetto, dtstart, rrule ?? ""], " ").trim(),
+    Arr.join(
+      [tzoffsetfrom, tzoffsetto, dtstart, rrule].map((part) => part ?? ""),
+      " ",
+    ).trim(),
   );
 
 describe("toVTimezone", () => {

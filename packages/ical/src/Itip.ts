@@ -205,19 +205,14 @@ const reference = (component: Objects.Scheduled): Objects.Scheduled => {
       organizer: Option.fromUndefinedOr(component.organizer),
       recurid: Option.fromUndefinedOr(component.recurid),
       summary: Option.fromUndefinedOr(component.summary),
+      dtstart: Option.fromUndefinedOr(component.dtstart),
     }),
     ...(component.sequence !== undefined && { sequence: component.sequence }),
     parameters: R.filter(component.parameters ?? {}, (_, field) =>
       Arr.some(identifying, (name) => name === field),
     ),
   };
-  return component.component === "VEVENT"
-    ? { ...shared, component: "VEVENT", dtstart: component.dtstart }
-    : {
-        ...shared,
-        component: component.component,
-        ...(component.dtstart !== undefined && { dtstart: component.dtstart }),
-      };
+  return { ...shared, component: component.component };
 };
 
 /** The occurrence that is meant, or without an id every component of the object. */

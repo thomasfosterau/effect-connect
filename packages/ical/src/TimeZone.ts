@@ -26,7 +26,7 @@ import { windowsZones } from "./windowsZones.js";
 
 /**
  * A `TZID` could not be resolved, or a time has no zone. `tzid` is empty for a
- * floating time.
+ * floating time, and for a `VTIMEZONE` without one.
  *
  * @category errors
  */
@@ -255,6 +255,9 @@ export const fromVTimezone = (
   definition: Types.VTimezone,
 ): Result.Result<TimeZone, TimeZoneError> => {
   const { tzid, standard = [], daylight = [] } = definition;
+  if (tzid === undefined) {
+    return Result.fail(new TimeZoneError({ message: "The VTIMEZONE has no TZID", tzid: "" }));
+  }
   const all = Result.map(
     Result.all(Arr.map([...standard, ...daylight], observanceChanges)),
     Arr.flatten,
@@ -469,7 +472,7 @@ export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
  * const starts = Effect.fn(function* (text: string) {
  *   const calendar = yield* parse(text)
  *   const dates = yield* Effect.fromResult(
- *     Value.readDates(calendar.events?.[0] ?? { component: "VEVENT", dtstart: "" }, "DTSTART"),
+ *     Value.readDates(calendar.events?.[0] ?? { component: "VEVENT" }, "DTSTART"),
  *   )
  *   return yield* Effect.forEach(
  *     dates.filter((date) => date._tag === "Zoned"),
@@ -485,10 +488,11 @@ export const withCalendar =
   (calendar: Types.VCalendar) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
     const own = R.fromEntries(
-      Arr.map(calendar.timezones ?? [], (definition) => [
-        definition.tzid,
-        fromVTimezone(definition),
-      ]),
+      Arr.flatMap(calendar.timezones ?? [], (definition) =>
+        definition.tzid === undefined
+          ? []
+          : [[definition.tzid, fromVTimezone(definition)] as const],
+      ),
     );
     return Effect.flatMap(Resolver, (parent) =>
       Effect.provideService(self, Resolver, {
