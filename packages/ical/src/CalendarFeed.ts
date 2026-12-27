@@ -79,7 +79,6 @@ const disposition = (filename: string): string =>
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
  * import * as HttpRouter from "effect/http/HttpRouter"
- * import * as Layer from "effect/Layer"
  *
  * const feed = (load: Effect.Effect<VCalendar>) =>
  *   HttpRouter.add(
@@ -88,7 +87,7 @@ const disposition = (filename: string): string =>
  *     Effect.flatMap(load, (calendar) =>
  *       CalendarFeed.respond(calendar, { filename: "team.ics" }),
  *     ),
- *   ).pipe(Layer.provide(Digest.layerWebCrypto))
+ *   ).pipe(HttpRouter.provideRequest(Digest.layerWebCrypto))
  * ```
  *
  * @category responses

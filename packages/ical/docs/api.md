@@ -846,14 +846,13 @@ import * as CalendarFeed from "@thomasfosterau/effect-ical/CalendarFeed";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
-import * as Layer from "effect/Layer";
 
 const feed = (load: Effect.Effect<VCalendar>) =>
   HttpRouter.add(
     "GET",
     "/team.ics",
     Effect.flatMap(load, (calendar) => CalendarFeed.respond(calendar, { filename: "team.ics" })),
-  ).pipe(Layer.provide(Digest.layerWebCrypto));
+  ).pipe(HttpRouter.provideRequest(Digest.layerWebCrypto));
 ```
 
 - A program that already has the calendar gets `304 Not Modified`. The answer is new whenever the text is, so give each event a `DTSTAMP` of when it changed, and not of now.

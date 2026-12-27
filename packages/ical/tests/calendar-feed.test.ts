@@ -5,7 +5,6 @@
 
 import * as Digest from "effect/crypto/Digest";
 import * as HttpRouter from "effect/http/HttpRouter";
-import * as Layer from "effect/Layer";
 import { describe, expect, it } from "vite-plus/test";
 import * as CalendarFeed from "../src/CalendarFeed.ts";
 import { parse } from "../src/parser.ts";
@@ -34,7 +33,7 @@ const request = (
 ) => {
   const { handler } = HttpRouter.toWebHandler(
     HttpRouter.add("GET", "/team.ics", CalendarFeed.respond(calendar, options)).pipe(
-      Layer.provideMerge(Digest.layerWebCrypto),
+      HttpRouter.provideRequest(Digest.layerWebCrypto),
     ),
     { disableLogger: true },
   );
