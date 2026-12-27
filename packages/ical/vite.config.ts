@@ -122,6 +122,14 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // The server answers a route of `effect/http`, and its tests connect the
+      // clients to it with a stub of the `HttpClient`.
+      {
+        files: ["src/DavServer.ts", "tests/dav-server.test.ts"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
       // The integration tests send real requests.
       {
         files: ["tests/integration/servers.test.ts"],
@@ -252,6 +260,8 @@ export default defineConfig({
       ContentLine: "src/ContentLine.ts",
       DavAuth: "src/DavAuth.ts",
       DavDiscovery: "src/DavDiscovery.ts",
+      DavServer: "src/DavServer.ts",
+      DavStorage: "src/DavStorage.ts",
       DavSync: "src/DavSync.ts",
       DavXml: "src/DavXml.ts",
       Event: "src/Event.ts",

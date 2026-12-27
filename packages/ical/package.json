@@ -71,6 +71,14 @@
       "types": "./dist/DavDiscovery.d.ts",
       "import": "./dist/DavDiscovery.js"
     },
+    "./DavServer": {
+      "types": "./dist/DavServer.d.ts",
+      "import": "./dist/DavServer.js"
+    },
+    "./DavStorage": {
+      "types": "./dist/DavStorage.d.ts",
+      "import": "./dist/DavStorage.js"
+    },
     "./DavSync": {
       "types": "./dist/DavSync.d.ts",
       "import": "./dist/DavSync.js"

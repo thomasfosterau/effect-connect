@@ -1,6 +1,6 @@
 # API reference
 
-Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavAuth`](#webdav-sign-in-davauth) and [`DavDiscovery`](#server-discovery-davdiscovery).
+Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavAuth`](#webdav-sign-in-davauth), [`DavDiscovery`](#server-discovery-davdiscovery), [`DavServer` and `DavStorage`](#a-server-davserver-and-davstorage).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
@@ -833,6 +833,62 @@ DNS lookups go through `DnsResolver`. By default it finds nothing, so discovery 
 | `DiscoveryUntrustedHost` | DNS points only to `hosts` outside the domain. DNS can be forged and the request may carry a password, so nothing was sent. Ask the user, then pass the host in `trustedHosts`. |
 
 It uses HTTPS unless you give it an `http://` URL, and it rejects a server that leads from HTTPS to plain HTTP.
+
+## A server: `DavServer` and `DavStorage`
+
+A CalDAV and CardDAV server that answers one route of `effect/http`, so that calendar and contact programs can sync with your own data. Import both from their own paths; they need the optional peer `@thomasfosterau/effect-xml`.
+
+```ts
+import * as DavServer from "@thomasfosterau/effect-ical/DavServer";
+import * as DavStorage from "@thomasfosterau/effect-ical/DavStorage";
+import * as Effect from "effect/Effect";
+import * as HttpRouter from "effect/http/HttpRouter";
+import type { HttpServerRequest } from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Layer from "effect/Layer";
+
+const askForPassword = HttpServerResponse.empty({
+  status: 401,
+  headers: { "www-authenticate": 'Basic realm="Calendars", charset="UTF-8"' },
+});
+
+const routes = (signIn: Effect.Effect<DavServer.User, "wrong", HttpServerRequest>) =>
+  Layer.mergeAll(
+    HttpRouter.add(
+      "*",
+      "/dav/*",
+      Effect.matchEffect(signIn, {
+        onFailure: () => Effect.succeed(askForPassword),
+        onSuccess: (user) => DavServer.respond({ path: "/dav", user }),
+      }),
+    ),
+    DavServer.wellKnown("/dav"),
+  ).pipe(HttpRouter.provideRequest(DavStorage.layerMemory));
+```
+
+`DavServer.respond({ path, user, maxSize? })` answers a request of `user`, `{ id, displayName?, addresses? }`. **Sign the user in first: the server does not check who it is.** A user sees only their own calendars and address books, which are at `/dav/{id}/calendars/` and `/dav/{id}/addressbooks/`. `DavServer.wellKnown(path)` adds the routes that let a program find the server from a domain.
+
+What it does:
+
+- It makes, changes and deletes calendars and address books, and keeps properties that it does not know, such as a colour.
+- It stores objects exactly as they were written, each with an ETag, and honours `If-Match` and `If-None-Match`, so a program that sends them never overwrites a change that it has not seen.
+- It refuses an object that breaks a rule of [`Conformance`](#conformance-checks-conformance), and a `UID` that the collection already has. Why is in the log, at the level `Debug`.
+- It gives several objects at once, and what has changed since the last sync.
+
+It does not search yet (`calendar-query`, `addressbook-query` and `free-busy-query`), so programs that need that do not work with it. It has no locks, scheduling, sharing, `COPY` or `MOVE`.
+
+### Your own storage
+
+`DavStorage.layerMemory` is for tests and prototypes: what it holds is gone when the program ends. For a database, provide a `DavStorage` of your own. It keeps text and does not need to understand it, but it must keep these promises:
+
+| Operation | Promise |
+| --- | --- |
+| `write(id, object, replaces)` | Writes only if the object still has the version `replaces`, or with `None` does not exist. If not, it fails with `DavStorageConflict`, and the server reads again and decides anew. Fails with `DavStorageUidConflict` when another object in the collection has the `uid`. |
+| `remove(id, name, version)` | Deletes only that version, or fails with `DavStorageConflict`. |
+| `makeCollection(id, properties)` | Fails with `DavStorageConflict` when the collection exists. |
+| `changes(id, since, limit?)` | What has changed since a `revision`, oldest first, or everything with `None`. Gives `None` for a revision that the collection never had or no longer knows, and the program then reads everything. |
+
+A `version` and a `revision` must never come back, also not after something was deleted and made again: count up in one place, or use random ones. Any other failure is a `DavStorageError`, which `respond` fails with.
 
 ## Standards
 
