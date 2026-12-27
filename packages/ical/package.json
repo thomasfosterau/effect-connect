@@ -83,6 +83,10 @@
       "types": "./dist/Event.d.ts",
       "import": "./dist/Event.js"
     },
+    "./Recurrence": {
+      "types": "./dist/Recurrence.d.ts",
+      "import": "./dist/Recurrence.js"
+    },
     "./Todo": {
       "types": "./dist/Todo.d.ts",
       "import": "./dist/Todo.js"
