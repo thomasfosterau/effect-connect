@@ -8,6 +8,7 @@
  * input untouched. `Event.encode` renders the event's content lines.
  *
  * @module
+ * @since 0.1.0
  */
 
 // The barrel re-exports this module only as a namespace (`export * as Event`),
@@ -15,11 +16,13 @@
 // fallow-ignore-file duplicate-export
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { type EncodeError, eventLines, formatLines } from "./components.js";
-import { actionFields } from "./schemaFields.js";
+import { type EncodeError, eventLines, formatLines } from "./internal/components.ts";
+import { actionFields } from "./internal/schemaFields.ts";
 
 /**
  * A `VEVENT` component: a scheduled event, as an Effect Schema class.
+ *
+ * @since 0.1.0
  */
 export class Event extends Schema.Class<Event, { readonly brand: unique symbol }>("Event")({
   ...actionFields,
@@ -32,6 +35,8 @@ export class Event extends Schema.Class<Event, { readonly brand: unique symbol }
 
 /**
  * Create an event starting at `dtstart` (an RFC 5545 DATE or DATE-TIME string).
+ *
+ * @since 0.1.0
  */
 export const make = (dtstart: string): Event => {
   return new Event({
@@ -42,6 +47,8 @@ export const make = (dtstart: string): Event => {
 
 /**
  * Return a copy of the event with its unique identifier (`UID`) set.
+ *
+ * @since 0.1.0
  */
 export const withUid =
   (uid: string) =>
@@ -53,6 +60,8 @@ export const withUid =
 
 /**
  * Return a copy of the event with its end (`DTEND`) set.
+ *
+ * @since 0.1.0
  */
 export const withDtend =
   (dtend: string) =>
@@ -64,6 +73,8 @@ export const withDtend =
 
 /**
  * Return a copy of the event with its duration (`DURATION`, e.g. `PT1H`) set.
+ *
+ * @since 0.1.0
  */
 export const withDuration =
   (duration: string) =>
@@ -75,6 +86,8 @@ export const withDuration =
 
 /**
  * Return a copy of the event with its summary (`SUMMARY`) set.
+ *
+ * @since 0.1.0
  */
 export const withSummary =
   (summary: string) =>
@@ -86,6 +99,8 @@ export const withSummary =
 
 /**
  * Return a copy of the event with its description (`DESCRIPTION`) set.
+ *
+ * @since 0.1.0
  */
 export const withDescription =
   (description: string) =>
@@ -97,6 +112,8 @@ export const withDescription =
 
 /**
  * Return a copy of the event with its location (`LOCATION`) set.
+ *
+ * @since 0.1.0
  */
 export const withLocation =
   (location: string) =>
@@ -108,6 +125,8 @@ export const withLocation =
 
 /**
  * Return a copy of the event with its organizer (`ORGANIZER`, e.g. a `mailto:` URI) set.
+ *
+ * @since 0.1.0
  */
 export const withOrganizer =
   (organizer: string) =>
@@ -119,6 +138,8 @@ export const withOrganizer =
 
 /**
  * Return a copy of the event with one more attendee (`ATTENDEE`) appended.
+ *
+ * @since 0.1.0
  */
 export const withAttendee =
   (attendee: string) =>
@@ -130,6 +151,8 @@ export const withAttendee =
 
 /**
  * Return a copy of the event with its categories (`CATEGORIES`) replaced.
+ *
+ * @since 0.1.0
  */
 export const withCategories =
   (categories: string[]) =>
@@ -141,6 +164,8 @@ export const withCategories =
 
 /**
  * Return a copy of the event with its status (`STATUS`) set.
+ *
+ * @since 0.1.0
  */
 export const withStatus =
   (status: "TENTATIVE" | "CONFIRMED" | "CANCELLED") =>
@@ -152,6 +177,8 @@ export const withStatus =
 
 /**
  * Return a copy of the event with its recurrence rule (`RRULE`, e.g. `FREQ=WEEKLY`) set.
+ *
+ * @since 0.1.0
  */
 export const withRrule =
   (rrule: string) =>
@@ -163,6 +190,8 @@ export const withRrule =
 
 /**
  * Return a copy of the event with its URL (`URL`) set.
+ *
+ * @since 0.1.0
  */
 export const withUrl =
   (url: string) =>
@@ -174,6 +203,8 @@ export const withUrl =
 
 /**
  * Return a copy of the event with its priority (`PRIORITY`: 0 undefined, 1 highest, 9 lowest) set.
+ *
+ * @since 0.1.0
  */
 export const withPriority =
   (priority: number) =>
@@ -185,6 +216,8 @@ export const withPriority =
 
 /**
  * Return a copy of the event with its access classification (`CLASS`) set.
+ *
+ * @since 0.1.0
  */
 export const withClassification =
   (classification: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL") =>
@@ -196,6 +229,8 @@ export const withClassification =
 
 /**
  * Return a copy of the event with its time stamp (`DTSTAMP`) set.
+ *
+ * @since 0.16.0
  */
 export const withDtstamp =
   (dtstamp: string) =>
@@ -204,6 +239,8 @@ export const withDtstamp =
 
 /**
  * Return a copy of the event with its time transparency (`TRANSP`) set: whether it takes up time on a calendar.
+ *
+ * @since 0.16.0
  */
 export const withTransparency =
   (transp: "OPAQUE" | "TRANSPARENT") =>
@@ -212,6 +249,8 @@ export const withTransparency =
 
 /**
  * Return a copy of the event with its recurrence dates (`RDATE`) replaced.
+ *
+ * @since 0.16.0
  */
 export const withRdate =
   (rdate: ReadonlyArray<string>) =>
@@ -220,6 +259,8 @@ export const withRdate =
 
 /**
  * Return a copy of the event with its exception dates (`EXDATE`) replaced.
+ *
+ * @since 0.16.0
  */
 export const withExdate =
   (exdate: ReadonlyArray<string>) =>
@@ -228,6 +269,8 @@ export const withExdate =
 
 /**
  * Return a copy of the event with its geographic position (`GEO`) set, in degrees.
+ *
+ * @since 0.16.0
  */
 export const withGeo =
   (lat: number, lon: number) =>
@@ -236,6 +279,8 @@ export const withGeo =
 
 /**
  * Return a copy of the event with the resources it needs (`RESOURCES`) replaced.
+ *
+ * @since 0.16.0
  */
 export const withResources =
   (resources: ReadonlyArray<string>) =>
@@ -244,6 +289,8 @@ export const withResources =
 
 /**
  * Return a copy of the event with its revision number (`SEQUENCE`) set.
+ *
+ * @since 0.16.0
  */
 export const withSequence =
   (sequence: number) =>
@@ -252,6 +299,8 @@ export const withSequence =
 
 /**
  * Return a copy of the event with its creation time (`CREATED`) set.
+ *
+ * @since 0.16.0
  */
 export const withCreated =
   (created: string) =>
@@ -260,6 +309,8 @@ export const withCreated =
 
 /**
  * Return a copy of the event with the time of its last change (`LAST-MODIFIED`) set.
+ *
+ * @since 0.16.0
  */
 export const withLastModified =
   (lastmod: string) =>
@@ -269,6 +320,8 @@ export const withLastModified =
 /**
  * Return a copy of the event with the occurrence it replaces (`RECURRENCE-ID`) set, as that occurrence's
  * original start.
+ *
+ * @since 0.16.0
  */
 export const withRecurrenceId =
   (recurid: string) =>
@@ -277,6 +330,8 @@ export const withRecurrenceId =
 
 /**
  * Return a copy of the event with one more related component (`RELATED-TO`, its `UID`) appended.
+ *
+ * @since 0.16.0
  */
 export const withRelatedTo =
   (uid: string) =>
@@ -285,6 +340,8 @@ export const withRelatedTo =
 
 /**
  * Return a copy of the event with one more attachment (`ATTACH`, a URI) appended.
+ *
+ * @since 0.16.0
  */
 export const withAttachment =
   (attachment: string) =>
@@ -293,6 +350,8 @@ export const withAttachment =
 
 /**
  * Return a copy of the event with one more comment (`COMMENT`) appended.
+ *
+ * @since 0.16.0
  */
 export const withComment =
   (comment: string) =>
@@ -301,6 +360,8 @@ export const withComment =
 
 /**
  * Return a copy of the event with one more contact (`CONTACT`) appended.
+ *
+ * @since 0.16.0
  */
 export const withContact =
   (contact: string) =>
@@ -309,6 +370,8 @@ export const withContact =
 
 /**
  * Return a copy of the event with one more request status (`REQUEST-STATUS`, e.g. `2.0;Success`) appended.
+ *
+ * @since 0.16.0
  */
 export const withRequestStatus =
   (rstatus: string) =>
@@ -317,6 +380,8 @@ export const withRequestStatus =
 
 /**
  * Return a copy of the event with one more conference to join (`CONFERENCE`, a URI) appended.
+ *
+ * @since 0.16.0
  */
 export const withConference =
   (uri: string) =>
@@ -325,6 +390,8 @@ export const withConference =
 
 /**
  * Return a copy of the event with its colour (`COLOR`, a CSS3 colour name) set.
+ *
+ * @since 0.16.0
  */
 export const withColor =
   (color: string) =>
@@ -333,6 +400,8 @@ export const withColor =
 
 /**
  * Return a copy of the event with one more image (`IMAGE`, a URI) appended.
+ *
+ * @since 0.16.0
  */
 export const withImage =
   (uri: string) =>
@@ -350,7 +419,7 @@ export const withImage =
  * lines of its own. Empty optional strings are omitted; `priority`
  * is written whenever it is set, including `0`.
  *
- * @category encoding
+ * @since 0.1.0
  */
 export const encode = (event: Event): Effect.Effect<Array<string>, EncodeError> =>
   Effect.suspend(() => Effect.fromResult(formatLines(eventLines(event))));

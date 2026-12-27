@@ -13,6 +13,7 @@
  * not export it.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
@@ -36,7 +37,7 @@ import * as Str from "effect/String";
  * element its format requires, holds a value of the wrong type, or would hold
  * a character that XML does not allow. `message` says which.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavXmlError extends Schema.TaggedError<
   DavXmlError,
@@ -63,35 +64,35 @@ const uris = {
 /**
  * Names in the `DAV:` namespace: `dav("getetag")`.
  *
- * @category names
+ * @since 0.16.0
  */
 export const dav: Xml.Ns.Namespace = /*#__PURE__*/ Xml.Ns.make(uris.D);
 
 /**
  * Names in the CalDAV namespace, `urn:ietf:params:xml:ns:caldav`.
  *
- * @category names
+ * @since 0.16.0
  */
 export const caldav: Xml.Ns.Namespace = /*#__PURE__*/ Xml.Ns.make(uris.C);
 
 /**
  * Names in the CardDAV namespace, `urn:ietf:params:xml:ns:carddav`.
  *
- * @category names
+ * @since 0.16.0
  */
 export const carddav: Xml.Ns.Namespace = /*#__PURE__*/ Xml.Ns.make(uris.CR);
 
 /**
  * Names in the CalendarServer namespace, `http://calendarserver.org/ns/`.
  *
- * @category names
+ * @since 0.16.0
  */
 export const calendarServer: Xml.Ns.Namespace = /*#__PURE__*/ Xml.Ns.make(uris.CS);
 
 /**
  * Names in the namespace of Apple's calendar, `http://apple.com/ns/ical/`.
  *
- * @category names
+ * @since 0.16.0
  */
 export const appleIcal: Xml.Ns.Namespace = /*#__PURE__*/ Xml.Ns.make(uris.A);
 
@@ -108,7 +109,7 @@ const isNamed =
 /**
  * Some properties of a resource, and the HTTP status that applies to them.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Propstat {
   /** The properties, each as its element: `<D:getetag>"1"</D:getetag>`. */
@@ -125,7 +126,7 @@ export interface Propstat {
  * properties, or one `status` for the resource (a member that a
  * `sync-collection` reports as deleted has 404).
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Response {
   /** As the server wrote it: a path or an absolute URL, percent-encoded or not. */
@@ -140,7 +141,7 @@ export interface Response {
 /**
  * The body of a `207 Multi-Status` response (RFC 4918 §13).
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Multistatus {
   readonly responses: ReadonlyArray<Response>;
@@ -253,7 +254,7 @@ const toResponses = (
  *   )
  * ```
  *
- * @category reading
+ * @since 0.16.0
  */
 export const parseMultistatus = (xml: string): Effect.Effect<Multistatus, DavXmlError> =>
   Effect.flatMap(parseRoot(xml, dav("multistatus")), (root) =>
@@ -276,7 +277,7 @@ export const parseMultistatus = (xml: string): Effect.Effect<Multistatus, DavXml
  * postconditions the request broke, such as `DAV:valid-sync-token` or
  * `CALDAV:no-uid-conflict`, as elements.
  *
- * @category reading
+ * @since 0.16.0
  */
 export const parseError = (
   xml: string,
@@ -297,7 +298,7 @@ export const parseError = (
  *   )
  * ```
  *
- * @category reading
+ * @since 0.16.0
  */
 export const hasCondition = (error: ReadonlyArray<Xml.XmlElement>, name: Xml.NameLike): boolean =>
   Arr.some(error, (condition) => isNamed(name)(condition.name));
@@ -305,7 +306,7 @@ export const hasCondition = (error: ReadonlyArray<Xml.XmlElement>, name: Xml.Nam
 /**
  * What a `CALDAV:schedule-response` says about one recipient (RFC 6638 §10.2).
  *
- * @category models
+ * @since 0.16.0
  */
 export interface ScheduleAnswer {
   /** The address that was asked about, such as `mailto:me@example.com`. */
@@ -321,7 +322,7 @@ export interface ScheduleAnswer {
  * Read a `CALDAV:schedule-response` body: what a server answers to a request
  * sent to the scheduling outbox.
  *
- * @category reading
+ * @since 0.16.0
  */
 export const parseScheduleResponse = (
   xml: string,
@@ -365,7 +366,7 @@ export const parseScheduleResponse = (
  * {@link readProperty}, or by itself where a request asks for properties. Make
  * your own for a property that is not here.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Property<out A> {
   readonly name: QName;
@@ -396,7 +397,7 @@ const integerProperty = (name: QName): Property<number> => ({
 /**
  * `DAV:displayname`: the name to show for a resource.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const displayName: Property<string> = /*#__PURE__*/ textProperty(
   /*#__PURE__*/ dav("displayname"),
@@ -406,7 +407,7 @@ export const displayName: Property<string> = /*#__PURE__*/ textProperty(
  * The kinds of resource {@link resourceType} tells apart, and every type the
  * server gave.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface ResourceType {
   readonly isCollection: boolean;
@@ -419,7 +420,7 @@ export interface ResourceType {
 /**
  * `DAV:resourcetype`: what a resource is. A plain file has no types.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const resourceType: Property<ResourceType> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("resourcetype"),
@@ -439,14 +440,14 @@ export const resourceType: Property<ResourceType> = /*#__PURE__*/ property(
 /**
  * `DAV:getetag`: the resource's version, with its quotes, as `If-Match` takes it.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const getEtag: Property<string> = /*#__PURE__*/ textProperty(/*#__PURE__*/ dav("getetag"));
 
 /**
  * `DAV:getcontenttype`: the resource's media type.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const getContentType: Property<string> = /*#__PURE__*/ textProperty(
   /*#__PURE__*/ dav("getcontenttype"),
@@ -455,7 +456,7 @@ export const getContentType: Property<string> = /*#__PURE__*/ textProperty(
 /**
  * `DAV:getlastmodified`: when the resource last changed.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const getLastModified: Property<DateTime.Utc> = {
   name: /*#__PURE__*/ dav("getlastmodified"),
@@ -469,7 +470,7 @@ export const getLastModified: Property<DateTime.Utc> = {
  * `DAV:current-user-principal` (RFC 5397): the `href` of the user's
  * principal, or `None` when the request was not authenticated.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const currentUserPrincipal: Property<Option.Option<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("current-user-principal"),
@@ -480,7 +481,7 @@ export const currentUserPrincipal: Property<Option.Option<string>> = /*#__PURE__
  * `CALDAV:calendar-home-set`: the `href`s of the collections that hold the
  * user's calendars.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const calendarHomeSet: Property<ReadonlyArray<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("calendar-home-set"),
@@ -491,7 +492,7 @@ export const calendarHomeSet: Property<ReadonlyArray<string>> = /*#__PURE__*/ pr
  * `CARDDAV:addressbook-home-set`: the `href`s of the collections that hold
  * the user's address books.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const addressBookHomeSet: Property<ReadonlyArray<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ carddav("addressbook-home-set"),
@@ -503,7 +504,7 @@ export const addressBookHomeSet: Property<ReadonlyArray<string>> = /*#__PURE__*/
  * user in a calendar's `ATTENDEE` and `ORGANIZER`, such as
  * `mailto:me@example.com`.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const calendarUserAddresses: Property<ReadonlyArray<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("calendar-user-address-set"),
@@ -514,7 +515,7 @@ export const calendarUserAddresses: Property<ReadonlyArray<string>> = /*#__PURE_
  * `CALDAV:schedule-inbox-URL` (RFC 6638): the `href` of the collection that
  * receives the user's scheduling messages.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const scheduleInbox: Property<Option.Option<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("schedule-inbox-URL"),
@@ -525,7 +526,7 @@ export const scheduleInbox: Property<Option.Option<string>> = /*#__PURE__*/ prop
  * `CALDAV:schedule-outbox-URL` (RFC 6638): the `href` to send the user's
  * scheduling messages and free-busy requests to.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const scheduleOutbox: Property<Option.Option<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("schedule-outbox-URL"),
@@ -537,7 +538,7 @@ export const scheduleOutbox: Property<Option.Option<string>> = /*#__PURE__*/ pro
  * invited to. Unlike the ETag, it stays the same when only the answers of
  * attendees change.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const scheduleTag: Property<string> = /*#__PURE__*/ textProperty(
   /*#__PURE__*/ caldav("schedule-tag"),
@@ -546,7 +547,7 @@ export const scheduleTag: Property<string> = /*#__PURE__*/ textProperty(
 /**
  * `CARDDAV:addressbook-description`: what an address book is for.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const addressBookDescription: Property<string> = /*#__PURE__*/ textProperty(
   /*#__PURE__*/ carddav("addressbook-description"),
@@ -556,7 +557,7 @@ export const addressBookDescription: Property<string> = /*#__PURE__*/ textProper
  * `CARDDAV:max-resource-size`: the size of the largest card an address book
  * accepts, in octets.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const maxResourceSize: Property<number> = /*#__PURE__*/ integerProperty(
   /*#__PURE__*/ carddav("max-resource-size"),
@@ -566,7 +567,7 @@ export const maxResourceSize: Property<number> = /*#__PURE__*/ integerProperty(
  * `CARDDAV:supported-address-data`: the formats an address book accepts, such
  * as `text/vcard` `4.0`.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const supportedAddressData: Property<
   ReadonlyArray<{ readonly contentType: string; readonly version: string }>
@@ -581,7 +582,7 @@ export const supportedAddressData: Property<
  * `CALDAV:supported-calendar-component-set`: the component names a calendar
  * accepts, upper-cased (`VEVENT`, `VTODO`).
  *
- * @category properties
+ * @since 0.16.0
  */
 export const supportedComponents: Property<ReadonlyArray<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("supported-calendar-component-set"),
@@ -597,7 +598,7 @@ export const supportedComponents: Property<ReadonlyArray<string>> = /*#__PURE__*
 /**
  * `CALDAV:calendar-description`: what a calendar is for.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const calendarDescription: Property<string> = /*#__PURE__*/ textProperty(
   /*#__PURE__*/ caldav("calendar-description"),
@@ -607,7 +608,7 @@ export const calendarDescription: Property<string> = /*#__PURE__*/ textProperty(
  * `CALDAV:calendar-timezone`: the zone of the floating times in a calendar, as
  * the text of an iCalendar object with one `VTIMEZONE`.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const calendarTimezone: Property<string> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("calendar-timezone"),
@@ -617,7 +618,7 @@ export const calendarTimezone: Property<string> = /*#__PURE__*/ property(
 /**
  * `calendar-order`, Apple's: the calendar's place in a list, lowest first.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const calendarOrder: Property<number> = /*#__PURE__*/ integerProperty(
   /*#__PURE__*/ appleIcal("calendar-order"),
@@ -626,7 +627,7 @@ export const calendarOrder: Property<number> = /*#__PURE__*/ integerProperty(
 /**
  * `calendar-color`, Apple's: usually `#RRGGBBAA`.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const calendarColor: Property<string> = /*#__PURE__*/ textProperty(
   /*#__PURE__*/ appleIcal("calendar-color"),
@@ -635,7 +636,7 @@ export const calendarColor: Property<string> = /*#__PURE__*/ textProperty(
 /**
  * `getctag`, CalendarServer's: it changes when anything in the collection does.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const getCtag: Property<string> = /*#__PURE__*/ textProperty(
   /*#__PURE__*/ calendarServer("getctag"),
@@ -644,7 +645,7 @@ export const getCtag: Property<string> = /*#__PURE__*/ textProperty(
 /**
  * `DAV:sync-token` (RFC 6578): the collection's state, for `sync-collection`.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const syncToken: Property<string> = /*#__PURE__*/ textProperty(
   /*#__PURE__*/ dav("sync-token"),
@@ -659,7 +660,7 @@ const privilegesOf = (element: Xml.XmlElement): ReadonlyArray<QName> =>
  * `DAV:current-user-privilege-set` (RFC 3744): what the user may do, as the
  * names of the privileges (`DAV:read`, `DAV:write-content`, …).
  *
- * @category properties
+ * @since 0.16.0
  */
 export const currentUserPrivileges: Property<ReadonlyArray<QName>> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("current-user-privilege-set"),
@@ -670,7 +671,7 @@ export const currentUserPrivileges: Property<ReadonlyArray<QName>> = /*#__PURE__
  * `DAV:owner` (RFC 3744): the `href` of the principal that a resource belongs
  * to, if it belongs to anyone.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const owner: Property<Option.Option<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("owner"),
@@ -681,7 +682,7 @@ export const owner: Property<Option.Option<string>> = /*#__PURE__*/ property(
  * `DAV:principal-collection-set` (RFC 3744): the `href`s of the collections
  * that hold the server's users and groups.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const principalCollections: Property<ReadonlyArray<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("principal-collection-set"),
@@ -694,7 +695,7 @@ export const principalCollections: Property<ReadonlyArray<string>> = /*#__PURE__
  * when it is a principal, or the principals that a property of the resource
  * names, such as `DAV:owner`.
  *
- * @category models
+ * @since 0.16.0
  */
 export type AccessPrincipal =
   | { readonly kind: "href"; readonly href: string }
@@ -704,7 +705,7 @@ export type AccessPrincipal =
 /**
  * A rule of an access control list (RFC 3744 §5.5).
  *
- * @category models
+ * @since 0.16.0
  */
 export interface AccessRule {
   readonly principal: AccessPrincipal;
@@ -769,7 +770,7 @@ const toAccessRule = (ace: Xml.XmlElement): Result.Result<AccessRule, DavXmlErro
  * `DAV:acl` (RFC 3744): who may do what with a resource. To know what the user
  * may do, read {@link currentUserPrivileges} instead.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const acl: Property<ReadonlyArray<AccessRule>> = {
   name: /*#__PURE__*/ dav("acl"),
@@ -780,7 +781,7 @@ export const acl: Property<ReadonlyArray<AccessRule>> = {
  * `DAV:quota-available-bytes` (RFC 4331). Some servers give a negative number
  * for an unlimited or unknown quota.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const quotaAvailableBytes: Property<number> = /*#__PURE__*/ integerProperty(
   /*#__PURE__*/ dav("quota-available-bytes"),
@@ -789,7 +790,7 @@ export const quotaAvailableBytes: Property<number> = /*#__PURE__*/ integerProper
 /**
  * `DAV:quota-used-bytes` (RFC 4331).
  *
- * @category properties
+ * @since 0.16.0
  */
 export const quotaUsedBytes: Property<number> = /*#__PURE__*/ integerProperty(
   /*#__PURE__*/ dav("quota-used-bytes"),
@@ -798,7 +799,7 @@ export const quotaUsedBytes: Property<number> = /*#__PURE__*/ integerProperty(
 /**
  * A lock on a resource (RFC 4918 §14.1).
  *
- * @category models
+ * @since 0.16.0
  */
 export interface ActiveLock {
   /** Whether nobody else can have a lock at the same time. */
@@ -851,7 +852,7 @@ const toActiveLock = (lock: Xml.XmlElement): ActiveLock => {
 /**
  * `DAV:lockdiscovery`: the locks on a resource.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const lockDiscovery: Property<ReadonlyArray<ActiveLock>> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("lockdiscovery"),
@@ -861,7 +862,7 @@ export const lockDiscovery: Property<ReadonlyArray<ActiveLock>> = /*#__PURE__*/ 
 /**
  * Read the body of a `LOCK` response: the locks that are now on the resource.
  *
- * @category reading
+ * @since 0.16.0
  */
 export const parseLocks = (xml: string): Effect.Effect<ReadonlyArray<ActiveLock>, DavXmlError> =>
   Effect.map(parseRoot(xml, dav("prop")), (root) =>
@@ -876,7 +877,7 @@ export const parseLocks = (xml: string): Effect.Effect<ReadonlyArray<ActiveLock>
 /**
  * `CALDAV:calendar-data`: the iCalendar text a report returns.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const calendarData: Property<string> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("calendar-data"),
@@ -886,7 +887,7 @@ export const calendarData: Property<string> = /*#__PURE__*/ property(
 /**
  * `CARDDAV:address-data`: the vCard text a report returns.
  *
- * @category properties
+ * @since 0.16.0
  */
 export const addressData: Property<string> = /*#__PURE__*/ property(
   /*#__PURE__*/ carddav("address-data"),
@@ -897,7 +898,7 @@ export const addressData: Property<string> = /*#__PURE__*/ property(
  * Decode a property of a resource, or `None` when the server did not return
  * it with a success status.
  *
- * @category reading
+ * @since 0.16.0
  */
 export const readProperty = <A>(
   response: Response,
@@ -924,7 +925,7 @@ export const readProperty = <A>(
  * request that says more than the name (`CALDAV:calendar-data` with an
  * `expand`).
  *
- * @category models
+ * @since 0.16.0
  */
 export type Requested = QName | Property<unknown> | Xml.XmlElement;
 
@@ -985,7 +986,7 @@ const write = (root: Xml.XmlElement): Effect.Effect<string, DavXmlError> =>
  * ])
  * ```
  *
- * @category writing
+ * @since 0.16.0
  */
 export const propertyValue = (
   name: QName,
@@ -1010,7 +1011,7 @@ export const propertyValue = (
  * const body = DavXml.propfind({ prop: [DavXml.displayName, DavXml.dav("getcontentlength")] })
  * ```
  *
- * @category writing
+ * @since 0.16.0
  */
 export const propfind = (
   request: { readonly prop: ReadonlyArray<Requested> } | "allprop" | "propname",
@@ -1026,7 +1027,7 @@ const setElement = (values: Content): Xml.XmlElement =>
  * Write a `PROPPATCH` body (RFC 4918 §14.19) that sets some properties, then
  * removes others.
  *
- * @category writing
+ * @since 0.16.0
  */
 export const propertyUpdate = (
   set: ReadonlyArray<Xml.XmlElement>,
@@ -1043,7 +1044,7 @@ export const propertyUpdate = (
  * Write an extended `MKCOL` body (RFC 5689), which makes a collection with
  * these properties. A `resourcetype` among them says what kind.
  *
- * @category writing
+ * @since 0.16.0
  */
 export const mkcol = (set: ReadonlyArray<Xml.XmlElement>): Effect.Effect<string, DavXmlError> =>
   write(element(dav("mkcol"), [setElement(set)]));
@@ -1052,7 +1053,7 @@ export const mkcol = (set: ReadonlyArray<Xml.XmlElement>): Effect.Effect<string,
  * Write a `LOCK` body (RFC 4918 §14.11), for a new lock. `owner` tells others
  * who has it.
  *
- * @category writing
+ * @since 0.16.0
  */
 export const lockInfo = ({
   isExclusive = true,
@@ -1073,7 +1074,7 @@ export const lockInfo = ({
  * Write a `MKCALENDAR` body (RFC 4791 §5.3.1), which makes a calendar with
  * these properties.
  *
- * @category writing
+ * @since 0.16.0
  */
 export const mkcalendar = (
   set: ReadonlyArray<Xml.XmlElement>,
@@ -1088,7 +1089,7 @@ export const mkcalendar = (
  * (`20240101T000000Z`). Without one of them it is open on that side; the RFC
  * requires at least one.
  *
- * @category filters
+ * @since 0.16.0
  */
 export interface TimeRange {
   readonly start?: string;
@@ -1099,7 +1100,7 @@ export interface TimeRange {
  * A condition on text: that it contains `text`, ignoring case unless
  * `collation` says otherwise, or with `negate` that it does not.
  *
- * @category filters
+ * @since 0.16.0
  */
 export interface TextMatch {
   readonly text: string;
@@ -1111,7 +1112,7 @@ export interface TextMatch {
  * A condition on a parameter: that it exists and matches, or with
  * `isNotDefined` that it does not exist.
  *
- * @category filters
+ * @since 0.16.0
  */
 export interface ParamFilter<Match extends TextMatch = TextMatch> {
   readonly name: string;
@@ -1123,7 +1124,7 @@ export interface ParamFilter<Match extends TextMatch = TextMatch> {
  * A condition on a component's property (RFC 4791 §9.7.2): that it exists and
  * matches all of these, or with `isNotDefined` that it does not exist.
  *
- * @category filters
+ * @since 0.16.0
  */
 export interface PropFilter {
   readonly name: string;
@@ -1138,7 +1139,7 @@ export interface PropFilter {
  * A condition on a component (RFC 4791 §9.7.1): that it exists and matches
  * all of these, or with `isNotDefined` that it does not exist.
  *
- * @category filters
+ * @since 0.16.0
  */
 export interface CompFilter {
   readonly name: string;
@@ -1152,7 +1153,7 @@ export interface CompFilter {
  * A {@link TextMatch} for a card, which may also match a whole value, its
  * start or its end (RFC 6352 §10.5.4). The default is `contains`.
  *
- * @category filters
+ * @since 0.16.0
  */
 export interface CardTextMatch extends TextMatch {
   readonly matchType?: "equals" | "contains" | "starts-with" | "ends-with";
@@ -1163,7 +1164,7 @@ export interface CardTextMatch extends TextMatch {
  * matches `anyof` (the default) or `allof` these, or with `isNotDefined` that
  * it does not exist.
  *
- * @category filters
+ * @since 0.16.0
  */
 export interface CardPropFilter {
   readonly name: string;
@@ -1250,7 +1251,7 @@ const cardFilterElement = (filter: CardPropFilter): Xml.XmlElement =>
  * })
  * ```
  *
- * @category reports
+ * @since 0.16.0
  */
 export const calendarQuery = (query: {
   readonly prop: ReadonlyArray<Requested>;
@@ -1269,7 +1270,7 @@ export const calendarQuery = (query: {
  * Write an `addressbook-query` report (RFC 6352 §8.6): the cards that match
  * `anyof` (the default) or `allof` the filters, at most `limit` of them.
  *
- * @category reports
+ * @since 0.16.0
  */
 export const addressBookQuery = (query: {
   readonly prop: ReadonlyArray<Requested>;
@@ -1306,7 +1307,7 @@ const multiget =
  * Write a `calendar-multiget` report (RFC 4791 §7.9): the calendar objects at
  * these `href`s.
  *
- * @category reports
+ * @since 0.16.0
  */
 export const calendarMultiget = /*#__PURE__*/ multiget(/*#__PURE__*/ caldav("calendar-multiget"));
 
@@ -1314,7 +1315,7 @@ export const calendarMultiget = /*#__PURE__*/ multiget(/*#__PURE__*/ caldav("cal
  * Write an `addressbook-multiget` report (RFC 6352 §8.7): the cards at these
  * `href`s.
  *
- * @category reports
+ * @since 0.16.0
  */
 export const addressBookMultiget = /*#__PURE__*/ multiget(
   /*#__PURE__*/ carddav("addressbook-multiget"),
@@ -1325,7 +1326,7 @@ export const addressBookMultiget = /*#__PURE__*/ multiget(
  * `syncToken`, or everything without one. `level` is how deep to look: the
  * collection's own members (`1`, the default), or everything under it.
  *
- * @category reports
+ * @since 0.16.0
  */
 export const syncCollection = (query: {
   readonly prop: ReadonlyArray<Requested>;
@@ -1346,7 +1347,7 @@ export const syncCollection = (query: {
  * Write a `free-busy-query` report (RFC 4791 §7.10), whose response is a
  * `VFREEBUSY` in iCalendar text, not XML.
  *
- * @category reports
+ * @since 0.16.0
  */
 export const freeBusyQuery = (timeRange: TimeRange): Effect.Effect<string, DavXmlError> =>
   write(element(caldav("free-busy-query"), [timeRangeElement(timeRange)]));
@@ -1356,7 +1357,7 @@ export const freeBusyQuery = (timeRange: TimeRange): Effect.Effect<string, DavXm
  * whose properties contain these texts, in all the collections of the server
  * that have some. All of the `match`es must hold.
  *
- * @category writing
+ * @since 0.16.0
  */
 export const principalPropertySearch = ({
   match,

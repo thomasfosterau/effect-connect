@@ -11,10 +11,10 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as ContentLine from "./ContentLine.js";
-import { fieldName, isTextProperty } from "./properties.js";
-import { geoText, periodsParameters, periodsText } from "./structures.js";
-import type * as Types from "./types.js";
+import * as ContentLine from "../ContentLine.ts";
+import { fieldName, isTextProperty } from "./properties.ts";
+import { geoText, periodsParameters, periodsText } from "./structures.ts";
+import type * as Types from "../types.ts";
 
 /** Content lines still to be formatted. */
 type Lines = ReadonlyArray<ContentLine.ContentLine>;
@@ -395,8 +395,6 @@ export const calendarLines = (calendar: Encodable<Types.VCalendar>): Lines => {
  * An encoder's failure: a calendar lacks its required `version` or `prodid`,
  * or a component holds a line that is not safe to write (a line break in a
  * value that is not TEXT, or a delimiter in a name). `message` says which.
- *
- * @category errors
  */
 export class EncodeError extends Schema.TaggedError<
   EncodeError,

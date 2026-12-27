@@ -19,9 +19,9 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import * as ContentLine from "./ContentLine.js";
-import * as Value from "./Value.js";
-import { digits, pad } from "./valueText.js";
+import * as ContentLine from "../ContentLine.ts";
+import * as Value from "../Value.ts";
+import { digits, pad } from "./valueText.ts";
 
 // ---------------------------------------------------------------------------
 // The JSON

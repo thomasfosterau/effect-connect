@@ -1,17 +1,14 @@
-# @thomasfosterau/effect-ical
+# `@thomasfosterau/effect-ical`
 
-iCalendar ([RFC 5545](https://datatracker.ietf.org/doc/html/rfc5545)) and vCard ([RFC 6350](https://datatracker.ietf.org/doc/html/rfc6350)) encoding and decoding for [Effect](https://effect.website): a typed object model, a parser and encoder, fluent builders and pipeable `Calendar` / `Event` / `Todo` modules.
-
-> [!CAUTION]
-> Experimental and pre-1.0, largely written with Claude Code. The API may change between minor versions.
+iCalendar ([RFC 5545](https://datatracker.ietf.org/doc/html/rfc5545)) and vCard ([RFC 6350](https://datatracker.ietf.org/doc/html/rfc6350)) for [Effect](https://effect.website): a typed object model, a parser and encoder, fluent builders and pipeable `Calendar` / `Event` / `Todo` modules, recurrence, time zones, scheduling messages, and CalDAV and CardDAV clients and a server. Created using Claude Code; the API is in flux, so expect breaking changes.
 
 ## Install
 
-```sh
+```bash
 pnpm add @thomasfosterau/effect-ical @thomasfosterau/effect-parse effect
 ```
 
-`effect` (`^4.0.0`) and `@thomasfosterau/effect-parse` (`^0.6.2`) are peer dependencies. `DavXml` (the WebDAV XML bodies), `WebDav` (a client) and `DavDiscovery` (which finds a user's account) each have their own import (`@thomasfosterau/effect-ical/DavXml` and so on) and also need `@thomasfosterau/effect-xml` (`^0.8.0`). `DavSync`, which keeps a copy of a calendar or address book up to date, is at `@thomasfosterau/effect-ical/DavSync` and needs it too. `CalDav` and `CardDav`, clients for calendars and address books on top of `WebDav`, are at `@thomasfosterau/effect-ical/CalDav` and `@thomasfosterau/effect-ical/CardDav`. `DavLock`, locks for that client, is at `@thomasfosterau/effect-ical/DavLock`. `CalendarFeed`, which serves a calendar to subscribe to, is at `@thomasfosterau/effect-ical/CalendarFeed`. `DavAuth`, sign-in for the client, is at `@thomasfosterau/effect-ical/DavAuth`. `DavServer`, a CalDAV and CardDAV server for `effect/http`, and `DavStorage`, where it keeps what it serves, are at `@thomasfosterau/effect-ical/DavServer` and `@thomasfosterau/effect-ical/DavStorage`. ESM only.
+`effect` (`^4.1.0`) and `@thomasfosterau/effect-parse` (`^0.6.2`) are required peer dependencies. The WebDAV modules also need `@thomasfosterau/effect-xml` (`^0.8.0`), an optional peer. Node.js 22 or newer. ESM only.
 
 ## Example
 
@@ -29,8 +26,35 @@ const text = encodeSync({
 const summary = parse(text).pipe(Effect.map((calendar) => calendar.events?.[0]?.summary));
 ```
 
-## Links
+## Entry points
 
-- [API reference](https://unpkg.com/@thomasfosterau/effect-ical/docs/api.md) ([`docs/api.md`](docs/api.md))
-- [Contributing](docs/CONTRIBUTING.md), [security](docs/SECURITY.md), [publishing](docs/PUBLISHING.md)
-- License: [MIT](LICENSE.md)
+The entry point `.` exports the object model, the parser, the encoder and the builders by name, and these namespaces, each also a subpath of its own (`./Event`, …).
+
+| Export | Purpose |
+| --- | --- |
+| `Calendar`, `Event`, `Todo` | Pipeable constructors and setters. |
+| `VCard` | vCard 4.0, and reading and writing older versions. |
+| `Value`, `Recurrence`, `TimeZone`, `FreeBusy` | Typed dates, durations and rules; when events happen; what a `TZID` means; when someone is busy. |
+| `Itip` | Invitations and their answers (RFC 5546). |
+| `JCal`, `JCard` | Both formats as JSON. |
+| `Conformance`, `ContentLine` | Opt-in checks, and the line syntax both formats share. |
+
+These are only subpaths:
+
+| Subpath | Purpose |
+| --- | --- |
+| `./WebDav`, `./DavXml`, `./DavAuth`, `./DavDiscovery` | A WebDAV client, its XML bodies, sign-in, and finding a user's account. |
+| `./CalDav`, `./CardDav`, `./DavSync`, `./DavLock` | Calendars and address books on a server, keeping a copy of one, and locks. |
+| `./DavServer`, `./DavStorage` | A CalDAV and CardDAV server for `effect/http`, and where it keeps what it serves. |
+| `./CalendarFeed` | Serves a calendar to subscribe to. |
+
+The [core](https://github.com/thomasfosterau/effect-connect/tree/trunk/packages/core#readme) has smaller `ICalendar`, `VCard`, `WebDavClient`, `CalDav` and `CardDav` modules of its own. The types of the two packages are not interchangeable.
+
+## Documentation
+
+- [Calendar and contacts reference](https://github.com/thomasfosterau/effect-connect/blob/trunk/docs/ical.md)
+- [Repository README](https://github.com/thomasfosterau/effect-connect/blob/trunk/README.md)
+
+## License
+
+MIT

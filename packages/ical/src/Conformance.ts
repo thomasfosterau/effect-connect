@@ -7,6 +7,7 @@
  * change nothing; `orFail` turns a list that holds an error into a failure.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -17,12 +18,12 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import * as ContentLine from "./ContentLine.js";
-import { extraLines, type Typed, typedValues } from "./fields.js";
-import { fieldName } from "./properties.js";
-import type * as Types from "./types.js";
-import * as Value from "./Value.js";
-import type * as VCard from "./VCard.js";
+import * as ContentLine from "./ContentLine.ts";
+import { extraLines, type Typed, typedValues } from "./internal/fields.ts";
+import { fieldName } from "./internal/properties.ts";
+import type * as Types from "./types.ts";
+import * as Value from "./Value.ts";
+import type * as VCard from "./VCard.ts";
 
 /**
  * One place where a value breaks a specification.
@@ -33,7 +34,7 @@ import type * as VCard from "./VCard.js";
  * itself), `property` is the upper-cased property or component name the issue
  * is about, and `section` is where the rule is written.
  *
- * @category models
+ * @since 0.16.0
  */
 export const Issue = Schema.Struct({
   severity: Schema.Literals(["error", "warning"]),
@@ -46,7 +47,7 @@ export const Issue = Schema.Struct({
 /**
  * The type of an {@link Issue}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Issue = typeof Issue.Type;
 
@@ -54,7 +55,7 @@ export type Issue = typeof Issue.Type;
  * The failure of {@link orFail}: `issues` holds every issue found, warnings
  * included.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class ConformanceError extends Schema.TaggedError<
   ConformanceError,
@@ -489,7 +490,7 @@ const checkCalDav = (calendar: Types.VCalendar): Issues => {
 /**
  * What {@link validate} checks beyond RFC 5545.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Options {
   /**
@@ -517,7 +518,7 @@ export interface Options {
  * ) // ["VEVENT requires DTSTAMP"]
  * ```
  *
- * @category validation
+ * @since 0.16.0
  */
 export const validate = (
   calendar: Types.VCalendar,
@@ -621,7 +622,7 @@ const cardCount = (properties: ReadonlyArray<Instance>): number => {
  * // [{ severity: "error", property: "MEMBER", section: "RFC 6350 §6.6.5", … }]
  * ```
  *
- * @category validation
+ * @since 0.16.0
  */
 export const validateCard = (card: VCard.VCard): ReadonlyArray<Issue> => [
   ...when(!Arr.isReadonlyArrayNonEmpty(card.fn), () =>
@@ -670,7 +671,7 @@ export const validateCard = (card: VCard.VCard): ReadonlyArray<Issue> => [
  *   )
  * ```
  *
- * @category validation
+ * @since 0.16.0
  */
 export const orFail = (
   issues: ReadonlyArray<Issue>,

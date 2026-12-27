@@ -3,6 +3,7 @@
  * components (RFC 5545 §3.6.4) made from them and read.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -14,10 +15,10 @@ import * as Order from "effect/Order";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Occurrences from "./occurrences.js";
-import * as TimeZone from "./TimeZone.js";
-import type * as Types from "./types.js";
-import * as Value from "./Value.js";
+import * as Occurrences from "./internal/occurrences.ts";
+import * as TimeZone from "./TimeZone.ts";
+import type * as Types from "./types.ts";
+import * as Value from "./Value.ts";
 
 /** Weakest first: where periods overlap, the last of these is what counts. */
 const types = ["BUSY-TENTATIVE", "BUSY", "BUSY-UNAVAILABLE"] as const;
@@ -26,14 +27,14 @@ const types = ["BUSY-TENTATIVE", "BUSY", "BUSY-UNAVAILABLE"] as const;
  * How busy someone is: maybe, as with a tentative event, or for certain, or so
  * that nothing can be planned at all.
  *
- * @category models
+ * @since 0.16.0
  */
 export type BusyType = (typeof types)[number];
 
 /**
  * A time that someone is busy.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Period {
   readonly type: BusyType;
@@ -45,7 +46,7 @@ export interface Period {
 /**
  * The time to look at, and how to read a calendar's times.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Options extends Occurrences.OccurrencesOptions {
   readonly to: DateTime.DateTime;
@@ -82,7 +83,7 @@ const inOrder = Order.mapInput(Num.Order, ({ at }: Step) => at);
  * ) => FreeBusy.merge([...work, ...home])
  * ```
  *
- * @category periods
+ * @since 0.16.0
  */
 export const merge = (periods: ReadonlyArray<Period>): ReadonlyArray<Period> => {
   const steps = Arr.sort(
@@ -149,7 +150,7 @@ const endOf = (
  * Its times should be in UTC. The `options` say what others mean, as for
  * `TimeZone.toUtc`.
  *
- * @category reading
+ * @since 0.16.0
  */
 export const read = Effect.fn("FreeBusy.read")(function* (
   component: Types.VFreeBusy,
@@ -214,7 +215,7 @@ const clip =
  *   })
  * ```
  *
- * @category periods
+ * @since 0.16.0
  */
 export const fromCalendar = Effect.fn("FreeBusy.fromCalendar")(function* (
   calendar: Types.VCalendar,
@@ -243,7 +244,7 @@ export const fromCalendar = Effect.fn("FreeBusy.fromCalendar")(function* (
  * What {@link make} puts in a `VFREEBUSY`: the time that it is about, who
  * answers and who asked.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface MakeOptions extends Pick<
   Types.VFreeBusy,
@@ -279,7 +280,7 @@ const textOf = (property: string, instant: DateTime.DateTime) =>
  * })
  * ```
  *
- * @category making
+ * @since 0.16.0
  */
 export const make = Effect.fn("FreeBusy.make")(function* (
   periods: ReadonlyArray<Period>,

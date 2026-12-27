@@ -2,28 +2,29 @@
  * jCard (RFC 7095): a vCard as JSON.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as ContentLine from "./ContentLine.js";
-import * as JsonLines from "./jsonLines.js";
-import * as VCard from "./VCard.js";
+import * as ContentLine from "./ContentLine.ts";
+import * as JsonLines from "./internal/jsonLines.ts";
+import * as VCard from "./VCard.ts";
 
 /**
  * A property in jCard: its name, its parameters (`group` among them), the type
  * of its values, and the values, of which there is at least one.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const Property = JsonLines.Property;
 
 /**
  * The type of a {@link Property}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Property = JsonLines.Property;
 
@@ -31,7 +32,7 @@ export type Property = JsonLines.Property;
  * A card in jCard: `"vcard"` and its properties. Some writers add a list of
  * sub-components, as jCal has, which is not looked at.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const Card = /*#__PURE__*/ Schema.TupleWithRest(
   /*#__PURE__*/ Schema.Tuple([
@@ -44,7 +45,7 @@ export const Card = /*#__PURE__*/ Schema.TupleWithRest(
 /**
  * The type of a {@link Card}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Card = typeof Card.Type;
 
@@ -128,7 +129,7 @@ const format: JsonLines.Format = {
  * // Result.succeed(["vcard", [["version", {}, "text", "4.0"], ["fn", {}, "text", "Jane Doe"]]])
  * ```
  *
- * @category encoding
+ * @since 0.16.0
  */
 export const encodeResult = (card: VCard.VCard): Result.Result<Card, VCard.VCardEncodeError> =>
   Result.flatMap(VCard.encodeResult(card), (text) =>
@@ -152,7 +153,7 @@ export const encodeResult = (card: VCard.VCard): Result.Result<Card, VCard.VCard
  * const program = JCard.encode(VCard.make("Jane Doe"))
  * ```
  *
- * @category encoding
+ * @since 0.16.0
  */
 export const encode = (card: VCard.VCard): Effect.Effect<Card, VCard.VCardEncodeError> =>
   Effect.suspend(() => Effect.fromResult(encodeResult(card)));
@@ -172,7 +173,7 @@ const decode = Schema.decodeUnknownResult(Card);
  * JCard.parseResult(["vcard", [["version", {}, "text", "4.0"], ["fn", {}, "text", "Jane Doe"]]])
  * ```
  *
- * @category parsing
+ * @since 0.16.0
  */
 export const parseResult = (
   json: Schema.Json,
@@ -218,7 +219,7 @@ export const parseResult = (
  * const nameOf = (json: Schema.Json) => JCard.parse(json).pipe(Effect.map((card) => card.fn[0].value))
  * ```
  *
- * @category parsing
+ * @since 0.16.0
  */
 export const parse = (json: Schema.Json): Effect.Effect<VCard.VCard, VCard.VCardParseError> =>
   Effect.suspend(() => Effect.fromResult(parseResult(json)));

@@ -30,6 +30,9 @@ coverage/
 .vite-hooks/_/
 .vitest/
 
+# SabreDAV, which effect-ical's integration tests install with Composer.
+packages/ical/tests/integration/sabre/vendor/
+
 # The bundle tests/workerd/run.sh builds for workerd.
 tests/workerd/.build/
 

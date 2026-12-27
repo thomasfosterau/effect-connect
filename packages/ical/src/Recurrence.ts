@@ -3,23 +3,61 @@
  * occurrences of a calendar's events, as lazy streams.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-import * as RuleDates from "./ruleDates.js";
-import { atWall, isDate, lastTime, RecurrenceError, type Start, wallOf } from "./starts.js";
-import type * as Value from "./Value.js";
+import * as RuleDates from "./internal/ruleDates.ts";
+import {
+  atWall,
+  isDate,
+  lastTime,
+  RecurrenceError,
+  type Start,
+  wallOf,
+} from "./internal/starts.ts";
+import type * as Value from "./Value.ts";
 
 export {
+  /**
+   * One time that an event, to-do or journal entry happens.
+   *
+   * @since 0.16.0
+   */
   type Occurrence,
+  /**
+   * The occurrences of a calendar's events, to-dos and journal entries between
+   * two instants, in the order they start: what is on the calendar this week.
+   *
+   * @since 0.16.0
+   */
   occurrences,
+  /**
+   * Which occurrences {@link occurrences} gives.
+   *
+   * @since 0.16.0
+   */
   type OccurrencesOptions,
+  /**
+   * A component that can recur.
+   *
+   * @since 0.16.0
+   */
   type Recurring,
-} from "./occurrences.js";
-export { RecurrenceError } from "./starts.js";
+} from "./internal/occurrences.ts";
+export {
+  /**
+   * A rule that has no meaning, or none that can be worked out: its parts do not
+   * fit together, its `until` cannot be compared with its start, or it goes on
+   * without ever finding another date (the 30th of February).
+   *
+   * @since 0.16.0
+   */
+  RecurrenceError,
+} from "./internal/starts.ts";
 
 /**
  * The dates that a rule gives from `start`, in order and of the same type as
@@ -52,7 +90,7 @@ export { RecurrenceError } from "./starts.js";
  * })
  * ```
  *
- * @category recurrence
+ * @since 0.16.0
  */
 export const dates = <A extends Start>(
   rule: Value.RecurrenceRule,

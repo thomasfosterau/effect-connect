@@ -8,10 +8,10 @@
 
 import * as Arr from "effect/Array";
 import * as P from "effect/Predicate";
-import type * as ContentLine from "./ContentLine.js";
-import { fieldName, isTypedProperty } from "./properties.js";
-import { geoText, isFreeBusyPeriods, isGeo, periodsText } from "./structures.js";
-import type * as Types from "./types.js";
+import type * as ContentLine from "../ContentLine.ts";
+import { fieldName, isTypedProperty } from "./properties.ts";
+import { geoText, isFreeBusyPeriods, isGeo, periodsText } from "./structures.ts";
+import type * as Types from "../types.ts";
 
 /** What a component keeps besides its typed fields. A Schema class may hold `undefined` there. */
 interface Holder {

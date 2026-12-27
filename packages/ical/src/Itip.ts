@@ -3,6 +3,7 @@
  * cancellations, made from a calendar object and applied to one.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -17,29 +18,29 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
-import { encode, type EncodeError } from "./encoder.js";
-import * as Objects from "./scheduled.js";
-import type { RecurrenceError, Start } from "./starts.js";
-import type * as TimeZone from "./TimeZone.js";
-import type * as Types from "./types.js";
-import * as Value from "./Value.js";
+import { encode, type EncodeError } from "./encoder.ts";
+import * as Objects from "./internal/scheduled.ts";
+import type { RecurrenceError, Start } from "./internal/starts.ts";
+import type * as TimeZone from "./TimeZone.ts";
+import type * as Types from "./types.ts";
+import * as Value from "./Value.ts";
 
 export {
   /**
-   * A message that cannot be made or used: it does not say what its method
-   * needs, or it comes from someone who may not send it.
+   * A message that cannot be made or used: it does not say what its method needs,
+   * or it comes from someone who may not send it.
    *
-   * @category errors
+   * @since 0.16.0
    */
   ItipError,
-} from "./scheduled.js";
+} from "./internal/scheduled.ts";
 
 type Failure = Objects.ItipError | RecurrenceError | TimeZone.TimeZoneError | Value.ValueError;
 
 /**
  * What an attendee answers.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Answer =
   | "ACCEPTED"
@@ -52,7 +53,7 @@ export type Answer =
 /**
  * A message to send, and the sender's own copy of the object once it is sent.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Sent {
   readonly message: Types.VCalendar;
@@ -141,7 +142,7 @@ const isInvited = ({ attendee }: Objects.Scheduled): boolean =>
  *   Itip.request(meeting).pipe(Effect.flatMap(Itip.toMime))
  * ```
  *
- * @category organizer
+ * @since 0.16.0
  */
 export const request = Effect.fn("Itip.request")(function* (
   calendar: Types.VCalendar,
@@ -157,7 +158,7 @@ export const request = Effect.fn("Itip.request")(function* (
  * The object for anyone to read, with no answer expected (`PUBLISH`). It does
  * not say who attends.
  *
- * @category organizer
+ * @since 0.16.0
  */
 export const publish = Effect.fn("Itip.publish")(function* (
   calendar: Types.VCalendar,
@@ -182,7 +183,7 @@ export const publish = Effect.fn("Itip.publish")(function* (
  * Few programs understand it. A {@link request} with the whole object, and an
  * `RDATE` for the new occurrence, says the same to all of them.
  *
- * @category organizer
+ * @since 0.16.0
  */
 export const add = Effect.fn("Itip.add")(function* (
   added: Types.VCalendar,
@@ -265,7 +266,7 @@ interface About {
  * To take back an invitation from some attendees only, send the message only
  * to them, and take them off the object instead of using that `calendar`.
  *
- * @category organizer
+ * @since 0.16.0
  */
 export const cancel = Effect.fn("Itip.cancel")(function* (
   calendar: Types.VCalendar,
@@ -305,7 +306,7 @@ export const cancel = Effect.fn("Itip.cancel")(function* (
 /**
  * What {@link reply} answers.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface ReplyOptions extends About {
   /** The address that was invited, with or without `mailto:`. */
@@ -331,7 +332,7 @@ export interface ReplyOptions extends About {
  *   Itip.reply(invitation, { attendee: "me@example.com", answer: "ACCEPTED" })
  * ```
  *
- * @category attendee
+ * @since 0.16.0
  */
 export const reply = Effect.fn("Itip.reply")(function* (
   calendar: Types.VCalendar,
@@ -386,7 +387,7 @@ export const reply = Effect.fn("Itip.reply")(function* (
 /**
  * Which attendee a message is from or to.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface AttendeeOptions extends About {
   /** Their address as invited, with or without `mailto:`. */
@@ -428,7 +429,7 @@ const about = Effect.fn(function* (
  * {@link apply} gives `NeedsRefresh`. An attendee sends it, and the organizer
  * answers with a {@link request}.
  *
- * @category attendee
+ * @since 0.16.0
  */
 export const refresh = (
   calendar: Types.VCalendar,
@@ -440,7 +441,7 @@ export const refresh = (
  * the attendee would like it, or only the occurrences to change. The organizer
  * answers with a new {@link request}, or with {@link declineCounter}.
  *
- * @category attendee
+ * @since 0.16.0
  */
 export const counter = Effect.fn("Itip.counter")(function* (
   proposal: Types.VCalendar,
@@ -454,7 +455,7 @@ export const counter = Effect.fn("Itip.counter")(function* (
  * Tells an attendee that their {@link counter} is not taken
  * (`DECLINECOUNTER`). The organizer sends it.
  *
- * @category organizer
+ * @since 0.16.0
  */
 export const declineCounter = (
   calendar: Types.VCalendar,
@@ -478,7 +479,7 @@ export const declineCounter = (
  * - `Asked`: a `REFRESH`, `COUNTER` or `DECLINECOUNTER`, which changes nothing
  *   by itself. A person, or your program, decides what to do.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Outcome =
   | { readonly _tag: "Updated"; readonly calendar: Types.VCalendar }
@@ -491,14 +492,14 @@ export type Outcome =
 /**
  * Makes and matches an {@link Outcome}.
  *
- * @category models
+ * @since 0.16.0
  */
 export const Outcome = /*#__PURE__*/ Data.taggedEnum<Outcome>();
 
 /**
  * Whose calendar a message is for, and who sent it.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface ApplyOptions {
   /** The object with the message's `UID`, if the user has one. */
@@ -820,7 +821,7 @@ const checkAttendee = (
  *   )
  * ```
  *
- * @category receiving
+ * @since 0.16.0
  */
 export const apply = Effect.fn("Itip.apply")(function* (
   message: Types.VCalendar,
@@ -863,7 +864,7 @@ export const apply = Effect.fn("Itip.apply")(function* (
  * A message as a part of an email (iMIP, RFC 6047): send `body` with this
  * `contentType`, next to a text that people can read.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface MimePart {
   readonly contentType: string;
@@ -873,7 +874,7 @@ export interface MimePart {
 /**
  * Writes a message as a part of an email.
  *
- * @category email
+ * @since 0.16.0
  */
 export const toMime = Effect.fn("Itip.toMime")(function* (
   message: Types.VCalendar,

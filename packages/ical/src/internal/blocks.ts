@@ -8,7 +8,7 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import * as ContentLine from "./ContentLine.js";
+import * as ContentLine from "../ContentLine.ts";
 
 /** Text that holds whole content lines, folds included. */
 export interface Block {

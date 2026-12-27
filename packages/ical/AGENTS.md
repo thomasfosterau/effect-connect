@@ -1,42 +1,24 @@
-# AGENTS.md
+# @thomasfosterau/effect-ical
 
-Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) first; this file adds only what is specific to agents.
+iCalendar (RFC 5545) and vCard (RFC 6350): a typed object model, parsers and encoders, dates and recurrence, scheduling messages, and WebDAV, CalDAV and CardDAV clients and a server. Peers: `effect`, `@thomasfosterau/effect-parse`, and `@thomasfosterau/effect-xml` (optional) for the WebDAV modules.
 
-## Process
+## Boundary
 
-- You may open pull requests in this repository (GitHub MCP tools or `gh`, whichever is available). GitHub writes go to `thomasfosterau/effect-ical` only.
-- When you spot work outside your task, file an issue and move on.
-- Write idiomatic Effect (see docs/CONTRIBUTING.md). Non-idiomatic code you find: fix it if trivial, otherwise file an issue naming the sites and the idiomatic replacement.
-- Before reporting work as done, run the gates in docs/CONTRIBUTING.md and say which passed and which couldn't run.
+Imports nothing from this workspace. The core's own `ICalendar`, `VCard`, `WebDav*`, `CalDav`, `CardDav` and `DavStore` are separate modules with separate types: neither package builds on the other.
 
-## Pitfalls
+## Invariants
 
-- **The golden file is the behaviour contract.** See docs/CONTRIBUTING.md; never regenerate `tests/fixtures/corpus.golden.json` wholesale.
+- **`index.ts` re-exports modules as namespaces**, and also the plain object model, parser, encoder and builders by name. `CalendarFeed` and the WebDAV modules (`DavXml`, `WebDav`, `CalDav`, `CardDav`, `DavSync`, `DavLock`, `DavAuth`, `DavDiscovery`, `DavServer`, `DavStorage`) are only subpaths: they need effect-xml, load `effect/http`, or are only for a module that does.
+- **The golden file is the behaviour contract.** `tests/characterisation.test.ts` pins behaviour against `tests/fixtures/corpus.golden.json`. A failure there is a behaviour change: fix the code, or edit that entry by hand for a deliberate change. Never regenerate the whole file.
 - **The parser's quirks are deliberate.** A failed (e.g. unclosed) child component is skipped and its lines re-scanned as the parent's own; an `END:X` that does not match the open component is kept as a property; non-integer numeric properties stay text.
 - **No loops or recursion over lines.** The line scanner is `Arr.unfold` (linear, stack-safe); recursion happens only per nesting level, so very large calendars still parse.
-- **`effect-tsgo patch` is version-locked.** `@effect/tsgo`, `@typescript/native` and `vite-plus` move together, or `vp install` fails; read the catalog comments first.
+- **Parsing and encoding are pure `Result` functions**; the Effect API wraps them. No encoder lets a value add a content line.
 - **`sideEffects: false`**: no top-level statements in `src/`.
-- **Publish only through the Release workflow** (`vp run release`; there is no publish script). Release-path registry calls go through `vp pm`, never `npm` / `pnpm` directly; rely on `vp pm publish -r` skipping published versions.
-
-## Git hooks
-
-- **`VP_GIT_HOOKS=0` is the recommended way to skip Git hooks.** Use it only when a hook fails for a reason unrelated to the changes being made or committed, such as a sandbox or tooling failure. If a hook fails because of those changes, fix the changes and rerun the hook instead of skipping it.
+- **`internal/` is not public**: not a subpath, excluded from docgen.
 
 ## Tests
 
-Follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md): lints and type checks first; unit tests only for what they can't check, and never trivial; integration tests with mocked collaborators before end-to-end tests. Say in the PR which level a new test belongs to.
-
-## Pull requests
-
-- **Write the PR body with the `pr` skill** from Matt Pocock's skills (`mattpocock-skills:pr`), filling in the repository's pull request template where there is one.
-- **Size PRs by judgment, not rules.** Fewer PRs are better: each one costs a CI run and can conflict with others, so don't slice a change into many small PRs. But don't hold back work that's ready to merge while a small remaining piece is finished: open it, and follow up. Keep each PR reviewable. An issue or a thread can take one PR or several, and one PR can cover several issues; do what makes sense.
-- **Resolve merge conflicts before you hand a PR over.** Rebase onto `origin/trunk` and push; a PR that conflicts with `trunk` isn't finished.
-- **Mark the PR ready for review before CI runs.** As soon as the initial implementation is pushed, undraft the PR — do not wait for CI to finish, for reviews, or for the owner to do it.
-- **Watch the PR through to merge.** Monitor CI runs and review activity without being prompted. Fix CI failures, resolve merge conflicts, and address review findings yourself. The task is not done until the PR is merged or explicitly closed; do not stop at "opened a draft and waited."
-- **Identify yourself as an agent.** End every PR body and issue you open with a footer line: `— Opened by <agent name> (AI agent)`.
-
-## Fallow
-
-The pre-commit hook runs `vp run fallow:audit`; fix the findings your change introduces. Before deleting "unused" code, trace it: `vp exec fallow dead-code --trace <file>:<export>`.
-
-`vp install` links the `fallow` skill into `.claude/skills/fallow` from the installed package (approved under `permissions` in `pnpm-workspace.yaml`).
+- Tests run Effects through `tests/helpers/effect.ts`.
+- `tests/fuzz.test.ts` feeds the parsers seeded mutations of valid input. A failure lists the seeds; `mutate(samples, seed)` gives the text back. After changing a parser or encoder, run it for longer: `FUZZ_RUNS=100000 vp test run tests/fuzz.test.ts`.
+- `tests/fixtures/producers/` has files that look like the exports of common programs, written by hand. When a real file breaks something, add what broke to the file of that program, never the file itself: it holds someone's data.
+- `tests/integration/servers.test.ts` holds for any server. With the unit tests it asks `DavServer`; `vp run test:integration` runs it against Radicale and SabreDAV, which it starts (needs uv or pipx, PHP and Composer).

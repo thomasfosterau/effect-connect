@@ -6,6 +6,7 @@
  * does not export it, because it loads `effect/http`.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -18,15 +19,15 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { encode, type EncodeError } from "./encoder.js";
-import * as TimeZone from "./TimeZone.js";
-import type { VCalendar } from "./types.js";
-import type { ValueError } from "./Value.js";
+import { encode, type EncodeError } from "./encoder.ts";
+import * as TimeZone from "./TimeZone.ts";
+import type { VCalendar } from "./types.ts";
+import type { ValueError } from "./Value.ts";
 
 /**
  * How to answer with a calendar.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface FeedOptions {
   /** The name of the file for someone who downloads it, such as `team.ics`. */
@@ -90,7 +91,7 @@ const disposition = (filename: string): string =>
  *   ).pipe(HttpRouter.provideRequest(Digest.layerWebCrypto))
  * ```
  *
- * @category responses
+ * @since 0.16.0
  */
 export const respond = Effect.fn("CalendarFeed.respond")(function* (
   calendar: VCalendar,

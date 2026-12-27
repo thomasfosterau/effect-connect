@@ -15,6 +15,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-cloudflare-email#build",
           "@thomasfosterau/effect-connect-microsoft-graph#build",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#build",
+          "@thomasfosterau/effect-ical#build",
         ],
         cache: {
           input: [

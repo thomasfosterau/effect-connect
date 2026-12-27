@@ -8,6 +8,7 @@
  * does not export it.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -21,8 +22,8 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import * as DavXml from "./DavXml.js";
-import * as WebDav from "./WebDav.js";
+import * as DavXml from "./DavXml.ts";
+import * as WebDav from "./WebDav.ts";
 
 // ---------------------------------------------------------------------------
 // DNS
@@ -31,7 +32,7 @@ import * as WebDav from "./WebDav.js";
 /**
  * An `SRV` record: where a service of a domain runs.
  *
- * @category dns
+ * @since 0.16.0
  */
 export interface ServiceRecord {
   /** The host. `""` or `"."` says that the domain does not offer the service. */
@@ -46,7 +47,7 @@ export interface ServiceRecord {
 /**
  * How {@link discover} looks up DNS records. A lookup that fails gives none.
  *
- * @category dns
+ * @since 0.16.0
  */
 export interface Resolver {
   readonly services: (name: string) => Effect.Effect<ReadonlyArray<ServiceRecord>>;
@@ -57,7 +58,7 @@ export interface Resolver {
  * The DNS lookups. By default there are none, as in a browser, and
  * {@link discover} goes straight to `/.well-known/`.
  *
- * @category dns
+ * @since 0.16.0
  */
 export const DnsResolver: Context.Reference<Resolver> = /*#__PURE__*/ Context.Reference(
   "@thomasfosterau/effect-ical/DavDiscovery/DnsResolver",
@@ -90,7 +91,7 @@ const lookup = <A>(query: () => Promise<ReadonlyArray<A>>): Effect.Effect<Readon
  * )
  * ```
  *
- * @category dns
+ * @since 0.16.0
  */
 export const nodeResolver = (dns: {
   readonly resolveSrv: (name: string) => Promise<ReadonlyArray<ServiceRecord>>;
@@ -114,7 +115,7 @@ const Service = Schema.Literals(["caldav", "carddav"]);
  * What a user has on a server. It is a schema, so that you can store the
  * account and skip discovery the next time.
  *
- * @category models
+ * @since 0.16.0
  */
 export const Account = Schema.Struct({
   service: Service,
@@ -135,7 +136,7 @@ export const Account = Schema.Struct({
 /**
  * What a user has on a server.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Account = typeof Account.Type;
 
@@ -143,7 +144,7 @@ export type Account = typeof Account.Type;
  * No account was found. `attempts` says what happened at each URL, in order: a
  * `status` of 401 means that the user name or password is wrong.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DiscoveryError extends Schema.TaggedError<
   DiscoveryError,
@@ -164,7 +165,7 @@ export class DiscoveryError extends Schema.TaggedError<
  * forged, and the next request may carry the user's password, so nothing was
  * sent. Ask the user, then try again with the host in `trustedHosts`.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DiscoveryUntrustedHost extends Schema.TaggedError<
   DiscoveryUntrustedHost,
@@ -395,7 +396,7 @@ const statusOf = (error: Effect.Error<ReturnType<typeof accountAt>>): Option.Opt
 /**
  * What to look for, and where it may be.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Options {
   /** Calendars or address books. */
@@ -413,7 +414,7 @@ export interface Options {
  * `server` is an `http://` URL, and rejects a server that leads from HTTPS to
  * plain HTTP.
  *
- * @category discovery
+ * @since 0.16.0
  */
 export const discover: (
   server: string,

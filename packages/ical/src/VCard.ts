@@ -15,6 +15,7 @@
  * version in `sourceVersion`. vCard 4.0 is written unless vCard 3.0 is asked for.
  *
  * @module
+ * @since 0.1.0
  */
 
 import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
@@ -31,9 +32,9 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
-import { type Block, blocks, positionIn } from "./blocks.js";
-import * as ContentLine from "./ContentLine.js";
-import * as Legacy from "./vcardLegacy.js";
+import { type Block, blocks, positionIn } from "./internal/blocks.ts";
+import * as ContentLine from "./ContentLine.ts";
+import * as Legacy from "./internal/vcardLegacy.ts";
 
 // ---------------------------------------------------------------------------
 // Model
@@ -43,7 +44,7 @@ import * as Legacy from "./vcardLegacy.js";
  * One property instance: its value, plus its parameters and group when it
  * has any.
  *
- * @category models
+ * @since 0.1.0
  */
 export interface Property<A = string> {
   readonly value: A;
@@ -54,7 +55,7 @@ export interface Property<A = string> {
 /**
  * The structured value of `N` (RFC 6350 §6.2.2): each component is a list.
  *
- * @category models
+ * @since 0.1.0
  */
 export interface Name {
   readonly familyNames: ReadonlyArray<string>;
@@ -68,7 +69,7 @@ export interface Name {
  * The structured value of `ADR` (RFC 6350 §6.3.1): each component is a list.
  * RFC 6350 asks writers to leave `poBox` and `extendedAddress` empty.
  *
- * @category models
+ * @since 0.1.0
  */
 export interface Address {
   readonly poBox: ReadonlyArray<string>;
@@ -84,7 +85,7 @@ export interface Address {
  * The structured value of `GENDER` (RFC 6350 §6.2.7): a sex (`M`, `F`, `O`,
  * `N`, `U` or empty) and an optional free-form identity.
  *
- * @category models
+ * @since 0.1.0
  */
 export interface Gender {
   readonly sex: string;
@@ -101,7 +102,7 @@ export interface Gender {
  * `nickname` and `categories` are comma lists; `org` lists the organisation
  * name then its units. Empty lists are omitted.
  *
- * @category models
+ * @since 0.1.0
  */
 export interface VCard {
   readonly version: "4.0";
@@ -153,7 +154,7 @@ export interface VCard {
  * `line` and `column` (both 1-based) locate the failing line, or the card's
  * `BEGIN` line for a card-level failure.
  *
- * @category errors
+ * @since 0.1.0
  */
 export class VCardParseError extends Schema.TaggedError<
   VCardParseError,
@@ -169,7 +170,7 @@ export class VCardParseError extends Schema.TaggedError<
  * bypassed the types), or holds a line that is not safe to write (a line break
  * in a value that is not TEXT, or a delimiter in a name).
  *
- * @category errors
+ * @since 0.1.0
  */
 export class VCardEncodeError extends Schema.TaggedError<
   VCardEncodeError,
@@ -188,7 +189,7 @@ export class VCardEncodeError extends Schema.TaggedError<
  * const card: VCard.VCard = { ...VCard.make("Jane Doe"), email: [{ value: "jane@example.com" }] }
  * ```
  *
- * @category constructors
+ * @since 0.1.0
  */
 export const make = (fn: string): VCard => ({ version: "4.0", fn: [{ value: fn }] });
 
@@ -216,7 +217,7 @@ const preference = /*#__PURE__*/ Compiler.jit(/*#__PURE__*/ Parser.allConsuming(
  * The `TYPE` values of a property, lower-cased, with comma lists inside one
  * quoted value (`TYPE="work,voice"`) split.
  *
- * @category accessors
+ * @since 0.1.0
  */
 export const types = (property: Property<unknown>): ReadonlyArray<string> =>
   Arr.flatMap(
@@ -235,7 +236,7 @@ export const types = (property: Property<unknown>): ReadonlyArray<string> =>
  * without a `PREF` that is an unsigned integer rank last, and ties keep
  * their order.
  *
- * @category accessors
+ * @since 0.1.0
  */
 export const preferred = <A>(properties: ReadonlyArray<Property<A>>): Option.Option<Property<A>> =>
   Arr.head(
@@ -626,7 +627,7 @@ const toCard = (
  * cards[0]?.n?.value.givenNames // ["Jane"]
  * ```
  *
- * @category parsing
+ * @since 0.1.0
  */
 export const parseResult = (text: string): Result.Result<ReadonlyArray<VCard>, VCardParseError> =>
   readBlock({ text, newlines: 0 });
@@ -711,12 +712,11 @@ const readBlock = (block: Block): Result.Result<ReadonlyArray<VCard>, VCardParse
  * @example
  * ```ts
  * import { VCard } from "@thomasfosterau/effect-ical"
- * import * as Effect from "effect/Effect"
  *
  * const program = VCard.parse("BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Jane Doe\r\nEND:VCARD\r\n")
  * ```
  *
- * @category parsing
+ * @since 0.1.0
  */
 export const parse = (text: string): Effect.Effect<ReadonlyArray<VCard>, VCardParseError> =>
   Effect.suspend(() => Effect.fromResult(parseResult(text)));
@@ -812,7 +812,7 @@ const readCards = (
  * )
  * ```
  *
- * @category parsing
+ * @since 0.16.0
  */
 export const parseStream = <E, R>(
   text: Stream.Stream<string, E, R>,
@@ -944,7 +944,7 @@ const cardLines = (card: VCard): ReadonlyArray<ContentLine.ContentLine> =>
 /**
  * How to write a card.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface EncodeOptions {
   /** The vCard version to write: `"4.0"` unless given. */
@@ -955,7 +955,7 @@ export interface EncodeOptions {
  * An encoder of one card or a list of cards. The overload without options
  * comes last, so that `Arr.map(cards, VCard.encodeResult)` type-checks.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface EncodeCards<A> {
   (cards: VCard | ReadonlyArray<VCard>, options: EncodeOptions): A;
@@ -1007,7 +1007,7 @@ const isCardList = (value: VCard | ReadonlyArray<VCard>): value is ReadonlyArray
  * // "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Jane Doe\r\nEND:VCARD\r\n"
  * ```
  *
- * @category encoding
+ * @since 0.1.0
  */
 export const encodeResult: EncodeCards<Result.Result<string, VCardEncodeError>> = (
   cards: VCard | ReadonlyArray<VCard>,
@@ -1034,7 +1034,7 @@ export const encodeResult: EncodeCards<Result.Result<string, VCardEncodeError>> 
  * const program = VCard.encode([VCard.make("Jane Doe"), VCard.make("John Doe")])
  * ```
  *
- * @category encoding
+ * @since 0.1.0
  */
 export const encode: EncodeCards<Effect.Effect<string, VCardEncodeError>> = (
   cards: VCard | ReadonlyArray<VCard>,

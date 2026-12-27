@@ -14,8 +14,8 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import * as DavXml from "./DavXml.js";
-import * as WebDav from "./WebDav.js";
+import * as DavXml from "../DavXml.ts";
+import * as WebDav from "../WebDav.ts";
 
 /** The failures of a request whose response is a multistatus. */
 export type ReadFailure = WebDav.DavError | WebDav.DavMalformedResponse | DavXml.DavXmlError;

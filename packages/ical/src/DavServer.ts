@@ -20,6 +20,7 @@
  * does not export it.
  *
  * @module
+ * @since 0.16.0
  */
 
 import type { QName } from "@thomasfosterau/effect-xml/Name";
@@ -44,16 +45,16 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import * as Conformance from "./Conformance.js";
-import * as ServerXml from "./davServerXml.js";
-import * as Search from "./davSearch.js";
-import * as DavStorage from "./DavStorage.js";
-import * as DavXml from "./DavXml.js";
-import * as Encoder from "./encoder.js";
-import * as FreeBusy from "./FreeBusy.js";
-import * as Parser from "./parser.js";
-import * as TimeZone from "./TimeZone.js";
-import * as VCard from "./VCard.js";
+import * as Conformance from "./Conformance.ts";
+import * as ServerXml from "./internal/davServerXml.ts";
+import * as Search from "./internal/davSearch.ts";
+import * as DavStorage from "./DavStorage.ts";
+import * as DavXml from "./DavXml.ts";
+import * as Encoder from "./encoder.ts";
+import * as FreeBusy from "./FreeBusy.ts";
+import * as Parser from "./parser.ts";
+import * as TimeZone from "./TimeZone.ts";
+import * as VCard from "./VCard.ts";
 
 const { dav, caldav, carddav, calendarServer } = DavXml;
 const { value } = ServerXml;
@@ -65,7 +66,7 @@ const { value } = ServerXml;
 /**
  * The user who sent a request.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface User {
   /**
@@ -84,7 +85,7 @@ export interface User {
 /**
  * How to answer a request.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Options {
   /** The path of the route, as programs see it: `/dav`. */
@@ -1381,10 +1382,10 @@ const respondRefused = ({ status, conditions, allow }: Refused) => {
  * import * as HttpRouter from "effect/http/HttpRouter"
  * import * as HttpServerResponse from "effect/http/HttpServerResponse"
  * import type { HttpServerRequest } from "effect/http/HttpServerRequest"
- * import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer"
  *
- * declare const signIn: Effect.Effect<DavServer.User, "wrong", HttpServerRequest>
+ * // Check who asks here: look at the request's `Authorization` header.
+ * const signIn: Effect.Effect<DavServer.User, "wrong", HttpServerRequest> = Effect.fail("wrong")
  *
  * const signInFirst = HttpServerResponse.empty({
  *   status: 401,
@@ -1404,7 +1405,7 @@ import * as Layer from "effect/Layer"
  * ).pipe(HttpRouter.provideRequest(DavStorage.layerMemory))
  * ```
  *
- * @category responses
+ * @since 0.16.0
  */
 export const respond: (
   options: Options,
@@ -1428,7 +1429,7 @@ export const respond: (
  * Two routes that lead a program to the server when its user gives only a
  * domain: `/.well-known/caldav` and `/.well-known/carddav` (RFC 6764).
  *
- * @category routes
+ * @since 0.16.0
  */
 export const wellKnown = (path: string): Layer.Layer<never, never, HttpRouter.HttpRouter> => {
   const toServer = HttpServerResponse.redirect(baseOf({ path }), { status: 307 });

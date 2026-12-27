@@ -124,6 +124,13 @@ export default defineConfig({
           "packages/microsoft-graph/src/index.ts",
           "packages/microsoft-graph/src/internal/exchange.ts",
           "packages/twilio/src/Webhook.ts",
+          "packages/ical/src/CalendarFeed.ts",
+          "packages/ical/src/DavAuth.ts",
+          "packages/ical/src/DavDiscovery.ts",
+          "packages/ical/src/DavLock.ts",
+          "packages/ical/src/DavServer.ts",
+          "packages/ical/src/WebDav.ts",
+          "packages/ical/src/internal/davObjects.ts",
           "tests/dist-consumer/src/consumer.ts",
           "**/tests/**/*.ts",
         ],
@@ -266,6 +273,45 @@ export default defineConfig({
           "effect/prefer-option-over-null": "off",
         },
       },
+      // effect-ical's setters copy a Schema class instance's fields into its own
+      // constructor (`new Event({ ...event, summary })`), and its tests spread
+      // instances into plain records on purpose: the dropped prototype is the
+      // point, and `new` restores it in `src/`.
+      {
+        files: [
+          "packages/ical/src/Calendar.ts",
+          "packages/ical/src/Event.ts",
+          "packages/ical/src/Todo.ts",
+          "packages/ical/tests/**/*.ts",
+        ],
+        rules: {
+          "typescript/no-misused-spread": "off",
+        },
+      },
+      // The test harness is where effect-ical's tests run an Effect, and each
+      // example script is an entry point whose last line runs its program.
+      {
+        files: ["packages/ical/tests/helpers/effect.ts", "packages/ical/examples/*.ts"],
+        rules: {
+          "effect/effect-run-in-body": "off",
+        },
+      },
+      // `fold` runs over every character the encoders write: a plain loop
+      // folds a long line many times faster than the array version.
+      {
+        files: ["packages/ical/src/ContentLine.ts"],
+        rules: {
+          "effect/imperative-loops": "off",
+        },
+      },
+      // Runs the WebDAV client against a `node:http` server, because only a real
+      // transport shows that WebDAV's methods and the redirects work.
+      {
+        files: ["packages/ical/tests/web-dav.test.ts"],
+        rules: {
+          "effect/use-http-client-service": "off",
+        },
+      },
       // effect-connect-node is the Node adapter: it reads `node:net`, and its
       // test stands up a real SMTP server on loopback with it.
       {
@@ -319,6 +365,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-react-email#check",
           "@thomasfosterau/effect-connect-mjml#check",
           "@thomasfosterau/effect-connect-l10n#check",
+          "@thomasfosterau/effect-ical#check",
           "@thomasfosterau/effect-connect-node#check",
           "@thomasfosterau/effect-connect-cloudflare#check",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#check",
@@ -332,6 +379,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-react-email#docgen",
           "@thomasfosterau/effect-connect-mjml#docgen",
           "@thomasfosterau/effect-connect-l10n#docgen",
+          "@thomasfosterau/effect-ical#docgen",
           "@thomasfosterau/effect-connect-node#docgen",
           "@thomasfosterau/effect-connect-cloudflare#docgen",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#docgen",
@@ -379,6 +427,7 @@ export default defineConfig({
           "@thomasfosterau/effect-connect-react-email#build",
           "@thomasfosterau/effect-connect-mjml#build",
           "@thomasfosterau/effect-connect-l10n#build",
+          "@thomasfosterau/effect-ical#build",
           "@thomasfosterau/effect-connect-node#build",
           "@thomasfosterau/effect-connect-cloudflare#build",
           "@thomasfosterau/effect-connect-alchemy-cloudflare#build",
@@ -417,6 +466,7 @@ export default defineConfig({
         },
         "packages/mjml/src/**": { lines: 95, statements: 95, functions: 90, branches: 95 },
         "packages/l10n/src/**": { lines: 100, statements: 100, functions: 100, branches: 100 },
+        "packages/ical/src/**": { lines: 98, statements: 98, functions: 97, branches: 95 },
         "packages/node/src/**": { lines: 100, statements: 100, functions: 100, branches: 100 },
         "packages/cloudflare/src/**": { lines: 98, statements: 96, functions: 95, branches: 100 },
         "packages/react-email/src/**": { lines: 93, statements: 94, functions: 88, branches: 94 },

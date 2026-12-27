@@ -7,15 +7,13 @@
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as RuleDates from "./ruleDates.js";
-import type * as Value from "./Value.js";
+import * as RuleDates from "./ruleDates.ts";
+import type * as Value from "../Value.ts";
 
 /**
  * A rule that has no meaning, or none that can be worked out: its parts do not
  * fit together, its `until` cannot be compared with its start, or it goes on
  * without ever finding another date (the 30th of February).
- *
- * @category errors
  */
 export class RecurrenceError extends Schema.TaggedError<
   RecurrenceError,

@@ -26,7 +26,7 @@ import {
   fromText,
   intBetween,
   pad,
-} from "./valueText.js";
+} from "./valueText.ts";
 
 // ---------------------------------------------------------------------------
 // Dates and times
@@ -76,8 +76,6 @@ const isWritable = (value: PartialFields): boolean => {
  * The text has no form for every combination: a year with a day needs the
  * month between them, and a time after a date needs the hour. `offset` is in
  * seconds east of UTC, `0` for `Z`; a time without it is local.
- *
- * @category models
  */
 export const DateAndOrTime = /*#__PURE__*/ Schema.TaggedStruct("DateAndOrTime", {
   .../*#__PURE__*/ Struct.map(dateTimeFields, Schema.optionalKey),
@@ -94,8 +92,6 @@ export const DateAndOrTime = /*#__PURE__*/ Schema.TaggedStruct("DateAndOrTime", 
 
 /**
  * The type of a {@link DateAndOrTime}.
- *
- * @category models
  */
 export type DateAndOrTime = typeof DateAndOrTime.Type;
 
@@ -103,8 +99,6 @@ export type DateAndOrTime = typeof DateAndOrTime.Type;
  * A complete date and time (`TIMESTAMP`, RFC 6350 §4.3.5), as `REV` has.
  * `offset` is in seconds east of UTC, `0` for `Z`; without it the time is
  * local.
- *
- * @category models
  */
 export const Timestamp = /*#__PURE__*/ Schema.TaggedStruct("Timestamp", {
   ...dateTimeFields,
@@ -113,8 +107,6 @@ export const Timestamp = /*#__PURE__*/ Schema.TaggedStruct("Timestamp", {
 
 /**
  * The type of a {@link Timestamp}.
- *
- * @category models
  */
 export type Timestamp = typeof Timestamp.Type;
 
@@ -265,8 +257,6 @@ const partialText = (value: PartialFields): string =>
  * Schema.decodeSync(Value.DateAndOrTimeFromString)("--0412")
  * // { _tag: "DateAndOrTime", month: 4, day: 12 }
  * ```
- *
- * @category schemas
  */
 export const DateAndOrTimeFromString = /*#__PURE__*/ fromText(
   DateAndOrTime,
@@ -293,8 +283,6 @@ const timestamp = /*#__PURE__*/ Parser.seqWith(
 /**
  * Reads a `TIMESTAMP`, which `REV` has: `19961022T140000Z`,
  * `19961022T140000-05`.
- *
- * @category schemas
  */
 export const TimestampFromString = /*#__PURE__*/ fromText(
   Timestamp,
@@ -409,8 +397,6 @@ const wellFormed = /*#__PURE__*/ Compiler.jit(
  * `LANGUAGE` parameter have: `en`, `zh-Hant-TW`, `x-private`. The text is
  * kept as it is, once it has the form of a tag; whether its parts are
  * registered is not checked.
- *
- * @category schemas
  */
 export const LanguageTag = /*#__PURE__*/ Schema.String.check(
   constraint(
@@ -424,7 +410,5 @@ export const LanguageTag = /*#__PURE__*/ Schema.String.check(
 
 /**
  * The type of a {@link LanguageTag}.
- *
- * @category models
  */
 export type LanguageTag = typeof LanguageTag.Type;

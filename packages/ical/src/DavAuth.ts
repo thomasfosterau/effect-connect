@@ -8,6 +8,7 @@
  * not export it.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -141,7 +142,7 @@ const challengesOf = (
 /**
  * The hosts to sign in to.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Hosts {
   /**
@@ -156,7 +157,7 @@ export interface Hosts {
 /**
  * A user's name and password.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Password extends Hosts {
   readonly username: string;
@@ -167,7 +168,7 @@ export interface Password extends Hosts {
 /**
  * Adds sign-in to a client.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface SignIn {
   <E, R>(
@@ -313,7 +314,7 @@ const signIn =
  * )
  * ```
  *
- * @category schemes
+ * @since 0.16.0
  */
 export const basic = (options: Password & { readonly isPreemptive?: boolean }): SignIn => {
   const { username, password, isPreemptive = true } = options;
@@ -354,7 +355,7 @@ const useToken = <E>(
  * requests at the same time can both call `refresh`. When either fails, the
  * request fails with an `HttpClientError` that has that failure as its cause.
  *
- * @category schemes
+ * @since 0.16.0
  */
 export const bearer = <E1, E2>(
   options: Hosts & {
@@ -449,7 +450,7 @@ interface Session {
  * ).pipe(Layer.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]))
  * ```
  *
- * @category schemes
+ * @since 0.16.0
  */
 export const digest = (
   options: Password & { readonly allowMd5?: boolean },

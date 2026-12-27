@@ -10,6 +10,7 @@
  * `^'`, `^^`).
  *
  * @module
+ * @since 0.1.0
  */
 
 // The barrel re-exports this module only as a namespace (`export * as ContentLine`),
@@ -30,7 +31,7 @@ import * as Str from "effect/String";
  * A parameter written without `=` (vCard 2.1's bare `TEL;HOME:…`) has no
  * values; `X=` has one empty value.
  *
- * @category models
+ * @since 0.1.0
  */
 export interface Parameter {
   readonly name: string;
@@ -44,7 +45,7 @@ export interface Parameter {
  * The value is kept verbatim: TEXT escapes are not decoded (see
  * {@link unescapeText}). Parameter values are unquoted and caret-decoded.
  *
- * @category models
+ * @since 0.1.0
  */
 export interface ContentLine {
   readonly group?: string;
@@ -56,7 +57,7 @@ export interface ContentLine {
 /**
  * One unfolded line of the input and the offset where it starts.
  *
- * @category models
+ * @since 0.1.0
  */
 export interface UnfoldedLine {
   readonly text: string;
@@ -66,7 +67,7 @@ export interface UnfoldedLine {
 /**
  * A 1-based line and column in the input.
  *
- * @category models
+ * @since 0.1.0
  */
 export interface Position {
   readonly line: number;
@@ -81,7 +82,7 @@ export interface Position {
  * `line` and `column` (both 1-based) locate where the failing line starts in
  * the input when the error comes from {@link parseAll}.
  *
- * @category errors
+ * @since 0.1.0
  */
 export class ContentLineError extends Schema.TaggedError<
   ContentLineError,
@@ -156,7 +157,7 @@ const unfoldedLines = /*#__PURE__*/ Compiler.jit(
  * ContentLine.unfold("SUMMARY:Long\r\n  line\r\n").map((line) => line.text) // ["SUMMARY:Long line"]
  * ```
  *
- * @category unfolding
+ * @since 0.1.0
  */
 export const unfold = (text: string): ReadonlyArray<UnfoldedLine> =>
   Result.getOrElse(Parser.parse(unfoldedLines, text), () => []);
@@ -165,7 +166,7 @@ export const unfold = (text: string): ReadonlyArray<UnfoldedLine> =>
  * The 1-based line and column of an offset in `text`, counting lines at each
  * `\n` as {@link unfold} splits them.
  *
- * @category unfolding
+ * @since 0.1.0
  */
 export const positionOf = (text: string, offset: number): Position => {
   const before = text.slice(0, offset);
@@ -213,7 +214,7 @@ const caretDecoded = /*#__PURE__*/ Compiler.jit(
  * Decode RFC 6868 caret escapes in a parameter value: `^n` is a newline,
  * `^'` a double quote and `^^` a caret. Any other `^` is kept.
  *
- * @category parameters
+ * @since 0.1.0
  */
 export const decodeParameterValue = (value: string): string =>
   Result.getOrElse(Parser.parse(caretDecoded, value), () => value);
@@ -223,7 +224,7 @@ export const decodeParameterValue = (value: string): string =>
  * line breaks (`CRLF`, `LF` or a lone `CR`) and double quotes, then double
  * quotes around the value when it contains `:`, `;` or `,`.
  *
- * @category parameters
+ * @since 0.1.0
  */
 export const encodeParameterValue = (value: string): string => {
   const encoded = value
@@ -320,7 +321,7 @@ const contentLine = /*#__PURE__*/ Compiler.jit(
  * line.value // "mailto:jane@example.com"
  * ```
  *
- * @category parsing
+ * @since 0.1.0
  */
 export const parse = (line: string): Result.Result<ContentLine, ContentLineError> =>
   Result.mapError(
@@ -348,7 +349,7 @@ export const parse = (line: string): Result.Result<ContentLine, ContentLineError
  * lines.map((line) => line.name) // ["BEGIN", "FN", "END"]
  * ```
  *
- * @category parsing
+ * @since 0.1.0
  */
 export const parseAll = (
   text: string,
@@ -367,7 +368,7 @@ export const parseAll = (
  * The values of the first parameter named `name` (case-insensitive), if the
  * line has one.
  *
- * @category parameters
+ * @since 0.1.0
  */
 export const getParameter = (
   line: ContentLine,
@@ -398,7 +399,7 @@ const alwaysFits = 25;
  * continuation lines start with a space, and no code point is split. Lines
  * are joined with CRLF; the result has no trailing line ending.
  *
- * @category formatting
+ * @since 0.1.0
  */
 export const fold = (line: string): string => {
   if (line.length <= alwaysFits) {
@@ -492,7 +493,7 @@ const render = (line: ContentLine): string =>
  * }) // Result.succeed('ATTENDEE;CN="Doe, Jane":mailto:jane@example.com')
  * ```
  *
- * @category formatting
+ * @since 0.1.0
  */
 export const format = (line: ContentLine): Result.Result<string, ContentLineError> =>
   Option.match(
@@ -517,7 +518,7 @@ export const format = (line: ContentLine): Result.Result<string, ContentLineErro
  * semicolon and comma get a backslash, and a line break (`CRLF`, `LF` or a
  * lone `CR`) becomes `\n`.
  *
- * @category text
+ * @since 0.1.0
  */
 export const escapeText = (value: string): string =>
   value
@@ -553,7 +554,7 @@ const unescapedText = /*#__PURE__*/ Compiler.jit(
  * decoded. Any other backslash sequence is kept verbatim, as lenient
  * readers do.
  *
- * @category text
+ * @since 0.1.0
  */
 export const unescapeText = (value: string): string =>
   Result.getOrElse(Parser.parse(unescapedText, value), () => value);
@@ -595,7 +596,7 @@ const splitters = {
  * ContentLine.splitValue("Doe;Jane\\;Q;;", ";") // ["Doe", "Jane\\;Q", "", ""]
  * ```
  *
- * @category text
+ * @since 0.1.0
  */
 export const splitValue = (value: string, separator: "," | ";"): ReadonlyArray<string> =>
   Result.getOrElse(Parser.parse(splitters[separator], value), () => [value]);

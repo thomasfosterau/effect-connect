@@ -5,6 +5,7 @@
  * component it is in.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -14,8 +15,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-import { type Block, blocks, positionIn } from "./blocks.js";
-import * as ContentLine from "./ContentLine.js";
+import { type Block, blocks, positionIn } from "./internal/blocks.ts";
+import * as ContentLine from "./ContentLine.ts";
 import {
   assemble,
   componentLists,
@@ -31,8 +32,8 @@ import {
   Step,
   toCalendar,
   unclosed,
-} from "./parser.js";
-import type * as Types from "./types.js";
+} from "./parser.ts";
+import type * as Types from "./types.ts";
 
 /**
  * One part of a calendar, as {@link parseStream} emits it.
@@ -41,7 +42,7 @@ import type * as Types from "./types.js";
  * - `Component`: a component of a type the model has a list for.
  * - `Unknown`: any other component, verbatim.
  *
- * @category streaming
+ * @since 0.16.0
  */
 export type CalendarPart = Data.TaggedEnum<{
   Calendar: { readonly calendar: Types.VCalendar };
@@ -60,7 +61,7 @@ export type CalendarPart = Data.TaggedEnum<{
  * Constructors and matchers for {@link CalendarPart}, such as
  * `CalendarPart.$is("Component")` and `CalendarPart.$match`.
  *
- * @category streaming
+ * @since 0.16.0
  */
 export const CalendarPart = /*#__PURE__*/ Data.taggedEnum<CalendarPart>();
 
@@ -358,7 +359,7 @@ const readInput = (state: State, input: Option.Option<InputLine>): Next =>
  * )
  * ```
  *
- * @category streaming
+ * @since 0.16.0
  */
 export const parseStream = <E, R>(
   text: Stream.Stream<string, E, R>,

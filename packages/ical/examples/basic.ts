@@ -8,8 +8,8 @@
 
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import { encodeSync, parse } from "../src/index.js";
-import type { VCalendar, VEvent } from "../src/index.js";
+import { encodeSync, parse } from "../src/index.ts";
+import type { VCalendar, VEvent } from "../src/index.ts";
 
 /** Runs this example, logging through the `Console` service. */
 export const main = Effect.fn("examples/basic")(function* () {

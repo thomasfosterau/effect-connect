@@ -13,14 +13,24 @@
  * unknown `components`, both verbatim (see {@link Types.Preserved}).
  *
  * @module
+ * @since 0.1.0
  */
 
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import { calendarLines, EncodeError, formatLines, joinLines } from "./components.js";
-import type * as Types from "./types.js";
+import { calendarLines, EncodeError, formatLines, joinLines } from "./internal/components.ts";
+import type * as Types from "./types.ts";
 
-export { EncodeError };
+export {
+  /**
+   * An encoder's failure: a calendar lacks its required `version` or `prodid`,
+   * or a component holds a line that is not safe to write (a line break in a
+   * value that is not TEXT, or a delimiter in a name). `message` says which.
+   *
+   * @since 0.1.0
+   */
+  EncodeError,
+};
 
 /**
  * Encode a {@link Types.VCalendar} as iCalendar text, synchronously.
@@ -39,7 +49,7 @@ export { EncodeError };
  * console.log(Result.getOrElse(result, () => "")) // "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n..."
  * ```
  *
- * @category encoding
+ * @since 0.1.0
  */
 export const encodeResult = (calendar: Types.VCalendar): Result.Result<string, EncodeError> => {
   if (!calendar.version) {
@@ -64,7 +74,7 @@ export const encodeResult = (calendar: Types.VCalendar): Result.Result<string, E
  * const text = await Effect.runPromise(program)
  * ```
  *
- * @category encoding
+ * @since 0.1.0
  */
 export const encode = (calendar: Types.VCalendar): Effect.Effect<string, EncodeError> =>
   Effect.suspend(() => Effect.fromResult(encodeResult(calendar)));
@@ -80,7 +90,7 @@ export const encode = (calendar: Types.VCalendar): Effect.Effect<string, EncodeE
  * const text = encodeSync({ component: "VCALENDAR", version: "2.0", prodid: "-//Example//EN" })
  * ```
  *
- * @category encoding
+ * @since 0.1.0
  */
 export const encodeSync = (calendar: Types.VCalendar): string =>
   Result.match(encodeResult(calendar), {

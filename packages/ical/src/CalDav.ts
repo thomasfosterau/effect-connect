@@ -9,6 +9,7 @@
  * not export it.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
@@ -22,15 +23,15 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
-import * as Objects from "./davObjects.js";
-import * as DavXml from "./DavXml.js";
-import * as Encoder from "./encoder.js";
-import * as FreeBusy from "./FreeBusy.js";
-import * as Parser from "./parser.js";
-import * as Scheduled from "./scheduled.js";
-import type * as Types from "./types.js";
-import type { ValueError } from "./Value.js";
-import * as WebDav from "./WebDav.js";
+import * as Objects from "./internal/davObjects.ts";
+import * as DavXml from "./DavXml.ts";
+import * as Encoder from "./encoder.ts";
+import * as FreeBusy from "./FreeBusy.ts";
+import * as Parser from "./parser.ts";
+import * as Scheduled from "./internal/scheduled.ts";
+import type * as Types from "./types.ts";
+import type { ValueError } from "./Value.ts";
+import * as WebDav from "./WebDav.ts";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -40,7 +41,7 @@ import * as WebDav from "./WebDav.js";
  * The server refused a property, or a calendar cannot be stored as one object:
  * see {@link splitByUid}.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class CalDavError extends Schema.TaggedError<
   CalDavError,
@@ -51,7 +52,7 @@ export class CalDavError extends Schema.TaggedError<
  * The calendar already has an object with that `UID`, at another URL
  * (`CALDAV:no-uid-conflict`).
  *
- * @category errors
+ * @since 0.16.0
  */
 export class CalendarUidConflict extends Schema.TaggedError<
   CalendarUidConflict,
@@ -70,7 +71,7 @@ export class CalendarUidConflict extends Schema.TaggedError<
 /**
  * A calendar on the server, as a collection of objects.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface CalendarCollection {
   readonly url: string;
@@ -94,7 +95,7 @@ export interface CalendarCollection {
 /**
  * What {@link makeCalendar} and {@link updateCalendar} set.
  *
- * @category models
+ * @since 0.16.0
  */
 export type CalendarProperties = Partial<
   Pick<CalendarCollection, "displayName" | "description" | "color" | "timezone">
@@ -104,7 +105,7 @@ export type CalendarProperties = Partial<
  * An object on the server: an event, to-do or journal entry with all its
  * instances, or a free-busy time, and the time zones they use.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface StoredObject {
   readonly url: string;
@@ -118,7 +119,7 @@ export interface StoredObject {
 /**
  * What a search or a multiget found.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface CalendarObjects {
   readonly objects: ReadonlyArray<StoredObject>;
@@ -138,7 +139,7 @@ export interface CalendarObjects {
 /**
  * A span of UTC times, such as `20240101T000000Z`.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Span = Required<DavXml.TimeRange>;
 
@@ -182,7 +183,7 @@ const readCalendar = (resource: WebDav.Resource): Result.Result<CalendarCollecti
  * The calendars in a collection: usually a user's calendar home, one of the
  * URLs of `DavXml.calendarHomeSet`.
  *
- * @category calendars
+ * @since 0.16.0
  */
 export const listCalendars = Effect.fn("CalDav.listCalendars")(function* (
   home: string,
@@ -245,7 +246,7 @@ const isUnsupportedMethod = (error: WebDav.DavError | DavXml.DavXmlError): boole
  * without `MKCALENDAR` is asked with extended `MKCOL` (RFC 5689) instead; some,
  * such as Google's, have neither.
  *
- * @category calendars
+ * @since 0.16.0
  */
 export const makeCalendar = Effect.fn("CalDav.makeCalendar")(function* (
   url: string,
@@ -275,7 +276,7 @@ export const makeCalendar = Effect.fn("CalDav.makeCalendar")(function* (
  * Change the properties given and keep the others. When the server refuses
  * one, it changes none.
  *
- * @category calendars
+ * @since 0.16.0
  */
 export const updateCalendar = Effect.fn("CalDav.updateCalendar")(function* (
   url: string,
@@ -295,7 +296,7 @@ export const updateCalendar = Effect.fn("CalDav.updateCalendar")(function* (
 /**
  * A user, group, room or other resource on the server.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Principal {
   readonly url: string;
@@ -317,7 +318,7 @@ export interface Principal {
  *   CalDav.searchPrincipals(principal, { displayName: typed })
  * ```
  *
- * @category people
+ * @since 0.16.0
  */
 export const searchPrincipals = Effect.fn("CalDav.searchPrincipals")(function* (
   principal: string,
@@ -368,7 +369,7 @@ const objectProperties = [DavXml.getEtag, DavXml.scheduleTag, DavXml.calendarDat
 /**
  * Read an object.
  *
- * @category objects
+ * @since 0.16.0
  */
 export const getObject = Effect.fn("CalDav.getObject")(function* (
   url: string,
@@ -383,7 +384,7 @@ export const getObject = Effect.fn("CalDav.getObject")(function* (
  * Read several objects in one request. Give their URLs in full, as the other
  * operations return them. One that the server leaves out is in `failed`.
  *
- * @category objects
+ * @since 0.16.0
  */
 export const getObjects = Effect.fn("CalDav.getObjects")(function* (
   calendar: string,
@@ -409,7 +410,7 @@ const partialData = (kind: string, { start, end }: Span): Xml.XmlElement =>
 /**
  * What {@link queryObjects} looks for, and how much of each object it returns.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Query {
   /**
@@ -447,7 +448,7 @@ export interface Query {
  *   CalDav.queryObjects(calendar.url, { filter: { name: "VEVENT", timeRange: january } })
  * ```
  *
- * @category objects
+ * @since 0.16.0
  */
 export const queryObjects = Effect.fn("CalDav.queryObjects")(function* (
   calendar: string,
@@ -473,7 +474,7 @@ export const queryObjects = Effect.fn("CalDav.queryObjects")(function* (
 /**
  * When the user is busy, from the events in a calendar.
  *
- * @category objects
+ * @since 0.16.0
  */
 export const freeBusy = Effect.fn("CalDav.freeBusy")(function* (
   calendar: string,
@@ -582,7 +583,7 @@ const joinContents = (all: ReadonlyArray<Contents>): Contents =>
  *   })
  * ```
  *
- * @category objects
+ * @since 0.16.0
  */
 export const splitByUid = (calendar: Types.VCalendar): ReadonlyArray<Types.VCalendar> => {
   const shared = Struct.omit(calendar, [
@@ -651,7 +652,7 @@ const putObject = (
  * The result has no `etag` when the server may have changed the object it
  * stored; read it with {@link getObject} before you update it.
  *
- * @category objects
+ * @since 0.16.0
  */
 export const createObject = Effect.fn("CalDav.createObject")(function* (
   calendar: string,
@@ -674,7 +675,7 @@ export const createObject = Effect.fn("CalDav.createObject")(function* (
  * The result has no `etag` when the server may have changed the object it
  * stored, as iCloud does.
  *
- * @category objects
+ * @since 0.16.0
  */
 export const updateObject = Effect.fn("CalDav.updateObject")(function* ({
   url,
@@ -704,7 +705,7 @@ export const updateObject = Effect.fn("CalDav.updateObject")(function* ({
  * It fails with `DavPreconditionFailed` when the organizer has changed the
  * object: read it again and redo the answer.
  *
- * @category scheduling
+ * @since 0.16.0
  */
 export const updateParticipation = Effect.fn("CalDav.updateParticipation")(function* ({
   url,
@@ -728,7 +729,7 @@ export const updateParticipation = Effect.fn("CalDav.updateParticipation")(funct
 /**
  * What the server knows about when one person is busy.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Availability {
   /** Their address as the server writes it, such as `mailto:me@example.com`. */
@@ -742,7 +743,7 @@ export interface Availability {
 /**
  * What {@link availability} asks. Addresses include their `mailto:`.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface AvailabilityOptions {
   /** One of the user's own addresses. */
@@ -780,7 +781,7 @@ const readAnswer = (text: string): Option.Option<Types.VFreeBusy> =>
  *   })
  * ```
  *
- * @category scheduling
+ * @since 0.16.0
  */
 export const availability = Effect.fn("CalDav.availability")(function* (
   outbox: string,
@@ -817,14 +818,14 @@ export const availability = Effect.fn("CalDav.availability")(function* (
 /**
  * Who sends the messages to someone: the server, the client itself, or nobody.
  *
- * @category models
+ * @since 0.16.0
  */
 export type ScheduleAgent = "SERVER" | "CLIENT" | "NONE";
 
 /**
  * How messages to the organizer or an attendee are sent (RFC 6638 §7).
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Delivery {
   /** Their address as the object has it. */
@@ -866,7 +867,7 @@ const statusesOf = (person: Scheduled.Attendee): ReadonlyArray<string> =>
  * How messages to the organizer and to each attendee of a component are sent,
  * and what became of the last one.
  *
- * @category scheduling
+ * @since 0.16.0
  */
 export const deliveries = (component: Component): ReadonlyArray<Delivery> =>
   Arr.map(people(component), (person) => ({
@@ -891,7 +892,7 @@ export const deliveries = (component: Component): ReadonlyArray<Delivery> =>
  * Without `to`, it is for the organizer and every attendee. A component that
  * does not have that address stays as it is.
  *
- * @category scheduling
+ * @since 0.16.0
  */
 export const setDelivery = <A extends Component>(
   component: A,

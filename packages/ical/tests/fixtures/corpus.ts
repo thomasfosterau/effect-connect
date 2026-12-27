@@ -22,8 +22,8 @@ import {
   createTodo,
   encode,
   parse,
-} from "../../src/index.js";
-import type { VCalendar, VEvent, VTodo } from "../../src/index.js";
+} from "../../src/index.ts";
+import type { VCalendar, VEvent, VTodo } from "../../src/index.ts";
 
 /** Calendar texts fed to the parser (and to `Calendar.decode`). */
 export const parseInputs: R.ReadonlyRecord<string, string> = {

@@ -2,3 +2,6 @@
 pnpm-lock.yaml linguist-generated=true
 # Golden MIME messages: their CRLF line ends are the point.
 *.eml -text
+# iCalendar and vCard files end their lines with CRLF.
+*.ics text eol=crlf
+*.vcf text eol=crlf

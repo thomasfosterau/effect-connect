@@ -8,6 +8,7 @@
  * not export it.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -29,7 +30,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import type * as Xml from "@thomasfosterau/effect-xml/Xml";
-import * as DavXml from "./DavXml.js";
+import * as DavXml from "./DavXml.ts";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -53,7 +54,7 @@ const refusal = {
 /**
  * There is no resource at that URL (404).
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavNotFound extends Schema.TaggedError<
   DavNotFound,
@@ -65,7 +66,7 @@ export class DavNotFound extends Schema.TaggedError<
  * since `ifMatch` was read, or it exists although the request said
  * `ifNoneMatch: "*"` or `overwrite: false`. Read it again before you retry.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavPreconditionFailed extends Schema.TaggedError<
   DavPreconditionFailed,
@@ -76,7 +77,7 @@ export class DavPreconditionFailed extends Schema.TaggedError<
  * The server refuses the request (403). `conditions` may say why, such as
  * `{DAV:}valid-sync-token`.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavForbidden extends Schema.TaggedError<
   DavForbidden,
@@ -87,7 +88,7 @@ export class DavForbidden extends Schema.TaggedError<
  * The request conflicts with the state of the server (409), such as a `PUT`
  * into a collection that does not exist.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavConflict extends Schema.TaggedError<
   DavConflict,
@@ -98,7 +99,7 @@ export class DavConflict extends Schema.TaggedError<
  * Someone else has a lock on the resource (423), or this request does not say
  * that it has the lock.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavLocked extends Schema.TaggedError<DavLocked, { readonly brand: unique symbol }>()(
   "DavLocked",
@@ -108,7 +109,7 @@ export class DavLocked extends Schema.TaggedError<DavLocked, { readonly brand: u
 /**
  * The server has no room for the resource (507).
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavInsufficientStorage extends Schema.TaggedError<
   DavInsufficientStorage,
@@ -119,7 +120,7 @@ export class DavInsufficientStorage extends Schema.TaggedError<
  * The server answered with any other status that the request does not expect:
  * 401, 500, or a success that is not the one the method has.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavUnexpectedStatus extends Schema.TaggedError<
   DavUnexpectedStatus,
@@ -130,7 +131,7 @@ export class DavUnexpectedStatus extends Schema.TaggedError<
  * A `DELETE`, `COPY` or `MOVE` of a collection failed for some of its members
  * (207), and was done for the others. `failures` says for which.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavPartialFailure extends Schema.TaggedError<
   DavPartialFailure,
@@ -145,7 +146,7 @@ export class DavPartialFailure extends Schema.TaggedError<
 /**
  * The server answered with a body that is not the XML it should be.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavMalformedResponse extends Schema.TaggedError<
   DavMalformedResponse,
@@ -160,7 +161,7 @@ export class DavMalformedResponse extends Schema.TaggedError<
 /**
  * A response whose status is a refusal.
  *
- * @category errors
+ * @since 0.16.0
  */
 export type DavRefusal =
   | DavNotFound
@@ -175,7 +176,7 @@ export type DavRefusal =
  * Any failure of a request: a refusal, or an `HttpClientError` when there was
  * no response.
  *
- * @category errors
+ * @since 0.16.0
  */
 export type DavError = DavRefusal | HttpClientError;
 
@@ -183,7 +184,7 @@ export type DavError = DavRefusal | HttpClientError;
  * Whether a refusal names a condition:
  * `hasCondition(error, DavXml.dav("valid-sync-token"))`.
  *
- * @category errors
+ * @since 0.16.0
  */
 export const hasCondition = (
   error: Pick<DavRefusal, "conditions">,
@@ -216,7 +217,7 @@ const canonicalSegment = (segment: string): string =>
  * URLs that {@link isSameUrl} takes to be the same have the same one. Send
  * requests to the URL as the server wrote it.
  *
- * @category urls
+ * @since 0.16.0
  */
 export const normalizeUrl = (url: string): string =>
   Result.match(Url.fromString(url), {
@@ -230,7 +231,7 @@ export const normalizeUrl = (url: string): string =>
  * percent-encoded: `/caf%C3%A9` is `/caf%c3%a9` and `/café`, and `/a%40b` is
  * `/a@b`. An encoded `/` (`%2F`) stays distinct from a `/`, and `/a` from `/a/`.
  *
- * @category urls
+ * @since 0.16.0
  */
 export const isSameUrl = (self: string, that: string): boolean =>
   normalizeUrl(self) === normalizeUrl(that);
@@ -239,7 +240,7 @@ export const isSameUrl = (self: string, that: string): boolean =>
  * An `href` in full, resolved against the URL of the resource it came with. One
  * that is not a URL stays as it is, so that a request to it fails.
  *
- * @category urls
+ * @since 0.16.0
  */
 export const resolveUrl = (href: string, base: string): string =>
   Result.match(Url.fromString(href, base), {
@@ -255,14 +256,14 @@ export const resolveUrl = (href: string, base: string): string =>
  * How far a request reaches: the resource, also its members, or everything
  * below it.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Depth = 0 | 1 | "infinity";
 
 /**
  * What a multistatus says about one resource, with its `href` resolved.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Resource extends DavXml.Response {
   /**
@@ -277,7 +278,7 @@ export interface Resource extends DavXml.Response {
  * status of its own that is a failure; {@link DavXml.readProperty} reads only
  * those that succeeded.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Resources extends Omit<DavXml.Multistatus, "responses"> {
   readonly responses: ReadonlyArray<Resource>;
@@ -286,7 +287,7 @@ export interface Resources extends Omit<DavXml.Multistatus, "responses"> {
 /**
  * A resource's content.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Content {
   readonly text: string;
@@ -298,7 +299,7 @@ export interface Content {
 /**
  * What a server supports for a resource.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Capabilities {
   /** The compliance classes of the `DAV` header: `1`, `calendar-access`, … */
@@ -310,7 +311,7 @@ export interface Capabilities {
 /**
  * The methods that WebDAV and its extensions add to HTTP.
  *
- * @category models
+ * @since 0.16.0
  */
 export type DavMethod =
   | "ACL"
@@ -329,7 +330,7 @@ export type DavMethod =
  * against the client's `baseUrl`. One that names another server is sent there,
  * with whatever credentials the `HttpClient` adds.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Service {
   /**
@@ -420,7 +421,7 @@ export interface Service {
 /**
  * A lock that the program has, for {@link HeldLocks}.
  *
- * @category locks
+ * @since 0.16.0
  */
 export interface HeldLock {
   /** The URL of the locked resource, in full. */
@@ -433,7 +434,7 @@ export interface HeldLock {
  * request that can change something on the same server names them in its `If`
  * header, and fails with {@link DavPreconditionFailed} when they have ended.
  *
- * @category locks
+ * @since 0.16.0
  */
 export const HeldLocks: Context.Reference<ReadonlyArray<HeldLock>> =
   /*#__PURE__*/ Context.Reference("@thomasfosterau/effect-ical/WebDav/HeldLocks", {
@@ -588,7 +589,7 @@ const overwriteHeader = (overwrite = true): string => (overwrite ? "T" : "F");
 /**
  * Make a client that sends its requests with the `HttpClient` in the context.
  *
- * @category constructors
+ * @since 0.16.0
  */
 export const make = ({
   baseUrl,
@@ -728,7 +729,7 @@ export const make = ({
  * })
  * ```
  *
- * @category services
+ * @since 0.16.0
  */
 export class WebDav extends Context.Service<WebDav, Service>()(
   "@thomasfosterau/effect-ical/WebDav",
@@ -760,7 +761,7 @@ export class WebDav extends Context.Service<WebDav, Service>()(
  * )
  * ```
  *
- * @category services
+ * @since 0.16.0
  */
 export const layer = (
   options: Parameters<typeof make>[0],

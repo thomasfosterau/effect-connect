@@ -86,6 +86,11 @@ catalogs:
   # tokens use `effect/crypto`, which effect 4.1.0 added.
   crypto-peers:
     effect: ^4.1.0
+  # effect-ical: sign-in and feeds use `effect/crypto`, which effect 4.1.0 added.
+  ical-peers:
+    effect: ^4.1.0
+    "@thomasfosterau/effect-parse": ^0.6.2
+    "@thomasfosterau/effect-xml": ^0.8.0
   # effect-connect-l10n: effect-l10n 0.1 peers on effect ^4.1.2.
   l10n-peers:
     effect: ^4.1.2

@@ -9,6 +9,7 @@
  * component, with its `TZID` and `VALUE`.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
@@ -24,10 +25,10 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
-import type { Encodable } from "./components.js";
-import type * as ContentLine from "./ContentLine.js";
-import { fieldValues } from "./fields.js";
-import type * as Types from "./types.js";
+import type { Encodable } from "./internal/components.ts";
+import type * as ContentLine from "./ContentLine.ts";
+import { fieldValues } from "./internal/fields.ts";
+import type * as Types from "./types.ts";
 import {
   constraint,
   dateFields,
@@ -42,15 +43,49 @@ import {
   signed,
   signedValue,
   type YearMonthDay,
-} from "./valueText.js";
+} from "./internal/valueText.ts";
 
 export {
+  /**
+   * A date, a time or both, with parts left out (`DATE-AND-OR-TIME`, RFC 6350
+   * §4.3.4). A birthday without its year is `{ month: 4, day: 12 }`.
+   *
+   * @since 0.16.0
+   */
   DateAndOrTime,
+  /**
+   * Reads a `DATE-AND-OR-TIME`, which `BDAY` and `ANNIVERSARY` have: `19850412`,
+   * `1985-04`, `--0412`, `T1022`, `19850412T102200Z`. It covers `DATE`, `TIME`
+   * after its `T`, and `DATE-TIME` as well.
+   *
+   * @since 0.16.0
+   */
   DateAndOrTimeFromString,
+  /**
+   * A `LANGUAGE-TAG` (RFC 6350 §4.8, RFC 5646 §2.1), which `LANG` and the
+   * `LANGUAGE` parameter have: `en`, `zh-Hant-TW`, `x-private`. The text is
+   * kept as it is, once it has the form of a tag; whether its parts are
+   * registered is not checked.
+   *
+   * @since 0.16.0
+   */
   LanguageTag,
+  /**
+   * A complete date and time (`TIMESTAMP`, RFC 6350 §4.3.5), as `REV` has.
+   * `offset` is in seconds east of UTC, `0` for `Z`; without it the time is
+   * local.
+   *
+   * @since 0.16.0
+   */
   Timestamp,
+  /**
+   * Reads a `TIMESTAMP`, which `REV` has: `19961022T140000Z`,
+   * `19961022T140000-05`.
+   *
+   * @since 0.16.0
+   */
   TimestampFromString,
-} from "./cardValue.js";
+} from "./internal/cardValue.ts";
 
 // ---------------------------------------------------------------------------
 // DATE and DATE-TIME
@@ -59,28 +94,28 @@ export {
 /**
  * A calendar date (`DATE`, RFC 5545 §3.3.4): a day, in no time zone.
  *
- * @category models
+ * @since 0.16.0
  */
 export const CalendarDate = Schema.TaggedStruct("CalendarDate", dateFields).check(dayExists);
 
 /**
  * The type of a {@link CalendarDate}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type CalendarDate = typeof CalendarDate.Type;
 
 /**
  * A date and time in UTC (`19970714T173000Z`, RFC 5545 §3.3.5).
  *
- * @category models
+ * @since 0.16.0
  */
 export const Utc = Schema.TaggedStruct("Utc", dateTimeFields).check(dayExists);
 
 /**
  * The type of a {@link Utc}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Utc = typeof Utc.Type;
 
@@ -88,14 +123,14 @@ export type Utc = typeof Utc.Type;
  * A date and time in no time zone (`19970714T173000`): the same wall-clock
  * time wherever it is read.
  *
- * @category models
+ * @since 0.16.0
  */
 export const Floating = Schema.TaggedStruct("Floating", dateTimeFields).check(dayExists);
 
 /**
  * The type of a {@link Floating}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Floating = typeof Floating.Type;
 
@@ -103,7 +138,7 @@ export type Floating = typeof Floating.Type;
  * A wall-clock time in the time zone its `TZID` parameter names. The name is
  * that of a `VTIMEZONE` in the calendar, and is often an IANA name too.
  *
- * @category models
+ * @since 0.16.0
  */
 export const Zoned = Schema.TaggedStruct("Zoned", {
   ...dateTimeFields,
@@ -113,21 +148,21 @@ export const Zoned = Schema.TaggedStruct("Zoned", {
 /**
  * The type of a {@link Zoned}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Zoned = typeof Zoned.Type;
 
 /**
  * A date and time (`DATE-TIME`, RFC 5545 §3.3.5).
  *
- * @category models
+ * @since 0.16.0
  */
 export const DateTime = Schema.Union([Utc, Floating, Zoned]);
 
 /**
  * The type of a {@link DateTime}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type DateTime = typeof DateTime.Type;
 
@@ -183,7 +218,7 @@ const dateTimeText = (value: DateTime): string =>
 /**
  * Reads a `DATE`: `19970714`.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const CalendarDateFromString = /*#__PURE__*/ fromText(
   CalendarDate,
@@ -208,7 +243,7 @@ export const CalendarDateFromString = /*#__PURE__*/ fromText(
  * // { _tag: "Utc", year: 1997, month: 7, day: 14, hour: 17, minute: 30, second: 0 }
  * ```
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const DateTimeFromString = /*#__PURE__*/ fromText(
   Unzoned,
@@ -221,7 +256,7 @@ export const DateTimeFromString = /*#__PURE__*/ fromText(
  * The instant a {@link Utc} names, as an Effect `DateTime`. A leap second is
  * read as second 59, as RFC 5545 §3.3.12 says.
  *
- * @category conversions
+ * @since 0.16.0
  */
 export const toDateTime = ({ year, month, day, hour, minute, second }: Utc): DateTimes.Utc =>
   DateTimes.makeUnsafe({
@@ -237,7 +272,7 @@ export const toDateTime = ({ year, month, day, hour, minute, second }: Utc): Dat
 /**
  * An Effect `DateTime` as a {@link Utc}, without its milliseconds.
  *
- * @category conversions
+ * @since 0.16.0
  */
 export const fromDateTime = (dateTime: DateTimes.DateTime): Utc => ({
   _tag: "Utc",
@@ -264,7 +299,7 @@ const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
  * same time on the next day, which is not 24 hours when the clocks change.
  * Weeks do not combine with the other parts.
  *
- * @category models
+ * @since 0.16.0
  */
 export const IsoDuration = Schema.TaggedStruct("IsoDuration", {
   negative: Schema.Boolean,
@@ -285,7 +320,7 @@ export const IsoDuration = Schema.TaggedStruct("IsoDuration", {
 /**
  * The type of an {@link IsoDuration}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type IsoDuration = typeof IsoDuration.Type;
 
@@ -366,7 +401,7 @@ const durationText = (duration: IsoDuration): string => {
  * // { _tag: "IsoDuration", negative: true, weeks: 0, days: 0, hours: 0, minutes: 15, seconds: 0 }
  * ```
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const IsoDurationFromString = /*#__PURE__*/ fromText(
   IsoDuration,
@@ -379,7 +414,7 @@ export const IsoDurationFromString = /*#__PURE__*/ fromText(
  * An {@link IsoDuration} as an Effect `Duration`. `None` when it has weeks or
  * days, whose length depends on the date they are added to.
  *
- * @category conversions
+ * @since 0.16.0
  */
 export const toDuration = ({
   negative,
@@ -416,7 +451,7 @@ const endsAfterStart = constraint(
  * A span of time (`PERIOD`, RFC 5545 §3.3.9). It ends at a time or, when
  * `end` is an {@link IsoDuration}, after one.
  *
- * @category models
+ * @since 0.16.0
  */
 export const Period = Schema.TaggedStruct("Period", {
   start: DateTime,
@@ -426,7 +461,7 @@ export const Period = Schema.TaggedStruct("Period", {
 /**
  * The type of a {@link Period}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Period = typeof Period.Type;
 
@@ -450,7 +485,7 @@ const periodText = ({ start, end }: Period): string =>
  * `19970101T180000Z/PT5H30M`. As with {@link DateTimeFromString}, its times
  * are never {@link Zoned}.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const PeriodFromString = /*#__PURE__*/ fromText(
   UnzonedPeriod,
@@ -493,7 +528,7 @@ const offsetText = (offset: number): string => {
  * Reads a `UTC-OFFSET` (RFC 5545 §3.3.14) as a number of seconds, positive
  * east of UTC: `+1000` is `36000`, `-0500` is `-18000`.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const UtcOffsetFromString = /*#__PURE__*/ fromText(
   intBetween(-maximumOffset, maximumOffset),
@@ -505,7 +540,7 @@ export const UtcOffsetFromString = /*#__PURE__*/ fromText(
 /**
  * Reads a `BOOLEAN` (RFC 5545 §3.3.2): `TRUE` or `FALSE`, in any case.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const BooleanFromString = /*#__PURE__*/ fromText(
   Schema.Boolean,
@@ -520,7 +555,7 @@ export const BooleanFromString = /*#__PURE__*/ fromText(
 /**
  * Reads an `INTEGER` (RFC 5545 §3.3.8), from -2147483648 to 2147483647.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const IntegerFromString = /*#__PURE__*/ fromText(
   intBetween(-2_147_483_648, 2_147_483_647),
@@ -533,7 +568,7 @@ export const IntegerFromString = /*#__PURE__*/ fromText(
  * Reads a `FLOAT` (RFC 5545 §3.3.7), which has no exponent. A number that
  * JavaScript writes with one (`1e-7`, `1e21`) cannot be written.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const FloatFromString = /*#__PURE__*/ fromText(
   Schema.Finite.check(
@@ -567,14 +602,14 @@ const weekdays = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"] as const;
 /**
  * A day of the week, as RFC 5545 writes it.
  *
- * @category models
+ * @since 0.16.0
  */
 export const Weekday = Schema.Literals(weekdays);
 
 /**
  * The type of a {@link Weekday}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Weekday = typeof Weekday.Type;
 
@@ -593,7 +628,7 @@ const ordinal = (limit: number) =>
  * Each part is checked by itself. Whether the parts make sense together (a
  * `byWeekNumber` needs a `YEARLY` rule) is not.
  *
- * @category models
+ * @since 0.16.0
  */
 export const RecurrenceRule = Schema.Struct({
   frequency: Schema.Literals(frequencies),
@@ -624,7 +659,7 @@ export const RecurrenceRule = Schema.Struct({
 /**
  * The type of a {@link RecurrenceRule}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type RecurrenceRule = typeof RecurrenceRule.Type;
 
@@ -768,7 +803,7 @@ const ruleText = (rule: RecurrenceRule): string =>
  * // { frequency: "MONTHLY", byDay: [{ ordinal: -1, weekday: "FR" }], count: 10 }
  * ```
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const RecurrenceRuleFromString = /*#__PURE__*/ fromText(
   RecurrenceRule,
@@ -785,7 +820,7 @@ export const RecurrenceRuleFromString = /*#__PURE__*/ fromText(
  * A property's value could not be read. `property` is its name and `value`
  * the text that failed.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class ValueError extends Schema.TaggedError<ValueError, { readonly brand: unique symbol }>()(
   "ValueError",
@@ -800,14 +835,14 @@ export class ValueError extends Schema.TaggedError<ValueError, { readonly brand:
  * What a date property holds: `DTSTART` and its like a date or a date-time,
  * `RDATE` also periods, and `FREEBUSY` only those.
  *
- * @category models
+ * @since 0.16.0
  */
 export const DateValue = Schema.Union([CalendarDate, Utc, Floating, Zoned, Period]);
 
 /**
  * The type of a {@link DateValue}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type DateValue = typeof DateValue.Type;
 
@@ -815,7 +850,7 @@ export type DateValue = typeof DateValue.Type;
  * A component of the object model, from the parser or from the `Event` and
  * `Todo` modules.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Component = Encodable<
   | Types.VCalendar
@@ -864,7 +899,7 @@ const errorAt =
  * Value.read(event, "RRULE", Value.RecurrenceRuleFromString) // Result.succeed([{ frequency: "DAILY" }])
  * ```
  *
- * @category reading
+ * @since 0.16.0
  */
 export const read = <A>(
   component: Component,
@@ -953,7 +988,7 @@ const withZone = (
  * // [Result.succeed([{ _tag: "Zoned", tzid: "Europe/Paris", year: 2024, month: 1, day: 15, hour: 10, minute: 0, second: 0 }])]
  * ```
  *
- * @category reading
+ * @since 0.16.0
  */
 export const readDates = (
   component: Component,
@@ -1002,7 +1037,7 @@ const valueParameter = (value: DateValue): ReadonlyArray<ContentLine.Parameter> 
  * // Result.succeed({ value: "20240115", parameters: [{ name: "VALUE", values: ["DATE"] }] })
  * ```
  *
- * @category writing
+ * @since 0.16.0
  */
 export const formatDate = (
   value: DateValue,

@@ -13,9 +13,9 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import type * as ContentLine from "./ContentLine.js";
-import type * as Types from "./types.js";
-import { float } from "./valueText.js";
+import type * as ContentLine from "../ContentLine.ts";
+import type * as Types from "../types.ts";
+import { float } from "./valueText.ts";
 
 const geo = /*#__PURE__*/ Compiler.jit(
   /*#__PURE__*/ Parser.allConsuming(

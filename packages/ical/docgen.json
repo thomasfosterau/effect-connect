@@ -1,19 +1,8 @@
 {
-  "$schema": "./node_modules/@effect/docgen/schema.json",
-  "srcLink": "https://github.com/thomasfosterau/effect-ical/blob/trunk/src/",
-  "outDir": "docs/reference",
-  "enforceVersion": false,
-  "runExamples": false,
-  "exclude": ["src/**/*.test.ts", "src/**/*.test-d.ts", "src/internal/**"],
-  "parseCompilerOptions": {
-    "noEmit": true,
-    "strict": true,
-    "skipLibCheck": true,
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "target": "es2022",
-    "lib": ["es2022", "dom", "dom.iterable"],
-    "allowImportingTsExtensions": true
-  },
-  "tscExecutable": "true"
+  "$schema": "../../node_modules/@effect/docgen/schema.json",
+  "srcLink": "https://github.com/thomasfosterau/effect-connect/blob/trunk/packages/ical/src/",
+  "runExamples": true,
+  "parseCompilerOptions": "./tsconfig.json",
+  "examplesCompilerOptions": "./tsconfig.examples.json",
+  "exclude": ["src/internal/**"]
 }

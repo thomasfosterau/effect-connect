@@ -14,18 +14,16 @@ import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
-import type * as ContentLine from "./ContentLine.js";
-import * as Occurrences from "./occurrences.js";
-import { isDate, type Start, wallOf } from "./starts.js";
-import * as TimeZone from "./TimeZone.js";
-import type * as Types from "./types.js";
-import * as Value from "./Value.js";
+import type * as ContentLine from "../ContentLine.ts";
+import * as Occurrences from "./occurrences.ts";
+import { isDate, type Start, wallOf } from "./starts.ts";
+import * as TimeZone from "../TimeZone.ts";
+import type * as Types from "../types.ts";
+import * as Value from "../Value.ts";
 
 /**
  * A message that cannot be made or used: it does not say what its method needs,
  * or it comes from someone who may not send it.
- *
- * @category errors
  */
 export class ItipError extends Schema.TaggedError<ItipError, { readonly brand: unique symbol }>()(
   "ItipError",

@@ -23,6 +23,7 @@
  * internal: the streaming parser shares it.
  *
  * @module
+ * @since 0.1.0
  */
 
 import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
@@ -39,7 +40,7 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import * as ContentLine from "./ContentLine.js";
+import * as ContentLine from "./ContentLine.ts";
 import {
   fieldName,
   isArrayProperty,
@@ -50,9 +51,9 @@ import {
   isTextProperty,
   isTypedProperty,
   subComponents,
-} from "./properties.js";
-import { readStructure } from "./structures.js";
-import type * as Types from "./types.js";
+} from "./internal/properties.ts";
+import { readStructure } from "./internal/structures.ts";
+import type * as Types from "./types.ts";
 
 /**
  * The parser's failure: the input is not a well-formed `VCALENDAR` (no
@@ -74,7 +75,7 @@ import type * as Types from "./types.js";
  * `:`, or the `BEGIN` line of a component that is never closed. Lines are
  * counted at each `\n`, as the parser splits them.
  *
- * @category errors
+ * @since 0.1.0
  */
 export class ParseError extends Schema.TaggedError<ParseError, { readonly brand: unique symbol }>()(
   "ParseError",
@@ -102,6 +103,8 @@ type Position = ContentLine.Position;
 /**
  * One content line: `NAME[;PARAM=VALUE]*:VALUE`, with the name upper-cased
  * (and prefixed by its group, if it has one) and its parameters in order.
+ *
+ * @since 0.16.0
  */
 export interface NameValue {
   readonly name: string;
@@ -139,6 +142,8 @@ interface RawComponent {
 /**
  * A parsed component (as the model's fields, and verbatim), its direct
  * children and the index of its `END` line.
+ *
+ * @since 0.16.0
  */
 export interface ParsedComponent {
   readonly component: RawComponent;
@@ -147,12 +152,17 @@ export interface ParsedComponent {
   readonly children: ReadonlyArray<ParsedComponent>;
 }
 
-/** One step along a component's own lines: a property, or a whole child. */
+/**
+ * One step along a component's own lines: a property, or a whole child.
+ *
+ * @since 0.16.0
+ */
 export type Step = Data.TaggedEnum<{
   Property: { readonly line: NameValue };
   Child: { readonly parsed: ParsedComponent };
 }>;
 
+/** @since 0.16.0 */
 export const Step = /*#__PURE__*/ Data.taggedEnum<Step>();
 
 /**
@@ -193,6 +203,8 @@ const parseLegacyLine = (line: string): Result.Result<NameValue, ParseError> =>
  * Parse a content line into its upper-cased name, its parameters and its
  * value: with `ContentLine.parse` (so a quoted `:` in a parameter value stays
  * in the parameter), falling back to {@link parseLegacyLine}.
+ *
+ * @since 0.16.0
  */
 export const parseContentLine = (line: string): Result.Result<NameValue, ParseError> =>
   Result.match(ContentLine.parse(line), {
@@ -377,10 +389,10 @@ const subComponentFields = (
   componentType: string,
   children: ReadonlyArray<ParsedComponent>,
 ): Record<string, ReadonlyArray<RawComponent>> => {
-  const children_ = ofType(children);
+  const childrenOf = ofType(children);
   return R.fromEntries(
     Arr.filterMap(subComponents(componentType), ([field, type]) => {
-      const matching = children_(type);
+      const matching = childrenOf(type);
       return Arr.isReadonlyArrayNonEmpty(matching)
         ? Result.succeed([field, matching] as const)
         : Result.failVoid;
@@ -400,12 +412,18 @@ const propertiesOf = (steps: ReadonlyArray<Step>): ReadonlyArray<NameValue> =>
     Step.$is("Property")(step) ? Result.succeed(step.line) : Result.failVoid,
   );
 
-/** The input's lines, each parsed once. */
+/**
+ * The input's lines, each parsed once.
+ *
+ * @since 0.16.0
+ */
 export type Contents = ReadonlyArray<ReturnType<typeof parseContentLine>>;
 
 /**
  * The component type a `BEGIN` or `END` line names, upper-cased: names are
  * case-insensitive (RFC 5545 §2).
+ *
+ * @since 0.16.0
  */
 export const componentName = ({ value }: NameValue): string => Str.toUpperCase(value.trim());
 
@@ -462,10 +480,18 @@ const scanEnds = (contents: Contents): ReadonlyArray<Ends> =>
 /** How deeply components may nest: RFC 5545 needs three levels. */
 const MAX_DEPTH = 100;
 
-/** The {@link ParseError} fields that locate the line at an index. */
+/**
+ * The {@link ParseError} fields that locate the line at an index.
+ *
+ * @since 0.16.0
+ */
 export type Locate = (index: number) => Partial<Position>;
 
-/** A component of these lines and children. */
+/**
+ * A component of these lines and children.
+ *
+ * @since 0.16.0
+ */
 export const assemble = (
   componentType: string,
   lines: ReadonlyArray<NameValue>,
@@ -496,6 +522,8 @@ export const assemble = (
  * its lines are read as its parent's own. A line without a `:` fails the
  * component; reaching the end of the input fails it as unclosed, and nesting
  * deeper than {@link MAX_DEPTH} fails the calendar.
+ *
+ * @since 0.16.0
  */
 export const reader = (contents: Contents, locate: Locate) => {
   const ends = scanEnds(contents);
@@ -575,6 +603,8 @@ export const reader = (contents: Contents, locate: Locate) => {
  * Why a calendar never closes: the line its scan stopped at, or else its
  * `BEGIN` line, which `begin` locates. `offset` is the index in the input of
  * the first line that `locate` knows.
+ *
+ * @since 0.16.0
  */
 export const unclosed = (
   broken: Option.Option<readonly [index: number, error: ParseError]>,
@@ -610,7 +640,11 @@ const parseCalendar = (
   });
 };
 
-/** Whether a line opens a calendar. */
+/**
+ * Whether a line opens a calendar.
+ *
+ * @since 0.16.0
+ */
 export const isCalendarBegin = (content: Contents[number]): boolean =>
   Result.match(content, {
     onFailure: () => false,
@@ -625,7 +659,11 @@ export const isCalendarBegin = (content: Contents[number]): boolean =>
 const describeField = (value: FieldValue): string =>
   P.isString(value) || P.isNumber(value) ? String(value) : "[component]";
 
-/** The {@link Types.VCalendar} lists that hold a calendar's children, those not empty. */
+/**
+ * The {@link Types.VCalendar} lists that hold a calendar's children, those not empty.
+ *
+ * @since 0.16.0
+ */
 export const componentLists = (
   children: ReadonlyArray<ParsedComponent>,
 ): Pick<Types.VCalendar, "timezones" | "events" | "todos" | "journals" | "freebusys"> => {
@@ -647,6 +685,8 @@ export const componentLists = (
 /**
  * Validate the parsed `VCALENDAR` and sort its children into the
  * {@link Types.VCalendar} component lists.
+ *
+ * @since 0.16.0
  */
 export const toCalendar = ({ component: calendar, children }: ParsedComponent) => {
   const version = calendar["version"];
@@ -719,7 +759,11 @@ const parseFirst = (icalString: string): Result.Result<ParsedComponent, ParseErr
   });
 };
 
-/** Parse an iCalendar string into its lines and components, as they are. */
+/**
+ * Parse an iCalendar string into its lines and components, as they are.
+ *
+ * @since 0.16.0
+ */
 export const parseTree = (icalString: string): Result.Result<Types.UnknownComponent, ParseError> =>
   Result.map(parseFirst(icalString), ({ raw }) => raw);
 
@@ -741,7 +785,7 @@ export const parseTree = (icalString: string): Result.Result<Types.UnknownCompon
  * }
  * ```
  *
- * @category parsing
+ * @since 0.1.0
  */
 export const parseResult = (icalString: string): Result.Result<Types.VCalendar, ParseError> =>
   Result.flatMap(parseFirst(icalString), toCalendar);
@@ -759,7 +803,7 @@ export const parseResult = (icalString: string): Result.Result<Types.VCalendar, 
  * const calendar = await Effect.runPromise(program)
  * ```
  *
- * @category parsing
+ * @since 0.1.0
  */
 export const parse = (icalString: string): Effect.Effect<Types.VCalendar, ParseError> =>
   Effect.suspend(() => Effect.fromResult(parseResult(icalString)));

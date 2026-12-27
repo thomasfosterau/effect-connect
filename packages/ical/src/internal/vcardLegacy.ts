@@ -18,7 +18,7 @@ import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import * as ContentLine from "./ContentLine.js";
+import * as ContentLine from "../ContentLine.ts";
 
 /** The vCard versions this module reads. */
 export type LegacyVersion = "2.1" | "3.0";

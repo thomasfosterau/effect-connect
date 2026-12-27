@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { assert, describe, expect, it } from "vite-plus/test";
-import * as Search from "../src/davSearch.ts";
+import * as Search from "../src/internal/davSearch.ts";
 import type { CardPropFilter, CompFilter, TimeRange } from "../src/DavXml.ts";
 import * as TimeZone from "../src/TimeZone.ts";
 import { runTest } from "./helpers/effect.ts";

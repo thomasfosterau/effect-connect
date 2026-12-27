@@ -9,6 +9,7 @@
  * not export it.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -17,13 +18,13 @@ import * as Effect from "effect/Effect";
 import * as Headers from "effect/http/Headers";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import * as DavXml from "./DavXml.js";
-import * as WebDav from "./WebDav.js";
+import * as DavXml from "./DavXml.ts";
+import * as WebDav from "./WebDav.ts";
 
 /**
  * What kind of lock to get.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface LockOptions {
   /** Whether nobody else can have a lock at the same time. The default is `true`. */
@@ -42,7 +43,7 @@ export interface LockOptions {
 /**
  * The failures of getting a lock: `WebDav.DavLocked` when someone else has one.
  *
- * @category errors
+ * @since 0.16.0
  */
 export type LockError = WebDav.DavError | WebDav.DavMalformedResponse | DavXml.DavXmlError;
 
@@ -156,7 +157,7 @@ const keep = ({ url, token, lasts }: Acquired, { timeout = "5 minutes" }: LockOp
  * const program = append("/files/log.txt", "Done").pipe(DavLock.withLock("/files/log.txt"))
  * ```
  *
- * @category locks
+ * @since 0.16.0
  */
 export const withLock =
   (href: string, options: LockOptions = {}) =>

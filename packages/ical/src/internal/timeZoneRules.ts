@@ -13,10 +13,10 @@ import * as Order from "effect/Order";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as RuleDates from "./ruleDates.js";
-import type * as Types from "./types.js";
-import * as Value from "./Value.js";
-import { daysIn } from "./valueText.js";
+import * as RuleDates from "./ruleDates.ts";
+import type * as Types from "../types.ts";
+import * as Value from "../Value.ts";
+import { daysIn } from "./valueText.ts";
 
 type OffsetAt = (epochMillis: number) => number;
 

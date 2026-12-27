@@ -2,6 +2,7 @@
  * jCal (RFC 7265): iCalendar as JSON.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -9,32 +10,32 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import type * as ContentLine from "./ContentLine.js";
-import * as Lines from "./ContentLine.js";
-import { EncodeError, encodeResult as encodeText } from "./encoder.js";
-import * as JsonLines from "./jsonLines.js";
-import { ParseError, parseResult as parseText, parseTree } from "./parser.js";
-import type * as Types from "./types.js";
+import type * as ContentLine from "./ContentLine.ts";
+import * as Lines from "./ContentLine.ts";
+import { EncodeError, encodeResult as encodeText } from "./encoder.ts";
+import * as JsonLines from "./internal/jsonLines.ts";
+import { ParseError, parseResult as parseText, parseTree } from "./parser.ts";
+import type * as Types from "./types.ts";
 
 /**
  * A property in jCal: its name, its parameters, the type of its values, and
  * the values, of which there is at least one.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const Property = JsonLines.Property;
 
 /**
  * The type of a {@link Property}.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Property = JsonLines.Property;
 
 /**
  * A component in jCal: its name, its properties and its sub-components.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Component = readonly [
   name: string,
@@ -45,7 +46,7 @@ export type Component = readonly [
 /**
  * A component in jCal. A calendar is the component `vcalendar`.
  *
- * @category schemas
+ * @since 0.16.0
  */
 export const Component: Schema.Codec<Component> = /*#__PURE__*/ Schema.Tuple([
   Schema.String,
@@ -149,7 +150,7 @@ const toComponent = ({
  * // Result.succeed(["vcalendar", [["version", {}, "text", "2.0"], ["prodid", {}, "text", "-//Example//EN"]], []])
  * ```
  *
- * @category encoding
+ * @since 0.16.0
  */
 export const encodeResult = (calendar: Types.VCalendar): Result.Result<Component, EncodeError> =>
   Result.flatMap(encodeText(calendar), (text) =>
@@ -171,7 +172,7 @@ export const encodeResult = (calendar: Types.VCalendar): Result.Result<Component
  *   parse(text).pipe(Effect.flatMap(JCal.encode), Effect.map((jcal) => JSON.stringify(jcal)))
  * ```
  *
- * @category encoding
+ * @since 0.16.0
  */
 export const encode = (calendar: Types.VCalendar): Effect.Effect<Component, EncodeError> =>
   Effect.suspend(() => Effect.fromResult(encodeResult(calendar)));
@@ -214,7 +215,7 @@ const linesOf = ([name, properties, components]: Component): Result.Result<
  * ])
  * ```
  *
- * @category parsing
+ * @since 0.16.0
  */
 export const parseResult = (json: Schema.Json): Result.Result<Types.VCalendar, ParseError> => {
   if (!JsonLines.isShallow(json)) {
@@ -256,7 +257,7 @@ export const parseResult = (json: Schema.Json): Result.Result<Types.VCalendar, P
  *   JCal.parse(json).pipe(Effect.map((calendar) => calendar.events?.length ?? 0))
  * ```
  *
- * @category parsing
+ * @since 0.16.0
  */
 export const parse = (json: Schema.Json): Effect.Effect<Types.VCalendar, ParseError> =>
   Effect.suspend(() => Effect.fromResult(parseResult(json)));

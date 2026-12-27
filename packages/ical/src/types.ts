@@ -5,9 +5,10 @@
  * strings, kept verbatim.
  *
  * @module
+ * @since 0.1.0
  */
 
-import type * as ContentLine from "./ContentLine.js";
+import type * as ContentLine from "./ContentLine.ts";
 
 /**
  * The parameters of a component's typed fields, keyed by field name (`dtstart`,
@@ -22,7 +23,7 @@ import type * as ContentLine from "./ContentLine.js";
  *
  * @example
  * ```ts
- * import { ContentLine, parseResult } from "@thomasfosterau/effect-ical"
+ * import { parseResult } from "@thomasfosterau/effect-ical"
  * import * as Result from "effect/Result"
  *
  * const text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nBEGIN:VEVENT\r\nDTSTART;TZID=Europe/Paris:20240115T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
@@ -31,6 +32,8 @@ import type * as ContentLine from "./ContentLine.js";
  *   result.success.events?.[0]?.parameters?.["dtstart"]?.[0] // [{ name: "TZID", values: ["Europe/Paris"] }]
  * }
  * ```
+ *
+ * @since 0.1.0
  */
 export interface FieldParameters {
   readonly [field: string]: ReadonlyArray<ReadonlyArray<ContentLine.Parameter>>;
@@ -41,6 +44,8 @@ export interface FieldParameters {
  * appears (`VAVAILABILITY`, `VLOCATION`, an `X-` component, a `VALARM` inside
  * a `VJOURNAL`, …), with its property lines as read and its own
  * sub-components, in order.
+ *
+ * @since 0.1.0
  */
 export interface UnknownComponent {
   /** The component type its `BEGIN` line names, upper-cased */
@@ -54,6 +59,8 @@ export interface UnknownComponent {
 /**
  * What every component keeps beyond its typed fields, so that encoding a
  * parsed calendar loses nothing the model can hold.
+ *
+ * @since 0.1.0
  */
 export interface Preserved {
   /** Parameters of the typed fields (`DTSTART;TZID=…`, `ATTENDEE;CN=…`). */
@@ -73,11 +80,15 @@ export interface Preserved {
 /**
  * One of the values that RFC 5545 names, or any other text: a file may have an
  * `X-` name, or a value written in lower case, and the parser keeps it.
+ *
+ * @since 0.16.0
  */
 export type Known<Value extends string> = Value | (string & Record<never, never>);
 
 /**
  * Properties every scheduling component (event, to-do, journal, free/busy) may carry.
+ *
+ * @since 0.1.0
  */
 export interface BaseProperties extends Preserved {
   /** Unique identifier for the component */
@@ -90,6 +101,8 @@ export interface BaseProperties extends Preserved {
  * Properties an event, a to-do and a journal entry may all carry. A list whose
  * values have parameters (the `RELTYPE` of a `RELATED-TO`, the `FMTTYPE` of an
  * `ATTACH`) has one parameter list per value in `parameters`.
+ *
+ * @since 0.16.0
  */
 export interface SchedulingProperties extends BaseProperties {
   /** Date-time when the component begins */
@@ -141,7 +154,11 @@ export interface SchedulingProperties extends BaseProperties {
   image?: string[];
 }
 
-/** A geographic position (`GEO`). */
+/**
+ * A geographic position (`GEO`).
+ *
+ * @since 0.16.0
+ */
 export interface Geo {
   /** Latitude in degrees, positive north of the equator */
   lat: number;
@@ -151,6 +168,8 @@ export interface Geo {
 
 /**
  * Properties an event and a to-do may both carry.
+ *
+ * @since 0.16.0
  */
 export interface ActionProperties extends SchedulingProperties {
   /** Duration (alternative to an end or due date) */
@@ -171,6 +190,8 @@ export interface ActionProperties extends SchedulingProperties {
 
 /**
  * A `VEVENT` component: a scheduled event.
+ *
+ * @since 0.1.0
  */
 export interface VEvent extends ActionProperties {
   /** Component type identifier */
@@ -185,6 +206,8 @@ export interface VEvent extends ActionProperties {
 
 /**
  * A `VTODO` component: an action item.
+ *
+ * @since 0.1.0
  */
 export interface VTodo extends ActionProperties {
   /** Component type identifier */
@@ -201,6 +224,8 @@ export interface VTodo extends ActionProperties {
 
 /**
  * A `VJOURNAL` component: a journal entry.
+ *
+ * @since 0.1.0
  */
 export interface VJournal extends SchedulingProperties {
   /** Component type identifier */
@@ -209,7 +234,11 @@ export interface VJournal extends SchedulingProperties {
   status?: Known<"DRAFT" | "FINAL" | "CANCELLED">;
 }
 
-/** The periods of one `FREEBUSY` line, and their type (`FBTYPE`; default: BUSY). */
+/**
+ * The periods of one `FREEBUSY` line, and their type (`FBTYPE`; default: BUSY).
+ *
+ * @since 0.16.0
+ */
 export interface FreeBusyPeriods {
   type?: "FREE" | "BUSY" | "BUSY-UNAVAILABLE" | "BUSY-TENTATIVE";
   /** Each from a date-time to a date-time or, in `end`, for a duration (`PT1H`) */
@@ -218,6 +247,8 @@ export interface FreeBusyPeriods {
 
 /**
  * A `VFREEBUSY` component: free or busy time information.
+ *
+ * @since 0.1.0
  */
 export interface VFreeBusy extends BaseProperties {
   /** Component type identifier */
@@ -244,6 +275,8 @@ export interface VFreeBusy extends BaseProperties {
 
 /**
  * A `STANDARD` or `DAYLIGHT` observance inside a {@link VTimezone}.
+ *
+ * @since 0.1.0
  */
 export interface Observance extends Preserved {
   /** Date-time when the observance begins */
@@ -264,6 +297,8 @@ export interface Observance extends Preserved {
 
 /**
  * A `VTIMEZONE` component: a time zone definition, with its standard and daylight observances.
+ *
+ * @since 0.1.0
  */
 export interface VTimezone extends Preserved {
   /** Component type identifier */
@@ -282,6 +317,8 @@ export interface VTimezone extends Preserved {
 
 /**
  * A `VALARM` component: a reminder attached to an event or to-do.
+ *
+ * @since 0.1.0
  */
 export interface VAlarm extends Preserved {
   /** Component type identifier */
@@ -312,11 +349,15 @@ export interface VAlarm extends Preserved {
 
 /**
  * Any component a `VCALENDAR` can hold directly.
+ *
+ * @since 0.1.0
  */
 export type Component = VEvent | VTodo | VJournal | VFreeBusy | VTimezone;
 
 /**
  * A `VCALENDAR` object: the top-level iCalendar container.
+ *
+ * @since 0.1.0
  */
 export interface VCalendar extends Preserved {
   /** Component type identifier */

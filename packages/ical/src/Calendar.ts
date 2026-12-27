@@ -8,6 +8,7 @@
  * and to-dos; `Calendar.decode` reads back its top-level properties.
  *
  * @module
+ * @since 0.1.0
  */
 
 import * as Effect from "effect/Effect";
@@ -15,11 +16,11 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
-import { calendarLines, type EncodeError, formatLines, joinLines } from "./components.js";
-import { Event } from "./Event.js";
-import { ParseError, parseResult } from "./parser.js";
-import { describedFields } from "./schemaFields.js";
-import { Todo } from "./Todo.js";
+import { calendarLines, type EncodeError, formatLines, joinLines } from "./internal/components.ts";
+import { Event } from "./Event.ts";
+import { ParseError, parseResult } from "./parser.ts";
+import { describedFields } from "./internal/schemaFields.ts";
+import { Todo } from "./Todo.ts";
 
 /**
  * A `VCALENDAR` object: its top-level properties and its components.
@@ -27,7 +28,7 @@ import { Todo } from "./Todo.js";
  * `events` and `todos` hold {@link Event} and {@link Todo} values; the other
  * component lists are carried untyped and are not written by `encode`.
  *
- * @category models
+ * @since 0.1.0
  */
 export class Calendar extends Schema.Class<Calendar, { readonly brand: unique symbol }>("Calendar")(
   {
@@ -51,6 +52,8 @@ export class Calendar extends Schema.Class<Calendar, { readonly brand: unique sy
 
 /**
  * Create a calendar with `version` 2.0 and the given product identifier (`PRODID`).
+ *
+ * @since 0.1.0
  */
 export const make = (prodid: string): Calendar => {
   return new Calendar({
@@ -62,6 +65,8 @@ export const make = (prodid: string): Calendar => {
 
 /**
  * The value the pipeable `with*` setters thread through: a calendar under construction.
+ *
+ * @since 0.1.0
  */
 export interface Builder {
   readonly calendar: Calendar;
@@ -69,6 +74,8 @@ export interface Builder {
 
 /**
  * Start a calendar pipeline, with the placeholder product identifier `-//effect-ical//EN`.
+ *
+ * @since 0.1.0
  */
 export const builder = (): Builder => ({
   calendar: make("-//effect-ical//EN"),
@@ -76,6 +83,8 @@ export const builder = (): Builder => ({
 
 /**
  * Set the calendar's product identifier (`PRODID`).
+ *
+ * @since 0.1.0
  */
 export const withProdid =
   (prodid: string) =>
@@ -86,6 +95,8 @@ export const withProdid =
 
 /**
  * Set the calendar's display name (`NAME`).
+ *
+ * @since 0.1.0
  */
 export const withName =
   (name: string) =>
@@ -96,6 +107,8 @@ export const withName =
 
 /**
  * Set the calendar's description (`DESCRIPTION`).
+ *
+ * @since 0.1.0
  */
 export const withDescription =
   (description: string) =>
@@ -106,6 +119,8 @@ export const withDescription =
 
 /**
  * Set the calendar scale (`CALSCALE`); RFC 5545 defines only `GREGORIAN`.
+ *
+ * @since 0.1.0
  */
 export const withCalscale =
   (calscale: "GREGORIAN") =>
@@ -116,6 +131,8 @@ export const withCalscale =
 
 /**
  * Set the iTIP method (`METHOD`), such as `PUBLISH` or `REQUEST`.
+ *
+ * @since 0.1.0
  */
 export const withMethod =
   (method: string) =>
@@ -126,6 +143,8 @@ export const withMethod =
 
 /**
  * Set the calendar's unique identifier (`UID`).
+ *
+ * @since 0.16.0
  */
 export const withUid =
   (uid: string) =>
@@ -136,6 +155,8 @@ export const withUid =
 
 /**
  * Set where to view the calendar (`URL`).
+ *
+ * @since 0.16.0
  */
 export const withUrl =
   (url: string) =>
@@ -146,6 +167,8 @@ export const withUrl =
 
 /**
  * Set the time of the calendar's last change (`LAST-MODIFIED`).
+ *
+ * @since 0.16.0
  */
 export const withLastModified =
   (lastmod: string) =>
@@ -156,6 +179,8 @@ export const withLastModified =
 
 /**
  * Replace the calendar's categories (`CATEGORIES`).
+ *
+ * @since 0.16.0
  */
 export const withCategories =
   (categories: ReadonlyArray<string>) =>
@@ -166,6 +191,8 @@ export const withCategories =
 
 /**
  * Set how often to fetch the calendar again (`REFRESH-INTERVAL`, e.g. `PT12H`).
+ *
+ * @since 0.16.0
  */
 export const withRefreshInterval =
   (refresh: string) =>
@@ -176,6 +203,8 @@ export const withRefreshInterval =
 
 /**
  * Set where to fetch the calendar from (`SOURCE`, a URI).
+ *
+ * @since 0.16.0
  */
 export const withSource =
   (source: string) =>
@@ -186,6 +215,8 @@ export const withSource =
 
 /**
  * Set the calendar's colour (`COLOR`, a CSS3 colour name).
+ *
+ * @since 0.16.0
  */
 export const withColor =
   (color: string) =>
@@ -196,6 +227,8 @@ export const withColor =
 
 /**
  * Append an image (`IMAGE`, a URI).
+ *
+ * @since 0.16.0
  */
 export const withImage =
   (uri: string) =>
@@ -209,6 +242,8 @@ export const withImage =
 
 /**
  * Append an event to the calendar's `events`.
+ *
+ * @since 0.1.0
  */
 export const withEvent =
   (event: Event) =>
@@ -222,6 +257,8 @@ export const withEvent =
 
 /**
  * Append a to-do to the calendar's `todos`.
+ *
+ * @since 0.1.0
  */
 export const withTodo =
   (todo: Todo) =>
@@ -235,6 +272,8 @@ export const withTodo =
 
 /**
  * Finish a calendar pipeline, returning the calendar.
+ *
+ * @since 0.1.0
  */
 export const build = (current: Builder): Calendar => current.calendar;
 
@@ -249,7 +288,7 @@ export const build = (current: Builder): Calendar => current.calendar;
  * value that is not TEXT contains a line break, since that would add content
  * lines of its own.
  *
- * @category encoding
+ * @since 0.1.0
  */
 export const encode = (calendar: Calendar): Effect.Effect<string, EncodeError> =>
   Effect.suspend(() =>
@@ -275,7 +314,7 @@ const decodeCalendar = /*#__PURE__*/ Schema.decodeUnknownResult(Calendar);
  * `GREGORIAN` (in any case). The returned calendar has no events, to-dos or
  * other components: use `parse` for those.
  *
- * @category decoding
+ * @since 0.1.0
  */
 export const decode = (icalString: string): Effect.Effect<Calendar, ParseError> =>
   Effect.suspend(() =>

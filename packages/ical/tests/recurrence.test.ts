@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { describe, expect, it } from "vite-plus/test";
 import { Recurrence, Value } from "../src/index.ts";
-import { fromDay, toDay } from "../src/ruleDates.ts";
+import { fromDay, toDay } from "../src/internal/ruleDates.ts";
 import { runOutcome, runResult } from "./helpers/effect.ts";
 
 const Start = Schema.Union([Value.CalendarDateFromString, Value.DateTimeFromString]);

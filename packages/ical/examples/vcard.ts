@@ -9,7 +9,7 @@
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { VCard } from "../src/index.js";
+import { VCard } from "../src/index.ts";
 
 const contacts = [
   "BEGIN:VCARD",

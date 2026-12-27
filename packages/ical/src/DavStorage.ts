@@ -11,6 +11,7 @@
  * does not export it, because it is only for `DavServer`.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -36,7 +37,7 @@ import * as Str from "effect/String";
  * The storage does not work: the database is down, or holds something that it
  * should not.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavStorageError extends Schema.TaggedError<
   DavStorageError,
@@ -51,7 +52,7 @@ export class DavStorageError extends Schema.TaggedError<
  * version, or the collection is gone or already there. The server then reads
  * it again.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavStorageConflict extends Schema.TaggedError<
   DavStorageConflict,
@@ -61,7 +62,7 @@ export class DavStorageConflict extends Schema.TaggedError<
 /**
  * Another object in the collection, `existing`, has that `UID`.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavStorageUidConflict extends Schema.TaggedError<
   DavStorageUidConflict,
@@ -76,7 +77,7 @@ export class DavStorageUidConflict extends Schema.TaggedError<
  * Which calendar or address book of which user. `owner` is the `id` that the
  * server was given for the user, and `name` is the last part of the URL.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface CollectionId {
   readonly owner: string;
@@ -87,7 +88,7 @@ export interface CollectionId {
 /**
  * A property that a client gave a collection, such as its colour.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface StoredProperty {
   /** The namespace and the name: `{http://apple.com/ns/ical/}calendar-color`. */
@@ -99,7 +100,7 @@ export interface StoredProperty {
 /**
  * A calendar or an address book.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface StoredCollection {
   readonly name: string;
@@ -115,7 +116,7 @@ export interface StoredCollection {
 /**
  * What the storage knows about an object without its text.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface ObjectInfo {
   /** The last part of its URL, not encoded. */
@@ -133,7 +134,7 @@ export interface ObjectInfo {
 /**
  * An iCalendar object or a vCard, as the client wrote it.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface StoredObject extends ObjectInfo {
   readonly text: string;
@@ -143,7 +144,7 @@ export interface StoredObject extends ObjectInfo {
 /**
  * An object to write.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface NewObject {
   readonly name: string;
@@ -155,7 +156,7 @@ export interface NewObject {
 /**
  * What has changed in a collection since a revision.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Changes {
   /** The objects that are new or have changed, as they are now. */
@@ -173,7 +174,7 @@ export interface Changes {
  * conditions it names hold at the moment of the write: use a transaction, or a
  * unique index for the `UID`s.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Service {
   /** The calendars or the address books of a user. */
@@ -241,7 +242,7 @@ export interface Service {
 /**
  * The storage of a `DavServer`.
  *
- * @category services
+ * @since 0.16.0
  */
 export class DavStorage extends Context.Service<DavStorage, Service>()(
   "@thomasfosterau/effect-ical/DavStorage",
@@ -500,7 +501,7 @@ const makeMemory: () => Effect.Effect<Service> = /*#__PURE__*/ Effect.fn("DavSto
  * A storage in memory, for tests and prototypes: it is gone when the program
  * ends.
  *
- * @category layers
+ * @since 0.16.0
  */
 export const layerMemory: Layer.Layer<DavStorage> = /*#__PURE__*/ Layer.effect(
   DavStorage,

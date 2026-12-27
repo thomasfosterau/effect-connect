@@ -13,8 +13,8 @@ import * as Iterable from "effect/Iterable";
 import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import type * as Value from "./Value.js";
-import { daysIn, type YearMonthDay } from "./valueText.js";
+import type * as Value from "../Value.ts";
+import { daysIn, type YearMonthDay } from "./valueText.ts";
 
 // ---------------------------------------------------------------------------
 // The calendar

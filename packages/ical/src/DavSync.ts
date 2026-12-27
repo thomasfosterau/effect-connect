@@ -9,6 +9,7 @@
  * not export it.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -20,9 +21,9 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Objects from "./davObjects.js";
-import * as DavXml from "./DavXml.js";
-import * as WebDav from "./WebDav.js";
+import * as Objects from "./internal/davObjects.ts";
+import * as DavXml from "./DavXml.ts";
+import * as WebDav from "./WebDav.ts";
 
 // ---------------------------------------------------------------------------
 // Models
@@ -32,7 +33,7 @@ import * as WebDav from "./WebDav.js";
  * What the local copy holds, and up to where on the server. It is a schema, so
  * that you can store it. Start with {@link empty}.
  *
- * @category models
+ * @since 0.16.0
  */
 export const SyncState = Schema.Struct({
   /** Where the server's changes were read up to, if it has `sync-collection`. */
@@ -46,21 +47,21 @@ export const SyncState = Schema.Struct({
 /**
  * What the local copy holds, and up to where on the server.
  *
- * @category models
+ * @since 0.16.0
  */
 export type SyncState = typeof SyncState.Type;
 
 /**
  * The state of a copy that holds nothing yet.
  *
- * @category models
+ * @since 0.16.0
  */
 export const empty: SyncState = { etags: {} };
 
 /**
  * A member that is new or has changed.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Changed {
   readonly url: string;
@@ -75,7 +76,7 @@ export interface Changed {
  * `state` together. If you stop between two batches, the next sync carries on
  * from the last `state` you stored.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Batch {
   readonly changed: ReadonlyArray<Changed>;
@@ -97,7 +98,7 @@ export interface Batch {
 /**
  * How to sync a collection.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Options {
   /** Also fetch the content of what changed: iCalendar objects or vCards. */
@@ -110,7 +111,7 @@ export interface Options {
  * The server's `sync-collection` cannot be followed: a response has no new
  * token, or says that there is more but does not get further.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class DavSyncError extends Schema.TaggedError<
   DavSyncError,
@@ -120,7 +121,7 @@ export class DavSyncError extends Schema.TaggedError<
 /**
  * Any failure of a sync.
  *
- * @category errors
+ * @since 0.16.0
  */
 export type SyncFailure =
   | DavSyncError
@@ -519,7 +520,7 @@ const firstCursor = (
  * ) => DavSync.sync(calendar, state, { data: "calendar" }).pipe(Stream.runForEach(store))
  * ```
  *
- * @category sync
+ * @since 0.16.0
  */
 export const sync = (
   href: string,

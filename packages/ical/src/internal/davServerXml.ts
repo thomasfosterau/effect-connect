@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import * as DavXml from "./DavXml.js";
+import * as DavXml from "../DavXml.ts";
 
 const { dav, caldav, carddav } = DavXml;
 

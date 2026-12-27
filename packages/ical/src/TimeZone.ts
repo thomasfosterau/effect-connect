@@ -3,6 +3,7 @@
  * calendar's own `VTIMEZONE`, or from the time zone database of the platform.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Arr from "effect/Array";
@@ -18,17 +19,17 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import * as RuleDates from "./ruleDates.js";
-import { describe } from "./timeZoneRules.js";
-import type * as Types from "./types.js";
-import * as Value from "./Value.js";
-import { windowsZones } from "./windowsZones.js";
+import * as RuleDates from "./internal/ruleDates.ts";
+import { describe } from "./internal/timeZoneRules.ts";
+import type * as Types from "./types.ts";
+import * as Value from "./Value.ts";
+import { windowsZones } from "./internal/windowsZones.ts";
 
 /**
  * A `TZID` could not be resolved, or a time has no zone. `tzid` is empty for a
  * floating time, and for a `VTIMEZONE` without one.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class TimeZoneError extends Schema.TaggedError<
   TimeZoneError,
@@ -38,7 +39,7 @@ export class TimeZoneError extends Schema.TaggedError<
 /**
  * The offsets of a time zone from UTC.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface TimeZone {
   /** The IANA name, or the `TZID` of the `VTIMEZONE` it comes from. */
@@ -62,7 +63,7 @@ export interface TimeZone {
  * TimeZone.fromZone(DateTime.zoneMakeOffset(3_600_000)).offsetAt(0) // 3600000
  * ```
  *
- * @category constructors
+ * @since 0.16.0
  */
 export const fromZone = (zone: DateTime.TimeZone): TimeZone => ({
   id: DateTime.zoneToString(zone),
@@ -91,7 +92,7 @@ const withoutPrefix = (tzid: string): ReadonlyArray<string> => {
  * TimeZone.named("W. Europe Standard Time") // Option.some({ id: "Europe/Berlin", … })
  * ```
  *
- * @category constructors
+ * @since 0.16.0
  */
 export const named = (tzid: string): Option.Option<TimeZone> =>
   Option.map(
@@ -249,7 +250,7 @@ const byInstant = Order.mapInput(Num.Order, ({ at }: { readonly at: number }) =>
  * TimeZone.fromVTimezone(definition) // Result.succeed({ id: "Office", … })
  * ```
  *
- * @category constructors
+ * @since 0.16.0
  */
 export const fromVTimezone = (
   definition: Types.VTimezone,
@@ -300,7 +301,7 @@ export const fromVTimezone = (
 /**
  * What {@link toVTimezone} has to be right about.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface ToVTimezoneOptions {
   /** The first instant that the calendar uses the zone for. */
@@ -333,7 +334,7 @@ export interface ToVTimezoneOptions {
  * definition.daylight?.[0]?.rrule // "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3"
  * ```
  *
- * @category conversions
+ * @since 0.16.0
  */
 export const toVTimezone = (
   { id, offsetAt }: TimeZone,
@@ -348,7 +349,7 @@ export const toVTimezone = (
 /**
  * How a `TZID` is looked up.
  *
- * @category resolving
+ * @since 0.16.0
  */
 export interface ResolverService {
   readonly resolve: (tzid: string) => Effect.Effect<TimeZone, TimeZoneError>;
@@ -358,7 +359,7 @@ export interface ResolverService {
  * How {@link toUtc} looks up a `TZID`: by default with {@link named}. Provide
  * your own to know other names, and put {@link withCalendar} inside it.
  *
- * @category resolving
+ * @since 0.16.0
  */
 export const Resolver: Context.Reference<ResolverService> = /*#__PURE__*/ Context.Reference(
   "@thomasfosterau/effect-ical/TimeZone/Resolver",
@@ -377,7 +378,7 @@ export const Resolver: Context.Reference<ResolverService> = /*#__PURE__*/ Contex
 /**
  * Look up a `TZID` with the current {@link Resolver}.
  *
- * @category resolving
+ * @since 0.16.0
  */
 export const resolve = (tzid: string): Effect.Effect<TimeZone, TimeZoneError> =>
   Effect.flatMap(Resolver, (resolver) => resolver.resolve(tzid));
@@ -429,7 +430,7 @@ const zonedTimes = (
  *   Effect.flatMap(TimeZone.addVTimezones(calendar), (complete) => encode(complete))
  * ```
  *
- * @category resolving
+ * @since 0.16.0
  */
 export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
   calendar: Types.VCalendar,
@@ -482,7 +483,7 @@ export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
  * })
  * ```
  *
- * @category resolving
+ * @since 0.16.0
  */
 export const withCalendar =
   (calendar: Types.VCalendar) =>
@@ -515,7 +516,7 @@ export const withCalendar =
 /**
  * What {@link toUtc} does with a time that names no zone, or one nobody knows.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface ToUtcOptions {
   /** The zone of a floating time: the reader's own. Without it, one is an error. */
@@ -529,7 +530,7 @@ const utc = /*#__PURE__*/ fromZone(/*#__PURE__*/ DateTime.zoneMakeOffset(0));
 /**
  * The zone that a date-time is in.
  *
- * @category resolving
+ * @since 0.16.0
  */
 export const zoneOf = (
   value: Value.DateTime,
@@ -565,7 +566,7 @@ export const zoneOf = (
  * }) // 2024-07-01T08:00:00Z
  * ```
  *
- * @category conversions
+ * @since 0.16.0
  */
 export const toUtc = (
   value: Value.DateTime,
@@ -579,7 +580,7 @@ export const toUtc = (
  * The wall-clock time of an instant in a zone, to the second. `tzid` is the
  * name to write it with, which is otherwise the zone's own.
  *
- * @category conversions
+ * @since 0.16.0
  */
 export const fromUtc = (
   instant: DateTime.DateTime,

@@ -15,15 +15,15 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
-import * as ContentLine from "./ContentLine.js";
-import type * as DavXml from "./DavXml.js";
-import * as Occurrences from "./occurrences.js";
-import * as Parser from "./parser.js";
-import * as Scheduled from "./scheduled.js";
-import { isDate, type RecurrenceError, type Start } from "./starts.js";
-import * as TimeZone from "./TimeZone.js";
-import type * as Types from "./types.js";
-import * as Value from "./Value.js";
+import * as ContentLine from "../ContentLine.ts";
+import type * as DavXml from "../DavXml.ts";
+import * as Occurrences from "./occurrences.ts";
+import * as Parser from "../parser.ts";
+import * as Scheduled from "./scheduled.ts";
+import { isDate, type RecurrenceError, type Start } from "./starts.ts";
+import * as TimeZone from "../TimeZone.ts";
+import type * as Types from "../types.ts";
+import * as Value from "../Value.ts";
 
 /** A filter that cannot be used: it is wrong, or needs a collation that is not here. */
 export type Problem = "valid-filter" | "supported-collation";

@@ -1,4 +1,6 @@
-# API reference
+# `@thomasfosterau/effect-ical`
+
+Detail for the [package README](../packages/ical/README.md): iCalendar and vCard, and the servers that keep them.
 
 Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavLock`](#locks-on-a-server-davlock), [`DavAuth`](#webdav-sign-in-davauth), [`CalendarFeed`](#a-feed-to-subscribe-to-calendarfeed), [`DavDiscovery`](#server-discovery-davdiscovery), and [`DavServer` and `DavStorage`](#a-server-davserver-and-davstorage).
 

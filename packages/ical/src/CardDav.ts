@@ -9,6 +9,7 @@
  * not export it.
  *
  * @module
+ * @since 0.16.0
  */
 
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
@@ -19,10 +20,10 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import * as Objects from "./davObjects.js";
-import * as DavXml from "./DavXml.js";
-import * as VCard from "./VCard.js";
-import * as WebDav from "./WebDav.js";
+import * as Objects from "./internal/davObjects.ts";
+import * as DavXml from "./DavXml.ts";
+import * as VCard from "./VCard.ts";
+import * as WebDav from "./WebDav.ts";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -32,7 +33,7 @@ import * as WebDav from "./WebDav.js";
  * The server refused a property, a resource does not hold one vCard, or a card
  * has no `UID` to name its resource by.
  *
- * @category errors
+ * @since 0.16.0
  */
 export class CardDavError extends Schema.TaggedError<
   CardDavError,
@@ -43,7 +44,7 @@ export class CardDavError extends Schema.TaggedError<
  * The address book already has a card with that `UID`, at another URL
  * (`CARDDAV:no-uid-conflict`).
  *
- * @category errors
+ * @since 0.16.0
  */
 export class CardUidConflict extends Schema.TaggedError<
   CardUidConflict,
@@ -62,7 +63,7 @@ export class CardUidConflict extends Schema.TaggedError<
 /**
  * An address book.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface AddressBook {
   readonly url: string;
@@ -81,14 +82,14 @@ export interface AddressBook {
  * The address book that a request is for: an {@link AddressBook}, or only its
  * URL. Without a `version` cards are 3.0, which every server takes.
  *
- * @category models
+ * @since 0.16.0
  */
 export type Target = Pick<AddressBook, "url"> & Partial<Pick<AddressBook, "version">>;
 
 /**
  * A card on the server.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface StoredCard {
   readonly url: string;
@@ -100,7 +101,7 @@ export interface StoredCard {
 /**
  * What a search or a multiget found.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface Cards {
   readonly cards: ReadonlyArray<StoredCard>;
@@ -120,7 +121,7 @@ export interface Cards {
 /**
  * What {@link makeAddressBook} and {@link updateAddressBook} set.
  *
- * @category models
+ * @since 0.16.0
  */
 export interface AddressBookProperties {
   readonly displayName?: string;
@@ -160,7 +161,7 @@ const readAddressBook = (resource: WebDav.Resource): Result.Result<AddressBook, 
  * The address books in a collection: usually a user's address book home, one
  * of the URLs of `DavXml.addressBookHomeSet`.
  *
- * @category address books
+ * @since 0.16.0
  */
 export const listAddressBooks = Effect.fn("CardDav.listAddressBooks")(function* (
   home: string,
@@ -193,7 +194,7 @@ const propertyValues = ({ displayName, description }: AddressBookProperties) => 
  * Make an address book at a URL, usually one below the user's address book
  * home. It needs a server with extended `MKCOL` (RFC 5689).
  *
- * @category address books
+ * @since 0.16.0
  */
 export const makeAddressBook = Effect.fn("CardDav.makeAddressBook")(function* (
   url: string,
@@ -213,7 +214,7 @@ export const makeAddressBook = Effect.fn("CardDav.makeAddressBook")(function* (
  * Change the properties given and keep the others. When the server refuses
  * one, it changes none.
  *
- * @category address books
+ * @since 0.16.0
  */
 export const updateAddressBook = Effect.fn("CardDav.updateAddressBook")(function* (
   url: string,
@@ -250,7 +251,7 @@ const readCard = (
 /**
  * Read a card.
  *
- * @category cards
+ * @since 0.16.0
  */
 export const getCard = Effect.fn("CardDav.getCard")(function* (
   url: string,
@@ -303,7 +304,7 @@ const cardProperties = ({ version = "3.0" }: Target): ReadonlyArray<DavXml.Reque
  *   })
  * ```
  *
- * @category cards
+ * @since 0.16.0
  */
 export const queryCards = Effect.fn("CardDav.queryCards")(function* (
   addressBook: Target,
@@ -326,7 +327,7 @@ export const queryCards = Effect.fn("CardDav.queryCards")(function* (
  * Read several cards in one request. Give their URLs in full, as the other
  * operations return them. One that the server leaves out is in `failed`.
  *
- * @category cards
+ * @since 0.16.0
  */
 export const getCards = Effect.fn("CardDav.getCards")(function* (
   addressBook: Target,
@@ -378,7 +379,7 @@ const putCard = (
  * The result has no `etag` when the server may have changed the card it stored;
  * read it with {@link getCard} before you update it.
  *
- * @category cards
+ * @since 0.16.0
  */
 export const createCard = Effect.fn("CardDav.createCard")(function* (
   addressBook: Target,
@@ -415,7 +416,7 @@ export const createCard = Effect.fn("CardDav.createCard")(function* (
  * ) => CardDav.updateCard(addressBook, { url, etag, card: { ...card, note: [{ value: note }] } })
  * ```
  *
- * @category cards
+ * @since 0.16.0
  */
 export const updateCard = Effect.fn("CardDav.updateCard")(function* (
   addressBook: Target,

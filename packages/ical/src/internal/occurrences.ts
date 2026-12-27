@@ -18,26 +18,22 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
-import type * as ContentLine from "./ContentLine.js";
-import { fieldValues } from "./fields.js";
-import * as RuleDates from "./ruleDates.js";
-import * as SortedLists from "./sortedLists.js";
-import { atWall, isDate, lastTime, RecurrenceError, type Start, wallOf } from "./starts.js";
-import * as TimeZone from "./TimeZone.js";
-import type * as Types from "./types.js";
-import * as Value from "./Value.js";
+import type * as ContentLine from "../ContentLine.ts";
+import { fieldValues } from "./fields.ts";
+import * as RuleDates from "./ruleDates.ts";
+import * as SortedLists from "./sortedLists.ts";
+import { atWall, isDate, lastTime, RecurrenceError, type Start, wallOf } from "./starts.ts";
+import * as TimeZone from "../TimeZone.ts";
+import type * as Types from "../types.ts";
+import * as Value from "../Value.ts";
 
 /**
  * A component that can recur.
- *
- * @category models
  */
 export type Recurring = Types.VEvent | Types.VTodo | Types.VJournal;
 
 /**
  * One time that an event, to-do or journal entry happens.
- *
- * @category models
  */
 export interface Occurrence {
   /** The component that describes it: the changed one, if this occurrence was changed. */
@@ -53,8 +49,6 @@ export interface Occurrence {
 
 /**
  * Which occurrences {@link occurrences} gives.
- *
- * @category models
  */
 export interface OccurrencesOptions {
   /** Leave out the ones that end at or before this instant. */
@@ -441,8 +435,6 @@ const groupOf = Effect.fn(function* (
  *     local: TimeZone.fromZone(DateTime.zoneMakeLocal()),
  *   }).pipe(Stream.runCollect)
  * ```
- *
- * @category recurrence
  */
 export const occurrences = (
   calendar: Types.VCalendar,

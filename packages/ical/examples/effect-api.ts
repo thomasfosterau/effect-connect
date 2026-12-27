@@ -8,7 +8,7 @@
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
-import { Calendar, Event, Todo, parse } from "../src/index.js";
+import { Calendar, Event, Todo, parse } from "../src/index.ts";
 
 /** Runs this example, logging through the `Console` service. */
 export const main = Effect.fn("examples/effect-api")(function* () {

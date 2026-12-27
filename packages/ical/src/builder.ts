@@ -6,6 +6,7 @@
  * gives the builder's own object (later setter calls still change it).
  *
  * @module
+ * @since 0.1.0
  */
 
 import * as Effect from "effect/Effect";
@@ -13,14 +14,14 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import type * as Types from "./types.js";
-import { encode, encodeSync, type EncodeError } from "./encoder.js";
+import type * as Types from "./types.ts";
+import { encode, encodeSync, type EncodeError } from "./encoder.ts";
 
 /**
  * A builder's `build()` fails with this when a required property is missing: an
  * event's `dtstart` or a calendar's `prodid`. `message` says which.
  *
- * @category errors
+ * @since 0.1.0
  */
 export class BuildError extends Schema.TaggedError<BuildError, { readonly brand: unique symbol }>()(
   "BuildError",
@@ -329,6 +330,8 @@ abstract class ComponentBuilder {
 
 /**
  * A mutable, chainable builder for a `VEvent`; `build()` requires `dtstart`.
+ *
+ * @since 0.1.0
  */
 export class EventBuilder extends ComponentBuilder {
   protected readonly fields: Partial<Types.VEvent> = {
@@ -381,6 +384,8 @@ export class EventBuilder extends ComponentBuilder {
 
 /**
  * A mutable, chainable builder for a `VTodo`.
+ *
+ * @since 0.1.0
  */
 export class TodoBuilder extends ComponentBuilder {
   protected readonly fields: Types.VTodo = {
@@ -429,6 +434,8 @@ export class TodoBuilder extends ComponentBuilder {
 
 /**
  * A mutable, chainable builder for a `VCalendar`; `build()` requires `prodid`.
+ *
+ * @since 0.1.0
  */
 export class CalendarBuilder {
   private calendar: Partial<Types.VCalendar> = {
@@ -659,6 +666,8 @@ export class CalendarBuilder {
 
 /**
  * Start building a calendar with the given product identifier (`PRODID`).
+ *
+ * @since 0.1.0
  */
 export function createCalendar(prodid: string): CalendarBuilder {
   return new CalendarBuilder().prodid(prodid);
@@ -666,6 +675,8 @@ export function createCalendar(prodid: string): CalendarBuilder {
 
 /**
  * Start building an event.
+ *
+ * @since 0.1.0
  */
 export function createEvent(): EventBuilder {
   return new EventBuilder();
@@ -673,6 +684,8 @@ export function createEvent(): EventBuilder {
 
 /**
  * Start building a to-do.
+ *
+ * @since 0.1.0
  */
 export function createTodo(): TodoBuilder {
   return new TodoBuilder();
