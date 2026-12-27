@@ -3,7 +3,7 @@
  * model with its parser and encoder, the fluent builders, the pipeable
  * `Calendar`, `Event` and `Todo` modules, `ContentLine`, the line syntax
  * iCalendar shares with vCard, `VCard`, `Value`, the typed dates, durations
- * and recurrence rules, `Recurrence`, the dates of a rule, `TimeZone`,
+ * and recurrence rules, `Recurrence`, when events happen, `TimeZone`,
  * what a `TZID` means, and `Conformance`, the opt-in checks (all but the first two exported as namespaces).
  *
  * @module

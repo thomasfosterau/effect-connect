@@ -363,7 +363,31 @@ const starts = (text: string) =>
 const Trigger = Schema.Union([Value.IsoDurationFromString, Value.DateTimeFromString]);
 ```
 
-## Dates of a recurrence rule: `Recurrence`
+## Recurring events: `Recurrence`
+
+`Recurrence.occurrences(calendar, { from, to, local })` answers "what is on the calendar this week?". It is a stream of the occurrences of the calendar's events, to-dos and journal entries, in the order they start:
+
+```ts
+import { Recurrence, TimeZone, type VCalendar } from "@thomasfosterau/effect-ical";
+import * as DateTime from "effect/DateTime";
+import * as Stream from "effect/Stream";
+
+const thisWeek = (calendar: VCalendar) =>
+  Recurrence.occurrences(calendar, {
+    from: DateTime.makeUnsafe("2024-01-15T00:00:00Z"),
+    to: DateTime.makeUnsafe("2024-01-22T00:00:00Z"),
+    local: TimeZone.fromZone(DateTime.zoneMakeLocal()),
+  }).pipe(Stream.runCollect);
+```
+
+Each has its `component`, its `start` and `end` as written in the calendar, the same as instants (`startsAt`, `endsAt`), and the `recurrenceId` that names it.
+
+- **Which ones:** all that overlap the time between `from` and `to`. Without `to`, an endless rule has no end: take what you need.
+- **What counts:** `RRULE` and `RDATE`, without the `EXDATE`s. A component with a `RECURRENCE-ID` takes the place of the occurrence it changes, and with `RANGE=THISANDFUTURE` also moves the later ones. A cancelled occurrence is still there, with the `status` of its component.
+- **Length:** with a `DTEND` or `DUE`, each occurrence takes exactly as long as the first (RFC 5545 §3.8.5.3). So a night shift from 22:00 to 06:00 ends at 07:00 or 05:00 when the clocks change in it. The days and weeks of a `DURATION` are from one wall-clock time to the same on another day.
+- **`local`** is the reader's own zone: floating times are in it, and a date begins at its midnight. A `TZID` is looked up as [`TimeZone`](#time-zones-timezone) says, and `unknownAsFloating` reads one that nobody knows as floating.
+
+### Dates of a rule
 
 `Recurrence.dates(rule, start)` is a stream of the dates that a `Value.RecurrenceRule` gives from `start` (usually an event's `DTSTART`), in order and of the same type as `start`. They are worked out as you read them, so take what you need of a rule without an end; it stops with the year 9999.
 
@@ -387,7 +411,7 @@ const paydays = Effect.gen(function* () {
 - **Times are wall-clock times.** An event at 09:00 in some zone stays at 09:00 when the clocks change, and may fall at a time that the clocks skip.
 - **`until`** as a date takes in the whole of that day. In UTC with a `start` in a zone it is an error, because to compare them takes the rules of the zone: convert it first.
 - **`RecurrenceError`** is also the failure for a rule whose parts do not fit together (`BYWEEKNO` in a `MONTHLY` rule), and for one that goes on without finding another date (30 February).
-- `RDATE`, `EXDATE` and `RECURRENCE-ID` are not looked at.
+- `RDATE`, `EXDATE` and `RECURRENCE-ID` are not looked at: `Recurrence.occurrences` does that.
 
 ## Time zones: `TimeZone`
 

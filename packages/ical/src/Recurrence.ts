@@ -1,50 +1,25 @@
 /**
- * The dates of a recurrence rule (`RRULE`, RFC 5545 §3.3.10), as a lazy stream.
+ * The dates of a recurrence rule (`RRULE`, RFC 5545 §3.3.10) and the
+ * occurrences of a calendar's events, as lazy streams.
  *
  * @module
  */
 
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as RuleDates from "./ruleDates.js";
+import { atWall, isDate, lastTime, RecurrenceError, type Start, wallOf } from "./starts.js";
 import type * as Value from "./Value.js";
 
-/**
- * A rule that has no meaning, or none that can be worked out: its parts do not
- * fit together, its `until` cannot be compared with its start, or it goes on
- * without ever finding another date (the 30th of February).
- *
- * @category errors
- */
-export class RecurrenceError extends Schema.TaggedError<
-  RecurrenceError,
-  { readonly brand: unique symbol }
->()("RecurrenceError", { message: Schema.String }) {}
-
-const isDate = P.isTagged("CalendarDate");
-
-const midnight = { hour: 0, minute: 0, second: 0 };
-
-/** The last second that `until` lets a date start in, on the wall clock of `start`. */
-const lastTime = (
-  until: NonNullable<Value.RecurrenceRule["until"]>,
-  start: Value.CalendarDate | Value.DateTime,
-): Result.Result<number, RecurrenceError> => {
-  if (isDate(until)) {
-    return Result.succeed(RuleDates.toSeconds({ ...until, ...midnight }) + RuleDates.dayLength - 1);
-  }
-  return P.isTagged(until, "Utc") && P.isTagged(start, "Zoned")
-    ? Result.fail(
-        new RecurrenceError({
-          message: `UNTIL is in UTC and the start in "${start.tzid}": give UNTIL as a time in that zone`,
-        }),
-      )
-    : Result.succeed(RuleDates.toSeconds(until));
-};
+export {
+  type Occurrence,
+  occurrences,
+  type OccurrencesOptions,
+  type Recurring,
+} from "./occurrences.js";
+export { RecurrenceError } from "./starts.js";
 
 /**
  * The dates that a rule gives from `start`, in order and of the same type as
@@ -59,7 +34,8 @@ const lastTime = (
  * `until` in UTC with a `start` in a zone is an error, because to compare them
  * takes the rules of the zone; convert it first.
  *
- * It does not look at the `RDATE`, `EXDATE` or `RECURRENCE-ID` of an event.
+ * It does not look at the `RDATE`, `EXDATE` or `RECURRENCE-ID` of an event:
+ * {@link occurrences} does.
  *
  * @example
  * ```ts
@@ -78,7 +54,7 @@ const lastTime = (
  *
  * @category recurrence
  */
-export const dates = <A extends Value.CalendarDate | Value.DateTime>(
+export const dates = <A extends Start>(
   rule: Value.RecurrenceRule,
   start: A,
 ): Stream.Stream<A, RecurrenceError> => {
@@ -90,7 +66,7 @@ export const dates = <A extends Value.CalendarDate | Value.DateTime>(
   return Stream.unwrap(
     Effect.map(Effect.fromResult(Result.transposeOption(until)), (last) =>
       Stream.fromIterable(
-        RuleDates.ruleTimes(rule, RuleDates.toSeconds({ ...midnight, ...start }), {
+        RuleDates.ruleTimes(rule, wallOf(start), {
           isDate: isDate(start),
           ...Option.match(last, { onNone: () => ({}), onSome: (value) => ({ until: value }) }),
         }),
@@ -100,11 +76,7 @@ export const dates = <A extends Value.CalendarDate | Value.DateTime>(
         Stream.mapEffect((time) =>
           Effect.mapBoth(Effect.fromResult(time), {
             onFailure: (message) => new RecurrenceError({ message }),
-            onSuccess: (seconds): A => {
-              const { year, month, day, ...clock } = RuleDates.fromSeconds(seconds);
-              const date = { ...start, year, month, day };
-              return isDate(start) ? date : { ...date, ...clock };
-            },
+            onSuccess: (seconds) => atWall(start, seconds),
           }),
         ),
       ),

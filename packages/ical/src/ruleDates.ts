@@ -83,6 +83,23 @@ export const fromSeconds = (seconds: number): WallTime => {
   };
 };
 
+/**
+ * The instant, in milliseconds, of a wall-clock time in a zone. One that the
+ * clocks skip has the offset from before the gap, and one that they repeat is
+ * the first (RFC 5545 §3.3.5).
+ */
+export const toInstant = (seconds: number, offsetAt: (epochMillis: number) => number): number => {
+  const wall = seconds * 1000;
+  const before = offsetAt(wall - dayLength * 1000);
+  const after = offsetAt(wall + dayLength * 1000);
+  const offset = Arr.findFirst([before, after], (at) => offsetAt(wall - at) === at);
+  return wall - Option.getOrElse(offset, () => before);
+};
+
+/** The wall-clock time of an instant in a zone. */
+export const toWall = (epochMillis: number, offsetAt: (epochMillis: number) => number): number =>
+  Math.floor((epochMillis + offsetAt(epochMillis)) / 1000);
+
 const weekdays: ReadonlyArray<Value.Weekday> = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 /** 0 for Sunday. */
@@ -265,34 +282,56 @@ const combine = (
 ): ReadonlyArray<number> =>
   Arr.flatMap(bases, (base) => Arr.map(parts, (part) => base + part * unit));
 
-/** Days from the first of each period of a rule of whole days. */
-const periodDays = (
-  { frequency, interval = 1, weekStart = "MO" }: Rule,
-  start: number,
-): ((index: number) => { readonly first: number; readonly length: number }) => {
+/** The periods of a rule of whole days: the days of each, and which one a day is in. */
+interface Days {
+  readonly at: (index: number) => { readonly first: number; readonly length: number };
+  readonly indexOf: (day: number) => number;
+}
+
+const periodDays = ({ frequency, interval = 1, weekStart = "MO" }: Rule, start: number): Days => {
   const { year, month } = fromDay(start);
-  const week = startOfWeek(start, weekdayNumber(weekStart));
-  return (index) => {
-    const steps = index * interval;
-    if (frequency === "YEARLY") {
-      return { first: firstOfYear(year + steps), length: yearLength(year + steps) };
-    }
-    if (frequency === "MONTHLY") {
-      const months = year * 12 + month - 1 + steps;
-      const at = { year: Math.floor(months / 12), month: (months % 12) + 1 };
-      return { first: toDay({ ...at, day: 1 }), length: daysIn(at.year, at.month) };
-    }
-    return frequency === "WEEKLY"
-      ? { first: week + steps * 7, length: 7 }
-      : { first: start + steps, length: 1 };
+  if (frequency === "YEARLY") {
+    return {
+      at: (index) => {
+        const at = year + index * interval;
+        return { first: firstOfYear(at), length: yearLength(at) };
+      },
+      indexOf: (day) => Math.floor((fromDay(day).year - year) / interval),
+    };
+  }
+  if (frequency === "MONTHLY") {
+    const first = year * 12 + month - 1;
+    return {
+      at: (index) => {
+        const months = first + index * interval;
+        const at = { year: Math.floor(months / 12), month: (months % 12) + 1 };
+        return { first: toDay({ ...at, day: 1 }), length: daysIn(at.year, at.month) };
+      },
+      indexOf: (day) => {
+        const at = fromDay(day);
+        return Math.floor((at.year * 12 + at.month - 1 - first) / interval);
+      },
+    };
+  }
+  const length = frequency === "WEEKLY" ? 7 : 1;
+  const first = frequency === "WEEKLY" ? startOfWeek(start, weekdayNumber(weekStart)) : start;
+  return {
+    at: (index) => ({ first: first + index * interval * length, length }),
+    indexOf: (day) => Math.floor((day - first) / (interval * length)),
   };
 };
 
-const coarsePeriods = (rule: Rule, start: number, isDate: boolean) => {
+/** The periods of a rule, and which one a time is in. */
+interface Periods {
+  readonly at: (index: number) => Period;
+  readonly indexOf: (seconds: number) => number;
+}
+
+const coarsePeriods = (rule: Rule, start: number, isDate: boolean): Periods => {
   const { hour, minute, second } = fromSeconds(start);
   const day = Math.floor(start / dayLength);
   const isAllowed = dayFilter(withDefaults(rule, day));
-  const daysOf = periodDays(rule, day);
+  const days = periodDays(rule, day);
   const timesOfDay = isDate
     ? [0]
     : combine(
@@ -304,19 +343,20 @@ const coarsePeriods = (rule: Rule, start: number, isDate: boolean) => {
         sorted(Arr.map(rule.bySecond ?? [second], (at) => Math.min(at, 59))),
         1,
       );
-  return (index: number): Period => {
-    const { first, length } = daysOf(index);
-    const days = Arr.filter(
+  const at = (index: number): Period => {
+    const { first, length } = days.at(index);
+    const allowed = Arr.filter(
       Arr.makeBy(length, (offset) => first + offset),
       isAllowed,
     );
     return {
       begins: first * dayLength,
-      bases: Arr.map(days, (at) => at * dayLength),
+      bases: Arr.map(allowed, (each) => each * dayLength),
       times: timesOfDay,
       next: index + 1,
     };
   };
+  return { at, indexOf: (seconds) => days.indexOf(Math.floor(seconds / dayLength)) };
 };
 
 const units = { HOURLY: hourLength, MINUTELY: minuteLength, SECONDLY: 1 };
@@ -324,19 +364,19 @@ const units = { HOURLY: hourLength, MINUTELY: minuteLength, SECONDLY: 1 };
 const allows = (value: number, part?: ReadonlyArray<number>): boolean =>
   part === undefined || Arr.contains(part, value);
 
-const finePeriods = (rule: Rule, unit: number, start: number) => {
+const finePeriods = (rule: Rule, unit: number, start: number): Periods => {
   const { minute, second } = fromSeconds(start);
   const isAllowed = dayFilter(rule);
   const length = (rule.interval ?? 1) * unit;
   const origin = Math.floor(start / unit) * unit;
-  const seconds = sorted(Arr.map(rule.bySecond ?? [second], (at) => Math.min(at, 59)));
+  const inMinute = sorted(Arr.map(rule.bySecond ?? [second], (at) => Math.min(at, 59)));
   const times =
     unit === hourLength
-      ? combine(combine([0], sorted(rule.byMinute ?? [minute]), minuteLength), seconds, 1)
+      ? combine(combine([0], sorted(rule.byMinute ?? [minute]), minuteLength), inMinute, 1)
       : unit === minuteLength
-        ? seconds
+        ? inMinute
         : [0];
-  return (index: number): Period => {
+  const periodAt = (index: number): Period => {
     const begins = origin + index * length;
     const at = fromSeconds(begins);
     /** Nothing until the next multiple of `span`, so look there next. */
@@ -358,11 +398,12 @@ const finePeriods = (rule: Rule, unit: number, start: number) => {
     if (unit < hourLength && !allows(at.minute, rule.byMinute)) {
       return skip(minuteLength);
     }
-    if (unit === 1 && rule.bySecond !== undefined && !Arr.contains(seconds, at.second)) {
+    if (unit === 1 && rule.bySecond !== undefined && !Arr.contains(inMinute, at.second)) {
       return skip(1);
     }
     return { begins, bases: [begins], times, next: index + 1 };
   };
+  return { at: periodAt, indexOf: (time) => Math.floor((time - origin) / length) };
 };
 
 /** The times of a period from `start` on: all of them, or those at the positions of BYSETPOS. */
@@ -420,6 +461,11 @@ type Search = Option.Option<{ readonly index: number; readonly empty: number }>;
 export interface Options {
   /** The last time there may be. */
   readonly until?: number;
+  /**
+   * No time before this one is needed, `start` apart. They may come all the
+   * same, and do when the rule has a `COUNT`.
+   */
+  readonly from?: number;
   /** Whether the rule is for whole days, and has no times of day. */
   readonly isDate?: boolean;
 }
@@ -435,19 +481,22 @@ export interface Options {
 export const ruleTimes = (
   rule: Rule,
   start: number,
-  { until = endOfTime, isDate = false }: Options = {},
+  { until = endOfTime, from = start, isDate = false }: Options = {},
 ): Iterable<Result.Result<number, string>> => {
   const end = Math.min(until, endOfTime);
   const { frequency, bySetPosition } = rule;
-  const periodAt =
+  const periods =
     frequency === "HOURLY" || frequency === "MINUTELY" || frequency === "SECONDLY"
       ? finePeriods(rule, units[frequency], start)
       : coarsePeriods(rule, start, isDate);
-  const initial: Search = Option.some({ index: 0, empty: 0 });
+  const initial: Search = Option.some({
+    index: rule.count === undefined ? Math.max(0, periods.indexOf(from)) : 0,
+    empty: 0,
+  });
   const later = Iterable.unfold(
     initial,
     Option.flatMap(({ index, empty }) => {
-      const period = periodAt(index);
+      const period = periods.at(index);
       if (period.begins > end) {
         return Option.none();
       }
