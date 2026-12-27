@@ -1,7 +1,7 @@
 /**
  * The IANA name of each Windows time zone, which Outlook and Exchange write as
  * a `TZID`: the "001" (worldwide) entries of `windowsZones` in the Unicode
- * CLDR 49. Internal.
+ * CLDR 49, and the name Exchange has for UTC. Internal.
  *
  * Copyright © 2001–2026 Unicode, Inc. Licensed under the Unicode License v3, in LICENSE.md.
  *
@@ -156,4 +156,5 @@ export const windowsZones: WindowsZones = {
   "West Pacific Standard Time": "Pacific/Port_Moresby",
   "Yakutsk Standard Time": "Asia/Yakutsk",
   "Yukon Standard Time": "America/Whitehorse",
+  "tzone://Microsoft/Utc": "UTC",
 };
