@@ -88,6 +88,8 @@ const weekdays: ReadonlyArray<Value.Weekday> = ["SU", "MO", "TU", "WE", "TH", "F
 /** 0 for Sunday. */
 const weekdayOf = (day: number): number => modulo(day + 4, 7);
 
+export const weekdayName = (day: number): Value.Weekday => weekdays[weekdayOf(day)] ?? "SU";
+
 const weekdayNumber = (weekday: Value.Weekday): number => weekdays.indexOf(weekday);
 
 /** The first day of the week that a day is in. */
@@ -173,7 +175,7 @@ const withDefaults = (rule: Rule, start: number): Rule => {
   const { month, day } = fromDay(start);
   const isOpen =
     rule.byDay === undefined && rule.byMonthDay === undefined && rule.byYearDay === undefined;
-  const weekday = { weekday: weekdays[weekdayOf(start)] ?? "SU" };
+  const weekday = { weekday: weekdayName(start) };
   if (!isOpen) {
     return rule;
   }
