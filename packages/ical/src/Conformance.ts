@@ -539,9 +539,7 @@ export interface Options {
  * repeat or occur together when they must not, dates that do not fit each
  * other, and alarms that lack what their `ACTION` needs.
  *
- * Properties and components the model does not know are not checked. A
- * repeated property the model holds once is found only where it is kept in
- * `extra`.
+ * Properties and components the model does not know are not checked.
  *
  * @example
  * ```ts

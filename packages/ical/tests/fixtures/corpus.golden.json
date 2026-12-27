@@ -350,13 +350,18 @@
     "duplicateProperty": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Second//EN",
+        "prodid": "-//First//EN",
         "version": "2.0",
+        "extra": [{ "name": "PRODID", "parameters": [], "value": "-//Second//EN" }],
         "events": [
           {
-            "dtstart": "2",
-            "summary": "b",
-            "component": "VEVENT"
+            "dtstart": "1",
+            "summary": "a",
+            "component": "VEVENT",
+            "extra": [
+              { "name": "DTSTART", "parameters": [], "value": "2" },
+              { "name": "SUMMARY", "parameters": [], "value": "b" }
+            ]
           }
         ]
       }
@@ -605,7 +610,7 @@
       "ok": {
         "component": "VCALENDAR",
         "version": "2.0",
-        "prodid": "-//Second//EN"
+        "prodid": "-//First//EN"
       }
     },
     "oddParameters": {
