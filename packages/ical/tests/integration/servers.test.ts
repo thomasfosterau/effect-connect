@@ -1,0 +1,350 @@
+/**
+ * End-to-end tests of the WebDAV clients against a real server, which `DAV_URL`
+ * names (see docs/CONTRIBUTING.md). They hold for any server, make what they
+ * need under names of their own, and delete it afterwards.
+ */
+
+import * as Arr from "effect/Array";
+import * as Config from "effect/Config";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as Layer from "effect/Layer";
+import * as Order from "effect/Order";
+import * as P from "effect/Predicate";
+import * as Random from "effect/Random";
+import * as Redacted from "effect/Redacted";
+import * as Stream from "effect/Stream";
+import { assert, describe, expect, it } from "vite-plus/test";
+import * as CalDav from "../../src/CalDav.ts";
+import * as CardDav from "../../src/CardDav.ts";
+import * as DavAuth from "../../src/DavAuth.ts";
+import * as DavDiscovery from "../../src/DavDiscovery.ts";
+import * as DavSync from "../../src/DavSync.ts";
+import type { VCalendar, VEvent } from "../../src/types.ts";
+import * as VCard from "../../src/VCard.ts";
+import * as WebDav from "../../src/WebDav.ts";
+import { runTest } from "../helpers/effect.ts";
+
+const fetchClient = Effect.scoped(
+  Effect.map(Layer.build(FetchHttpClient.layer), Context.get(HttpClient.HttpClient)),
+);
+
+const serverUrl = Config.String("DAV_URL");
+
+/** Runs a program signed in as the user that `run.sh` gives both servers. */
+const live = <A, E>(program: Effect.Effect<A, E, WebDav.WebDav>, password = "secret") =>
+  runTest(
+    Effect.gen(function* () {
+      const baseUrl = yield* serverUrl;
+      const signIn = DavAuth.basic({
+        username: "me",
+        password: Redacted.make(password),
+        hosts: [new URL(baseUrl).origin],
+      });
+      return yield* program.pipe(
+        Effect.provideServiceEffect(WebDav.WebDav, WebDav.make({ baseUrl })),
+        Effect.provideServiceEffect(
+          HttpClient.HttpClient,
+          Effect.map(HttpClient.HttpClient, signIn),
+        ),
+        Effect.provideServiceEffect(HttpClient.HttpClient, fetchClient),
+      );
+    }),
+  );
+
+const discover = (service: DavDiscovery.Account["service"]) =>
+  Effect.flatMap(serverUrl, (url) => DavDiscovery.discover(url, { service }));
+
+/** The URL of a collection that does not exist yet, in the user's home. */
+const fresh = (service: DavDiscovery.Account["service"]) =>
+  Effect.gen(function* () {
+    const { homes } = yield* discover(service);
+    const home = homes[0] ?? "";
+    const id = yield* Random.nextIntBetween(0, Number.MAX_SAFE_INTEGER);
+    return { home, url: `${home}test-${id}/` };
+  });
+
+const deleting = ({ url: collection }: { readonly url: string }) =>
+  Effect.flatMap(WebDav.WebDav, (dav) => Effect.ignore(dav.delete(collection)));
+
+const withCalendar = <A, E>(
+  use: (calendar: string) => Effect.Effect<A, E, WebDav.WebDav>,
+): Promise<A> =>
+  live(
+    Effect.acquireUseRelease(
+      Effect.tap(fresh("caldav"), (made) =>
+        CalDav.makeCalendar(made.url, { displayName: "Test", components: ["VEVENT", "VTODO"] }),
+      ),
+      (made) => use(made.url),
+      deleting,
+    ),
+  );
+
+const withAddressBook = <A, E>(
+  use: (book: CardDav.AddressBook) => Effect.Effect<A, E, WebDav.WebDav>,
+): Promise<A> =>
+  live(
+    Effect.acquireUseRelease(
+      Effect.tap(fresh("carddav"), (made) =>
+        CardDav.makeAddressBook(made.url, { displayName: "Test" }),
+      ),
+      (made) =>
+        Effect.flatMap(CardDav.listAddressBooks(made.home), (books) => {
+          const book = books.find((each) => WebDav.isSameUrl(each.url, made.url));
+          assert(book !== undefined, "the new address book is not listed");
+          return use(book);
+        }),
+      deleting,
+    ),
+  );
+
+const event = (uid: string, more: Partial<VEvent> = {}): VEvent => ({
+  component: "VEVENT",
+  uid,
+  dtstamp: "20240101T000000Z",
+  dtstart: "20240115T100000Z",
+  dtend: "20240115T110000Z",
+  summary: uid,
+  ...more,
+});
+
+const holding = (...events: Array<VEvent>): VCalendar => ({
+  component: "VCALENDAR",
+  version: "2.0",
+  prodid: "-//effect-ical//Integration//EN",
+  events,
+});
+
+const january = { start: "20240101T000000Z", end: "20240201T000000Z" };
+
+const summaries = ({ objects }: CalDav.CalendarObjects) =>
+  Arr.sort(
+    Arr.flatMap(objects, ({ calendar }) =>
+      Arr.map(calendar.events ?? [], ({ summary = "" }) => summary),
+    ),
+    Order.String,
+  );
+
+/** The ETag of a write, or of the object as the server now has it. */
+const etagOf = (written: { readonly url: string; readonly etag?: string }) =>
+  written.etag === undefined
+    ? Effect.map(CalDav.getObject(written.url), ({ etag = "" }) => etag)
+    : Effect.succeed(written.etag);
+
+const collect = (collection: string, state: DavSync.SyncState, data: "calendar" | "addressBook") =>
+  DavSync.sync(collection, state, { data, batchSize: 1 }).pipe(
+    Stream.runCollect,
+    Effect.map((batches) => ({
+      changed: Arr.flatMap(batches, (batch) => batch.changed),
+      deleted: Arr.flatMap(batches, (batch) => batch.deleted),
+      failed: Arr.flatMap(batches, (batch) => batch.failed),
+      state: batches.at(-1)?.state ?? state,
+    })),
+  );
+
+describe("discovery and sign-in", () => {
+  it.each(["caldav", "carddav"] as const)("finds the %s account", async (service) => {
+    const account = await live(discover(service));
+    expect(account.principal).toContain("/me");
+    expect(account.homes).toHaveLength(1);
+  });
+
+  it("says that a wrong password was refused", async () => {
+    const error = await live(Effect.flip(discover("caldav")), "wrong");
+    assert(P.isTagged(error, "DiscoveryError"));
+    expect(Arr.map(error.attempts, ({ status }) => status)).toContain(401);
+  });
+});
+
+describe("calendars", () => {
+  it("makes, changes and lists a calendar", async () => {
+    const listed = await live(
+      Effect.acquireUseRelease(
+        fresh("caldav"),
+        (made) =>
+          Effect.gen(function* () {
+            yield* CalDav.makeCalendar(made.url, {
+              displayName: "Wörk & play",
+              color: "#FF0000FF",
+              components: ["VEVENT"],
+            });
+            const again = yield* Effect.flip(CalDav.makeCalendar(made.url));
+            expect(again._tag).toMatch(/^Dav/);
+            yield* CalDav.updateCalendar(made.url, { description: "Both" });
+            const calendars = yield* CalDav.listCalendars(made.home);
+            return calendars.find((each) => WebDav.isSameUrl(each.url, made.url));
+          }),
+        deleting,
+      ),
+    );
+    expect(listed).toMatchObject({
+      displayName: "Wörk & play",
+      description: "Both",
+      color: "#FF0000FF",
+      components: ["VEVENT"],
+      canWrite: true,
+    });
+  });
+
+  it("stores events, and finds them by time", async () => {
+    const found = await withCalendar((calendar) =>
+      Effect.gen(function* () {
+        yield* CalDav.createObject(
+          calendar,
+          holding(
+            event("weekly", { rrule: "FREQ=WEEKLY;COUNT=3" }),
+            event("weekly", {
+              recurid: "20240122T100000Z",
+              dtstart: "20240122T120000Z",
+              dtend: "20240122T130000Z",
+              summary: "moved",
+            }),
+          ),
+        );
+        yield* CalDav.createObject(calendar, holding(event("./a\\ü 1")));
+        yield* CalDav.createObject(
+          calendar,
+          holding(event("later", { dtstart: "20250115T100000Z", dtend: "20250115T110000Z" })),
+        );
+        return {
+          inJanuary: yield* CalDav.queryObjects(calendar, {
+            filter: { name: "VEVENT", timeRange: january },
+          }),
+          instances: yield* CalDav.queryObjects(calendar, {
+            filter: { name: "VEVENT", timeRange: january },
+            expand: january,
+          }),
+          all: yield* CalDav.queryObjects(calendar),
+        };
+      }),
+    );
+    expect(summaries(found.inJanuary)).toEqual(["./a\\ü 1", "moved", "weekly"]);
+    expect(summaries(found.instances)).toEqual(["./a\\ü 1", "moved", "weekly", "weekly"]);
+    expect(found.all.objects).toHaveLength(3);
+  });
+
+  it("replaces an object only as it was read, and only its own", async () => {
+    await withCalendar((calendar) =>
+      Effect.gen(function* () {
+        const written = yield* CalDav.createObject(calendar, holding(event("one")));
+        const etag = yield* etagOf(written);
+        const taken = yield* Effect.flip(CalDav.createObject(calendar, holding(event("one"))));
+        expect(taken._tag).toMatch(/^(DavPreconditionFailed|CalendarUidConflict)$/);
+
+        const changed = holding(event("one", { location: "Here" }));
+        yield* CalDav.updateObject({ url: written.url, etag, calendar: changed });
+        const read = yield* CalDav.getObject(written.url);
+        expect(read.calendar.events?.[0]?.location).toBe("Here");
+
+        const stale = yield* Effect.flip(
+          CalDav.updateObject({ url: written.url, etag, calendar: changed }),
+        );
+        expect(stale._tag).toBe("DavPreconditionFailed");
+
+        const { objects, failed } = yield* CalDav.getObjects(calendar, [
+          written.url,
+          `${calendar}none.ics`,
+        ]);
+        expect(objects).toHaveLength(1);
+        expect(Arr.map(failed, ({ url: missing }) => missing)).toEqual([`${calendar}none.ics`]);
+      }),
+    );
+  });
+
+  it("gives the changes since the last sync", async () => {
+    await withCalendar((calendar) =>
+      Effect.gen(function* () {
+        const one = yield* CalDav.createObject(calendar, holding(event("one")));
+        const two = yield* CalDav.createObject(calendar, holding(event("two")));
+        const first = yield* collect(calendar, DavSync.empty, "calendar");
+        expect(first.changed).toHaveLength(2);
+        expect(first.failed).toEqual([]);
+        expect((yield* collect(calendar, first.state, "calendar")).changed).toEqual([]);
+
+        yield* CalDav.updateObject({
+          url: one.url,
+          etag: yield* etagOf(one),
+          calendar: holding(event("one", { summary: "changed" })),
+        });
+        const dav = yield* WebDav.WebDav;
+        yield* dav.delete(two.url);
+        const second = yield* collect(calendar, first.state, "calendar");
+        expect(Arr.map(second.changed, ({ data }) => data)).toEqual([
+          expect.stringContaining("SUMMARY:changed"),
+        ]);
+        expect(second.deleted).toHaveLength(1);
+
+        const expired = yield* collect(
+          calendar,
+          { ...second.state, syncToken: "http://example.com/no-such-token" },
+          "calendar",
+        );
+        expect(expired.changed).toEqual([]);
+        expect(expired.deleted).toEqual([]);
+      }),
+    );
+  });
+
+  it("asks when the user is busy", async () => {
+    const busy = await withCalendar((calendar) =>
+      CalDav.createObject(calendar, holding(event("one"))).pipe(
+        Effect.andThen(CalDav.freeBusy(calendar, january)),
+      ),
+    );
+    expect(busy).not.toEqual([]);
+  });
+});
+
+describe("address books", () => {
+  const jane = {
+    ...VCard.make("Zoë Döe"),
+    uid: { value: "urn:uuid:café 1" },
+    email: [{ value: "zoe@example.com" }],
+  };
+
+  it("stores cards, finds them by name, and replaces them only as they were read", async () => {
+    await withAddressBook((book) =>
+      Effect.gen(function* () {
+        const { url: card } = yield* CardDav.createCard(book, jane);
+        yield* CardDav.createCard(book, { ...VCard.make("Bob"), uid: { value: "bob" } });
+        const found = yield* CardDav.queryCards(book, {
+          filters: [{ name: "FN", textMatches: [{ text: "zo" }] }],
+        });
+        expect(Arr.map(found.cards, (each) => each.card.fn[0].value)).toEqual(["Zoë Döe"]);
+
+        const read = yield* CardDav.getCard(card);
+        const update = {
+          url: card,
+          etag: read.etag ?? "",
+          card: { ...read.card, note: [{ value: "hi" }] },
+        };
+        yield* CardDav.updateCard(book, update);
+        expect((yield* CardDav.getCard(card)).card.note?.[0]?.value).toBe("hi");
+        expect((yield* Effect.flip(CardDav.updateCard(book, update)))._tag).toBe(
+          "DavPreconditionFailed",
+        );
+
+        const { cards, failed } = yield* CardDav.getCards(book, [card, `${book.url}none.vcf`]);
+        expect(cards).toHaveLength(1);
+        expect(Arr.map(failed, ({ url: missing }) => missing)).toEqual([`${book.url}none.vcf`]);
+      }),
+    );
+  });
+
+  it("gives the changes since the last sync", async () => {
+    await withAddressBook((book) =>
+      Effect.gen(function* () {
+        const { url: card } = yield* CardDav.createCard(book, jane);
+        const first = yield* collect(book.url, DavSync.empty, "addressBook");
+        expect(first.changed).toHaveLength(1);
+        const dav = yield* WebDav.WebDav;
+        yield* dav.delete(card);
+        const second = yield* collect(book.url, first.state, "addressBook");
+        expect(second.changed).toEqual([]);
+        expect(second.deleted).toHaveLength(1);
+      }),
+    );
+  });
+});

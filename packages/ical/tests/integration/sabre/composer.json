@@ -1,0 +1,7 @@
+{
+  "description": "The SabreDAV server that the integration tests run against",
+  "license": "MIT",
+  "require": {
+    "sabre/dav": "4.7.1"
+  }
+}

@@ -620,7 +620,7 @@ A server stores one object for each `UID`: an event with all its instances, a to
 | `makeCalendar(url, { components?, displayName?, … })`, `updateCalendar(url, …)` |  |
 | `getObject(url)` | `{ url, calendar, etag? }` |
 | `queryObjects(calendarUrl, { filter?, expand?, limitInstances?, timezone? })` | `{ objects, failed, isTruncated }`. `filter` is a component filter of `DavXml.calendarQuery`. `expand` returns each instance in a span as an event of its own. |
-| `getObjects(calendarUrl, urls)` | The same, in one request. An object that is gone is in `failed` with `status` 404. |
+| `getObjects(calendarUrl, urls)` | The same, in one request. An object that is gone is in `failed`, with `status` 404 if the server says so. |
 | `freeBusy(calendarUrl, { start, end })` | The `VFREEBUSY` components |
 | `splitByUid(calendar)` | The objects in a calendar with several, such as an exported file, without its `METHOD` |
 | `createObject(calendarUrl, calendar)` | `{ url, etag? }`. The URL is made from the `UID`. It never replaces an object. |
@@ -659,7 +659,7 @@ const program = Effect.gen(function* () {
 | `makeAddressBook(url, { displayName?, description? })`, `updateAddressBook(url, …)` |  |
 | `getCard(url)` | `{ url, card, etag? }` |
 | `queryCards(addressBook, { filters?, test?, limit? })` | `{ cards, failed, isTruncated }`. The filters are those of `DavXml.addressBookQuery`. Some servers ignore `limit`. |
-| `getCards(addressBook, urls)` | The same, in one request. A card that is gone is in `failed` with `status` 404. |
+| `getCards(addressBook, urls)` | The same, in one request. A card that is gone is in `failed`, with `status` 404 if the server says so. |
 | `createCard(addressBook, card)` | `{ url, etag? }`. The URL is made from the card's `uid`. It never replaces a card. |
 | `updateCard(addressBook, { url, card, etag })` | `{ url, etag? }`. Only if the card still has that `etag`. |
 

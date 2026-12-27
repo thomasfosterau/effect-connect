@@ -162,3 +162,6 @@ fallow.sarif
 
 # docgen output (`vp run docgen`), published by the Pages workflow.
 docs/reference/
+
+# SabreDAV, which the integration tests install with Composer.
+tests/integration/sabre/vendor/

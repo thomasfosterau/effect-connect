@@ -16,6 +16,7 @@
 | `vp run check` | Type gate: Effect-patched native `tsc` over `src`, then `src` + `tests` + `examples` |
 | `vp run test:unit` | Unit tests |
 | `vp run test:coverage` | Tests with coverage thresholds; writes the map `fallow audit` reads |
+| `vp run test:integration` | The WebDAV clients against Radicale and SabreDAV, which it starts; needs uv or pipx, PHP and Composer |
 | `vp run build` | `vp pack` → `dist/` |
 | `vp run ci` | Everything CI runs, in order (`pnpm audit` needs the network) |
 | `vp run fallow:audit` | Fallow on your change (dead code, duplication, complexity); the pre-commit hook runs it |
@@ -38,7 +39,7 @@ Fallow is a guide, not dogma: use it to polish your work, but some duplication o
 
 Run `vp run ci` (or each of `vp check`, `vp run check`, `vp run test:coverage`, `vp run build`). The pre-commit hook runs `vp staged` (format and lint) and then `vp run fallow:audit`, which blocks the commit on findings the change introduces.
 
-CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the suites and build) on `latest`, with no secrets; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
+CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the suites and build) on `latest`, with no secrets; a job of its own runs `vp run test:integration` and may fail without failing the workflow; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
 
 ## Dependencies
 

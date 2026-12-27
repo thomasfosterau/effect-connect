@@ -164,6 +164,12 @@ const encodeComponent = (text: string): Option.Option<string> =>
   Result.getSuccess(Result.try({ try: () => encodeURIComponent(text), catch: () => text }));
 
 /**
+ * What servers refuse in a name even when it is percent-encoded: a separator
+ * of paths, and the dot that hides a file.
+ */
+const unsafeInName = /[/\\]|^\./g;
+
+/**
  * The URL in a collection for an object with this `UID`, without the prefix
  * that a URN has. `None` when there is nothing to name it by.
  */
@@ -175,7 +181,10 @@ export const memberUrl = (
   const name = Str.startsWith("urn:uuid:")(Str.toLowerCase(uid)) ? uid.slice(9) : uid;
   const base = Str.endsWith("/")(collection) ? collection : `${collection}/`;
   return Str.isNonEmpty(name)
-    ? Option.map(encodeComponent(name), (encoded) => `${base}${encoded}${extension}`)
+    ? Option.map(
+        encodeComponent(name.replace(unsafeInName, "_")),
+        (encoded) => `${base}${encoded}${extension}`,
+      )
     : Option.none();
 };
 

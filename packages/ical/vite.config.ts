@@ -122,6 +122,13 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // The integration tests send real requests.
+      {
+        files: ["tests/integration/servers.test.ts"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
       // The tests of sync play the server with a stub `HttpClient`.
       {
         files: ["tests/dav-sync.test.ts"],
@@ -222,6 +229,8 @@ export default defineConfig({
         command: "vp test run",
         cache: { env: ["VITEST_MAX_WORKERS", "NODE_OPTIONS"], input: cacheInputs, output: [] },
       },
+      // Starts the servers it needs; not part of `ci`.
+      "test:integration": { command: "bash tests/integration/run.sh", cache: false },
       // Also writes coverage/coverage-final.json, which `fallow audit` reads.
       "test:coverage": {
         command: "vp test run --coverage",
@@ -271,6 +280,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
+    exclude: ["**/node_modules/**", "tests/integration/**"],
     coverage: {
       provider: "istanbul",
       reporter: ["text-summary", "json-summary", "json"],
