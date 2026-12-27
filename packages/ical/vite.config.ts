@@ -148,7 +148,12 @@ export default defineConfig({
       // unstable. Its tests run it against a `node:http` server, because only a
       // real transport shows that WebDAV's methods and the redirects work.
       {
-        files: ["src/WebDav.ts", "tests/web-dav.test.ts"],
+        files: [
+          "src/DavLock.ts",
+          "src/WebDav.ts",
+          "tests/dav-lock.test.ts",
+          "tests/web-dav.test.ts",
+        ],
         rules: {
           "effect/use-http-client-service": "off",
           "effecttsgo/unstable-api-usage": "off",
@@ -252,6 +257,7 @@ export default defineConfig({
       ContentLine: "src/ContentLine.ts",
       DavAuth: "src/DavAuth.ts",
       DavDiscovery: "src/DavDiscovery.ts",
+      DavLock: "src/DavLock.ts",
       DavSync: "src/DavSync.ts",
       DavXml: "src/DavXml.ts",
       Event: "src/Event.ts",

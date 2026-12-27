@@ -289,6 +289,66 @@ export const updateCalendar = Effect.fn("CalDav.updateCalendar")(function* (
 });
 
 // ---------------------------------------------------------------------------
+// People
+// ---------------------------------------------------------------------------
+
+/**
+ * A user, group, room or other resource on the server.
+ *
+ * @category models
+ */
+export interface Principal {
+  readonly url: string;
+  readonly displayName?: string;
+  /** What to write in `ATTENDEE`, such as `mailto:me@example.com`. */
+  readonly addresses: ReadonlyArray<string>;
+}
+
+/**
+ * Find people on the server, such as those to invite. `principal` is the URL of
+ * the user's own principal. Each text matches a part of the property, and with
+ * both, both must match. Servers may show only some people, or none.
+ *
+ * @example
+ * ```ts
+ * import * as CalDav from "@thomasfosterau/effect-ical/CalDav"
+ *
+ * const suggest = (principal: string, typed: string) =>
+ *   CalDav.searchPrincipals(principal, { displayName: typed })
+ * ```
+ *
+ * @category people
+ */
+export const searchPrincipals = Effect.fn("CalDav.searchPrincipals")(function* (
+  principal: string,
+  { displayName, address }: { readonly displayName?: string; readonly address?: string },
+): Effect.fn.Return<ReadonlyArray<Principal>, Objects.ReadFailure, WebDav.WebDav> {
+  const match = [
+    ...(displayName === undefined ? [] : [{ prop: DavXml.displayName, text: displayName }]),
+    ...(address === undefined ? [] : [{ prop: DavXml.calendarUserAddresses, text: address }]),
+  ];
+  if (Arr.isReadonlyArrayEmpty(match)) {
+    return [];
+  }
+  const dav = yield* WebDav.WebDav;
+  const { responses } = yield* dav.report(
+    principal,
+    DavXml.principalPropertySearch({
+      match,
+      prop: [DavXml.displayName, DavXml.calendarUserAddresses],
+    }),
+  );
+  return Arr.map(
+    Arr.filter(responses, ({ status = 200 }) => status < 300),
+    (resource) => ({
+      url: resource.url,
+      ...R.getSomes({ displayName: Objects.read(resource, DavXml.displayName) }),
+      addresses: Option.getOrElse(Objects.read(resource, DavXml.calendarUserAddresses), () => []),
+    }),
+  );
+});
+
+// ---------------------------------------------------------------------------
 // Reading objects
 // ---------------------------------------------------------------------------
 

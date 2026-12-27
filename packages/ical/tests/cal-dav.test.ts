@@ -417,3 +417,38 @@ describe("scheduling", () => {
     expect(CalDav.deliveries(CalDav.setDelivery(event("a"), { agent: "NONE" }))).toEqual([]);
   });
 });
+
+describe("people", () => {
+  it("finds them by name and address, without those the server refuses", async () => {
+    const { value, sent } = await succeed(
+      multistatus(
+        [
+          found(
+            "/principals/ann/",
+            `<displayname>Ann</displayname><C:calendar-user-address-set><href>mailto:ann@example.com</href></C:calendar-user-address-set>`,
+          ),
+          found("/principals/room/", "<displayname/>", "403 Forbidden"),
+          refused("/principals/bob/", "403 Forbidden"),
+        ].join(""),
+      ),
+      CalDav.searchPrincipals("/principals/me/", { displayName: "a&n", address: "example" }),
+    );
+    expect(value).toEqual([
+      {
+        url: `${origin}/principals/ann/`,
+        displayName: "Ann",
+        addresses: ["mailto:ann@example.com"],
+      },
+      { url: `${origin}/principals/room/`, addresses: [] },
+    ]);
+    expect(sent[0]).toMatchObject({ method: "REPORT", headers: { depth: "0" } });
+    expect(sent[0]?.body).toContain("<D:displayname/></D:prop><D:match>a&amp;n</D:match>");
+    expect(sent[0]?.body).toContain("<D:match>example</D:match>");
+  });
+
+  it("asks nothing without something to look for", async () => {
+    const { value, sent } = await succeed([], CalDav.searchPrincipals("/principals/me/", {}));
+    expect(value).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+});
