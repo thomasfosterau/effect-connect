@@ -2,8 +2,9 @@
  * iCalendar (RFC 5545) encoding and decoding for Effect: the plain object
  * model with its parser and encoder, the fluent builders, the pipeable
  * `Calendar`, `Event` and `Todo` modules, `ContentLine`, the line syntax
- * iCalendar shares with vCard, `VCard`, and `Conformance`, the opt-in checks
- * (all but the first two exported as namespaces).
+ * iCalendar shares with vCard, `VCard`, `Value`, the typed dates, durations
+ * and recurrence rules, and `Conformance`, the opt-in checks (all but the
+ * first two exported as namespaces).
  *
  * @module
  */
@@ -13,6 +14,7 @@ export * as Conformance from "./Conformance.js";
 export * as ContentLine from "./ContentLine.js";
 export * as Event from "./Event.js";
 export * as Todo from "./Todo.js";
+export * as Value from "./Value.js";
 export * as VCard from "./VCard.js";
 
 // The plain object model, its parser and encoder, and the fluent builders.

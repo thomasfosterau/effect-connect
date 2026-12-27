@@ -4,7 +4,7 @@ Everything is exported from the package root, except [`DavXml`](#webdav-xml-davx
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
-- TEXT values round-trip through `parse(encode(calendar))`. Other values stay verbatim strings: dates, durations and recurrence rules are not decoded.
+- TEXT values round-trip through `parse(encode(calendar))`. Other values stay verbatim strings: dates, durations and recurrence rules are decoded only by [`Value`](#typed-values-value).
 - Failures are tagged errors (`ParseError`, `EncodeError`, `BuildError`).
 
 ## Parsing
@@ -291,6 +291,53 @@ const readForServer = (text: string) =>
   parse(text).pipe(
     Effect.tap((calendar) => Conformance.orFail(Conformance.validate(calendar, { caldav: true }))),
   );
+```
+
+## Typed values: `Value`
+
+The object model keeps dates, durations and recurrence rules as text. `Value` reads that text into the value types of RFC 5545 §3.3, and writes it back. Each `*FromString` export is an Effect `Schema` from the text, for use with `Schema.decode…` and `Schema.encode…` or inside another schema.
+
+| Schema | Text | Decoded to |
+| --- | --- | --- |
+| `Value.CalendarDateFromString` | `19970714` | `CalendarDate`: `{ _tag: "CalendarDate", year, month, day }` |
+| `Value.DateTimeFromString` | `19970714T173000Z`, `19970714T173000` | `Utc` or `Floating`: the date's fields with `hour`, `minute`, `second` |
+| `Value.IsoDurationFromString` | `P1DT2H`, `-PT15M`, `P7W` | `IsoDuration`: `negative`, `weeks`, `days`, `hours`, `minutes`, `seconds`. Weeks and days are nominal, so they are not converted to hours. |
+| `Value.PeriodFromString` | `19970101T180000Z/PT1H` | `Period`: `{ _tag: "Period", start, end }`, where `end` is a date-time or an `IsoDuration` |
+| `Value.UtcOffsetFromString` | `+1000`, `-0500` | Seconds, positive east of UTC |
+| `Value.RecurrenceRuleFromString` | `FREQ=MONTHLY;BYDAY=-1FR` | `RecurrenceRule`: `frequency`, `until`, `count`, `interval`, `bySecond`, `byMinute`, `byHour`, `byDay`, `byMonthDay`, `byYearDay`, `byWeekNumber`, `byMonth`, `bySetPosition`, `weekStart` |
+| `Value.BooleanFromString`, `Value.IntegerFromString`, `Value.FloatFromString` | `TRUE`, `5`, `37.386013` | `boolean`, `number` |
+
+For `URI` and `CAL-ADDRESS`, use `Schema.URLFromString`. A rule with a part that RFC 5545 does not define (RFC 7529's `RSCALE`, for one) is an error, since ignoring the part would change what the rule means. Whether the parts of a rule make sense together is not checked.
+
+A date's time zone is in the `TZID` parameter, not in its text, so these read a property of a component:
+
+| Export | Signature | Notes |
+| --- | --- | --- |
+| `Value.readDates` | `(component, property) => Result<ReadonlyArray<DateValue>, ValueError>` | Every date of the property, those in a comma-separated list included. A time with a `TZID` is `Zoned` (`Floating` with a `tzid`). Fails when the text is not of the type its `VALUE` says. |
+| `Value.read` | `(component, property, schema) => Result<ReadonlyArray<A>, ValueError>` | Every value of any other property that is not TEXT. |
+| `Value.formatDate` | `(date: DateValue) => Result<{ value, parameters }, SchemaError>` | The text and the `TZID` / `VALUE` parameters `readDates` reads back. |
+| `Value.toDateTime` / `fromDateTime` | `(utc: Utc) => DateTime.Utc` and back | Effect's `DateTime`. |
+| `Value.toDuration` | `(duration: IsoDuration) => Option<Duration>` | Effect's `Duration`; `None` when it has weeks or days. |
+| `ValueError` | tagged error, `_tag: "ValueError"`, `message`, `property`, `value` |  |
+
+Both readers find properties the model does not type too (`RECURRENCE-ID`, `CREATED`), and return an empty array when the component lacks the property.
+
+```ts
+import { parse, Value } from "@thomasfosterau/effect-ical";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+const starts = (text: string) =>
+  parse(text).pipe(
+    Effect.flatMap((calendar) =>
+      Effect.forEach(calendar.events ?? [], (event) =>
+        Effect.fromResult(Value.readDates(event, "DTSTART")),
+      ),
+    ),
+  );
+
+// An alarm's TRIGGER is a duration, or a time.
+const Trigger = Schema.Union([Value.IsoDurationFromString, Value.DateTimeFromString]);
 ```
 
 ## WebDAV XML: `DavXml`
