@@ -7,6 +7,7 @@
 import * as Arr from "effect/Array";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -22,6 +23,8 @@ import * as CardDav from "../../src/CardDav.ts";
 import * as DavAuth from "../../src/DavAuth.ts";
 import * as DavDiscovery from "../../src/DavDiscovery.ts";
 import * as DavSync from "../../src/DavSync.ts";
+import * as FreeBusy from "../../src/FreeBusy.ts";
+import * as TimeZone from "../../src/TimeZone.ts";
 import type { VCalendar, VEvent } from "../../src/types.ts";
 import * as VCard from "../../src/VCard.ts";
 import * as WebDav from "../../src/WebDav.ts";
@@ -287,13 +290,46 @@ describe("calendars", () => {
     );
   });
 
-  it("asks when the user is busy", async () => {
-    const busy = await withCalendar((calendar) =>
-      CalDav.createObject(calendar, holding(event("one"))).pipe(
-        Effect.andThen(CalDav.freeBusy(calendar, january)),
-      ),
+  it("finds the same busy times as the server", async () => {
+    const { theirs, ours } = await withCalendar((calendar) =>
+      Effect.gen(function* () {
+        const events = [
+          event("weekly", { rrule: "FREQ=WEEKLY;COUNT=5" }),
+          event("maybe", {
+            dtstart: "20240116T100000Z",
+            dtend: "20240116T110000Z",
+            status: "TENTATIVE",
+          }),
+          event("off", {
+            dtstart: "20240117T100000Z",
+            dtend: "20240117T110000Z",
+            status: "CANCELLED",
+          }),
+          event("free", {
+            dtstart: "20240118T100000Z",
+            dtend: "20240118T110000Z",
+            transp: "TRANSPARENT",
+          }),
+        ];
+        yield* Effect.forEach(events, (each) => CalDav.createObject(calendar, holding(each)), {
+          concurrency: 1,
+        });
+        const components = yield* CalDav.freeBusy(calendar, january);
+        const answers = yield* Effect.forEach(components, (each) => FreeBusy.read(each), {
+          concurrency: 1,
+        });
+        return {
+          theirs: FreeBusy.merge(Arr.flatten(answers)),
+          ours: yield* FreeBusy.fromCalendar(holding(...events), {
+            from: DateTime.makeUnsafe("2024-01-01T00:00:00Z"),
+            to: DateTime.makeUnsafe("2024-02-01T00:00:00Z"),
+            local: TimeZone.fromZone(DateTime.zoneMakeOffset(0)),
+          }),
+        };
+      }),
     );
-    expect(busy).not.toEqual([]);
+    expect(ours).toHaveLength(4);
+    expect(theirs).toEqual(ours);
   });
 });
 

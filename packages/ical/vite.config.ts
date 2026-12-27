@@ -255,6 +255,7 @@ export default defineConfig({
       DavSync: "src/DavSync.ts",
       DavXml: "src/DavXml.ts",
       Event: "src/Event.ts",
+      FreeBusy: "src/FreeBusy.ts",
       JCal: "src/JCal.ts",
       JCard: "src/JCard.ts",
       Recurrence: "src/Recurrence.ts",

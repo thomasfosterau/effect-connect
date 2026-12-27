@@ -437,6 +437,33 @@ Otherwise the effect fails with a `TimeZoneError`. With `{ local, unknownAsFloat
 - `TimeZone.addVTimezones(calendar)` adds a `VTIMEZONE` for each `TZID` that the calendar uses and does not define, which RFC 5545 asks for. Do it before you encode a calendar for others. `TimeZone.toVTimezone(zone, { from, to })` makes one. After `to` it goes on with the zone's yearly rule, so that endless events stay right.
 - `TimeZone.fromVTimezone(definition)` reads one `VTIMEZONE`, and `TimeZone.fromZone(zone)` takes a zone of `effect/DateTime`.
 
+## Free and busy: `FreeBusy`
+
+When someone is busy, from their calendars, for example to find a time to meet:
+
+```ts
+import { FreeBusy, TimeZone, type VCalendar } from "@thomasfosterau/effect-ical";
+import * as DateTime from "effect/DateTime";
+
+const thisWeek = (calendar: VCalendar) =>
+  FreeBusy.fromCalendar(calendar, {
+    from: DateTime.makeUnsafe("2024-01-15T00:00:00Z"),
+    to: DateTime.makeUnsafe("2024-01-22T00:00:00Z"),
+    local: TimeZone.fromZone(DateTime.zoneMakeLocal()),
+  });
+```
+
+| Export | Result |
+| --- | --- |
+| `fromCalendar(calendar, { from, to, local, unknownAsFloating? })` | The busy periods, `{ type, start, end }`, cut off at `from` and `to`. The options are those of `Recurrence.occurrences`. |
+| `merge(periods)` | The periods in order, without overlaps: use it to join the calendars of one person. |
+| `read(freebusy, options?)` | The periods in a `VFREEBUSY`, such as one from `CalDav.freeBusy` |
+| `make(periods, { uid, from, to, organizer?, attendee?, url? })` | A `VFREEBUSY`, with a `DTSTAMP` of now |
+
+- An event counts unless it is `TRANSPARENT` or cancelled, and a tentative one is `BUSY-TENTATIVE`. An all-day event counts too, from midnight to midnight in `local`. The calendar's own `VFREEBUSY`s count; to-dos and journal entries do not.
+- An event that the user has declined still counts, because a calendar does not say whose it is. Leave such events out first.
+- Where periods overlap, `BUSY-UNAVAILABLE` is stronger than `BUSY`, and that than `BUSY-TENTATIVE`.
+
 ## JSON: `JCal` and `JCard`
 
 `JCal` writes and reads a calendar as jCal ([RFC 7265](https://datatracker.ietf.org/doc/html/rfc7265)), and `JCard` a card as jCard ([RFC 7095](https://datatracker.ietf.org/doc/html/rfc7095)):
