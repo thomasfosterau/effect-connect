@@ -132,7 +132,7 @@ export default defineConfig({
       },
       // The integration tests send real requests.
       {
-        files: ["tests/integration/servers.test.ts"],
+        files: ["tests/integration/*.ts"],
         rules: {
           "effecttsgo/unstable-api-usage": "off",
         },
@@ -292,7 +292,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
-    exclude: ["**/node_modules/**", "tests/integration/**"],
+    exclude: ["**/node_modules/**", "tests/integration/sabre/**"],
     coverage: {
       provider: "istanbul",
       reporter: ["text-summary", "json-summary", "json"],

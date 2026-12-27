@@ -125,6 +125,22 @@ const eventText = (uid: string, ...more: ReadonlyArray<string>) =>
 const cardText = (...more: ReadonlyArray<string>) =>
   lines("BEGIN:VCARD", "VERSION:4.0", "FN:Jane", ...more, "END:VCARD");
 
+const zone = (tzid: string, offset: string) =>
+  lines(
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//effect-ical//Test//EN",
+    "BEGIN:VTIMEZONE",
+    `TZID:${tzid}`,
+    "BEGIN:STANDARD",
+    "DTSTART:19700101T000000",
+    `TZOFFSETFROM:${offset}`,
+    `TZOFFSETTO:${offset}`,
+    "END:STANDARD",
+    "END:VTIMEZONE",
+    "END:VCALENDAR",
+  );
+
 /** A server with a calendar and an address book. */
 const startWithBoth = async (setup?: Setup) => {
   const server = await start(setup);
@@ -646,14 +662,119 @@ describe("other requests", () => {
     expect((await send("PROPFIND", work, depth, "<propfind")).status).toBe(400);
     expect((await send("PROPFIND", work, depth, "<a/>")).status).toBe(400);
     const reports = [
-      `<C:calendar-query xmlns:C="urn:ietf:params:xml:ns:caldav"/>`,
+      `<X:other xmlns:X="urn:x"/>`,
+      `<R:addressbook-query xmlns:R="urn:ietf:params:xml:ns:carddav"/>`,
       `<R:addressbook-multiget xmlns:R="urn:ietf:params:xml:ns:carddav"/>`,
     ];
     const answers = await Promise.all(reports.map((body) => send("REPORT", work, {}, body)));
     expect(await Promise.all(answers.map(conditionsIn))).toEqual([
       ["supported-report"],
       ["supported-report"],
+      ["supported-report"],
     ]);
+  });
+
+  it("refuses searches that it does not understand", async () => {
+    const { send } = await startWithBoth();
+    const search = async (url: string, inner: string, name = "calendar-query") =>
+      conditionsIn(
+        await send(
+          "REPORT",
+          url,
+          {},
+          `<C:${name} xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:${url === work ? "caldav" : "carddav"}">${inner}</C:${name}>`,
+        ),
+      );
+    expect(await search(work, "")).toEqual(["valid-filter"]);
+    expect(await search(work, `<C:filter><C:comp-filter/></C:filter>`)).toEqual(["valid-filter"]);
+    const all = `<C:filter><C:comp-filter name="VCALENDAR"/></C:filter>`;
+    const unknown = all.replace(
+      "/>",
+      `><C:prop-filter name="X"><C:text-match collation="i;x">a</C:text-match></C:prop-filter></C:comp-filter>`,
+    );
+    expect(await search(work, unknown)).toEqual(["supported-collation"]);
+    const expand = `<D:prop><C:calendar-data><C:expand start="20240101T000000Z"/></C:calendar-data></D:prop>`;
+    expect(await search(work, `${expand}${all}`)).toEqual(["valid-filter"]);
+    expect(await search(work, "<C:time-range/>", "free-busy-query")).toEqual(["valid-filter"]);
+    expect(
+      await search(friends, "<C:filter><C:prop-filter/></C:filter>", "addressbook-query"),
+    ).toEqual(["supported-filter"]);
+  });
+
+  it("reads times without a zone in the zone of the request, then of the calendar", async () => {
+    const { run } = await startWithBoth();
+    const counts = await run(
+      Effect.gen(function* () {
+        yield* CalDav.createObject(
+          work,
+          holding(event("floating", { dtstart: "20240115T100000" })),
+        );
+        const find = (hour: string, timezone?: string) =>
+          Effect.map(
+            CalDav.queryObjects(work, {
+              filter: {
+                name: "VEVENT",
+                timeRange: { start: `20240115T${hour}0000Z`, end: `20240115T${hour}0100Z` },
+              },
+              ...(timezone !== undefined && { timezone }),
+            }),
+            ({ objects }) => objects.length,
+          );
+        const inUtc = yield* find("10");
+        yield* CalDav.updateCalendar(work, { timezone: zone("Two", "+0200") });
+        return [inUtc, yield* find("10"), yield* find("08"), yield* find("05", zone("X", "+0500"))];
+      }),
+    );
+    expect(counts).toEqual([1, 0, 1, 1]);
+  });
+
+  it("gives an object whose dates make no sense whole", async () => {
+    const { storage, run } = await startWithBoth();
+    const broken = eventText("broken").replace("DTSTART:20240115T100000Z", "DTSTART:soon");
+    const id = { owner: user.id, kind: "calendar", name: "work" } as const;
+    await runTest(
+      storage.write(
+        id,
+        { name: "broken.ics", text: broken, size: broken.length, uid: "broken" },
+        Option.none(),
+      ),
+    );
+    const span = { start: "20240101T000000Z", end: "20240201T000000Z" };
+    const { objects } = await run(
+      CalDav.queryObjects(work, { filter: { name: "VEVENT", timeRange: span }, expand: span }),
+    );
+    expect(Arr.map(objects, ({ calendar }) => calendar.events?.[0]?.dtstart)).toEqual(["soon"]);
+    expect(await run(CalDav.freeBusy(work, span))).toHaveLength(1);
+  });
+
+  it("does not count out a rule with too many occurrences", async () => {
+    const { run } = await startWithBoth();
+    const span = { start: "20240101T000000Z", end: "20250101T000000Z" };
+    const errors = await run(
+      Effect.gen(function* () {
+        yield* CalDav.createObject(work, holding(event("often", { rrule: "FREQ=SECONDLY" })));
+        return [
+          yield* Effect.flip(CalDav.queryObjects(work, { expand: span })),
+          yield* Effect.flip(CalDav.freeBusy(work, span)),
+        ];
+      }),
+    );
+    expect(errors).toMatchObject([{ status: 403 }, { status: 403 }]);
+  });
+
+  it("gives as many cards as were asked, and says that there are more", async () => {
+    const { send, run } = await startWithBoth();
+    await Promise.all(
+      Arr.map(["a", "b", "c"], (uid) =>
+        send("PUT", `${friends}${uid}.vcf`, {}, cardText(`UID:${uid}`)),
+      ),
+    );
+    const book = { url: friends };
+    const [some, all] = await run(
+      Effect.forEach([2, 3], (limit) => CardDav.queryCards(book, { limit }), { concurrency: 1 }),
+    );
+    expect(some).toMatchObject({ isTruncated: true, cards: { length: 2 } });
+    expect(all).toMatchObject({ isTruncated: false, cards: { length: 3 } });
   });
 
   it("gives with a multiget only objects of the calendar that was asked", async () => {

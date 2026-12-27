@@ -13,8 +13,7 @@
  * /dav/{user}/addressbooks/friends/ an address book
  * ```
  *
- * It does not search calendars and address books yet (`calendar-query` and
- * `addressbook-query`), and has no locks, scheduling, `COPY` or `MOVE`.
+ * It has no locks, scheduling, sharing, `COPY` or `MOVE`.
  *
  * This module needs `@thomasfosterau/effect-xml`, an optional peer dependency.
  * Import it from `@thomasfosterau/effect-ical/DavServer`; the package root
@@ -28,6 +27,7 @@ import * as Xml from "@thomasfosterau/effect-xml/Xml";
 import * as Arr from "effect/Array";
 import * as ByteSize from "effect/ByteSize";
 import * as Data from "effect/Data";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Headers from "effect/http/Headers";
 import * as HttpBody from "effect/http/HttpBody";
@@ -39,15 +39,20 @@ import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
+import * as Random from "effect/Random";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as Conformance from "./Conformance.js";
 import * as ServerXml from "./davServerXml.js";
+import * as Search from "./davSearch.js";
 import * as DavStorage from "./DavStorage.js";
 import * as DavXml from "./DavXml.js";
+import * as Encoder from "./encoder.js";
+import * as FreeBusy from "./FreeBusy.js";
 import * as Parser from "./parser.js";
+import * as TimeZone from "./TimeZone.js";
 import * as VCard from "./VCard.js";
 
 const { dav, caldav, carddav, calendarServer } = DavXml;
@@ -217,7 +222,8 @@ const privileges = (names: ReadonlyArray<string>) =>
     Arr.map(names, (name) => value(dav("privilege"), [dav(name)])),
   );
 
-const component = (name: string) => Xml.element(caldav("comp"), [Xml.attr("name", name)], []);
+const componentElement = (name: string) =>
+  Xml.element(caldav("comp"), [Xml.attr("name", name)], []);
 
 const dataType = (name: QName, contentType: string, version: string) =>
   Xml.element(name, [Xml.attr("content-type", contentType), Xml.attr("version", version)], []);
@@ -228,7 +234,11 @@ const kinds = {
     type: /*#__PURE__*/ caldav("calendar"),
     contentTypes: ["text/calendar"],
     data: /*#__PURE__*/ caldav("calendar-data"),
-    multiget: /*#__PURE__*/ caldav("calendar-multiget"),
+    reports: [
+      /*#__PURE__*/ caldav("calendar-query"),
+      /*#__PURE__*/ caldav("calendar-multiget"),
+      /*#__PURE__*/ caldav("free-busy-query"),
+    ],
     ns: caldav,
     supported: () => [
       value(caldav("supported-calendar-data"), [
@@ -243,7 +253,10 @@ const kinds = {
     type: /*#__PURE__*/ carddav("addressbook"),
     contentTypes: ["text/vcard", "text/x-vcard", "text/directory"],
     data: /*#__PURE__*/ carddav("address-data"),
-    multiget: /*#__PURE__*/ carddav("addressbook-multiget"),
+    reports: [
+      /*#__PURE__*/ carddav("addressbook-query"),
+      /*#__PURE__*/ carddav("addressbook-multiget"),
+    ],
     ns: carddav,
     supported: () => [
       value(
@@ -313,7 +326,13 @@ const liveProperties = (kind: Kind, revision: string, options: Options): Element
   value(calendarServer("getctag"), etagOf(revision)),
   value(dav("sync-token"), `${tokenPrefix}${encodeURIComponent(revision)}`),
   privileges(["read", "write", "write-properties", "write-content", "bind", "unbind"]),
-  reportSet([kinds[kind].multiget, dav("sync-collection")]),
+  value(
+    kinds[kind].ns("supported-collation-set"),
+    Arr.map(["i;ascii-casemap", "i;octet", "i;unicode-casemap"], (collation) =>
+      value(kinds[kind].ns("supported-collation"), collation),
+    ),
+  ),
+  reportSet([...kinds[kind].reports, dav("sync-collection")]),
 ];
 
 const collectionProperties = (
@@ -326,7 +345,7 @@ const collectionProperties = (
     (stored) => [
       ...liveProperties(kind, revision, options),
       ...(kind === "calendar" && !Arr.some(stored, ServerXml.isNamed(caldav(componentSet)))
-        ? [value(caldav(componentSet), Arr.map(allComponents, component))]
+        ? [value(caldav(componentSet), Arr.map(allComponents, componentElement))]
         : []),
       ...stored,
     ],
@@ -348,6 +367,7 @@ const protectedNames = {
   "urn:ietf:params:xml:ns:caldav": [
     "supported-calendar-component-set",
     "supported-calendar-data",
+    "supported-collation-set",
     "max-resource-size",
     "calendar-home-set",
     "calendar-user-address-set",
@@ -355,6 +375,7 @@ const protectedNames = {
   ],
   "urn:ietf:params:xml:ns:carddav": [
     "supported-address-data",
+    "supported-collation-set",
     "max-resource-size",
     "addressbook-home-set",
     "address-data",
@@ -978,6 +999,219 @@ const readObjects = (id: DavStorage.CollectionId, names: ReadonlyArray<string>) 
     (objects) => HashMap.fromIterable(Arr.map(objects, (object) => [object.name, object] as const)),
   );
 
+const utc = /*#__PURE__*/ TimeZone.fromZone(/*#__PURE__*/ DateTime.zoneMakeOffset(0));
+
+/** The zone of times without one: what the request says, or the calendar, or UTC. */
+const zoneFor = (id: DavStorage.CollectionId, asked: Option.Option<string> = Option.none()) =>
+  Effect.gen(function* () {
+    const { properties } = yield* existing(id);
+    const own = Arr.findFirst(
+      properties,
+      ({ name }) => name === DavXml.calendarTimezone.name.clark,
+    );
+    const elements = yield* Effect.forEach(
+      Option.toArray(own),
+      ({ xml }) => ServerXml.parseProperty(xml),
+      { concurrency: 1 },
+    );
+    const texts = [
+      ...Option.toArray(asked),
+      ...Arr.map(elements, ({ textContent }) => textContent),
+    ];
+    return Option.getOrElse(Arr.head(Arr.getSomes(Arr.map(texts, Search.zoneIn))), () => utc);
+  });
+
+/** Gives up on an object whose dates make no sense, and says so in the log. */
+const orElseWhole =
+  <A>(whole: A) =>
+  <E extends { readonly message: string }, S>(self: Effect.Effect<A, E, S>) =>
+    self.pipe(
+      Effect.catch((error) =>
+        Effect.as(Effect.logDebug(`Cannot work out an object: ${error.message}`), whole),
+      ),
+    );
+
+/** Refuses the request if there is nothing, because there was too much. */
+const unlessTooMany = <A, S>(self: Effect.Effect<Option.Option<A>, never, S>) =>
+  Effect.flatMap(self, (made) =>
+    Effect.mapError(Effect.fromOption(made), () =>
+      refuse(403, dav("number-of-matches-within-limits")),
+    ),
+  );
+
+const parseStored = (text: string, local: TimeZone.TimeZone) =>
+  Effect.fromResult(Search.parseObject(text, local));
+
+/** Makes what the request wants of each object: all of it, or a part. */
+const partsFor = (
+  wanted: ServerXml.Wanted,
+  local: TimeZone.TimeZone,
+): Effect.Effect<(text: string) => Effect.Effect<string, Refused>, Refused> =>
+  Option.match(ServerXml.partIn(wanted), {
+    onNone: () => Effect.succeed(Effect.succeed),
+    onSome: ({ kind, timeRange }) =>
+      Option.match(Search.spanOf(timeRange, false), {
+        onNone: () => Effect.fail(refuse(403, caldav("valid-filter"))),
+        onSome: (span) =>
+          Effect.succeed((text: string) =>
+            Effect.gen(function* () {
+              const object = yield* parseStored(text, local);
+              if (kind === "limit-recurrence-set") {
+                return Option.some(
+                  yield* Encoder.encode(yield* Search.limitInstances(object, span)),
+                );
+              }
+              return (yield* Search.hasTooMany(object, span))
+                ? Option.none()
+                : Option.some(yield* Encoder.encode(yield* Search.expand(object, span)));
+            }).pipe(orElseWhole(Option.some(text)), unlessTooMany),
+          ),
+      }),
+  });
+
+/** How many objects to have in memory at a time. */
+const batchSize = 100;
+
+/** Reads all the objects in a collection, and keeps what `f` makes of them. */
+const collectObjects = <A, E>(
+  id: DavStorage.CollectionId,
+  f: (object: DavStorage.StoredObject) => Effect.Effect<Option.Option<A>, E>,
+) =>
+  Effect.gen(function* () {
+    const storage = yield* DavStorage.DavStorage;
+    const names = Arr.map(yield* storage.list(id), ({ name }) => name);
+    const found = yield* Effect.forEach(
+      Arr.chunksOf(names, batchSize),
+      (batch) =>
+        Effect.flatMap(storage.read(id, batch), (objects) =>
+          Effect.map(Effect.forEach(objects, f, { concurrency: 1 }), Arr.getSomes),
+        ),
+      { concurrency: 1 },
+    );
+    return Arr.flatten(found);
+  });
+
+const calendarQuery = (
+  id: DavStorage.CollectionId,
+  { wanted, filter, timezone }: ReportOf<"calendarQuery">,
+  options: Options,
+) =>
+  Effect.gen(function* () {
+    const local = yield* zoneFor(id, timezone);
+    const isMatch = yield* Effect.mapError(
+      Effect.fromResult(
+        Result.flatMap(
+          Result.fromOption(filter, () => "valid-filter" as const),
+          Search.calendarFilter,
+        ),
+      ),
+      (condition) => refuse(403, caldav(condition)),
+    );
+    const partOf = yield* partsFor(wanted, local);
+    const responses = yield* collectObjects(id, (stored) =>
+      Effect.gen(function* () {
+        // One that cannot be worked out is given, so that the program can see it.
+        const isWanted = yield* parseStored(stored.text, local).pipe(
+          Effect.flatMap(isMatch),
+          orElseWhole(true),
+        );
+        return isWanted
+          ? Option.some(
+              toResponse(
+                wanted,
+                options,
+              )(describeObject(id)(stored, Option.some(yield* partOf(stored.text)))),
+            )
+          : Option.none();
+      }),
+    );
+    return yield* multistatus({ responses });
+  });
+
+/** Says that there is more than the response has. */
+const cutShort = (id: DavStorage.CollectionId, options: Options): DavXml.Response => ({
+  href: hrefOf(Target.Collection({ id }), options),
+  propstats: [],
+  status: 507,
+  error: [value(dav("number-of-matches-within-limits"), [])],
+});
+
+const cardQuery = (
+  id: DavStorage.CollectionId,
+  { wanted, filters, test, limit }: ReportOf<"cardQuery">,
+  options: Options,
+) =>
+  Effect.gen(function* () {
+    const isMatch = yield* Effect.mapError(
+      Effect.fromResult(
+        Result.flatMap(
+          Result.fromOption(filters, () => "valid-filter" as const),
+          (all) => Search.cardFilter(all, test),
+        ),
+      ),
+      (condition) =>
+        refuse(403, carddav(condition === "valid-filter" ? "supported-filter" : condition)),
+    );
+    const all = yield* collectObjects(id, (stored) =>
+      Effect.succeed(
+        isMatch(stored.text)
+          ? Option.some(
+              toResponse(wanted, options)(describeObject(id)(stored, Option.some(stored.text))),
+            )
+          : Option.none(),
+      ),
+    );
+    const responses = Arr.take(
+      all,
+      Option.getOrElse(limit, () => all.length),
+    );
+    return yield* multistatus({
+      responses: responses.length < all.length ? [...responses, cutShort(id, options)] : responses,
+    });
+  });
+
+const freeBusy = (id: DavStorage.CollectionId, { timeRange }: ReportOf<"freeBusy">) =>
+  Effect.gen(function* () {
+    const span = yield* Effect.mapError(Effect.fromOption(Search.spanOf(timeRange, false)), () =>
+      refuse(403, caldav("valid-filter")),
+    );
+    const local = yield* zoneFor(id);
+    const busy = yield* collectObjects(id, ({ text }) =>
+      Effect.gen(function* () {
+        const object = yield* parseStored(text, local);
+        if (yield* Search.hasTooMany(object, span)) {
+          return Option.none();
+        }
+        const periods = yield* FreeBusy.fromCalendar(object.calendar, {
+          ...span,
+          local,
+          unknownAsFloating: true,
+        });
+        return Option.some(periods);
+      }).pipe(
+        orElseWhole(Option.some<ReadonlyArray<FreeBusy.Period>>([])),
+        unlessTooMany,
+        Effect.asSome,
+      ),
+    );
+    const body = yield* FreeBusy.make(Arr.flatten(busy), {
+      uid: `freebusy-${yield* Random.nextInt}`,
+      ...span,
+    }).pipe(
+      Effect.flatMap((component) =>
+        Encoder.encode({
+          component: "VCALENDAR",
+          version: "2.0",
+          prodid: "-//thomasfosterau//effect-ical//EN",
+          freebusys: [component],
+        }),
+      ),
+      // The times are from the request, which has been checked.
+      Effect.orDie,
+    );
+    return HttpServerResponse.text(body, { contentType: "text/calendar; charset=utf-8" });
+  });
+
 const multiget = (
   id: DavStorage.CollectionId,
   { hrefs, wanted }: ReportOf<"multiget">,
@@ -994,18 +1228,23 @@ const multiget = (
       ),
     }));
     const objects = yield* readObjects(id, Arr.getSomes(Arr.map(asked, ({ name }) => name)));
-    return yield* multistatus({
-      responses: Arr.map(asked, ({ href, name }) =>
+    const partOf = yield* partsFor(wanted, yield* zoneFor(id));
+    const responses = yield* Effect.forEach(
+      asked,
+      ({ href, name }) =>
         Option.match(
           Option.flatMap(name, (each) => HashMap.get(objects, each)),
           {
-            onNone: () => missing(href),
+            onNone: () => Effect.succeed(missing(href)),
             onSome: (object) =>
-              toResponse(wanted, options)(describeObject(id)(object, Option.some(object.text))),
+              Effect.map(partOf(object.text), (text) =>
+                toResponse(wanted, options)(describeObject(id)(object, Option.some(text))),
+              ),
           },
         ),
-      ),
-    });
+      { concurrency: 1 },
+    );
+    return yield* multistatus({ responses });
   });
 
 const wantsData = (wanted: ServerXml.Wanted, kind: Kind): boolean =>
@@ -1014,13 +1253,14 @@ const wantsData = (wanted: ServerXml.Wanted, kind: Kind): boolean =>
 const revisionIn = (token: string): Option.Option<string> =>
   Str.startsWith(tokenPrefix)(token) ? decode(token.slice(tokenPrefix.length)) : Option.none();
 
+const invalidToken = () => Effect.fail(refuse(403, dav("valid-sync-token")));
+
 const sync = (
   id: DavStorage.CollectionId,
   { wanted, token, limit }: ReportOf<"sync">,
   options: Options,
 ) =>
   Effect.gen(function* () {
-    const invalidToken = () => Effect.fail(refuse(403, dav("valid-sync-token")));
     const since = Str.isEmpty(token)
       ? Option.none()
       : Option.some(
@@ -1051,16 +1291,7 @@ const sync = (
       responses: [
         ...Arr.map(described, toResponse(wanted, options)),
         ...Arr.map(deleted, (name) => missing(hrefOf(Target.Object({ id, name }), options))),
-        ...(isTruncated
-          ? [
-              {
-                href: hrefOf(Target.Collection({ id }), options),
-                propstats: [],
-                status: 507,
-                error: [value(dav("number-of-matches-within-limits"), [])],
-              },
-            ]
-          : []),
+        ...(isTruncated ? [cutShort(id, options)] : []),
       ],
       syncToken: `${tokenPrefix}${encodeURIComponent(revision)}`,
     });
@@ -1074,14 +1305,27 @@ const report: Handler = (target, options) =>
     const { id } = target;
     yield* existing(id);
     const asked = yield* readXml(options, ServerXml.parseReport);
-    return yield* Option.match(
-      Option.filter(asked, (each) => each.kind === "sync" || each.of === id.kind),
-      {
-        onNone: (): Answer => Effect.fail(refuse(403, dav("supported-report"))),
-        onSome: (each): Answer =>
-          each.kind === "sync" ? sync(id, each, options) : multiget(id, each, options),
+    const unsupported: Answer = Effect.fail(refuse(403, dav("supported-report")));
+    return yield* Option.match(asked, {
+      onNone: () => unsupported,
+      onSome: (each): Answer => {
+        if (each.kind === "sync") {
+          return sync(id, each, options);
+        }
+        if (each.kind === "multiget") {
+          return each.of === id.kind ? multiget(id, each, options) : unsupported;
+        }
+        if (each.kind === "cardQuery") {
+          return id.kind === "addressBook" ? cardQuery(id, each, options) : unsupported;
+        }
+        if (id.kind !== "calendar") {
+          return unsupported;
+        }
+        return each.kind === "calendarQuery"
+          ? calendarQuery(id, each, options)
+          : freeBusy(id, each);
       },
-    );
+    });
   });
 
 // ---------------------------------------------------------------------------
