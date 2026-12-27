@@ -5,6 +5,8 @@
  */
 
 import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 import * as CalDav from "../src/CalDav.ts";
 import { encodeSync } from "../src/encoder.ts";
@@ -295,5 +297,123 @@ describe("writing objects", () => {
       CalDav.createObject(work, calendarOf({ events: [event("a")] })),
     );
     expect(error).toMatchObject({ _tag: "CalendarUidConflict", existing: `${work}x.ics` });
+  });
+});
+
+const answer = (body: string) =>
+  new Response(
+    `<C:schedule-response xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">${body}</C:schedule-response>`,
+  );
+
+const recipient = (address: string, status: string, more = "") =>
+  `<C:response><C:recipient><href>${address}</href></C:recipient><C:request-status>${status}</C:request-status>${more}</C:response>`;
+
+const agents = (component: VEvent) => Arr.map(CalDav.deliveries(component), ({ agent }) => agent);
+
+describe("scheduling", () => {
+  const me = "mailto:me@example.com";
+  const ann = "mailto:ann@example.com";
+  const outbox = `${origin}/outbox/`;
+
+  const ask = CalDav.availability(outbox, {
+    organizer: me,
+    attendees: [ann, "mailto:bob@example.com"],
+    from: DateTime.makeUnsafe("2024-01-15T00:00:00.500Z"),
+    to: DateTime.makeUnsafe("2024-01-16T00:00:00Z"),
+  });
+
+  it("asks when people are busy, and tells no answer from a free one", async () => {
+    const free = encodeSync(
+      calendarOf({
+        freebusys: [{ component: "VFREEBUSY", dtstart: span.start, dtend: span.end }],
+      }),
+    );
+    const { value, sent } = await succeed(
+      answer(
+        [
+          recipient(ann, "2.0;Success", `<C:calendar-data>${free}</C:calendar-data>`),
+          recipient("mailto:bob@example.com", "3.7;Invalid calendar user"),
+          recipient("mailto:cat@example.com", "2.0", "<C:calendar-data>oops</C:calendar-data>"),
+        ].join(""),
+      ),
+      ask,
+    );
+    expect(value).toMatchObject([
+      { attendee: ann, requestStatus: "2.0;Success" },
+      { attendee: "mailto:bob@example.com", requestStatus: "3.7;Invalid calendar user" },
+      { attendee: "mailto:cat@example.com", requestStatus: "2.0" },
+    ]);
+    expect(Arr.map(value, ({ freebusy }) => Option.isSome(freebusy))).toEqual([true, false, false]);
+    expect(sent[0]).toMatchObject({ method: "POST", url: outbox });
+    expect(sent[0]?.headers["content-type"]).toContain("text/calendar");
+    expect(sent[0]?.body).toContain("METHOD:REQUEST\r\n");
+    expect(sent[0]?.body).toContain("DTSTART:20240115T000000Z\r\n");
+    expect(sent[0]?.body).toContain(`ATTENDEE:${ann}\r\nATTENDEE:mailto:bob@example.com\r\n`);
+  });
+
+  it("fails for an answer that does not say whom it is about", async () => {
+    const { error } = await fail(
+      answer("<C:response><C:request-status>2.0</C:request-status></C:response>"),
+      ask,
+    );
+    expect(error).toMatchObject({ _tag: "DavXmlError" });
+  });
+
+  it("replaces an attendee's copy unless the organizer has changed it", async () => {
+    const calendar = calendarOf({ events: [event("a")] });
+    const read = await succeed(
+      new Response(encodeSync(calendar), { headers: { etag: '"1"', "schedule-tag": '"s1"' } }),
+      CalDav.getObject(`${work}a.ics`),
+    );
+    expect(read.value).toMatchObject({ etag: '"1"', scheduleTag: '"s1"' });
+    const update = CalDav.updateParticipation({ ...read.value, scheduleTag: '"s1"' });
+    const { value, sent } = await succeed(
+      new Response(null, { status: 204, headers: { "schedule-tag": '"s1"' } }),
+      update,
+    );
+    expect(value).toEqual({ url: `${work}a.ics`, scheduleTag: '"s1"' });
+    expect(sent[0]).toMatchObject({
+      method: "PUT",
+      headers: { "if-schedule-tag-match": '"s1"' },
+    });
+    expect(sent[0]?.headers).not.toHaveProperty("if-match");
+    const { error } = await fail(new Response(null, { status: 412 }), update);
+    expect(error).toMatchObject({ _tag: "DavPreconditionFailed" });
+  });
+
+  it("reads and sets who sends the messages", () => {
+    const meeting = event("a", {
+      organizer: me,
+      attendee: [ann, "mailto:bob@example.com"],
+      parameters: {
+        attendee: [
+          [
+            { name: "CN", values: ["Ann"] },
+            { name: "SCHEDULE-STATUS", values: ["1.1,5.1"] },
+          ],
+          [{ name: "SCHEDULE-AGENT", values: ["X-OTHER"] }],
+        ],
+      },
+    });
+    expect(CalDav.deliveries(meeting)).toEqual([
+      { address: me, agent: "SERVER", statuses: [] },
+      { address: ann, agent: "SERVER", statuses: ["1.1", "5.1"] },
+      { address: "mailto:bob@example.com", agent: "NONE", statuses: [] },
+    ]);
+    expect(agents(CalDav.setDelivery(meeting, { agent: "NONE" }))).toEqual([
+      "NONE",
+      "NONE",
+      "NONE",
+    ]);
+    const one = CalDav.setDelivery(meeting, {
+      to: "ANN@example.com",
+      agent: "CLIENT",
+      forceSend: "REQUEST",
+    });
+    expect(agents(one)).toEqual(["SERVER", "CLIENT", "NONE"]);
+    expect(encodeSync(calendarOf({ events: [one] })).replaceAll("\r\n ", "")).toContain(
+      'ATTENDEE;CN=Ann;SCHEDULE-STATUS="1.1,5.1";SCHEDULE-AGENT=CLIENT;SCHEDULE-FORCE-SEND=REQUEST:mailto:ann@example.com',
+    );
+    expect(CalDav.deliveries(CalDav.setDelivery(event("a"), { agent: "NONE" }))).toEqual([]);
   });
 });

@@ -572,10 +572,11 @@ Names are compared by namespace, whatever the prefix. `DavXml.dav("getetag")` ma
 | Export | Notes |
 | --- | --- |
 | `parseMultistatus(xml)` | `{ responses, syncToken?, responseDescription? }`. A response has an `href` as the server wrote it, `propstats` (`{ props, status }`), and a `status` when it has one for the whole resource. Several `href`s in one response become a response each. Each of the `props` is an XML element, so an unknown property is not lost. |
+| `parseScheduleResponse(xml)` | What a scheduling outbox answers: `{ recipient, requestStatus, calendarData?, responseDescription? }` for each. |
 | `parseError(xml)`, `hasCondition(error, name)` | The conditions in a `DAV:error`, such as `dav("valid-sync-token")`. |
 | `readProperty(response, property)` | `Result<Option<A>, DavXmlError>`: `None` unless the server returned the property with a 2xx status. |
 
-Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, `getLastModified`, `currentUserPrincipal`, `calendarHomeSet`, `addressBookHomeSet`, `addressBookDescription`, `supportedAddressData`, `maxResourceSize`, `calendarUserAddresses`, `scheduleInbox`, `scheduleOutbox`, `supportedComponents`, `calendarColor`, `calendarDescription`, `calendarOrder`, `calendarTimezone`, `getCtag`, `syncToken`, `currentUserPrivileges`, `quotaAvailableBytes`, `quotaUsedBytes`, `calendarData`, `addressData`. For another, write a `Property`: `{ name, decode }`.
+Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, `getLastModified`, `currentUserPrincipal`, `calendarHomeSet`, `addressBookHomeSet`, `addressBookDescription`, `supportedAddressData`, `maxResourceSize`, `calendarUserAddresses`, `scheduleInbox`, `scheduleOutbox`, `scheduleTag`, `supportedComponents`, `calendarColor`, `calendarDescription`, `calendarOrder`, `calendarTimezone`, `getCtag`, `syncToken`, `currentUserPrivileges`, `quotaAvailableBytes`, `quotaUsedBytes`, `calendarData`, `addressData`. For another, write a `Property`: `{ name, decode }`.
 
 **Writing.** A `prop` list holds names, `Property` values or elements.
 
@@ -697,7 +698,7 @@ A server stores one object for each `UID`: an event with all its instances, a to
 | --- | --- |
 | `listCalendars(home)` | `{ url, components, canWrite, displayName?, description?, color?, order?, timezone?, ctag?, syncToken? }` for each |
 | `makeCalendar(url, { components?, displayName?, … })`, `updateCalendar(url, …)` |  |
-| `getObject(url)` | `{ url, calendar, etag? }` |
+| `getObject(url)` | `{ url, calendar, etag?, scheduleTag? }` |
 | `queryObjects(calendarUrl, { filter?, expand?, limitInstances?, timezone? })` | `{ objects, failed, isTruncated }`. `filter` is a component filter of `DavXml.calendarQuery`. `expand` returns each instance in a span as an event of its own. |
 | `getObjects(calendarUrl, urls)` | The same, in one request. An object that is gone is in `failed`, with `status` 404 if the server says so. |
 | `freeBusy(calendarUrl, { start, end })` | The `VFREEBUSY` components |
@@ -709,6 +710,35 @@ A server stores one object for each `UID`: an event with all its instances, a to
 - Objects from a query with `expand` or `limitInstances` have no `etag`, because writing one back would lose instances. Read the object with `getObject` to change it.
 - A write whose result has no `etag` may have been changed by the server, so read the object again before you update it.
 - `DavPreconditionFailed` means that the object has changed since you read it, or that there is one at the new URL. `CalendarUidConflict` means that an object at another URL has the `UID`; `existing` is its URL if the server says. `CalDavError` is a refused property, or a calendar that cannot be stored as one object.
+
+### Invitations through the server
+
+Many servers send invitations and answers themselves ([RFC 6638](https://datatracker.ietf.org/doc/html/rfc6638)): storing an event with an `ORGANIZER` and `ATTENDEE`s invites them, and storing an attendee's answer sends it. `DavDiscovery` gives a `scheduleInbox` and `scheduleOutbox` for such a server.
+
+```ts
+import { Itip } from "@thomasfosterau/effect-ical";
+import * as CalDav from "@thomasfosterau/effect-ical/CalDav";
+import * as Effect from "effect/Effect";
+
+const accept = Effect.fn(function* (url: string, attendee: string) {
+  const { calendar, etag = "", scheduleTag } = yield* CalDav.getObject(url);
+  const accepted = yield* Itip.reply(calendar, { attendee, answer: "ACCEPTED" });
+  // The server tells the organizer, so `accepted.message` is not needed.
+  return yield* scheduleTag === undefined
+    ? CalDav.updateObject({ url, etag, calendar: accepted.calendar })
+    : CalDav.updateParticipation({ url, scheduleTag, calendar: accepted.calendar });
+});
+```
+
+| Export | Result |
+| --- | --- |
+| `updateParticipation({ url, calendar, scheduleTag })` | `{ url, etag?, scheduleTag? }`. Like `updateObject`, but it does not fail because another attendee answered. Use it only when nothing but the user's own answer and alarms has changed. |
+| `availability(outbox, { organizer, attendees, from, to })` | `{ attendee, requestStatus, freebusy }` for each: when they are busy. No `freebusy` means that the server does not know, not that they are free. Read it with `FreeBusy.read`. |
+| `deliveries(component)` | `{ address, agent, statuses }` for the organizer and each attendee: who sends their messages, and what became of the last one (`SCHEDULE-AGENT`, `SCHEDULE-STATUS`) |
+| `setDelivery(component, { to?, agent?, forceSend? })` | The component with who sends its messages. Store imported events with `agent: "NONE"`, or the server invites everyone again. |
+
+- `queryObjects(scheduleInbox)` reads the messages that came in. The server has usually put them in the calendar already, so show them and `delete` them. On a server that has not, use `Itip.apply`.
+- Not every server gives a `scheduleTag`. SabreDAV, which Nextcloud and Baïkal use, does not.
 
 ## Address books: `CardDav`
 

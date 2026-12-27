@@ -302,6 +302,60 @@ export const parseError = (
 export const hasCondition = (error: ReadonlyArray<Xml.XmlElement>, name: Xml.NameLike): boolean =>
   Arr.some(error, (condition) => isNamed(name)(condition.name));
 
+/**
+ * What a `CALDAV:schedule-response` says about one recipient (RFC 6638 §10.2).
+ *
+ * @category models
+ */
+export interface ScheduleAnswer {
+  /** The address that was asked about, such as `mailto:me@example.com`. */
+  readonly recipient: string;
+  /** A status of iTIP, such as `2.0;Success` or `3.7;Invalid calendar user`. */
+  readonly requestStatus: string;
+  /** The answer, an iCalendar object, if there is one. */
+  readonly calendarData?: string;
+  readonly responseDescription?: string;
+}
+
+/**
+ * Read a `CALDAV:schedule-response` body: what a server answers to a request
+ * sent to the scheduling outbox.
+ *
+ * @category reading
+ */
+export const parseScheduleResponse = (
+  xml: string,
+): Effect.Effect<ReadonlyArray<ScheduleAnswer>, DavXmlError> =>
+  Effect.flatMap(parseRoot(xml, caldav("schedule-response")), (root) =>
+    Effect.fromResult(
+      Result.all(
+        Arr.map(root.childElements(caldav("response")), (response) =>
+          Result.map(
+            Result.fromOption(
+              Option.all({
+                recipient: Option.flatMap(response.child(caldav("recipient")), (recipient) =>
+                  childText(recipient, dav("href")),
+                ),
+                requestStatus: childText(response, caldav("request-status")),
+              }),
+              () => failure({ message: "A response has no recipient or no request-status" }),
+            ),
+            (answer): ScheduleAnswer => ({
+              ...answer,
+              ...R.getSomes({
+                calendarData: Option.map(
+                  response.child(caldav("calendar-data")),
+                  ({ textContent }) => textContent,
+                ),
+                responseDescription: childText(response, dav("responsedescription")),
+              }),
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
+
 // ---------------------------------------------------------------------------
 // Properties
 // ---------------------------------------------------------------------------
@@ -476,6 +530,17 @@ export const scheduleInbox: Property<Option.Option<string>> = /*#__PURE__*/ prop
 export const scheduleOutbox: Property<Option.Option<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("schedule-outbox-URL"),
   (element) => Arr.head(hrefsOf(element)),
+);
+
+/**
+ * `CALDAV:schedule-tag` (RFC 6638): the version of an object that others are
+ * invited to. Unlike the ETag, it stays the same when only the answers of
+ * attendees change.
+ *
+ * @category properties
+ */
+export const scheduleTag: Property<string> = /*#__PURE__*/ textProperty(
+  /*#__PURE__*/ caldav("schedule-tag"),
 );
 
 /**

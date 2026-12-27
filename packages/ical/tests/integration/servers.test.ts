@@ -24,6 +24,7 @@ import * as DavAuth from "../../src/DavAuth.ts";
 import * as DavDiscovery from "../../src/DavDiscovery.ts";
 import * as DavSync from "../../src/DavSync.ts";
 import * as FreeBusy from "../../src/FreeBusy.ts";
+import * as Itip from "../../src/Itip.ts";
 import * as TimeZone from "../../src/TimeZone.ts";
 import type { VCalendar, VEvent } from "../../src/types.ts";
 import * as VCard from "../../src/VCard.ts";
@@ -36,13 +37,14 @@ const fetchClient = Effect.scoped(
 
 const serverUrl = Config.String("DAV_URL");
 
-/** Runs a program signed in as the user that `run.sh` gives both servers. */
-const live = <A, E>(program: Effect.Effect<A, E, WebDav.WebDav>, password = "secret") =>
-  runTest(
+/** Signs a program in as one of the users that `run.sh` gives both servers. */
+const as =
+  (username: "me" | "you", password = "secret") =>
+  <A, E>(program: Effect.Effect<A, E, WebDav.WebDav>) =>
     Effect.gen(function* () {
       const baseUrl = yield* serverUrl;
       const signIn = DavAuth.basic({
-        username: "me",
+        username,
         password: Redacted.make(password),
         hosts: [new URL(baseUrl).origin],
       });
@@ -54,8 +56,10 @@ const live = <A, E>(program: Effect.Effect<A, E, WebDav.WebDav>, password = "sec
         ),
         Effect.provideServiceEffect(HttpClient.HttpClient, fetchClient),
       );
-    }),
-  );
+    });
+
+const live = <A, E>(program: Effect.Effect<A, E, WebDav.WebDav>, password?: string) =>
+  runTest(as("me", password)(program));
 
 const discover = (service: DavDiscovery.Account["service"]) =>
   Effect.flatMap(serverUrl, (url) => DavDiscovery.discover(url, { service }));
@@ -72,18 +76,18 @@ const fresh = (service: DavDiscovery.Account["service"]) =>
 const deleting = ({ url: collection }: { readonly url: string }) =>
   Effect.flatMap(WebDav.WebDav, (dav) => Effect.ignore(dav.delete(collection)));
 
+const inCalendar = <A, E, S>(use: (calendar: string) => Effect.Effect<A, E, WebDav.WebDav | S>) =>
+  Effect.acquireUseRelease(
+    Effect.tap(fresh("caldav"), (made) =>
+      CalDav.makeCalendar(made.url, { displayName: "Test", components: ["VEVENT", "VTODO"] }),
+    ),
+    (made) => use(made.url),
+    deleting,
+  );
+
 const withCalendar = <A, E>(
   use: (calendar: string) => Effect.Effect<A, E, WebDav.WebDav>,
-): Promise<A> =>
-  live(
-    Effect.acquireUseRelease(
-      Effect.tap(fresh("caldav"), (made) =>
-        CalDav.makeCalendar(made.url, { displayName: "Test", components: ["VEVENT", "VTODO"] }),
-      ),
-      (made) => use(made.url),
-      deleting,
-    ),
-  );
+): Promise<A> => live(inCalendar(use));
 
 const withAddressBook = <A, E>(
   use: (book: CardDav.AddressBook) => Effect.Effect<A, E, WebDav.WebDav>,
@@ -330,6 +334,84 @@ describe("calendars", () => {
     );
     expect(ours).toHaveLength(4);
     expect(theirs).toEqual(ours);
+  });
+});
+
+describe("scheduling", () => {
+  const me = "mailto:me@example.com";
+  const you = "mailto:you@example.com";
+  const span = {
+    from: DateTime.makeUnsafe("2024-01-15T00:00:00Z"),
+    to: DateTime.makeUnsafe("2024-01-16T00:00:00Z"),
+  };
+
+  const invitation = holding(
+    event("invited", { organizer: me, attendee: [you, "mailto:nobody@example.com"] }),
+  );
+
+  /** What the organizer and the attendee do on a server that sends the messages itself. */
+  const meet = (outbox: string) =>
+    inCalendar((mine) =>
+      Effect.gen(function* () {
+        const written = yield* as("you")(
+          inCalendar((yours) =>
+            Effect.gen(function* () {
+              const created = yield* as("me")(CalDav.createObject(mine, invitation));
+
+              const { scheduleInbox: inbox = "" } = yield* discover("caldav");
+              const { objects: messages } = yield* CalDav.queryObjects(inbox);
+              expect(Arr.map(messages, ({ calendar }) => calendar.method)).toEqual(["REQUEST"]);
+              const dav = yield* WebDav.WebDav;
+              yield* dav.delete(messages[0]?.url ?? "");
+
+              const { objects } = yield* CalDav.queryObjects(yours);
+              assert(Arr.isReadonlyArrayNonEmpty(objects), "the invitation is not in the calendar");
+              const [{ url, calendar, etag = "" }] = objects;
+              const accepted = yield* Itip.reply(calendar, { attendee: you, answer: "ACCEPTED" });
+              yield* CalDav.updateObject({ url, etag, calendar: accepted.calendar });
+              return created;
+            }),
+          ),
+        );
+
+        const { calendar } = yield* CalDav.getObject(written.url);
+        const [meeting = event("none")] = calendar.events ?? [];
+        expect(meeting.parameters?.["attendee"]?.[0]).toContainEqual({
+          name: "PARTSTAT",
+          values: ["ACCEPTED"],
+        });
+        expect(CalDav.deliveries(meeting)).toMatchObject([
+          { address: me },
+          { address: you, agent: "SERVER", statuses: [expect.stringMatching(/^[12]\./)] },
+          { address: "mailto:nobody@example.com", statuses: [expect.stringMatching(/^3\.7/)] },
+        ]);
+
+        // SabreDAV lets a user ask only about themselves without more set-up.
+        const answers = yield* CalDav.availability(outbox, {
+          organizer: me,
+          attendees: [me, "mailto:nobody@example.com"],
+          ...span,
+        });
+        expect(Arr.map(answers, ({ requestStatus }) => requestStatus.slice(0, 3))).toEqual([
+          "2.0",
+          "3.7",
+        ]);
+        const busy = yield* Effect.forEach(
+          Arr.getSomes(Arr.map(answers, ({ freebusy }) => freebusy)),
+          (each) => FreeBusy.read(each),
+          { concurrency: 1 },
+        );
+        expect(Arr.map(Arr.flatten(busy), ({ start }) => DateTime.formatIso(start))).toEqual([
+          "2024-01-15T10:00:00.000Z",
+        ]);
+      }),
+    );
+
+  it("invites, answers and finds a time, where the server has scheduling", async () => {
+    const { scheduleInbox, scheduleOutbox } = await live(discover("caldav"));
+    // Radicale has neither, and must not look as if it had.
+    expect(scheduleInbox === undefined).toBe(scheduleOutbox === undefined);
+    await live(scheduleOutbox === undefined ? Effect.void : meet(scheduleOutbox));
   });
 });
 

@@ -8,8 +8,8 @@ cd "$(dirname "$0")/../.."
 work=$(mktemp -d)
 trap 'kill $(jobs -p) 2>/dev/null; wait 2>/dev/null; rm -rf "$work"' EXIT
 
-# The user of `sabre/server.php` and `servers.test.ts`.
-echo "me:secret" > "$work/users"
+# The users of `sabre/server.php` and `servers.test.ts`.
+printf '%s\n' me:secret you:secret > "$work/users"
 
 radicale=(--hosts 127.0.0.1:5232 --storage-filesystem-folder "$work/radicale"
   --auth-type htpasswd --auth-htpasswd-filename "$work/users" --auth-htpasswd-encryption plain)
