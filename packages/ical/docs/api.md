@@ -1,6 +1,6 @@
 # API reference
 
-Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav) and [`DavAuth`](#webdav-sign-in-davauth).
+Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`DavAuth`](#webdav-sign-in-davauth) and [`DavDiscovery`](#server-discovery-davdiscovery).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
@@ -326,7 +326,7 @@ Names are compared by namespace, whatever the prefix. `DavXml.dav("getetag")` ma
 | `parseError(xml)`, `hasCondition(error, name)` | The conditions in a `DAV:error`, such as `dav("valid-sync-token")`. |
 | `readProperty(response, property)` | `Result<Option<A>, DavXmlError>`: `None` unless the server returned the property with a 2xx status. |
 
-Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, `getLastModified`, `currentUserPrincipal`, `calendarHomeSet`, `addressBookHomeSet`, `supportedComponents`, `calendarColor`, `getCtag`, `syncToken`, `currentUserPrivileges`, `quotaAvailableBytes`, `quotaUsedBytes`, `calendarData`, `addressData`. For another, write a `Property`: `{ name, decode }`.
+Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, `getLastModified`, `currentUserPrincipal`, `calendarHomeSet`, `addressBookHomeSet`, `calendarUserAddresses`, `scheduleInbox`, `scheduleOutbox`, `supportedComponents`, `calendarColor`, `getCtag`, `syncToken`, `currentUserPrivileges`, `quotaAvailableBytes`, `quotaUsedBytes`, `calendarData`, `addressData`. For another, write a `Property`: `{ name, decode }`.
 
 **Writing.** A `prop` list holds names, `Property` values or elements.
 
@@ -393,7 +393,7 @@ Each `href` is resolved against `baseUrl`. One that names another server is sent
 | `options(href)` | `{ compliance, allow }`: the `DAV` classes and the methods |
 | `execute(method, href, { headers?, body?, contentType? })` | The response of any other request, such as `MKCALENDAR` or a `free-busy-query` |
 
-In a multistatus each response also has a `url`, its `href` in full. Compare URLs with `isSameUrl(a, b)`, because servers differ in what they percent-encode. A property or resource that failed inside a multistatus is not an error.
+In a multistatus each response also has a `url`, its `href` in full. Compare URLs with `isSameUrl(a, b)`, because servers differ in what they percent-encode. `resolveUrl(href, resource.url)` does the same for an `href` in a property. A property or resource that failed inside a multistatus is not an error.
 
 **Errors.** `DavNotFound` (404), `DavPreconditionFailed` (412), `DavForbidden` (403), `DavConflict` (409), `DavInsufficientStorage` (507) and `DavUnexpectedStatus` (any other) have the `method`, `url`, `status` and `body`, and the `conditions` of a `DAV:error` body: `hasCondition(error, DavXml.dav("valid-sync-token"))`. `DavPartialFailure` is a `DELETE`, `COPY` or `MOVE` that failed for some members of a collection, listed in `failures`. `DavMalformedResponse` is a multistatus that cannot be read. When there is no response at all, the error is the `HttpClientError` of `effect/http`.
 
@@ -427,6 +427,31 @@ const signedIn = Layer.effect(
 **Hosts.** A server's responses can link to any other server, so each scheme signs in only to `hosts`. A domain (`"icloud.com"`) stands for itself and its subdomains, over HTTPS only. An origin (`"http://localhost:5232"`) stands for exactly that, and is the only way to sign in over plain HTTP.
 
 After a 401, a request is sent again, so its body must not be a stream. `effect/http` redacts the `Authorization` header in traces and logs.
+
+## Server discovery: `DavDiscovery`
+
+From what a user types to their calendars or address books: DNS and `/.well-known/` (RFC 6764), then the user's principal and its home sets. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml` and a [`WebDav`](#webdav-client-webdav) service whose `HttpClient` signs the user in, such as with [`DavAuth`](#webdav-sign-in-davauth).
+
+```ts
+import * as DavDiscovery from "@thomasfosterau/effect-ical/DavDiscovery";
+import * as Effect from "effect/Effect";
+import * as Dns from "node:dns/promises";
+
+const account = DavDiscovery.discover("me@fastmail.com", { service: "caldav" }).pipe(
+  Effect.provideService(DavDiscovery.DnsResolver, DavDiscovery.nodeResolver(Dns)),
+);
+```
+
+`discover(server, { service, trustedHosts? })` takes a domain, an email address or a URL, and `"caldav"` or `"carddav"`. It gives an `Account`: `{ service, contextUrl, principal, homes, addresses, scheduleInbox?, scheduleOutbox? }`, with every URL in full. `Account` is a schema, so you can store it and skip discovery the next time.
+
+DNS lookups go through `DnsResolver`. By default it finds nothing, so discovery starts at `/.well-known/`, as it must in a browser.
+
+| Error | When |
+| --- | --- |
+| `DiscoveryError` | No account was found. `attempts` lists `{ url, reason, status? }` for each URL tried; a `status` of 401 means a wrong user name or password. |
+| `DiscoveryUntrustedHost` | DNS points only to `hosts` outside the domain. DNS can be forged and the request may carry a password, so nothing was sent. Ask the user, then pass the host in `trustedHosts`. |
+
+It uses HTTPS unless you give it an `http://` URL, and it rejects a server that leads from HTTPS to plain HTTP.
 
 ## Standards
 

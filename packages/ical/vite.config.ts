@@ -114,6 +114,14 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // Discovery reads URLs with `effect/http/Url`, and its tests send
+      // requests to a stub of its `HttpClient`.
+      {
+        files: ["src/DavDiscovery.ts", "tests/dav-discovery.test.ts"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
       // The WebDAV client is built on `effect/http`, which is still marked
       // unstable. Its tests run it against a `node:http` server, because only a
       // real transport shows that WebDAV's methods and the redirects work.
@@ -217,6 +225,7 @@ export default defineConfig({
       Conformance: "src/Conformance.ts",
       ContentLine: "src/ContentLine.ts",
       DavAuth: "src/DavAuth.ts",
+      DavDiscovery: "src/DavDiscovery.ts",
       DavXml: "src/DavXml.ts",
       Event: "src/Event.ts",
       Todo: "src/Todo.ts",

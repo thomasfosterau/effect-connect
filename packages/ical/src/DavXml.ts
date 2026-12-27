@@ -445,6 +445,40 @@ export const addressBookHomeSet: Property<ReadonlyArray<string>> = /*#__PURE__*/
 );
 
 /**
+ * `CALDAV:calendar-user-address-set` (RFC 6638): the addresses that name the
+ * user in a calendar's `ATTENDEE` and `ORGANIZER`, such as
+ * `mailto:me@example.com`.
+ *
+ * @category properties
+ */
+export const calendarUserAddresses: Property<ReadonlyArray<string>> = /*#__PURE__*/ property(
+  /*#__PURE__*/ caldav("calendar-user-address-set"),
+  hrefsOf,
+);
+
+/**
+ * `CALDAV:schedule-inbox-URL` (RFC 6638): the `href` of the collection that
+ * receives the user's scheduling messages.
+ *
+ * @category properties
+ */
+export const scheduleInbox: Property<Option.Option<string>> = /*#__PURE__*/ property(
+  /*#__PURE__*/ caldav("schedule-inbox-URL"),
+  (element) => Arr.head(hrefsOf(element)),
+);
+
+/**
+ * `CALDAV:schedule-outbox-URL` (RFC 6638): the `href` to send the user's
+ * scheduling messages and free-busy requests to.
+ *
+ * @category properties
+ */
+export const scheduleOutbox: Property<Option.Option<string>> = /*#__PURE__*/ property(
+  /*#__PURE__*/ caldav("schedule-outbox-URL"),
+  (element) => Arr.head(hrefsOf(element)),
+);
+
+/**
  * `CALDAV:supported-calendar-component-set`: the component names a calendar
  * accepts, upper-cased (`VEVENT`, `VTODO`).
  *
