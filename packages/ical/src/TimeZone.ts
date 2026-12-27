@@ -387,19 +387,6 @@ export const withCalendar =
 // Instants
 // ---------------------------------------------------------------------------
 
-const dayMillis = 86_400_000;
-
-/**
- * The instant of a wall-clock time. One that the clocks skip has the offset
- * from before the gap, and one that they repeat is the first (RFC 5545 §3.3.5).
- */
-const instantAt = (wall: number, zone: TimeZone): number => {
-  const before = zone.offsetAt(wall - dayMillis);
-  const after = zone.offsetAt(wall + dayMillis);
-  const offset = Arr.findFirst([before, after], (at) => zone.offsetAt(wall - at) === at);
-  return wall - Option.getOrElse(offset, () => before);
-};
-
 /**
  * What {@link toUtc} does with a time that names no zone, or one nobody knows.
  *
@@ -411,6 +398,32 @@ export interface ToUtcOptions {
   /** Read a time as floating when its `TZID` cannot be resolved, instead of failing. */
   readonly unknownAsFloating?: boolean;
 }
+
+const utc = /*#__PURE__*/ fromZone(/*#__PURE__*/ DateTime.zoneMakeOffset(0));
+
+/**
+ * The zone that a date-time is in.
+ *
+ * @category resolving
+ */
+export const zoneOf = (
+  value: Value.DateTime,
+  { local, unknownAsFloating = false }: ToUtcOptions = {},
+): Effect.Effect<TimeZone, TimeZoneError> => {
+  if (P.isTagged(value, "Utc")) {
+    return Effect.succeed(utc);
+  }
+  const floating = Effect.mapError(
+    Effect.fromOption(Option.fromUndefinedOr(local)),
+    () =>
+      new TimeZoneError({ message: "The time has no zone, and no `local` was given", tzid: "" }),
+  );
+  return P.isTagged(value, "Floating")
+    ? floating
+    : unknownAsFloating
+      ? resolve(value.tzid).pipe(Effect.catch(() => floating))
+      : resolve(value.tzid);
+};
 
 /**
  * The instant of a date-time, in the zone that its `TZID` resolves to.
@@ -431,25 +444,11 @@ export interface ToUtcOptions {
  */
 export const toUtc = (
   value: Value.DateTime,
-  { local, unknownAsFloating = false }: ToUtcOptions = {},
-): Effect.Effect<DateTime.Utc, TimeZoneError> => {
-  if (P.isTagged(value, "Utc")) {
-    return Effect.succeed(Value.toDateTime(value));
-  }
-  const floating = Effect.mapError(
-    Effect.fromOption(Option.fromUndefinedOr(local)),
-    () =>
-      new TimeZoneError({ message: "The time has no zone, and no `local` was given", tzid: "" }),
+  options?: ToUtcOptions,
+): Effect.Effect<DateTime.Utc, TimeZoneError> =>
+  Effect.map(zoneOf(value, options), ({ offsetAt }) =>
+    DateTime.makeUnsafe(RuleDates.toInstant(RuleDates.toSeconds(value), offsetAt)),
   );
-  const zone = P.isTagged(value, "Floating")
-    ? floating
-    : unknownAsFloating
-      ? resolve(value.tzid).pipe(Effect.catch(() => floating))
-      : resolve(value.tzid);
-  return Effect.map(zone, (known) =>
-    DateTime.makeUnsafe(instantAt(RuleDates.toSeconds(value) * 1000, known)),
-  );
-};
 
 /**
  * The wall-clock time of an instant in a zone, to the second. `tzid` is the
@@ -465,7 +464,7 @@ export const fromUtc = (
   const millis = DateTime.toEpochMillis(instant);
   return {
     _tag: "Zoned",
-    ...RuleDates.fromSeconds(Math.floor((millis + zone.offsetAt(millis)) / 1000)),
+    ...RuleDates.fromSeconds(RuleDates.toWall(millis, zone.offsetAt)),
     tzid,
   };
 };
