@@ -114,6 +114,14 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // A feed answers a route of `effect/http`, and its ETag needs
+      // `effect/crypto`.
+      {
+        files: ["src/CalendarFeed.ts", "tests/calendar-feed.test.ts"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
       // Discovery reads URLs with `effect/http/Url`, and its tests send
       // requests to a stub of its `HttpClient`.
       {
@@ -252,6 +260,7 @@ export default defineConfig({
       index: "src/index.ts",
       Calendar: "src/Calendar.ts",
       CalDav: "src/CalDav.ts",
+      CalendarFeed: "src/CalendarFeed.ts",
       CardDav: "src/CardDav.ts",
       Conformance: "src/Conformance.ts",
       ContentLine: "src/ContentLine.ts",

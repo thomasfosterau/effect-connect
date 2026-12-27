@@ -51,6 +51,10 @@
       "types": "./dist/CalDav.d.ts",
       "import": "./dist/CalDav.js"
     },
+    "./CalendarFeed": {
+      "types": "./dist/CalendarFeed.d.ts",
+      "import": "./dist/CalendarFeed.js"
+    },
     "./CardDav": {
       "types": "./dist/CardDav.d.ts",
       "import": "./dist/CardDav.js"
