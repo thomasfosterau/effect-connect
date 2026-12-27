@@ -82,11 +82,10 @@ const writers = (parameters: Types.FieldParameters = {}) => {
     );
   return {
     /**
-     * A property line, written even when `value` is empty. A parsed component
-     * may lack a property its type requires; it is then left out, as it was.
+     * A property line, written even when `value` is empty: for the properties
+     * a component is of little use without.
      */
-    required: (name: string, value?: string): Lines =>
-      value === undefined ? [] : [line(name, value)],
+    kept: (name: string, value?: string): Lines => (value === undefined ? [] : [line(name, value)]),
     /** A property line when `value` is a non-empty string, otherwise nothing. */
     optional: (name: string, value?: string): Lines => (value ? [line(name, value)] : []),
     /** A property line when `value` is a number (zero included), otherwise nothing. */
@@ -160,8 +159,8 @@ const alarmLines = (alarm: Encodable<Types.VAlarm>): Lines => {
   return block(
     "VALARM",
     body(alarm, [
-      write.required("ACTION", alarm.action),
-      write.required("TRIGGER", alarm.trigger),
+      write.kept("ACTION", alarm.action),
+      write.kept("TRIGGER", alarm.trigger),
       write.optional("DURATION", alarm.duration),
       write.optionalNumber("REPEAT", alarm.repeat),
       write.optional("DESCRIPTION", alarm.description),
@@ -217,8 +216,7 @@ export const eventLines = (event: Encodable<Types.VEvent>): Lines => {
     body(
       event,
       [
-        // DTSTART is required by RFC 5545.
-        write.required("DTSTART", event.dtstart),
+        write.kept("DTSTART", event.dtstart),
         write.optional("UID", event.uid),
         write.optional("DTSTAMP", event.dtstamp),
         write.optional("DTEND", event.dtend),
@@ -306,9 +304,8 @@ const freeBusyLines = (freebusy: Encodable<Types.VFreeBusy>): Lines => {
     body(freebusy, [
       write.optional("UID", freebusy.uid),
       write.optional("DTSTAMP", freebusy.dtstamp),
-      // DTSTART and DTEND are required by RFC 5545.
-      write.required("DTSTART", freebusy.dtstart),
-      write.required("DTEND", freebusy.dtend),
+      write.kept("DTSTART", freebusy.dtstart),
+      write.kept("DTEND", freebusy.dtend),
       write.optional("ORGANIZER", freebusy.organizer),
       write.optional("URL", freebusy.url),
       write.each("ATTENDEE", freebusy.attendee),
@@ -327,9 +324,9 @@ const observanceLines =
     return block(
       name,
       body(observance, [
-        write.required("DTSTART", observance.dtstart),
-        write.required("TZOFFSETFROM", observance.tzoffsetfrom),
-        write.required("TZOFFSETTO", observance.tzoffsetto),
+        write.kept("DTSTART", observance.dtstart),
+        write.kept("TZOFFSETFROM", observance.tzoffsetfrom),
+        write.kept("TZOFFSETTO", observance.tzoffsetto),
         write.optional("RRULE", observance.rrule),
         write.optional("TZNAME", observance.tzname),
         write.each("RDATE", observance.rdate),
@@ -345,8 +342,7 @@ const timezoneLines = (timezone: Encodable<Types.VTimezone>): Lines => {
     body(
       timezone,
       [
-        // TZID is required by RFC 5545.
-        write.required("TZID", timezone.tzid),
+        write.kept("TZID", timezone.tzid),
         write.optional("LAST-MODIFIED", timezone.lastmod),
         write.optional("TZURL", timezone.tzurl),
       ],
@@ -369,8 +365,8 @@ export const calendarLines = (calendar: Encodable<Types.VCalendar>): Lines => {
     body(
       calendar,
       [
-        write.required("VERSION", calendar.version),
-        write.required("PRODID", calendar.prodid),
+        write.kept("VERSION", calendar.version),
+        write.kept("PRODID", calendar.prodid),
         write.optional("CALSCALE", calendar.calscale),
         write.optional("METHOD", calendar.method),
         write.optional("NAME", calendar.name),

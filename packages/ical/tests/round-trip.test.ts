@@ -153,9 +153,12 @@ describe("lossless round-trip", () => {
     expect(canonical(encodeSync(parsed(realWorld)))).toEqual(canonical(realWorld));
   });
 
-  it("writes back every line of a calendar with every typed property", () => {
-    const calendar = parsed(parseInputs["everyProperty"] ?? "");
-    expect(canonical(encodeSync(calendar))).toEqual(canonical(parseInputs["everyProperty"] ?? ""));
+  it.each([
+    ["with every typed property", "everyProperty"],
+    ["without the properties that a component should have", "lackingProperties"],
+  ])("writes back every line of a calendar %s", (_, name) => {
+    const text = parseInputs[name] ?? "";
+    expect(canonical(encodeSync(parsed(text)))).toEqual(canonical(text));
   });
 
   it("is stable: parse → encode → parse gives the same model", () => {

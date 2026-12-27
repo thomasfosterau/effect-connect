@@ -169,8 +169,6 @@ export interface ActionProperties extends SchedulingProperties {
 export interface VEvent extends ActionProperties {
   /** Component type identifier */
   readonly component: "VEVENT";
-  /** Date-time when the event begins */
-  dtstart: string;
   /** Date-time when the event ends */
   dtend?: string;
   /** Status of the event */
@@ -219,9 +217,9 @@ export interface VFreeBusy extends BaseProperties {
   /** Component type identifier */
   readonly component: "VFREEBUSY";
   /** Date-time when the free/busy time begins */
-  dtstart: string;
+  dtstart?: string;
   /** Date-time when the free/busy time ends */
-  dtend: string;
+  dtend?: string;
   /** Organizer of the free/busy time */
   organizer?: string;
   /** URL for the free/busy time */
@@ -243,11 +241,11 @@ export interface VFreeBusy extends BaseProperties {
  */
 export interface Observance extends Preserved {
   /** Date-time when the observance begins */
-  dtstart: string;
+  dtstart?: string;
   /** UTC offset in use before the onset */
-  tzoffsetfrom: string;
+  tzoffsetfrom?: string;
   /** UTC offset in use from the onset */
-  tzoffsetto: string;
+  tzoffsetto?: string;
   /** Recurrence rule for the onset */
   rrule?: string;
   /** Customary name of the observance (e.g. `BST`) */
@@ -265,7 +263,7 @@ export interface VTimezone extends Preserved {
   /** Component type identifier */
   readonly component: "VTIMEZONE";
   /** Timezone identifier */
-  tzid: string;
+  tzid?: string;
   /** Last modified date */
   lastmod?: string;
   /** Timezone URL */
@@ -283,9 +281,9 @@ export interface VAlarm extends Preserved {
   /** Component type identifier */
   readonly component: "VALARM";
   /** Action to perform when alarm triggers */
-  action: "AUDIO" | "DISPLAY" | "EMAIL";
+  action?: "AUDIO" | "DISPLAY" | "EMAIL";
   /** Trigger time relative to event or absolute */
-  trigger: string;
+  trigger?: string;
   /** Duration for alarm repetition */
   duration?: string;
   /** Number of times to repeat alarm */

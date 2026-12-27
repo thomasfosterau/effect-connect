@@ -154,7 +154,7 @@ describe("fromCalendar", () => {
   });
 });
 
-const empty: VFreeBusy = { component: "VFREEBUSY", dtstart: "", dtend: "" };
+const empty: VFreeBusy = { component: "VFREEBUSY" };
 
 /** The free/busy component of a calendar that holds these lines in one. */
 const component = (...lines: ReadonlyArray<string>) =>
