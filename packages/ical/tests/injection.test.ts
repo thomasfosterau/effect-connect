@@ -3,6 +3,8 @@
  * escaped in a TEXT value, refused in any other, by every encoder.
  */
 
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { pipe } from "effect/Function";
 import { assert, describe, expect, it } from "vite-plus/test";
@@ -12,7 +14,7 @@ import * as Event from "../src/Event.ts";
 import * as Todo from "../src/Todo.ts";
 import type * as Types from "../src/types.ts";
 import * as VCard from "../src/VCard.ts";
-import { dies, runTest } from "./helpers/effect.ts";
+import { failureTag, runTest } from "./helpers/effect.ts";
 
 const uri = { name: "VALUE", values: ["uri"] };
 
@@ -82,15 +84,15 @@ describe.each(breaks)("a %s in a value", (_, eol) => {
     expect(result.failure._tag).toBe("VCardEncodeError");
   });
 
-  it("is a defect in the pipeable encoders", () => {
+  it("fails the pipeable encoders", () => {
     const event = pipe(Event.make("20240101"), Event.withUrl(attack));
     const todo = pipe(Todo.make(), Todo.withDue(attack));
     const both = pipe(Calendar.builder(), Calendar.withEvent(event), Calendar.build);
     expect([
-      dies(Event.encode(event)),
-      dies(Todo.encode(todo)),
-      dies(Calendar.encode(both)),
-    ]).toEqual([true, true, true]);
+      failureTag(Event.encode(event)),
+      failureTag(Todo.encode(todo)),
+      failureTag(Calendar.encode(both)),
+    ]).toEqual(Arr.replicate(Option.some("EncodeError"), 3));
   });
 
   it("is escaped in the pipeable encoders' TEXT values", async () => {

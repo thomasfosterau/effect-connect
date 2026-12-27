@@ -14,7 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { calendarLines, formatOrDie, joinLines } from "./components.js";
+import { calendarLines, type EncodeError, formatLines, joinLines } from "./components.js";
 import { Event } from "./Event.js";
 import { ParseError, parseResult } from "./parser.js";
 import { Todo } from "./Todo.js";
@@ -157,8 +157,8 @@ export const build = (current: Builder): Calendar => current.calendar;
  * octets, CRLF line endings).
  *
  * The other component lists (`journals`, `freebusys`, `timezones`) are
- * untyped here and are not written. A value that is not TEXT and contains a
- * line break is a defect (a `ContentLineError`), since it would add content
+ * untyped here and are not written. It fails with an `EncodeError` when a
+ * value that is not TEXT contains a line break, since that would add content
  * lines of its own.
  *
  * @category encoding
@@ -172,22 +172,24 @@ export const encode = ({
   description,
   events,
   todos,
-}: Calendar): Effect.Effect<string> =>
+}: Calendar): Effect.Effect<string, EncodeError> =>
   Effect.suspend(() =>
-    Effect.map(
-      formatOrDie(
-        calendarLines({
-          version,
-          prodid,
-          calscale,
-          method,
-          name,
-          description,
-          events,
-          todos,
-        }),
+    Effect.fromResult(
+      Result.map(
+        formatLines(
+          calendarLines({
+            version,
+            prodid,
+            calscale,
+            method,
+            name,
+            description,
+            events,
+            todos,
+          }),
+        ),
+        joinLines,
       ),
-      joinLines,
     ),
   );
 

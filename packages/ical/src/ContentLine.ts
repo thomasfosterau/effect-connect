@@ -76,7 +76,7 @@ export interface Position {
 /**
  * A content line could not be parsed: it has no `:` outside a quoted
  * parameter value, no name, or an unterminated quoted value. Or one could not
- * be written: see {@link formatResult}.
+ * be written: see {@link format}.
  *
  * `line` and `column` (both 1-based) locate where the failing line starts in
  * the input when the error comes from {@link parseAll}.
@@ -483,12 +483,18 @@ const render = (line: ContentLine): string =>
  * import * as Result from "effect/Result"
  *
  * const url = "https://example.com\r\nATTENDEE:mailto:mallory@example.com"
- * Result.isFailure(ContentLine.formatResult({ name: "URL", parameters: [], value: url })) // true
+ * Result.isFailure(ContentLine.format({ name: "URL", parameters: [], value: url })) // true
+ *
+ * ContentLine.format({
+ *   name: "attendee",
+ *   parameters: [{ name: "cn", values: ["Doe, Jane"] }],
+ *   value: "mailto:jane@example.com",
+ * }) // Result.succeed('ATTENDEE;CN="Doe, Jane":mailto:jane@example.com')
  * ```
  *
  * @category formatting
  */
-export const formatResult = (line: ContentLine): Result.Result<string, ContentLineError> =>
+export const format = (line: ContentLine): Result.Result<string, ContentLineError> =>
   Option.match(
     Arr.findFirst(unsafeParts, ({ found }) => found(line)),
     {
@@ -501,31 +507,6 @@ export const formatResult = (line: ContentLine): Result.Result<string, ContentLi
         ),
     },
   );
-
-/**
- * Format a content line as {@link formatResult} does, throwing the
- * {@link ContentLineError} when the line is not safe to write.
- *
- * @example
- * ```ts
- * import { ContentLine } from "@thomasfosterau/effect-ical"
- *
- * ContentLine.format({
- *   name: "attendee",
- *   parameters: [{ name: "cn", values: ["Doe, Jane"] }],
- *   value: "mailto:jane@example.com",
- * }) // 'ATTENDEE;CN="Doe, Jane":mailto:jane@example.com'
- * ```
- *
- * @category formatting
- */
-export const format = (line: ContentLine): string =>
-  Result.match(formatResult(line), {
-    onFailure: (error) => {
-      throw error;
-    },
-    onSuccess: (text) => text,
-  });
 
 // ---------------------------------------------------------------------------
 // TEXT values

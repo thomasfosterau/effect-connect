@@ -7,7 +7,6 @@
 import * as Arbitrary from "effect/Arbitrary";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import type { Run } from "../fixtures/corpus.ts";
@@ -32,9 +31,10 @@ const propertyRuns = 500;
 /** How many inputs each fuzz property gets: `FUZZ_RUNS`, or enough for a second's run. */
 export const fuzzRuns = Effect.runSync(Config.Int("FUZZ_RUNS").pipe(Config.withDefault(1500)));
 
-/** Whether an Effect dies, rather than succeeding or failing with a typed error. */
-export const dies = <A, E>(effect: Effect.Effect<A, E>): boolean =>
-  Exit.hasDies(Effect.runSyncExit(effect));
+/** The tag of the typed error an Effect fails with; `None` when it succeeds. */
+export const failureTag = <A, E extends { readonly _tag: string }>(
+  effect: Effect.Effect<A, E>,
+): Option.Option<string> => Option.map(Result.getFailure(runResult(effect)), ({ _tag }) => _tag);
 
 /**
  * The counterexample to a property, if a check over arbitrary values finds

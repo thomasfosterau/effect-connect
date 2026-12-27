@@ -34,7 +34,7 @@ const canonical = (text: string): ReadonlyArray<string> => {
     lines.success,
     Arr.empty<string>(),
     (path, line): readonly [ReadonlyArray<string>, string] => {
-      const key = `${Arr.join(path, "/")}|${ContentLine.format(line)}`;
+      const key = `${Arr.join(path, "/")}|${Result.getOrElse(ContentLine.format(line), ({ message }) => message)}`;
       return line.name === "BEGIN"
         ? [Arr.append(path, line.value), key]
         : line.name === "END"

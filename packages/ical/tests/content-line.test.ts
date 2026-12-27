@@ -112,10 +112,14 @@ describe("ContentLine.unfold and parseAll", () => {
   });
 });
 
+/** The line as written, or the error. */
+const written = (line: ContentLine.ContentLine): string =>
+  Result.getOrElse(ContentLine.format(line), ({ message }) => message);
+
 describe("ContentLine.format", () => {
   it("writes the group, upper-cased names and parameters", () => {
     expect(
-      ContentLine.format({
+      written({
         group: "item1",
         name: "tel",
         parameters: [
@@ -129,7 +133,7 @@ describe("ContentLine.format", () => {
 
   it("quotes values with :, ; or , and caret-encodes ^, newlines and quotes", () => {
     expect(
-      ContentLine.format({
+      written({
         name: "ATTENDEE",
         parameters: [
           { name: "CN", values: ['Doe, "JJ" ^ Jane'] },
@@ -149,14 +153,14 @@ describe("ContentLine.format", () => {
       ],
       value: "mailto:jane@example.com",
     };
-    const folded = ContentLine.format(line);
+    const folded = written(line);
     expect(folded).toContain("\r\n ");
     expect(ContentLine.parseAll(folded)).toEqual(Result.succeed([line]));
   });
 
   it("folds at 75 octets without splitting a code point", () => {
     const value = "é".repeat(100);
-    const folded = ContentLine.format({ name: "SUMMARY", parameters: [], value });
+    const folded = written({ name: "SUMMARY", parameters: [], value });
     const physical = folded.split("\r\n");
     expect(physical.length).toBeGreaterThan(1);
     expect(Math.max(...physical.map((line) => new TextEncoder().encode(line).length))).toBe(75);
@@ -164,7 +168,7 @@ describe("ContentLine.format", () => {
   });
 });
 
-describe("ContentLine.formatResult", () => {
+describe("ContentLine.format on an unsafe line", () => {
   const line: ContentLine.ContentLine = { name: "URL", parameters: [], value: "x" };
 
   it.each<[string, ContentLine.ContentLine]>([
@@ -178,16 +182,15 @@ describe("ContentLine.formatResult", () => {
     ["a line break in the group", { ...line, group: "a:\nitem1" }],
     ["a line break in a parameter name", { ...line, parameters: [{ name: "X\r\nY", values: [] }] }],
     ["a delimiter in a parameter name", { ...line, parameters: [{ name: "X:Y", values: ["z"] }] }],
-  ])("refuses %s, and format throws", (_, unsafe) => {
-    const result = ContentLine.formatResult(unsafe);
+  ])("refuses %s", (_, unsafe) => {
+    const result = ContentLine.format(unsafe);
     assert(Result.isFailure(result));
     expect(result.failure._tag).toBe("ContentLineError");
-    expect(() => ContentLine.format(unsafe)).toThrow(result.failure.message);
   });
 
   it("encodes every line break in a parameter value", () => {
     const parameters = [{ name: "X", values: ["a\r\nb\rc\nd"] }];
-    expect(ContentLine.format({ ...line, parameters })).toBe("URL;X=a^nb^nc^nd:x");
+    expect(written({ ...line, parameters })).toBe("URL;X=a^nb^nc^nd:x");
   });
 });
 
