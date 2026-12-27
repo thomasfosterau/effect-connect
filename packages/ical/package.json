@@ -87,6 +87,10 @@
       "types": "./dist/FreeBusy.d.ts",
       "import": "./dist/FreeBusy.js"
     },
+    "./Itip": {
+      "types": "./dist/Itip.d.ts",
+      "import": "./dist/Itip.js"
+    },
     "./JCal": {
       "types": "./dist/JCal.d.ts",
       "import": "./dist/JCal.js"
