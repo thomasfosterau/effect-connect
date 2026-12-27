@@ -1,0 +1,39 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Apple Inc.//macOS 14.3.1//EN
+N:Müller;Jörg;Karl;Dr.;
+FN:Dr. Jörg Karl Müller
+NICKNAME:Jo
+ORG:Beispiel GmbH;Vertrieb;
+TITLE:Leiter\, Vertrieb
+item1.EMAIL;type=INTERNET;type=pref:joerg@example.com
+item1.X-ABLabel:Verein
+EMAIL;type=INTERNET;type=WORK:j.mueller@example.org
+TEL;type=CELL;type=VOICE;type=pref:+49 151 0000000
+TEL;type=HOME;type=FAX:030 000000
+item2.ADR;type=HOME;type=pref:;;Lange Straße 1\nHinterhaus;Berlin;;10115;D
+ eutschland
+item2.X-ABADR:de
+item3.URL;type=pref:https\://example.com
+item3.X-ABLabel:_$!<HomePage>!$_
+BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-02
+item4.X-ABDATE;type=pref:2010-08-21
+item4.X-ABLabel:_$!<Anniversary>!$_
+item5.X-ABRELATEDNAMES;type=pref:Anna
+item5.X-ABLabel:_$!<Spouse>!$_
+X-SOCIALPROFILE;type=twitter:https://twitter.com/example
+IMPP;X-SERVICE-TYPE=Jabber;type=HOME;type=pref:xmpp:joerg@example.com
+NOTE:Zeile 1\nZeile 2\; Ende
+PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZ
+ GhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ow==
+CATEGORIES:Freunde,myContacts
+X-ABUID:0A1B0000-0000-4000-8000-00000000AB01:ABPerson
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Apple Inc.//macOS 14.3.1//EN
+N:;;;;
+FN:Beispiel GmbH
+ORG:Beispiel GmbH;
+X-ABShowAs:COMPANY
+END:VCARD

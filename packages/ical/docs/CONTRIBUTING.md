@@ -33,6 +33,7 @@ Fallow is a guide, not dogma: use it to polish your work, but some duplication o
 - Comments: a short file header only where it adds context; doc comments on exports where they add to IntelliSense (description first, then tags); inline comments only for the non-obvious. No references to issues, PRs or history.
 - Tests follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md), import from `vite-plus/test` and run Effects through `tests/helpers/effect.ts`. Test logic and edge cases, not what the type system already checks. Don't lower the coverage thresholds; add tests.
 - `tests/fuzz.test.ts` feeds the parsers seeded mutations of valid input. A failure lists the seeds; `mutate(samples, seed)` gives the text back. After changing a parser or encoder, run it for longer: `FUZZ_RUNS=100000 vp test run tests/fuzz.test.ts`. A bug it finds gets a test of its own.
+- `tests/fixtures/producers/` has files that look like the exports of common programs, written by hand. When a real file breaks something, add what broke to the file of that program, never the file itself: it holds someone's data.
 - `tests/characterisation.test.ts` pins behaviour against `tests/fixtures/corpus.golden.json`. A failure there is a behaviour change: fix the code, or edit that golden entry by hand for a deliberate change. Never regenerate the whole file.
 
 ## Before pushing

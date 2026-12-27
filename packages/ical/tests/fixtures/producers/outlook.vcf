@@ -1,0 +1,17 @@
+BEGIN:VCARD
+VERSION:2.1
+N;LANGUAGE=de;CHARSET=Windows-1252:Doe;Jane
+FN:Jane Doe
+ORG:Example GmbH
+TITLE:CTO
+TEL;WORK;VOICE:+49 (30) 000000
+TEL;CELL;VOICE:+49 (151) 000000
+ADR;WORK;PREF:;;Hauptstr. 1;Berlin;;10115;Germany
+LABEL;WORK;PREF;ENCODING=QUOTED-PRINTABLE:Hauptstr. 1=0D=0A=
+10115 Berlin
+X-MS-OL-DEFAULT-POSTAL-ADDRESS:2
+URL;WORK:https://example.com
+EMAIL;PREF;INTERNET:jane@example.com
+X-MS-OL-DESIGN;CHARSET=utf-8:<card xmlns="http://schemas.microsoft.com/office/outlook/12/electronicbusinesscards" ver="1.0" layout="left"></card>
+REV:20240305T080000Z
+END:VCARD

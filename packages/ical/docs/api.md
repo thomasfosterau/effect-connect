@@ -246,6 +246,7 @@ A vCard 3.0 ([RFC 2426](https://datatracker.ietf.org/doc/html/rfc2426)) or 2.1 c
 - Quoted-printable values in UTF-8, US-ASCII or ISO-8859-1 are decoded. A value in another charset, or a malformed one, stays encoded with its `ENCODING` and `CHARSET`.
 - `LABEL` becomes the `LABEL` parameter of the `ADR` with the same types and group, `SORT-STRING` the `SORT-AS` of `N`, and an `AGENT` link a `RELATED;TYPE=agent`.
 - `BDAY`, `REV`, `GEO` and `TZ` take their 4.0 formats, and a `UID` that is not a URI says `VALUE=text`.
+- A `BDAY` with a made-up year, which Apple marks with `X-APPLE-OMIT-YEAR=1604`, loses it (`--0502`).
 - A missing `FN` is made from `N`, or else from `ORG`.
 - In 2.1, `\;` is the only escape; commas and other backslashes are text.
 - What 4.0 has no place for stays in `extra`: `CLASS`, `MAILER`, `NAME`, an unmatched `LABEL`, and an `AGENT` card, as text.

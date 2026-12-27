@@ -1,0 +1,17 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Jane Q. Doe
+N:Doe;Jane;Q.;;
+EMAIL;TYPE=INTERNET;TYPE=HOME:jane@example.com
+EMAIL;TYPE=INTERNET:jane.doe@example.org
+item1.TEL:+1 555-0100
+item1.X-ABLabel:
+TEL;TYPE=CELL:+1 555-0101
+ADR;TYPE=HOME:;;1 Main St;Springfield;IL;62701;US
+item2.URL:http\://www.google.com/profiles/100000000000000000000
+item2.X-ABLabel:PROFILE
+BDAY:19850412
+NOTE:Met at the fair\, 2019
+PHOTO:https://lh3.googleusercontent.com/contacts/example
+CATEGORIES:myContacts,starred
+END:VCARD
