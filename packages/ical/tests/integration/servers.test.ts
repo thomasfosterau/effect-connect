@@ -1,6 +1,6 @@
 /**
- * End-to-end tests of the WebDAV clients against a real server, which `DAV_URL`
- * names (see docs/CONTRIBUTING.md). They hold for any server, make what they
+ * End-to-end tests of the WebDAV clients against the server that `DAV_URL` names
+ * (see docs/CONTRIBUTING.md), or this package's own if it names none. They hold for any server, make what they
  * need under names of their own, and delete it afterwards.
  */
 
@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as P from "effect/Predicate";
 import * as Random from "effect/Random";
@@ -30,14 +31,28 @@ import type { VCalendar, VEvent } from "../../src/types.ts";
 import * as VCard from "../../src/VCard.ts";
 import * as WebDav from "../../src/WebDav.ts";
 import { runTest } from "../helpers/effect.ts";
+import * as OwnServer from "./own-server.ts";
 
 const fetchClient = Effect.scoped(
   Effect.map(Layer.build(FetchHttpClient.layer), Context.get(HttpClient.HttpClient)),
 );
 
-const serverUrl = Config.String("DAV_URL");
+const givenUrl = Config.option(Config.String("DAV_URL"));
 
-/** Signs a program in as one of the users that `run.sh` gives both servers. */
+const serverUrl = Effect.map(
+  givenUrl,
+  Option.getOrElse(() => "http://localhost/"),
+);
+
+const httpClient = Effect.flatMap(
+  givenUrl,
+  Option.match({
+    onNone: () => Effect.succeed(OwnServer.client),
+    onSome: () => fetchClient,
+  }),
+);
+
+/** Signs a program in as one of the users that `run.sh` gives the servers. */
 const as =
   (username: "me" | "you", password = "secret") =>
   <A, E>(program: Effect.Effect<A, E, WebDav.WebDav>) =>
@@ -54,7 +69,7 @@ const as =
           HttpClient.HttpClient,
           Effect.map(HttpClient.HttpClient, signIn),
         ),
-        Effect.provideServiceEffect(HttpClient.HttpClient, fetchClient),
+        Effect.provideServiceEffect(HttpClient.HttpClient, httpClient),
       );
     });
 

@@ -14,7 +14,7 @@ import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import * as DavXml from "./DavXml.js";
 
-const { dav } = DavXml;
+const { dav, caldav, carddav } = DavXml;
 
 type Elements = ReadonlyArray<Xml.XmlElement>;
 
@@ -107,7 +107,23 @@ export type Report =
       /** `""` for the first time. */
       readonly token: string;
       readonly limit: Option.Option<number>;
-    };
+    }
+  | {
+      readonly kind: "calendarQuery";
+      readonly wanted: Wanted;
+      /** `None` when it is not written as it should be. */
+      readonly filter: Option.Option<DavXml.CompFilter>;
+      readonly timezone: Option.Option<string>;
+    }
+  | {
+      readonly kind: "cardQuery";
+      readonly wanted: Wanted;
+      /** `None` when they are not written as they should be. */
+      readonly filters: Option.Option<ReadonlyArray<DavXml.CardPropFilter>>;
+      readonly test: "anyof" | "allof";
+      readonly limit: Option.Option<number>;
+    }
+  | { readonly kind: "freeBusy"; readonly timeRange: DavXml.TimeRange };
 
 const multiget =
   (of: "calendar" | "addressBook") =>
@@ -118,21 +134,194 @@ const multiget =
     hrefs: Arr.map(root.childElements(dav("href")), ({ textContent }) => Str.trim(textContent)),
   });
 
+const limitIn = (root: Xml.XmlElement, ns: Xml.Ns.Namespace): Option.Option<number> =>
+  Option.flatMap(root.child(ns("limit")), (limit) =>
+    Option.filter(
+      Option.flatMap(textIn(limit, ns("nresults")), Num.parse),
+      (count) => Number.isSafeInteger(count) && count > 0,
+    ),
+  );
+
 const sync = (root: Xml.XmlElement): Report => ({
   kind: "sync",
   wanted: wantedOf(root),
   token: Option.getOrElse(textIn(root, dav("sync-token")), () => ""),
-  limit: Option.flatMap(root.child(dav("limit")), (limit) =>
-    Option.filter(
-      Option.flatMap(textIn(limit, dav("nresults")), Num.parse),
-      (count) => Number.isSafeInteger(count) && count > 0,
-    ),
-  ),
+  limit: limitIn(root, dav),
 });
+
+// Filters. A `None` anywhere makes the whole filter one.
+
+const nameOf = (element: Xml.XmlElement): Option.Option<string> => element.attribute("name");
+
+/** Reads every one of the elements with this name. */
+const readAll = <A>(
+  parent: Xml.XmlElement,
+  name: QName,
+  read: (element: Xml.XmlElement) => Option.Option<A>,
+): Option.Option<ReadonlyArray<A>> => Option.all(Arr.map(parent.childElements(name), read));
+
+/** `Some` of nothing without the element, and `None` for one that is wrong. */
+const readOne = <A>(
+  parent: Xml.XmlElement,
+  name: QName,
+  read: (element: Xml.XmlElement) => Option.Option<A>,
+): Option.Option<Option.Option<A>> =>
+  Option.match(parent.child(name), {
+    onNone: () => Option.some(Option.none()),
+    onSome: (element) => Option.map(read(element), Option.some),
+  });
+
+const timeRangeOf = (element: Xml.XmlElement): DavXml.TimeRange =>
+  R.getSomes({ start: element.attribute("start"), end: element.attribute("end") });
+
+const readRange = (parent: Xml.XmlElement) =>
+  readOne(parent, caldav("time-range"), (element) => Option.some(timeRangeOf(element)));
+
+/** `false` is left out: it is what the filter means without it. */
+const isNotDefined = (parent: Xml.XmlElement, ns: Xml.Ns.Namespace) =>
+  Option.isSome(parent.child(ns("is-not-defined"))) ? { isNotDefined: true } : {};
+
+const matchTypes = ["equals", "contains", "starts-with", "ends-with"] as const;
+
+const textMatchOf = (element: Xml.XmlElement): Option.Option<DavXml.CardTextMatch> =>
+  Option.map(
+    Option.match(element.attribute("match-type"), {
+      onNone: () => Option.some<(typeof matchTypes)[number]>("contains"),
+      onSome: (type) => Arr.findFirst(matchTypes, (known) => known === type),
+    }),
+    (matchType) => ({
+      text: element.textContent,
+      matchType,
+      negate: Option.contains(element.attribute("negate-condition"), "yes"),
+      ...R.getSomes({ collation: element.attribute("collation") }),
+    }),
+  );
+
+const paramFilterOf =
+  (ns: Xml.Ns.Namespace) =>
+  (element: Xml.XmlElement): Option.Option<DavXml.ParamFilter<DavXml.CardTextMatch>> =>
+    Option.map(
+      Option.all({
+        name: nameOf(element),
+        textMatch: readOne(element, ns("text-match"), textMatchOf),
+      }),
+      ({ name, textMatch }) => ({
+        name,
+        ...isNotDefined(element, ns),
+        ...R.getSomes({ textMatch }),
+      }),
+    );
+
+const propFilterOf = (element: Xml.XmlElement): Option.Option<DavXml.PropFilter> =>
+  Option.map(
+    Option.all({
+      name: nameOf(element),
+      textMatch: readOne(element, caldav("text-match"), textMatchOf),
+      timeRange: readRange(element),
+      paramFilters: readAll(element, caldav("param-filter"), paramFilterOf(caldav)),
+    }),
+    ({ name, textMatch, timeRange, paramFilters }) => ({
+      name,
+      paramFilters,
+      ...isNotDefined(element, caldav),
+      ...R.getSomes({ textMatch }),
+      ...R.getSomes({ timeRange }),
+    }),
+  );
+
+const compFilterOf = (element: Xml.XmlElement): Option.Option<DavXml.CompFilter> =>
+  Option.map(
+    Option.all({
+      name: nameOf(element),
+      timeRange: readRange(element),
+      propFilters: readAll(element, caldav("prop-filter"), propFilterOf),
+      compFilters: readAll(element, caldav("comp-filter"), compFilterOf),
+    }),
+    ({ name, timeRange, propFilters, compFilters }) => ({
+      name,
+      propFilters,
+      compFilters,
+      ...isNotDefined(element, caldav),
+      ...R.getSomes({ timeRange }),
+    }),
+  );
+
+const testOf = (element: Xml.XmlElement): "anyof" | "allof" =>
+  Option.contains(element.attribute("test"), "allof") ? "allof" : "anyof";
+
+const cardFilterOf = (element: Xml.XmlElement): Option.Option<DavXml.CardPropFilter> =>
+  Option.map(
+    Option.all({
+      name: nameOf(element),
+      textMatches: readAll(element, carddav("text-match"), textMatchOf),
+      paramFilters: readAll(element, carddav("param-filter"), paramFilterOf(carddav)),
+    }),
+    (conditions) => ({
+      ...conditions,
+      test: testOf(element),
+      ...isNotDefined(element, carddav),
+    }),
+  );
+
+const calendarQuery = (root: Xml.XmlElement): Report => ({
+  kind: "calendarQuery",
+  wanted: wantedOf(root),
+  filter: Option.flatMap(
+    Option.flatMap(root.child(caldav("filter")), (filter) => filter.child(caldav("comp-filter"))),
+    compFilterOf,
+  ),
+  timezone: Option.map(root.child(caldav("timezone")), ({ textContent }) => textContent),
+});
+
+const cardQuery = (root: Xml.XmlElement): Report => {
+  const filter = root.child(carddav("filter"));
+  return {
+    kind: "cardQuery",
+    wanted: wantedOf(root),
+    filters: Option.flatMap(filter, (element) =>
+      readAll(element, carddav("prop-filter"), cardFilterOf),
+    ),
+    test: Option.match(filter, { onNone: () => "anyof", onSome: testOf }),
+    limit: limitIn(root, carddav),
+  };
+};
+
+const freeBusy = (root: Xml.XmlElement): Report => ({
+  kind: "freeBusy",
+  timeRange: Option.match(root.child(caldav("time-range")), {
+    onNone: () => ({}),
+    onSome: timeRangeOf,
+  }),
+});
+
+/** The part of each calendar object to give: its occurrences in a time, or fewer changed ones. */
+export interface Part {
+  readonly kind: "expand" | "limit-recurrence-set";
+  readonly timeRange: DavXml.TimeRange;
+}
+
+export const partIn = (wanted: Wanted): Option.Option<Part> =>
+  Option.flatMap(
+    wanted.kind === "prop" ? named(wanted.prop, caldav("calendar-data")) : Option.none(),
+    (data) =>
+      Arr.head(
+        Arr.getSomes(
+          Arr.map(["expand", "limit-recurrence-set"] as const, (kind) =>
+            Option.map(data.child(caldav(kind)), (element): Part => ({
+              kind,
+              timeRange: timeRangeOf(element),
+            })),
+          ),
+        ),
+      ),
+  );
 
 const reports = {
   "{urn:ietf:params:xml:ns:caldav}calendar-multiget": /*#__PURE__*/ multiget("calendar"),
   "{urn:ietf:params:xml:ns:carddav}addressbook-multiget": /*#__PURE__*/ multiget("addressBook"),
+  "{urn:ietf:params:xml:ns:caldav}calendar-query": calendarQuery,
+  "{urn:ietf:params:xml:ns:caldav}free-busy-query": freeBusy,
+  "{urn:ietf:params:xml:ns:carddav}addressbook-query": cardQuery,
   "{DAV:}sync-collection": sync,
 };
 

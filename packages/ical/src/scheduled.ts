@@ -38,7 +38,7 @@ export class ItipError extends Schema.TaggedError<ItipError, { readonly brand: u
 
 export type Scheduled = Occurrences.Recurring;
 
-const componentsOf = (calendar: Types.VCalendar): ReadonlyArray<Scheduled> => [
+export const componentsOf = (calendar: Types.VCalendar): ReadonlyArray<Scheduled> => [
   ...(calendar.events ?? []),
   ...(calendar.todos ?? []),
   ...(calendar.journals ?? []),
@@ -245,7 +245,7 @@ const textOf = (value: Start) =>
   );
 
 /** An occurrence as a component of its own, with a `RECURRENCE-ID`. */
-const instanceOf = Effect.fn(function* ({
+export const instanceOf = Effect.fn(function* ({
   component,
   recurrenceId,
   start,

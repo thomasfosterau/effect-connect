@@ -874,8 +874,11 @@ What it does:
 - It stores objects exactly as they were written, each with an ETag, and honours `If-Match` and `If-None-Match`, so a program that sends them never overwrites a change that it has not seen.
 - It refuses an object that breaks a rule of [`Conformance`](#conformance-checks-conformance), and a `UID` that the collection already has. Why is in the log, at the level `Debug`.
 - It gives several objects at once, and what has changed since the last sync.
+- It finds events by time, text and parameters, and cards by any property, gives each occurrence of a recurring event as an event of its own (`expand`), and works out busy times.
 
-It does not search yet (`calendar-query`, `addressbook-query` and `free-busy-query`), so programs that need that do not work with it. It has no locks, scheduling, sharing, `COPY` or `MOVE`.
+Searches read every object of the collection, 100 at a time. An event whose dates make no sense counts as found and is given whole. A request that would give more than 10,000 occurrences of one event is refused.
+
+It has no locks, scheduling, sharing, `COPY` or `MOVE`.
 
 ### Your own storage
 
