@@ -1,0 +1,312 @@
+import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
+import { assert, describe, expect, it } from "vite-plus/test";
+import {
+  parseResult,
+  TimeZone,
+  type Observance,
+  type Value,
+  type VCalendar,
+  type VTimezone,
+} from "../src/index.ts";
+import { runResult } from "./helpers/effect.ts";
+
+const minute = 60_000;
+const hour = 60 * minute;
+
+const instant = (text: string): number => DateTime.toEpochMillis(DateTime.makeUnsafe(text));
+
+const zoneOf = (name: string): TimeZone.TimeZone => {
+  const zone = TimeZone.named(name);
+  assert(Option.isSome(zone), `${name} is not known`);
+  return zone.value;
+};
+
+const definitionOf = (tzid: string, observances: string): VTimezone => {
+  const calendar = parseResult(
+    `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\nBEGIN:VTIMEZONE\nTZID:${tzid}\n${observances}\nEND:VTIMEZONE\nEND:VCALENDAR\n`,
+  );
+  assert(Result.isSuccess(calendar));
+  const definition = calendar.success.timezones?.[0];
+  assert(definition !== undefined);
+  return definition;
+};
+
+const definedBy = (definition: VTimezone): TimeZone.TimeZone => {
+  const zone = TimeZone.fromVTimezone(definition);
+  assert(Result.isSuccess(zone));
+  return zone.success;
+};
+
+const observance = (kind: string, start: string, from: string, to: string, rest = "") =>
+  `BEGIN:${kind}\nDTSTART:${start}\nTZOFFSETFROM:${from}\nTZOFFSETTO:${to}\n${rest}END:${kind}`;
+
+/** The full definition of New York in RFC 5545 §3.6.5. */
+const newYork = definitionOf(
+  "America/New_York",
+  [
+    ["19670430", "RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=-1SU;UNTIL=19730429T070000Z\n"],
+    ["19740106", "RDATE:19750223T020000\n"],
+    ["19760425", "RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=-1SU;UNTIL=19860427T070000Z\n"],
+    ["19870405", "RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU;UNTIL=20060402T070000Z\n"],
+    ["20070311", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\n"],
+  ]
+    .map(([day, rule]) => observance("DAYLIGHT", `${day}T020000`, "-0500", "-0400", rule))
+    .concat(
+      [
+        ["19671029", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU;UNTIL=20061029T060000Z\n"],
+        ["20071104", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\n"],
+      ].map(([day, rule]) => observance("STANDARD", `${day}T020000`, "-0400", "-0500", rule)),
+    )
+    .join("\n"),
+);
+
+/** What Outlook writes: rules from 1601, before there were time zones. */
+const outlook = definitionOf(
+  "W. Europe Standard Time",
+  [
+    observance(
+      "STANDARD",
+      "16010101T030000",
+      "+0200",
+      "+0100",
+      "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10\n",
+    ),
+    observance(
+      "DAYLIGHT",
+      "16010101T020000",
+      "+0100",
+      "+0200",
+      "RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=3\n",
+    ),
+  ].join("\n"),
+);
+
+const zoned = (tzid: string, text: string): Value.Zoned => {
+  const {
+    year,
+    month,
+    day,
+    hour: hours,
+    minute: minutes,
+    second,
+  } = DateTime.toPartsUtc(DateTime.makeUnsafe(`${text}Z`));
+  return { _tag: "Zoned", tzid, year, month, day, hour: hours, minute: minutes, second };
+};
+
+const utcOf = (value: Value.DateTime, options?: TimeZone.ToUtcOptions) =>
+  runResult(Effect.map(TimeZone.toUtc(value, options), DateTime.formatIso));
+
+describe("named", () => {
+  it.each([
+    ["Europe/Berlin", "Europe/Berlin"],
+    ["W. Europe Standard Time", "Europe/Berlin"],
+    ["Tasmania Standard Time", "Australia/Hobart"],
+    ["/citadel.org/20210210_1/Europe/Berlin", "Europe/Berlin"],
+    [
+      "/freeassociation.sourceforge.net/Tzfile/America/Argentina/Buenos_Aires",
+      "America/Argentina/Buenos_Aires",
+    ],
+    ["/example.org/Etc/GMT+1", "Etc/GMT+1"],
+  ])("%s", (tzid, id) => {
+    expect(Option.map(TimeZone.named(tzid), (zone) => zone.id)).toEqual(Option.some(id));
+  });
+
+  it.each(["", "/", "Berlin", "Office/Europe/Berlin", "toString"])("does not know %j", (tzid) => {
+    expect(TimeZone.named(tzid)).toEqual(Option.none());
+  });
+});
+
+describe("fromVTimezone", () => {
+  it.each([
+    ["America/New_York", newYork, "1967-05-01T00:00:00Z"],
+    ["Europe/Berlin", outlook, "1997-01-01T00:00:00Z"],
+  ])("agrees with the platform about %s", (name, definition, from) => {
+    const own = definedBy(definition);
+    const platform = zoneOf(name);
+    // Every 22 hours and 59 minutes until 2040, so at all times of day, and the changes with it.
+    const step = 22 * hour + 59 * minute;
+    const count = Math.floor((instant("2040-01-01T00:00:00Z") - instant(from)) / step);
+    const wrong = Arr.filter(
+      Arr.makeBy(count, (index) => instant(from) + index * step),
+      (at) => own.offsetAt(at) !== platform.offsetAt(at),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it("changes at the very second", () => {
+    const own = definedBy(newYork);
+    const change = instant("2024-03-10T07:00:00Z");
+    expect([own.offsetAt(change - 1), own.offsetAt(change)]).toEqual([-5 * hour, -4 * hour]);
+  });
+
+  it("has the first offset before its first change", () => {
+    expect(definedBy(newYork).offsetAt(instant("1900-07-01T00:00:00Z"))).toBe(-5 * hour);
+  });
+
+  it("answers about earlier times after later ones", () => {
+    const own = definedBy(newYork);
+    expect(own.offsetAt(instant("2400-07-01T00:00:00Z"))).toBe(-4 * hour);
+    expect(own.offsetAt(instant("1968-01-01T00:00:00Z"))).toBe(-5 * hour);
+  });
+
+  it("keeps the last offset when the rule of an observance has no more dates", () => {
+    const own = definedBy(
+      definitionOf(
+        "X",
+        observance(
+          "STANDARD",
+          "20000101T000000",
+          "+0000",
+          "+0100",
+          "RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30\n",
+        ),
+      ),
+    );
+    expect(own.offsetAt(instant("2050-01-01T00:00:00Z"))).toBe(hour);
+  });
+
+  it.each<[string, string, Partial<Observance>]>([
+    ["an offset that is none", "TZOFFSETTO", { tzoffsetto: "one hour" }],
+    ["a start in UTC", "not a local time", { dtstart: "20240101T000000Z" }],
+    ["a rule for every second", "more than once a day", { rrule: "FREQ=SECONDLY" }],
+    ["a rule for many times a day", "more than once a day", { rrule: "FREQ=YEARLY;BYHOUR=1,2" }],
+    ["a rule without a meaning", "BYWEEKNO", { rrule: "FREQ=MONTHLY;BYWEEKNO=2" }],
+  ])("refuses %s", (_, message, change) => {
+    const definition: VTimezone = {
+      component: "VTIMEZONE",
+      tzid: "Office",
+      standard: [
+        { dtstart: "20240101T000000", tzoffsetfrom: "+0100", tzoffsetto: "+0100", ...change },
+      ],
+    };
+    expect(TimeZone.fromVTimezone(definition)).toMatchObject({
+      failure: { _tag: "TimeZoneError", tzid: "Office", message: expect.stringContaining(message) },
+    });
+  });
+
+  it("refuses a definition without observances", () => {
+    expect(TimeZone.fromVTimezone({ component: "VTIMEZONE", tzid: "X" })).toMatchObject({
+      failure: { message: expect.stringContaining("no STANDARD") },
+    });
+  });
+});
+
+describe("toUtc", () => {
+  it.each([
+    ["in winter", "2024-01-15T10:00:00", "2024-01-15T15:00:00.000Z"],
+    ["in summer", "2024-07-15T10:00:00", "2024-07-15T14:00:00.000Z"],
+    // The two examples of RFC 5545 §3.3.5.
+    ["at a repeated time", "2007-11-04T01:30:00", "2007-11-04T05:30:00.000Z"],
+    ["at a skipped time", "2007-03-11T02:30:00", "2007-03-11T07:30:00.000Z"],
+  ])("%s", (_, wall, expected) => {
+    const value = zoned("America/New_York", wall);
+    expect(utcOf(value)).toEqual(Result.succeed(expected));
+    expect(
+      runResult(
+        TimeZone.toUtc(value).pipe(
+          Effect.map(DateTime.formatIso),
+          TimeZone.withCalendar({
+            component: "VCALENDAR",
+            version: "2.0",
+            prodid: "x",
+            timezones: [newYork],
+          }),
+        ),
+      ),
+    ).toEqual(Result.succeed(expected));
+  });
+
+  it.each(["Pacific/Kiritimati", "Pacific/Pago_Pago", "Australia/Lord_Howe", "Africa/Casablanca"])(
+    "agrees with DateTime about every hour of a year in %s",
+    (timeZone) => {
+      const start = instant("2024-01-01T00:00:00Z");
+      const walls = Arr.makeBy(366 * 24, (index) =>
+        DateTime.formatIso(DateTime.makeUnsafe(start + index * hour + 15 * minute)).slice(0, 19),
+      );
+      const wrong = Arr.filter(walls, (wall) => {
+        const expected = DateTime.makeZonedUnsafe(`${wall}Z`, {
+          timeZone,
+          adjustForTimeZone: true,
+        });
+        return (
+          Result.getOrElse(utcOf(zoned(timeZone, wall)), String) !== DateTime.formatIso(expected)
+        );
+      });
+      expect(wrong).toEqual([]);
+    },
+  );
+
+  const wall = { year: 2024, month: 1, day: 15, hour: 10, minute: 0, second: 0 };
+  const local = zoneOf("Europe/Berlin");
+
+  it("leaves a time in UTC as it is", () => {
+    expect(utcOf({ _tag: "Utc", ...wall })).toEqual(Result.succeed("2024-01-15T10:00:00.000Z"));
+  });
+
+  it("reads a floating time in the local zone, if there is one", () => {
+    expect(utcOf({ _tag: "Floating", ...wall }, { local })).toEqual(
+      Result.succeed("2024-01-15T09:00:00.000Z"),
+    );
+    expect(utcOf({ _tag: "Floating", ...wall })).toMatchObject({
+      failure: { _tag: "TimeZoneError" },
+    });
+  });
+
+  it("fails for an unknown zone, or reads the time as floating", () => {
+    const value = zoned("Mars/Olympus", "2024-01-15T10:00:00");
+    expect(utcOf(value, { local })).toMatchObject({ failure: { tzid: "Mars/Olympus" } });
+    expect(utcOf(value, { local, unknownAsFloating: true })).toEqual(
+      Result.succeed("2024-01-15T09:00:00.000Z"),
+    );
+  });
+});
+
+describe("withCalendar", () => {
+  const broken: VTimezone = { component: "VTIMEZONE", tzid: "Europe/Paris" };
+  const calendar: VCalendar = {
+    component: "VCALENDAR",
+    version: "2.0",
+    prodid: "x",
+    timezones: [
+      definitionOf("Europe/Berlin", observance("STANDARD", "19700101T000000", "+0500", "+0500")),
+      broken,
+      { ...broken, tzid: "Office" },
+    ],
+  };
+  const offset = (tzid: string) =>
+    runResult(
+      TimeZone.resolve(tzid).pipe(
+        Effect.map((zone) => zone.offsetAt(0)),
+        TimeZone.withCalendar(calendar),
+      ),
+    );
+
+  it("prefers the calendar's own definition", () => {
+    expect(offset("Europe/Berlin")).toEqual(Result.succeed(5 * hour));
+  });
+
+  it("asks the resolver around it about other names, and definitions it cannot use", () => {
+    expect(offset("Europe/Paris")).toEqual(Result.succeed(hour));
+    expect(offset("Etc/GMT+1")).toEqual(Result.succeed(-hour));
+  });
+
+  it("says what is wrong with a definition when nobody knows the name", () => {
+    expect(offset("Office")).toMatchObject({
+      failure: { tzid: "Office", message: expect.stringContaining("VTIMEZONE") },
+    });
+  });
+});
+
+it("gives the wall-clock time of an instant", () => {
+  const at = DateTime.makeUnsafe("2024-07-01T08:00:00.900Z");
+  expect(TimeZone.fromUtc(at, zoneOf("Europe/Paris"))).toEqual(
+    zoned("Europe/Paris", "2024-07-01T10:00:00"),
+  );
+  expect(TimeZone.fromUtc(at, zoneOf("Romance Standard Time"), "Romance Standard Time").tzid).toBe(
+    "Romance Standard Time",
+  );
+});

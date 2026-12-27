@@ -3,8 +3,8 @@
  * model with its parser and encoder, the fluent builders, the pipeable
  * `Calendar`, `Event` and `Todo` modules, `ContentLine`, the line syntax
  * iCalendar shares with vCard, `VCard`, `Value`, the typed dates, durations
- * and recurrence rules, `Recurrence`, the dates of a rule, and `Conformance`,
- * the opt-in checks (all but the first two exported as namespaces).
+ * and recurrence rules, `Recurrence`, the dates of a rule, `TimeZone`,
+ * what a `TZID` means, and `Conformance`, the opt-in checks (all but the first two exported as namespaces).
  *
  * @module
  */
@@ -14,6 +14,7 @@ export * as Conformance from "./Conformance.js";
 export * as ContentLine from "./ContentLine.js";
 export * as Event from "./Event.js";
 export * as Recurrence from "./Recurrence.js";
+export * as TimeZone from "./TimeZone.js";
 export * as Todo from "./Todo.js";
 export * as Value from "./Value.js";
 export * as VCard from "./VCard.js";

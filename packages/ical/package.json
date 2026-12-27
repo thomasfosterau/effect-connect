@@ -87,6 +87,10 @@
       "types": "./dist/Recurrence.d.ts",
       "import": "./dist/Recurrence.js"
     },
+    "./TimeZone": {
+      "types": "./dist/TimeZone.d.ts",
+      "import": "./dist/TimeZone.js"
+    },
     "./Todo": {
       "types": "./dist/Todo.d.ts",
       "import": "./dist/Todo.js"
