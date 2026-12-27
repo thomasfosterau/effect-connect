@@ -83,6 +83,14 @@
       "types": "./dist/Event.d.ts",
       "import": "./dist/Event.js"
     },
+    "./JCal": {
+      "types": "./dist/JCal.d.ts",
+      "import": "./dist/JCal.js"
+    },
+    "./JCard": {
+      "types": "./dist/JCard.d.ts",
+      "import": "./dist/JCard.js"
+    },
     "./Recurrence": {
       "types": "./dist/Recurrence.d.ts",
       "import": "./dist/Recurrence.js"
