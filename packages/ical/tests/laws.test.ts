@@ -109,7 +109,7 @@ describe("content lines", () => {
   it("formats to exactly the line it was given, or refuses it", () => {
     expect(
       counterexample(contentLines, (line) =>
-        Result.match(ContentLine.formatResult(line), {
+        Result.match(ContentLine.format(line), {
           onFailure: () => /[\r\n]/.test(line.value),
           onSuccess: (formatted) =>
             Eq.equals(

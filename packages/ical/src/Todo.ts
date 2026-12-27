@@ -15,7 +15,7 @@
 // fallow-ignore-file duplicate-export
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { todoLines, formatOrDie } from "./components.js";
+import { type EncodeError, todoLines, formatLines } from "./components.js";
 
 /**
  * A `VTODO` component: an action item, as an Effect Schema class.
@@ -175,12 +175,12 @@ export const withRrule =
  *
  * Written as the `encode` function at the package root writes it: TEXT values
  * are escaped and a line longer than 75 octets is folded (its element then
- * holds the `CRLF`s and spaces of the fold). A value that is not TEXT and
- * contains a line break is a defect (a `ContentLineError`), since it would add
- * content lines of its own. Empty optional strings are omitted; `percent` and `priority` are written
- * whenever they are set, including `0`.
+ * holds the `CRLF`s and spaces of the fold). It fails with an `EncodeError` when
+ * a value that is not TEXT contains a line break, since that would add content
+ * lines of its own. Empty optional strings are omitted; `percent` and
+ * `priority` are written whenever they are set, including `0`.
  *
  * @category encoding
  */
-export const encode = (todo: Todo): Effect.Effect<Array<string>> =>
-  Effect.suspend(() => formatOrDie(todoLines(todo)));
+export const encode = (todo: Todo): Effect.Effect<Array<string>, EncodeError> =>
+  Effect.suspend(() => Effect.fromResult(formatLines(todoLines(todo))));

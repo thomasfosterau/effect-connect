@@ -972,7 +972,7 @@ const encodeCard = (
         Result.all(
           Arr.map(
             version === "3.0" ? Legacy.toVersion3(cardLines(card)) : cardLines(card),
-            ContentLine.formatResult,
+            ContentLine.format,
           ),
         ),
         {

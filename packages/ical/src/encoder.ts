@@ -17,23 +17,10 @@
 
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
-import { calendarLines, formatLines, joinLines } from "./components.js";
+import { calendarLines, EncodeError, formatLines, joinLines } from "./components.js";
 import type * as Types from "./types.js";
 
-/**
- * The encoder's failure: the calendar lacks its required `version` or
- * `prodid`, or holds a line that is not safe to write (a line break in a
- * value that is not TEXT, or a delimiter in a name). `message` says which.
- *
- * @category errors
- */
-export class EncodeError extends Schema.TaggedError<
-  EncodeError,
-  { readonly brand: unique symbol }
->()("EncodeError", {
-  message: Schema.String,
-}) {}
+export { EncodeError };
 
 /**
  * Encode a {@link Types.VCalendar} as iCalendar text, synchronously.
@@ -61,10 +48,7 @@ export const encodeResult = (calendar: Types.VCalendar): Result.Result<string, E
   if (!calendar.prodid) {
     return Result.fail(new EncodeError({ message: "PRODID property is required" }));
   }
-  return Result.mapBoth(formatLines(calendarLines(calendar)), {
-    onFailure: ({ message }) => new EncodeError({ message }),
-    onSuccess: joinLines,
-  });
+  return Result.map(formatLines(calendarLines(calendar)), joinLines);
 };
 
 /**

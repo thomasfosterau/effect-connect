@@ -15,7 +15,7 @@
 // fallow-ignore-file duplicate-export
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { eventLines, formatOrDie } from "./components.js";
+import { type EncodeError, eventLines, formatLines } from "./components.js";
 
 /**
  * A `VEVENT` component: a scheduled event, as an Effect Schema class.
@@ -212,12 +212,12 @@ export const withClassification =
  *
  * Written as the `encode` function at the package root writes it: TEXT values
  * are escaped and a line longer than 75 octets is folded (its element then
- * holds the `CRLF`s and spaces of the fold). A value that is not TEXT and
- * contains a line break is a defect (a `ContentLineError`), since it would add
- * content lines of its own. Empty optional strings are omitted; `priority`
+ * holds the `CRLF`s and spaces of the fold). It fails with an `EncodeError` when
+ * a value that is not TEXT contains a line break, since that would add content
+ * lines of its own. Empty optional strings are omitted; `priority`
  * is written whenever it is set, including `0`.
  *
  * @category encoding
  */
-export const encode = (event: Event): Effect.Effect<Array<string>> =>
-  Effect.suspend(() => formatOrDie(eventLines(event)));
+export const encode = (event: Event): Effect.Effect<Array<string>, EncodeError> =>
+  Effect.suspend(() => Effect.fromResult(formatLines(eventLines(event))));

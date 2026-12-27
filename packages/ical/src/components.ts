@@ -7,9 +7,9 @@
  */
 
 import * as Arr from "effect/Array";
-import * as Effect from "effect/Effect";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as ContentLine from "./ContentLine.js";
 import { fieldName, isTextProperty } from "./properties.js";
 import type * as Types from "./types.js";
@@ -317,18 +317,26 @@ export const calendarLines = (calendar: Encodable<Types.VCalendar>): Lines => {
   );
 };
 
-/** Format every line, failing at the first that is not safe to write. */
-export const formatLines = (
-  lines: Lines,
-): Result.Result<Array<string>, ContentLine.ContentLineError> =>
-  Result.all(Arr.map(lines, ContentLine.formatResult));
-
 /**
- * {@link formatLines} for the pipeable encoders, whose types have no error: a
- * line that is not safe to write is a defect.
+ * An encoder's failure: a calendar lacks its required `version` or `prodid`,
+ * or a component holds a line that is not safe to write (a line break in a
+ * value that is not TEXT, or a delimiter in a name). `message` says which.
+ *
+ * @category errors
  */
-export const formatOrDie = (lines: Lines): Effect.Effect<Array<string>> =>
-  Effect.orDie(Effect.fromResult(formatLines(lines)));
+export class EncodeError extends Schema.TaggedError<
+  EncodeError,
+  { readonly brand: unique symbol }
+>()("EncodeError", {
+  message: Schema.String,
+}) {}
+
+/** Format every line, failing at the first that is not safe to write. */
+export const formatLines = (lines: Lines): Result.Result<Array<string>, EncodeError> =>
+  Result.mapError(
+    Result.all(Arr.map(lines, ContentLine.format)),
+    ({ message }) => new EncodeError({ message }),
+  );
 
 /** Lines as text, each ended with CRLF. */
 export const joinLines = (lines: ReadonlyArray<string>): string => Arr.join(lines, "\r\n") + "\r\n";
