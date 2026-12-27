@@ -650,6 +650,11 @@ export const syncToken: Property<string> = /*#__PURE__*/ textProperty(
   /*#__PURE__*/ dav("sync-token"),
 );
 
+const privilegesOf = (element: Xml.XmlElement): ReadonlyArray<QName> =>
+  Arr.flatMap(element.childElements(dav("privilege")), ({ elements }) =>
+    Arr.map(elements, ({ name }) => name),
+  );
+
 /**
  * `DAV:current-user-privilege-set` (RFC 3744): what the user may do, as the
  * names of the privileges (`DAV:read`, `DAV:write-content`, …).
@@ -658,11 +663,118 @@ export const syncToken: Property<string> = /*#__PURE__*/ textProperty(
  */
 export const currentUserPrivileges: Property<ReadonlyArray<QName>> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("current-user-privilege-set"),
-  (element) =>
-    Arr.flatMap(element.childElements(dav("privilege")), ({ elements }) =>
-      Arr.map(elements, ({ name }) => name),
-    ),
+  privilegesOf,
 );
+
+/**
+ * `DAV:owner` (RFC 3744): the `href` of the principal that a resource belongs
+ * to, if it belongs to anyone.
+ *
+ * @category properties
+ */
+export const owner: Property<Option.Option<string>> = /*#__PURE__*/ property(
+  /*#__PURE__*/ dav("owner"),
+  (element) => Arr.head(hrefsOf(element)),
+);
+
+/**
+ * `DAV:principal-collection-set` (RFC 3744): the `href`s of the collections
+ * that hold the server's users and groups.
+ *
+ * @category properties
+ */
+export const principalCollections: Property<ReadonlyArray<string>> = /*#__PURE__*/ property(
+  /*#__PURE__*/ dav("principal-collection-set"),
+  hrefsOf,
+);
+
+/**
+ * Whom a rule of an access control list is for: one principal (a user or a
+ * group), everyone, everyone who is signed in or is not, the resource itself
+ * when it is a principal, or the principals that a property of the resource
+ * names, such as `DAV:owner`.
+ *
+ * @category models
+ */
+export type AccessPrincipal =
+  | { readonly kind: "href"; readonly href: string }
+  | { readonly kind: "all" | "authenticated" | "unauthenticated" | "self" }
+  | { readonly kind: "property"; readonly property: QName };
+
+/**
+ * A rule of an access control list (RFC 3744 §5.5).
+ *
+ * @category models
+ */
+export interface AccessRule {
+  readonly principal: AccessPrincipal;
+  /** Whether the rule is for everyone except `principal`. */
+  readonly isInverted: boolean;
+  /** Whether it allows the privileges or forbids them. */
+  readonly isGrant: boolean;
+  /** The names of the privileges (`DAV:read`, `DAV:write-content`, …). */
+  readonly privileges: ReadonlyArray<QName>;
+  /** Whether nobody can change the rule. */
+  readonly isProtected: boolean;
+  /** The `href` of the resource that the rule comes from, if it is another. */
+  readonly inheritedFrom?: string;
+}
+
+const readPrincipal = (element: Xml.XmlElement): Option.Option<AccessPrincipal> =>
+  Option.firstSomeOf([
+    Option.map(childText(element, dav("href")), (href): AccessPrincipal => ({
+      kind: "href",
+      href,
+    })),
+    Option.map(
+      Option.flatMap(element.child(dav("property")), ({ elements }) => Arr.head(elements)),
+      ({ name }): AccessPrincipal => ({ kind: "property", property: name }),
+    ),
+    Option.map(
+      Arr.findFirst(["all", "authenticated", "unauthenticated", "self"] as const, (kind) =>
+        Option.isSome(element.child(dav(kind))),
+      ),
+      (kind): AccessPrincipal => ({ kind }),
+    ),
+  ]);
+
+const toAccessRule = (ace: Xml.XmlElement): Result.Result<AccessRule, DavXmlError> => {
+  const inverted = ace.child(dav("invert"));
+  const rule = Option.all({
+    principal: Option.flatMap(
+      Option.getOrElse(inverted, () => ace).child(dav("principal")),
+      readPrincipal,
+    ),
+    action: Option.orElse(ace.child(dav("grant")), () => ace.child(dav("deny"))),
+  });
+  return Result.map(
+    // A rule that is not understood must not look as if it were not there.
+    Result.fromOption(rule, () => failure({ message: "An ace has no principal or no privileges" })),
+    ({ principal, action }) => ({
+      principal,
+      isInverted: Option.isSome(inverted),
+      isGrant: isNamed(dav("grant"))(action.name),
+      privileges: privilegesOf(action),
+      isProtected: Option.isSome(ace.child(dav("protected"))),
+      ...R.getSomes({
+        inheritedFrom: Option.flatMap(ace.child(dav("inherited")), (inherited) =>
+          childText(inherited, dav("href")),
+        ),
+      }),
+    }),
+  );
+};
+
+/**
+ * `DAV:acl` (RFC 3744): who may do what with a resource. To know what the user
+ * may do, read {@link currentUserPrivileges} instead.
+ *
+ * @category properties
+ */
+export const acl: Property<ReadonlyArray<AccessRule>> = {
+  name: /*#__PURE__*/ dav("acl"),
+  decode: (element) => Result.all(Arr.map(element.childElements(dav("ace")), toAccessRule)),
+};
 
 /**
  * `DAV:quota-available-bytes` (RFC 4331). Some servers give a negative number
@@ -682,6 +794,84 @@ export const quotaAvailableBytes: Property<number> = /*#__PURE__*/ integerProper
 export const quotaUsedBytes: Property<number> = /*#__PURE__*/ integerProperty(
   /*#__PURE__*/ dav("quota-used-bytes"),
 );
+
+/**
+ * A lock on a resource (RFC 4918 §14.1).
+ *
+ * @category models
+ */
+export interface ActiveLock {
+  /** Whether nobody else can have a lock at the same time. */
+  readonly isExclusive: boolean;
+  /** Whether it also covers everything below the resource. */
+  readonly isDeep: boolean;
+  /** What names the lock. A server may show it only to who has the lock. */
+  readonly token?: string;
+  /** Who has it, in words they chose. */
+  readonly owner?: string;
+  /** How long it lasts without a refresh, in seconds. Without one, it does not end. */
+  readonly timeout?: number;
+  /** The `href` of the resource that was locked. */
+  readonly root?: string;
+}
+
+/** The seconds of a `Second-600`. `Infinite` has none. */
+const lockSeconds = /*#__PURE__*/ Compiler.jit(
+  /*#__PURE__*/ Parser.map(
+    /*#__PURE__*/ Parser.seq(
+      /*#__PURE__*/ Ascii.caseless("Second-"),
+      /*#__PURE__*/ Token.takeWhile(Ascii.isDigit, { min: 1, max: 10 }),
+      Parser.eof,
+    ),
+    ([, seconds]) => Number(seconds),
+  ),
+);
+
+const toActiveLock = (lock: Xml.XmlElement): ActiveLock => {
+  const has = (parent: QName, name: QName) =>
+    Option.exists(lock.child(parent), (element) => Option.isSome(element.child(name)));
+  const hrefIn = (name: QName) =>
+    Option.flatMap(lock.child(name), (element) => Arr.head(hrefsOf(element)));
+  return {
+    isExclusive: has(dav("lockscope"), dav("exclusive")),
+    isDeep: !Option.contains(childText(lock, dav("depth")), "0"),
+    ...R.getSomes({
+      token: hrefIn(dav("locktoken")),
+      owner: Option.filter(childText(lock, dav("owner")), Str.isNonEmpty),
+      root: hrefIn(dav("lockroot")),
+    }),
+    ...R.getSomes({
+      timeout: Option.flatMap(childText(lock, dav("timeout")), (text) =>
+        Result.getSuccess(Parser.parse(lockSeconds, text)),
+      ),
+    }),
+  };
+};
+
+/**
+ * `DAV:lockdiscovery`: the locks on a resource.
+ *
+ * @category properties
+ */
+export const lockDiscovery: Property<ReadonlyArray<ActiveLock>> = /*#__PURE__*/ property(
+  /*#__PURE__*/ dav("lockdiscovery"),
+  (element) => Arr.map(element.childElements(dav("activelock")), toActiveLock),
+);
+
+/**
+ * Read the body of a `LOCK` response: the locks that are now on the resource.
+ *
+ * @category reading
+ */
+export const parseLocks = (xml: string): Effect.Effect<ReadonlyArray<ActiveLock>, DavXmlError> =>
+  Effect.map(parseRoot(xml, dav("prop")), (root) =>
+    Arr.map(
+      Arr.flatMap(root.childElements(dav("lockdiscovery")), (found) =>
+        found.childElements(dav("activelock")),
+      ),
+      toActiveLock,
+    ),
+  );
 
 /**
  * `CALDAV:calendar-data`: the iCalendar text a report returns.
@@ -857,6 +1047,27 @@ export const propertyUpdate = (
  */
 export const mkcol = (set: ReadonlyArray<Xml.XmlElement>): Effect.Effect<string, DavXmlError> =>
   write(element(dav("mkcol"), [setElement(set)]));
+
+/**
+ * Write a `LOCK` body (RFC 4918 §14.11), for a new lock. `owner` tells others
+ * who has it.
+ *
+ * @category writing
+ */
+export const lockInfo = ({
+  isExclusive = true,
+  owner: name,
+}: {
+  readonly isExclusive?: boolean;
+  readonly owner?: string;
+} = {}): Effect.Effect<string, DavXmlError> =>
+  write(
+    element(dav("lockinfo"), [
+      element(dav("lockscope"), [element(dav(isExclusive ? "exclusive" : "shared"))]),
+      element(dav("locktype"), [element(dav("write"))]),
+      ...(name === undefined ? [] : [textElement(dav("owner"), name)]),
+    ]),
+  );
 
 /**
  * Write a `MKCALENDAR` body (RFC 4791 §5.3.1), which makes a calendar with
@@ -1139,3 +1350,27 @@ export const syncCollection = (query: {
  */
 export const freeBusyQuery = (timeRange: TimeRange): Effect.Effect<string, DavXmlError> =>
   write(element(caldav("free-busy-query"), [timeRangeElement(timeRange)]));
+
+/**
+ * Write a `principal-property-search` (RFC 3744 §9.4): the users and groups
+ * whose properties contain these texts, in all the collections of the server
+ * that have some. All of the `match`es must hold.
+ *
+ * @category writing
+ */
+export const principalPropertySearch = ({
+  match,
+  prop: requested,
+}: {
+  readonly match: ReadonlyArray<{ readonly prop: Requested; readonly text: string }>;
+  readonly prop: ReadonlyArray<Requested>;
+}): Effect.Effect<string, DavXmlError> =>
+  write(
+    element(dav("principal-property-search"), [
+      ...Arr.map(match, (each) =>
+        element(dav("property-search"), [prop([each.prop]), textElement(dav("match"), each.text)]),
+      ),
+      prop(requested),
+      element(dav("apply-to-principal-collection-set")),
+    ]),
+  );

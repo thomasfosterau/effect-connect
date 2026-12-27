@@ -378,3 +378,84 @@ describe("request bodies", () => {
     ).toMatchObject({ err: { tag: "DavXmlError" } });
   });
 });
+
+describe("locks and permissions", () => {
+  it("reads who may do what", () => {
+    const rules = read(
+      DavXml.acl,
+      `<D:acl xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+        <D:ace><D:principal><D:href>/p/me/</D:href></D:principal>
+          <D:grant><D:privilege><D:read/></D:privilege><D:privilege><C:read-free-busy/></D:privilege></D:grant>
+          <D:protected/></D:ace>
+        <D:ace><D:invert><D:principal><D:property><D:owner/></D:property></D:principal></D:invert>
+          <D:deny><D:privilege><D:write/></D:privilege></D:deny>
+          <D:inherited><D:href>/cal/</D:href></D:inherited></D:ace>
+        <D:ace><D:principal><D:authenticated/></D:principal><D:grant/></D:ace>
+      </D:acl>`,
+    );
+    const shown = Result.map(
+      rules,
+      Option.map(
+        Arr.map((rule) => [
+          rule.principal.kind === "property" ? rule.principal.property.clark : rule.principal,
+          rule.isInverted ? "inverted" : "",
+          rule.isGrant ? "grant" : "deny",
+          Arr.map(rule.privileges, ({ clark }) => clark),
+          rule.isProtected ? "protected" : (rule.inheritedFrom ?? ""),
+        ]),
+      ),
+    );
+    expect(shown).toEqual(
+      Result.succeed(
+        Option.some([
+          [
+            { kind: "href", href: "/p/me/" },
+            "",
+            "grant",
+            ["{DAV:}read", "{urn:ietf:params:xml:ns:caldav}read-free-busy"],
+            "protected",
+          ],
+          ["{DAV:}owner", "inverted", "deny", ["{DAV:}write"], "/cal/"],
+          [{ kind: "authenticated" }, "", "grant", [], ""],
+        ]),
+      ),
+    );
+  });
+
+  it.each([
+    "<D:principal><D:mystery/></D:principal><D:deny/>",
+    "<D:principal><D:all/></D:principal>",
+  ])("does not leave out a rule it cannot read: %s", (rule) => {
+    const rules = read(DavXml.acl, `<D:acl xmlns:D="DAV:"><D:ace>${rule}</D:ace></D:acl>`);
+    expect(Result.isFailure(rules)).toBe(true);
+  });
+
+  it("reads the locks on a resource", () => {
+    const locks = read(
+      DavXml.lockDiscovery,
+      `<D:lockdiscovery xmlns:D="DAV:">
+        <D:activelock><D:locktype><D:write/></D:locktype><D:lockscope><D:exclusive/></D:lockscope>
+          <D:depth>0</D:depth><D:owner><D:href>mailto:me@example.com</D:href></D:owner>
+          <D:timeout>Second-604800</D:timeout><D:locktoken><D:href>urn:uuid:1</D:href></D:locktoken>
+          <D:lockroot><D:href>/a</D:href></D:lockroot></D:activelock>
+        <D:activelock><D:lockscope><D:shared/></D:lockscope><D:depth>infinity</D:depth>
+          <D:owner/><D:timeout>Infinite</D:timeout></D:activelock>
+      </D:lockdiscovery>`,
+    );
+    expect(locks).toEqual(
+      Result.succeed(
+        Option.some([
+          {
+            isExclusive: true,
+            isDeep: false,
+            token: "urn:uuid:1",
+            owner: "mailto:me@example.com",
+            timeout: 604800,
+            root: "/a",
+          },
+          { isExclusive: false, isDeep: true },
+        ]),
+      ),
+    );
+  });
+});

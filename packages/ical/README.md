@@ -11,7 +11,7 @@ iCalendar ([RFC 5545](https://datatracker.ietf.org/doc/html/rfc5545)) and vCard 
 pnpm add @thomasfosterau/effect-ical @thomasfosterau/effect-parse effect
 ```
 
-`effect` (`^4.0.0`) and `@thomasfosterau/effect-parse` (`^0.6.2`) are peer dependencies. `DavXml` (the WebDAV XML bodies), `WebDav` (a client) and `DavDiscovery` (which finds a user's account) each have their own import (`@thomasfosterau/effect-ical/DavXml` and so on) and also need `@thomasfosterau/effect-xml` (`^0.8.0`). `DavSync`, which keeps a copy of a calendar or address book up to date, is at `@thomasfosterau/effect-ical/DavSync` and needs it too. `CalDav` and `CardDav`, clients for calendars and address books on top of `WebDav`, are at `@thomasfosterau/effect-ical/CalDav` and `@thomasfosterau/effect-ical/CardDav`. `DavAuth`, sign-in for that client, is at `@thomasfosterau/effect-ical/DavAuth`. ESM only.
+`effect` (`^4.0.0`) and `@thomasfosterau/effect-parse` (`^0.6.2`) are peer dependencies. `DavXml` (the WebDAV XML bodies), `WebDav` (a client) and `DavDiscovery` (which finds a user's account) each have their own import (`@thomasfosterau/effect-ical/DavXml` and so on) and also need `@thomasfosterau/effect-xml` (`^0.8.0`). `DavSync`, which keeps a copy of a calendar or address book up to date, is at `@thomasfosterau/effect-ical/DavSync` and needs it too. `CalDav` and `CardDav`, clients for calendars and address books on top of `WebDav`, are at `@thomasfosterau/effect-ical/CalDav` and `@thomasfosterau/effect-ical/CardDav`. `DavLock`, locks for that client, is at `@thomasfosterau/effect-ical/DavLock`. `DavAuth`, sign-in for it, is at `@thomasfosterau/effect-ical/DavAuth`. ESM only.
 
 ## Example
 
