@@ -122,6 +122,14 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // Sync reads URLs with `effect/http/Url`, and its tests play the server
+      // with a stub `HttpClient`.
+      {
+        files: ["src/DavSync.ts", "tests/dav-sync.test.ts"],
+        rules: {
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
       // The WebDAV client is built on `effect/http`, which is still marked
       // unstable. Its tests run it against a `node:http` server, because only a
       // real transport shows that WebDAV's methods and the redirects work.
@@ -226,6 +234,7 @@ export default defineConfig({
       ContentLine: "src/ContentLine.ts",
       DavAuth: "src/DavAuth.ts",
       DavDiscovery: "src/DavDiscovery.ts",
+      DavSync: "src/DavSync.ts",
       DavXml: "src/DavXml.ts",
       Event: "src/Event.ts",
       Todo: "src/Todo.ts",

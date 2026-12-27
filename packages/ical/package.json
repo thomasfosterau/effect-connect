@@ -63,6 +63,10 @@
       "types": "./dist/DavDiscovery.d.ts",
       "import": "./dist/DavDiscovery.js"
     },
+    "./DavSync": {
+      "types": "./dist/DavSync.d.ts",
+      "import": "./dist/DavSync.js"
+    },
     "./DavXml": {
       "types": "./dist/DavXml.d.ts",
       "import": "./dist/DavXml.js"
