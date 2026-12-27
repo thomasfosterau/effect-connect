@@ -3,18 +3,21 @@
  * model: `createCalendar(prodid)`, `createEvent()` and `createTodo()`.
  *
  * Each setter mutates the builder and returns it, so calls chain; `build()`
- * returns the builder's own object (later setter calls still change it).
+ * gives the builder's own object (later setter calls still change it).
  *
  * @module
  */
 
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Types from "./types.js";
 import { encode, encodeSync, type EncodeError } from "./encoder.js";
 
 /**
- * Thrown by a builder's `build()` when a required property is missing: an
+ * A builder's `build()` fails with this when a required property is missing: an
  * event's `dtstart` or a calendar's `prodid`. `message` says which.
  *
  * @category errors
@@ -28,11 +31,20 @@ export class BuildError extends Schema.TaggedError<BuildError, { readonly brand:
 
 /** An event under construction is complete once it has a non-empty `dtstart`. */
 const isCompleteEvent = (event: Partial<Types.VEvent>): event is Types.VEvent =>
-  Boolean(event.dtstart);
+  P.isTruthy(event.dtstart);
 
 /** A calendar under construction is complete once it has a non-empty `prodid`. */
 const isCompleteCalendar = (calendar: Partial<Types.VCalendar>): calendar is Types.VCalendar =>
-  Boolean(calendar.prodid);
+  P.isTruthy(calendar.prodid);
+
+/** The value, or its error as an exception. */
+const orThrow = <A>(result: Result.Result<A, BuildError>): A =>
+  Result.match(result, {
+    onFailure: (error) => {
+      throw error;
+    },
+    onSuccess: (value) => value,
+  });
 
 /** What the event and to-do builders both set. */
 type SharedFields = Partial<Types.ActionProperties>;
@@ -348,13 +360,22 @@ export class EventBuilder extends ComponentBuilder {
   }
 
   /**
-   * Return the event, throwing a {@link BuildError} if `dtstart` is missing or empty.
+   * The event, or a {@link BuildError} if `dtstart` is missing or empty.
    */
-  build(): Types.VEvent {
-    if (!isCompleteEvent(this.fields)) {
-      throw new BuildError({ message: "Event requires dtstart" });
-    }
-    return this.fields;
+  build(): Result.Result<Types.VEvent, BuildError> {
+    return Result.liftPredicate(
+      this.fields,
+      isCompleteEvent,
+      () => new BuildError({ message: "Event requires dtstart" }),
+    );
+  }
+
+  /**
+   * The event. Throws the {@link BuildError} of `build()`, so use it only where
+   * `dtstart` is certain.
+   */
+  buildUnsafe(): Types.VEvent {
+    return orThrow(this.build());
   }
 }
 
@@ -399,7 +420,7 @@ export class TodoBuilder extends ComponentBuilder {
   }
 
   /**
-   * Return the to-do (the builder's own object; later setter calls still change it).
+   * The to-do. Nothing in it is required, so this cannot fail.
    */
   build(): Types.VTodo {
     return this.fields;
@@ -414,6 +435,8 @@ export class CalendarBuilder {
     component: "VCALENDAR",
     version: "2.0",
   };
+  /** Why the first incomplete event given to `event()` could not be built. */
+  private incomplete: Option.Option<BuildError> = Option.none();
 
   /**
    * Set the product identifier
@@ -531,12 +554,17 @@ export class CalendarBuilder {
   }
 
   /**
-   * Build an event with `builderFn` on a fresh `EventBuilder` and add it.
+   * Build an event with `builderFn` on a fresh `EventBuilder` and add it. If
+   * the event is incomplete, `build()` of the calendar fails with its error.
    */
   event(builderFn: (builder: EventBuilder) => EventBuilder): this {
-    const builder = new EventBuilder();
-    const event = builderFn(builder).build();
-    return this.addEvent(event);
+    return Result.match(builderFn(new EventBuilder()).build(), {
+      onSuccess: (event) => this.addEvent(event),
+      onFailure: (error) => {
+        this.incomplete = Option.orElse(this.incomplete, () => Option.some(error));
+        return this;
+      },
+    });
   }
 
   /**
@@ -590,27 +618,42 @@ export class CalendarBuilder {
   }
 
   /**
-   * Return the calendar, throwing a {@link BuildError} if `prodid` is missing or empty.
+   * The calendar, or a {@link BuildError} if `prodid` is missing or empty, or
+   * an event given to `event()` was incomplete.
    */
-  build(): Types.VCalendar {
-    if (!isCompleteCalendar(this.calendar)) {
-      throw new BuildError({ message: "Calendar requires prodid" });
-    }
-    return this.calendar;
+  build(): Result.Result<Types.VCalendar, BuildError> {
+    return Option.match(this.incomplete, {
+      onSome: Result.fail,
+      onNone: () =>
+        Result.liftPredicate(
+          this.calendar,
+          isCompleteCalendar,
+          () => new BuildError({ message: "Calendar requires prodid" }),
+        ),
+    });
+  }
+
+  /**
+   * The calendar. Throws the {@link BuildError} of `build()`, so use it only
+   * where `prodid` and the start of every event are certain.
+   */
+  buildUnsafe(): Types.VCalendar {
+    return orThrow(this.build());
   }
 
   /**
    * Build the calendar and encode it as iCalendar text with `encodeSync`.
+   * Throws what `buildUnsafe()` and `encodeSync` throw.
    */
   toICalString(): string {
-    return encodeSync(this.build());
+    return encodeSync(this.buildUnsafe());
   }
 
   /**
-   * Build the calendar and encode it with `encode`; `build()` runs (and may throw) immediately.
+   * Build the calendar and encode it with `encode`. `build()` runs immediately.
    */
-  toICalEffect(): Effect.Effect<string, EncodeError> {
-    return encode(this.build());
+  toICalEffect(): Effect.Effect<string, BuildError | EncodeError> {
+    return Effect.flatMap(Effect.fromResult(this.build()), encode);
   }
 }
 
