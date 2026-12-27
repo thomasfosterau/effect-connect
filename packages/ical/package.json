@@ -71,6 +71,10 @@
       "types": "./dist/DavDiscovery.d.ts",
       "import": "./dist/DavDiscovery.js"
     },
+    "./DavLock": {
+      "types": "./dist/DavLock.d.ts",
+      "import": "./dist/DavLock.js"
+    },
     "./DavServer": {
       "types": "./dist/DavServer.d.ts",
       "import": "./dist/DavServer.js"

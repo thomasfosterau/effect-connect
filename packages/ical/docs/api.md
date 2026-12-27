@@ -1,6 +1,6 @@
 # API reference
 
-Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavAuth`](#webdav-sign-in-davauth), [`DavDiscovery`](#server-discovery-davdiscovery), [`DavServer` and `DavStorage`](#a-server-davserver-and-davstorage).
+Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavLock`](#locks-on-a-server-davlock), [`DavAuth`](#webdav-sign-in-davauth), [`DavDiscovery`](#server-discovery-davdiscovery), and [`DavServer` and `DavStorage`](#a-server-davserver-and-davstorage).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
@@ -246,6 +246,7 @@ A vCard 3.0 ([RFC 2426](https://datatracker.ietf.org/doc/html/rfc2426)) or 2.1 c
 - Quoted-printable values in UTF-8, US-ASCII or ISO-8859-1 are decoded. A value in another charset, or a malformed one, stays encoded with its `ENCODING` and `CHARSET`.
 - `LABEL` becomes the `LABEL` parameter of the `ADR` with the same types and group, `SORT-STRING` the `SORT-AS` of `N`, and an `AGENT` link a `RELATED;TYPE=agent`.
 - `BDAY`, `REV`, `GEO` and `TZ` take their 4.0 formats, and a `UID` that is not a URI says `VALUE=text`.
+- A `BDAY` with a made-up year, which Apple marks with `X-APPLE-OMIT-YEAR=1604`, loses it (`--0502`).
 - A missing `FN` is made from `N`, or else from `ORG`.
 - In 2.1, `\;` is the only escape; commas and other backslashes are text.
 - What 4.0 has no place for stays in `extra`: `CLASS`, `MAILER`, `NAME`, an unmatched `LABEL`, and an `AGENT` card, as text.
@@ -573,10 +574,11 @@ Names are compared by namespace, whatever the prefix. `DavXml.dav("getetag")` ma
 | --- | --- |
 | `parseMultistatus(xml)` | `{ responses, syncToken?, responseDescription? }`. A response has an `href` as the server wrote it, `propstats` (`{ props, status }`), and a `status` when it has one for the whole resource. Several `href`s in one response become a response each. Each of the `props` is an XML element, so an unknown property is not lost. |
 | `parseScheduleResponse(xml)` | What a scheduling outbox answers: `{ recipient, requestStatus, calendarData?, responseDescription? }` for each. |
+| `parseLocks(xml)` | The locks in the response of a `LOCK`: `{ isExclusive, isDeep, token?, owner?, timeout?, root? }` |
 | `parseError(xml)`, `hasCondition(error, name)` | The conditions in a `DAV:error`, such as `dav("valid-sync-token")`. |
 | `readProperty(response, property)` | `Result<Option<A>, DavXmlError>`: `None` unless the server returned the property with a 2xx status. |
 
-Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, `getLastModified`, `currentUserPrincipal`, `calendarHomeSet`, `addressBookHomeSet`, `addressBookDescription`, `supportedAddressData`, `maxResourceSize`, `calendarUserAddresses`, `scheduleInbox`, `scheduleOutbox`, `scheduleTag`, `supportedComponents`, `calendarColor`, `calendarDescription`, `calendarOrder`, `calendarTimezone`, `getCtag`, `syncToken`, `currentUserPrivileges`, `quotaAvailableBytes`, `quotaUsedBytes`, `calendarData`, `addressData`. For another, write a `Property`: `{ name, decode }`.
+Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, `getLastModified`, `currentUserPrincipal`, `calendarHomeSet`, `addressBookHomeSet`, `addressBookDescription`, `supportedAddressData`, `maxResourceSize`, `calendarUserAddresses`, `scheduleInbox`, `scheduleOutbox`, `scheduleTag`, `supportedComponents`, `calendarColor`, `calendarDescription`, `calendarOrder`, `calendarTimezone`, `getCtag`, `syncToken`, `currentUserPrivileges`, `owner`, `principalCollections`, `acl`, `lockDiscovery`, `quotaAvailableBytes`, `quotaUsedBytes`, `calendarData`, `addressData`. For another, write a `Property`: `{ name, decode }`.
 
 **Writing.** A `prop` list holds names, `Property` values or elements.
 
@@ -589,6 +591,8 @@ Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, 
 | `addressBookQuery({ prop, filters, test?, limit? })` | `REPORT` |
 | `calendarMultiget({ prop, hrefs })`, `addressBookMultiget({ prop, hrefs })` | `REPORT` |
 | `syncCollection({ prop, syncToken?, level?, limit? })` | `REPORT` |
+| `principalPropertySearch({ match, prop })` | `REPORT`. `match` is a list of `{ prop, text }` that must all hold. |
+| `lockInfo({ isExclusive?, owner? })` | `LOCK` |
 | `freeBusyQuery({ start?, end? })` | `REPORT`; the response is iCalendar text |
 
 ## WebDAV client: `WebDav`
@@ -645,7 +649,7 @@ Each `href` is resolved against `baseUrl`. One that names another server is sent
 
 In a multistatus each response also has a `url`, its `href` in full. Compare URLs with `isSameUrl(a, b)`, because servers differ in what they percent-encode. `resolveUrl(href, resource.url)` does the same for an `href` in a property. A property or resource that failed inside a multistatus is not an error.
 
-**Errors.** `DavNotFound` (404), `DavPreconditionFailed` (412), `DavForbidden` (403), `DavConflict` (409), `DavInsufficientStorage` (507) and `DavUnexpectedStatus` (any other) have the `method`, `url`, `status` and `body`, and the `conditions` of a `DAV:error` body: `hasCondition(error, DavXml.dav("valid-sync-token"))`. `DavPartialFailure` is a `DELETE`, `COPY` or `MOVE` that failed for some members of a collection, listed in `failures`. `DavMalformedResponse` is a multistatus that cannot be read. When there is no response at all, the error is the `HttpClientError` of `effect/http`.
+**Errors.** `DavNotFound` (404), `DavPreconditionFailed` (412), `DavForbidden` (403), `DavConflict` (409), `DavLocked` (423), `DavInsufficientStorage` (507) and `DavUnexpectedStatus` (any other) have the `method`, `url`, `status` and `body`, and the `conditions` of a `DAV:error` body: `hasCondition(error, DavXml.dav("valid-sync-token"))`. `DavPartialFailure` is a `DELETE`, `COPY` or `MOVE` that failed for some members of a collection, listed in `failures`. `DavMalformedResponse` is a multistatus that cannot be read. When there is no response at all, the error is the `HttpClientError` of `effect/http`.
 
 ## Keeping a copy: `DavSync`
 
@@ -669,6 +673,29 @@ const pull = (
 - `failed` lists members that the server listed but did not give. The sync carries on without them and keeps the old token, so the next one tries them again.
 - It uses `sync-collection` (RFC 6578) and follows lists that the server cuts short. When the server no longer knows the token, it reads the whole list, still gives only the differences, and sets `hasExpiredToken`. Where the server has no `sync-collection`, it compares `getctag` and then every ETag.
 - It leaves out collections inside the collection. For a single report of your own, use `WebDav.report` with `DavXml.syncCollection`.
+
+## Locks on a server: `DavLock`
+
+`DavLock.withLock(url, options?)` keeps others from changing a resource while a program works on it. Import it from its own path:
+
+```ts
+import * as DavLock from "@thomasfosterau/effect-ical/DavLock";
+import * as WebDav from "@thomasfosterau/effect-ical/WebDav";
+import * as Effect from "effect/Effect";
+
+const append = Effect.fn(function* (url: string, line: string) {
+  const dav = yield* WebDav.WebDav;
+  const { text } = yield* dav.get(url);
+  yield* dav.put(url, `${text}${line}\n`, { contentType: "text/plain" });
+});
+
+const program = append("/files/log.txt", "Done").pipe(DavLock.withLock("/files/log.txt"));
+```
+
+- The options are `isExclusive` and `isDeep` (whether it covers everything below a collection), both `true` by default, `owner`, which tells others who has it, and `timeout` (5 minutes), after which the lock ends if the program has stopped without giving it back. While the program runs, the lock is refreshed.
+- The lock is given back at the end, also when the program fails or is interrupted.
+- `WebDav.DavLocked` means that someone else has a lock. If the server ends yours early, the next change fails with `WebDav.DavPreconditionFailed`.
+- Calendars and address books do not need locks: use the `etag` of an object. Many of their servers have none, and refuse with status 405 or 501.
 
 ## Calendars on a server: `CalDav`
 
@@ -697,6 +724,7 @@ A server stores one object for each `UID`: an event with all its instances, a to
 | Export | Result |
 | --- | --- |
 | `listCalendars(home)` | `{ url, components, canWrite, displayName?, description?, color?, order?, timezone?, ctag?, syncToken? }` for each |
+| `searchPrincipals(principal, { displayName?, address? })` | `{ url, displayName?, addresses }` for each user, group or room whose name or address contains the text, such as to invite them. `principal` is the user's own. |
 | `makeCalendar(url, { components?, displayName?, … })`, `updateCalendar(url, …)` |  |
 | `getObject(url)` | `{ url, calendar, etag?, scheduleTag? }` |
 | `queryObjects(calendarUrl, { filter?, expand?, limitInstances?, timezone? })` | `{ objects, failed, isTruncated }`. `filter` is a component filter of `DavXml.calendarQuery`. `expand` returns each instance in a span as an event of its own. |

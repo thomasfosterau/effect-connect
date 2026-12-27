@@ -23,6 +23,8 @@ import * as CalDav from "../../src/CalDav.ts";
 import * as CardDav from "../../src/CardDav.ts";
 import * as DavAuth from "../../src/DavAuth.ts";
 import * as DavDiscovery from "../../src/DavDiscovery.ts";
+import * as DavLock from "../../src/DavLock.ts";
+import * as DavXml from "../../src/DavXml.ts";
 import * as DavSync from "../../src/DavSync.ts";
 import * as FreeBusy from "../../src/FreeBusy.ts";
 import * as Itip from "../../src/Itip.ts";
@@ -177,6 +179,35 @@ describe("discovery and sign-in", () => {
     const error = await live(Effect.flip(discover("caldav")), "wrong");
     assert(P.isTagged(error, "DiscoveryError"));
     expect(Arr.map(error.attempts, ({ status }) => status)).toContain(401);
+  });
+});
+
+describe("principals", () => {
+  it("finds a person by a part of their name, and says who owns a calendar", async () => {
+    await live(
+      Effect.gen(function* () {
+        const { principal, homes } = yield* discover("caldav");
+        const dav = yield* WebDav.WebDav;
+        const { compliance, allow } = yield* dav.options(principal);
+        const { responses } = yield* dav.propfind(homes[0] ?? "", {
+          prop: [DavXml.owner, DavXml.acl],
+        });
+        const [home] = responses;
+        assert(home !== undefined, "there is nothing about the calendar home");
+        const owner = yield* Effect.fromResult(DavXml.readProperty(home, DavXml.owner));
+        expect(
+          Option.map(Option.flatten(owner), (href) => WebDav.resolveUrl(href, principal)),
+        ).toEqual(Option.some(principal));
+
+        const people = Arr.contains(allow, "REPORT")
+          ? yield* CalDav.searchPrincipals(principal, { displayName: "me" })
+          : [];
+        // Radicale answers every search with nobody, and this package's own server has no search.
+        expect(Arr.map(people, ({ displayName }) => displayName)).toEqual(
+          Arr.contains(compliance, "calendarserver-principal-property-search") ? ["Me"] : [],
+        );
+      }),
+    );
   });
 });
 
@@ -427,6 +458,39 @@ describe("scheduling", () => {
     // Radicale has neither, and must not look as if it had.
     expect(scheduleInbox === undefined).toBe(scheduleOutbox === undefined);
     await live(scheduleOutbox === undefined ? Effect.void : meet(scheduleOutbox));
+  });
+});
+
+describe("locks", () => {
+  it("keeps others out, where the server has locks", async () => {
+    await withCalendar((calendar) =>
+      Effect.gen(function* () {
+        const dav = yield* WebDav.WebDav;
+        const { allow } = yield* dav.options(calendar);
+        const { url } = yield* CalDav.createObject(calendar, holding(event("one")));
+        const attempt = Effect.gen(function* () {
+          const inside = yield* CalDav.createObject(calendar, holding(event("two")));
+          const other = yield* dav
+            .delete(url)
+            .pipe(Effect.provideService(WebDav.HeldLocks, []), Effect.flip);
+          const second = yield* Effect.flip(Effect.void.pipe(DavLock.withLock(calendar)));
+          yield* dav.delete(inside.url);
+          return [other._tag, second._tag];
+        }).pipe(
+          DavLock.withLock(calendar, { owner: "me" }),
+          Effect.catchIf(
+            (error) =>
+              P.hasProperty(error, "status") && (error.status === 405 || error.status === 501),
+            () => Effect.succeed(["no locks"]),
+          ),
+        );
+        expect(yield* attempt).toEqual(
+          Arr.contains(allow, "LOCK") ? ["DavLocked", "DavLocked"] : ["no locks"],
+        );
+        // And the lock is gone.
+        yield* dav.delete(url);
+      }),
+    );
   });
 });
 

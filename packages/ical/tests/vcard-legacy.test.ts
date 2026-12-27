@@ -263,7 +263,7 @@ describe("writing vCard 3.0", () => {
     [
       "values that 3.0 has no format for as they are",
       ["BDAY:--0412", "GEO:geo:1,2,3", "TZ:Australia/Hobart"],
-      ["BDAY:--0412", "TZ;VALUE=text:Australia/Hobart", "GEO:geo:1,2,3"],
+      ["BDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12", "TZ;VALUE=text:Australia/Hobart", "GEO:geo:1,2,3"],
     ],
     ["properties that 3.0 does not define", ["KIND:group", "GENDER:F"], ["GENDER:F", "KIND:group"]],
   ])("writes %s", (_, lines, expected) => {

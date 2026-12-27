@@ -95,6 +95,17 @@ export class DavConflict extends Schema.TaggedError<
 >()("DavConflict", refusal) {}
 
 /**
+ * Someone else has a lock on the resource (423), or this request does not say
+ * that it has the lock.
+ *
+ * @category errors
+ */
+export class DavLocked extends Schema.TaggedError<DavLocked, { readonly brand: unique symbol }>()(
+  "DavLocked",
+  refusal,
+) {}
+
+/**
  * The server has no room for the resource (507).
  *
  * @category errors
@@ -106,7 +117,7 @@ export class DavInsufficientStorage extends Schema.TaggedError<
 
 /**
  * The server answered with any other status that the request does not expect:
- * 401, 423 (locked), 500, or a success that is not the one the method has.
+ * 401, 500, or a success that is not the one the method has.
  *
  * @category errors
  */
@@ -156,6 +167,7 @@ export type DavRefusal =
   | DavPreconditionFailed
   | DavForbidden
   | DavConflict
+  | DavLocked
   | DavInsufficientStorage
   | DavUnexpectedStatus;
 
@@ -183,6 +195,7 @@ const refusals = {
   404: DavNotFound,
   409: DavConflict,
   412: DavPreconditionFailed,
+  423: DavLocked,
   507: DavInsufficientStorage,
 };
 
@@ -404,6 +417,64 @@ export interface Service {
   ) => Effect.Effect<HttpClientResponse, DavError>;
 }
 
+/**
+ * A lock that the program has, for {@link HeldLocks}.
+ *
+ * @category locks
+ */
+export interface HeldLock {
+  /** The URL of the locked resource, in full. */
+  readonly url: string;
+  readonly token: string;
+}
+
+/**
+ * The locks that requests say they have. `DavLock.withLock` sets it. Every
+ * request that can change something on the same server names them in its `If`
+ * header, and fails with {@link DavPreconditionFailed} when they have ended.
+ *
+ * @category locks
+ */
+export const HeldLocks: Context.Reference<ReadonlyArray<HeldLock>> =
+  /*#__PURE__*/ Context.Reference("@thomasfosterau/effect-ical/WebDav/HeldLocks", {
+    defaultValue: (): ReadonlyArray<HeldLock> => [],
+  });
+
+/** The methods that a lock has no say in, or that name it in another way. */
+const lockFree: ReadonlyArray<string> = [
+  "GET",
+  "HEAD",
+  "LOCK",
+  "OPTIONS",
+  "PROPFIND",
+  "REPORT",
+  "UNLOCK",
+];
+
+const originOf = (url: string): Option.Option<string> =>
+  Option.map(Result.getSuccess(Url.fromString(url)), ({ origin }) => origin);
+
+/**
+ * The `If` header (RFC 4918 §10.4). Each token names the resource it locks, so
+ * it counts also for a request on another one, such as a `MOVE` into a locked
+ * collection.
+ */
+const ifHeader = (method: string, url: string, locks: ReadonlyArray<HeldLock>): Headers.Input => {
+  const known = Arr.contains(lockFree, method)
+    ? []
+    : Arr.filter(locks, (lock) =>
+        Option.exists(originOf(url), (origin) => Option.contains(originOf(lock.url), origin)),
+      );
+  return Arr.isReadonlyArrayNonEmpty(known)
+    ? {
+        if: Arr.join(
+          Arr.map(known, (lock) => `<${lock.url}> (<${lock.token}>)`),
+          " ",
+        ),
+      }
+    : {};
+};
+
 // `HttpClientRequest.make` takes only the methods of HTTP itself.
 const request = (
   method: DavMethod | HttpMethod,
@@ -533,23 +604,25 @@ export const make = ({
       method,
       href,
       { headers = {}, body, contentType = xmlType } = {},
-    ) => {
-      const plain = HttpClientRequest.setHeaders(
-        request(method, resolveUrl(href, baseUrl)),
-        headers,
-      );
-      return Effect.filterOrElse(
-        client.execute(
-          // Not `bodyText`: its bytes can be sent only once, so Node's `fetch`
-          // fails when it follows a redirect.
-          body === undefined
-            ? plain
-            : HttpClientRequest.setBody(plain, HttpBody.raw(body, { contentType })),
-        ),
-        isSuccess,
-        refuse,
-      );
-    };
+    ) =>
+      Effect.flatMap(HeldLocks, (locks) => {
+        const url = resolveUrl(href, baseUrl);
+        const plain = HttpClientRequest.setHeaders(request(method, url), {
+          ...Headers.fromInput(ifHeader(method, url, locks)),
+          ...Headers.fromInput(headers),
+        });
+        return Effect.filterOrElse(
+          client.execute(
+            // Not `bodyText`: its bytes can be sent only once, so Node's `fetch`
+            // fails when it follows a redirect.
+            body === undefined
+              ? plain
+              : HttpClientRequest.setBody(plain, HttpBody.raw(body, { contentType })),
+          ),
+          isSuccess,
+          refuse,
+        );
+      });
 
     const multistatus = <E>(
       method: DavMethod,

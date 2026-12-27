@@ -461,8 +461,18 @@ const reformat =
 const hasValueType = (line: Line): boolean =>
   Arr.some(line.parameters, ({ name }) => name === "VALUE");
 
+/** What Apple gives the year that a birthday has in 3.0, but does not mean. */
+const omitYear = "X-APPLE-OMIT-YEAR";
+
+/** `16040502` as `--0502`, when a parameter says that nobody was born in 1604. */
+const withoutOmittedYear = (line: Line): Line =>
+  Option.isSome(basicDate(line.value.slice(0, 8))) &&
+  Arr.contains(parameterValues(line, omitYear), line.value.slice(0, 4))
+    ? { ...withoutParameters(line, omitYear), value: `--${line.value.slice(4)}` }
+    : line;
+
 const formats: R.ReadonlyRecord<string, (line: Line) => Line> = {
-  BDAY: /*#__PURE__*/ reformat(extendedDate),
+  BDAY: (line) => withoutOmittedYear(reformat(extendedDate)(line)),
   REV: /*#__PURE__*/ reformat(extendedDate),
   GEO: /*#__PURE__*/ reformat(coordinates),
   TZ: (line) =>
@@ -687,6 +697,19 @@ const basicDate = /*#__PURE__*/ matching(
   ),
 );
 
+/** `--0502` as `1604-05-02`: 3.0 requires a year, and Apple picks that leap year. */
+const birthdayWithoutYear = /*#__PURE__*/ matching(
+  /*#__PURE__*/ Parser.allConsuming(
+    /*#__PURE__*/ Parser.map(
+      /*#__PURE__*/ Parser.preceded(
+        /*#__PURE__*/ Token.literal("--"),
+        /*#__PURE__*/ Parser.seq(twoDigits, twoDigits),
+      ),
+      ([month, day]) => `1604-${month}-${day}`,
+    ),
+  ),
+);
+
 /** `-0500` as `-05:00`. */
 const basicOffset = /*#__PURE__*/ matching(
   /*#__PURE__*/ Parser.allConsuming(
@@ -714,7 +737,13 @@ const unchanged = (line: Line): Line => line;
 
 const formats3: R.ReadonlyRecord<string, (line: Line) => Line> = {
   ...R.map(media, media3),
-  BDAY: /*#__PURE__*/ plainValue(basicDate, unchanged),
+  BDAY: /*#__PURE__*/ plainValue(basicDate, (line) =>
+    Option.match(birthdayWithoutYear(line.value), {
+      onNone: () => line,
+      onSome: (value) =>
+        withParameter({ ...withoutParameters(line, "VALUE"), value }, omitYear, "1604"),
+    }),
+  ),
   GEO: /*#__PURE__*/ plainValue(geoUri, unchanged),
   TEL: /*#__PURE__*/ plainValue(telUri, unchanged),
   TZ: /*#__PURE__*/ plainValue(basicOffset, (line) =>

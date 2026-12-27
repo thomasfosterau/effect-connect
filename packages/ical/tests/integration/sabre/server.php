@@ -41,4 +41,7 @@ $server->addPlugin(new CalDAV\Plugin());
 $server->addPlugin(new CalDAV\Schedule\Plugin());
 $server->addPlugin(new CardDAV\Plugin());
 $server->addPlugin(new DAV\Sync\Plugin());
+$server->addPlugin(new DAV\Locks\Plugin(new DAV\Locks\Backend\File(
+    (getenv('SABRE_DB') ?: sys_get_temp_dir() . '/sabre.sqlite') . '.locks',
+)));
 $server->start();
