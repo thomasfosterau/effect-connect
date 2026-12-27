@@ -34,150 +34,21 @@ const isCompleteEvent = (event: Partial<Types.VEvent>): event is Types.VEvent =>
 const isCompleteCalendar = (calendar: Partial<Types.VCalendar>): calendar is Types.VCalendar =>
   Boolean(calendar.prodid);
 
+/** What the event and to-do builders both set. */
+type SharedFields = Partial<Types.ActionProperties>;
+
 /**
- * A mutable, chainable builder for a `VEvent`; `build()` requires `dtstart`.
+ * The setters an event and a to-do share. `fields` is the component being
+ * built.
  */
-export class EventBuilder {
-  private event: Partial<Types.VEvent> = {
-    component: "VEVENT",
-  };
+abstract class ComponentBuilder {
+  protected abstract readonly fields: SharedFields;
 
   /**
-   * Set the unique identifier for the event
+   * Set the unique identifier
    */
   uid(uid: string): this {
-    this.event.uid = uid;
-    return this;
-  }
-
-  /**
-   * Set the start date/time
-   */
-  dtstart(dtstart: string): this {
-    this.event.dtstart = dtstart;
-    return this;
-  }
-
-  /**
-   * Set the end date/time
-   */
-  dtend(dtend: string): this {
-    this.event.dtend = dtend;
-    return this;
-  }
-
-  /**
-   * Set the duration (alternative to dtend)
-   */
-  duration(duration: string): this {
-    this.event.duration = duration;
-    return this;
-  }
-
-  /**
-   * Set the event summary/title
-   */
-  summary(summary: string): this {
-    this.event.summary = summary;
-    return this;
-  }
-
-  /**
-   * Set the event description
-   */
-  description(description: string): this {
-    this.event.description = description;
-    return this;
-  }
-
-  /**
-   * Set the event location
-   */
-  location(location: string): this {
-    this.event.location = location;
-    return this;
-  }
-
-  /**
-   * Set the organizer
-   */
-  organizer(organizer: string): this {
-    this.event.organizer = organizer;
-    return this;
-  }
-
-  /**
-   * Add an attendee
-   */
-  addAttendee(attendee: string): this {
-    if (!this.event.attendee) {
-      this.event.attendee = [];
-    }
-    this.event.attendee.push(attendee);
-    return this;
-  }
-
-  /**
-   * Set attendees
-   */
-  attendees(attendees: string[]): this {
-    this.event.attendee = attendees;
-    return this;
-  }
-
-  /**
-   * Set categories
-   */
-  categories(categories: string[]): this {
-    this.event.categories = categories;
-    return this;
-  }
-
-  /**
-   * Set the event status
-   */
-  status(status: "TENTATIVE" | "CONFIRMED" | "CANCELLED"): this {
-    this.event.status = status;
-    return this;
-  }
-
-  /**
-   * Set the recurrence rule
-   */
-  rrule(rrule: string): this {
-    this.event.rrule = rrule;
-    return this;
-  }
-
-  /**
-   * Set the URL
-   */
-  url(url: string): this {
-    this.event.url = url;
-    return this;
-  }
-
-  /**
-   * Set geographic position
-   */
-  geo(lat: number, lon: number): this {
-    this.event.geo = { lat, lon };
-    return this;
-  }
-
-  /**
-   * Set priority (0-9, where 0 = undefined, 1 = highest, 9 = lowest)
-   */
-  priority(priority: number): this {
-    this.event.priority = priority;
-    return this;
-  }
-
-  /**
-   * Set classification
-   */
-  classification(classification: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL"): this {
-    this.event.class = classification;
+    this.fields.uid = uid;
     return this;
   }
 
@@ -185,18 +56,253 @@ export class EventBuilder {
    * Set the timestamp
    */
   dtstamp(dtstamp: string): this {
-    this.event.dtstamp = dtstamp;
+    this.fields.dtstamp = dtstamp;
     return this;
   }
 
   /**
-   * Add an alarm to the event
+   * Set the start date/time
+   */
+  dtstart(dtstart: string): this {
+    this.fields.dtstart = dtstart;
+    return this;
+  }
+
+  /**
+   * Set the duration (alternative to an end or due date)
+   */
+  duration(duration: string): this {
+    this.fields.duration = duration;
+    return this;
+  }
+
+  /**
+   * Set the summary/title
+   */
+  summary(summary: string): this {
+    this.fields.summary = summary;
+    return this;
+  }
+
+  /**
+   * Set the description
+   */
+  description(description: string): this {
+    this.fields.description = description;
+    return this;
+  }
+
+  /**
+   * Set the location
+   */
+  location(location: string): this {
+    this.fields.location = location;
+    return this;
+  }
+
+  /**
+   * Set the organizer
+   */
+  organizer(organizer: string): this {
+    this.fields.organizer = organizer;
+    return this;
+  }
+
+  /**
+   * Add an attendee
+   */
+  addAttendee(attendee: string): this {
+    if (!this.fields.attendee) {
+      this.fields.attendee = [];
+    }
+    this.fields.attendee.push(attendee);
+    return this;
+  }
+
+  /**
+   * Set attendees
+   */
+  attendees(attendees: string[]): this {
+    this.fields.attendee = attendees;
+    return this;
+  }
+
+  /**
+   * Set categories
+   */
+  categories(categories: string[]): this {
+    this.fields.categories = categories;
+    return this;
+  }
+
+  /**
+   * Set classification
+   */
+  classification(classification: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL"): this {
+    this.fields.class = classification;
+    return this;
+  }
+
+  /**
+   * Set the URL
+   */
+  url(url: string): this {
+    this.fields.url = url;
+    return this;
+  }
+
+  /**
+   * Set the recurrence rule
+   */
+  rrule(rrule: string): this {
+    this.fields.rrule = rrule;
+    return this;
+  }
+
+  /**
+   * Set the recurrence dates (`RDATE`)
+   */
+  rdates(rdates: string[]): this {
+    this.fields.rdate = rdates;
+    return this;
+  }
+
+  /**
+   * Set the exception dates (`EXDATE`)
+   */
+  exdates(exdates: string[]): this {
+    this.fields.exdate = exdates;
+    return this;
+  }
+
+  /**
+   * Set geographic position
+   */
+  geo(lat: number, lon: number): this {
+    this.fields.geo = { lat, lon };
+    return this;
+  }
+
+  /**
+   * Set priority (0-9, where 0 = undefined, 1 = highest, 9 = lowest)
+   */
+  priority(priority: number): this {
+    this.fields.priority = priority;
+    return this;
+  }
+
+  /**
+   * Set the resources it needs
+   */
+  resources(resources: string[]): this {
+    this.fields.resources = resources;
+    return this;
+  }
+
+  /**
+   * Set the revision number
+   */
+  sequence(sequence: number): this {
+    this.fields.sequence = sequence;
+    return this;
+  }
+
+  /**
+   * Set the creation date/time
+   */
+  created(created: string): this {
+    this.fields.created = created;
+    return this;
+  }
+
+  /**
+   * Set the date/time of the last change
+   */
+  lastModified(lastModified: string): this {
+    this.fields.lastmod = lastModified;
+    return this;
+  }
+
+  /**
+   * Set the occurrence it replaces (`RECURRENCE-ID`): that occurrence's original start
+   */
+  recurrenceId(recurrenceId: string): this {
+    this.fields.recurid = recurrenceId;
+    return this;
+  }
+
+  /**
+   * Add a related component, by its `UID`
+   */
+  addRelatedTo(uid: string): this {
+    this.fields.related = [...(this.fields.related ?? []), uid];
+    return this;
+  }
+
+  /**
+   * Add an attachment, by its URI
+   */
+  addAttachment(attachment: string): this {
+    this.fields.attach = [...(this.fields.attach ?? []), attachment];
+    return this;
+  }
+
+  /**
+   * Add a comment
+   */
+  addComment(comment: string): this {
+    this.fields.comment = [...(this.fields.comment ?? []), comment];
+    return this;
+  }
+
+  /**
+   * Add a contact
+   */
+  addContact(contact: string): this {
+    this.fields.contact = [...(this.fields.contact ?? []), contact];
+    return this;
+  }
+
+  /**
+   * Add a request status (`REQUEST-STATUS`), such as `2.0;Success`
+   */
+  addRequestStatus(status: string): this {
+    this.fields.rstatus = [...(this.fields.rstatus ?? []), status];
+    return this;
+  }
+
+  /**
+   * Add a conference to join, by its URI
+   */
+  addConference(uri: string): this {
+    this.fields.conference = [...(this.fields.conference ?? []), uri];
+    return this;
+  }
+
+  /**
+   * Set the colour (a CSS3 colour name)
+   */
+  color(color: string): this {
+    this.fields.color = color;
+    return this;
+  }
+
+  /**
+   * Add an image, by its URI
+   */
+  addImage(uri: string): this {
+    this.fields.image = [...(this.fields.image ?? []), uri];
+    return this;
+  }
+
+  /**
+   * Add an alarm
    */
   addAlarm(alarm: Types.VAlarm): this {
-    if (!this.event.alarms) {
-      this.event.alarms = [];
+    if (!this.fields.alarms) {
+      this.fields.alarms = [];
     }
-    this.event.alarms.push(alarm);
+    this.fields.alarms.push(alarm);
     return this;
   }
 
@@ -207,79 +313,64 @@ export class EventBuilder {
     const alarm: Types.VAlarm = { component: "VALARM", action: "DISPLAY", trigger };
     return this.addAlarm(description === undefined ? alarm : { ...alarm, description });
   }
+}
+
+/**
+ * A mutable, chainable builder for a `VEvent`; `build()` requires `dtstart`.
+ */
+export class EventBuilder extends ComponentBuilder {
+  protected readonly fields: Partial<Types.VEvent> = {
+    component: "VEVENT",
+  };
+
+  /**
+   * Set the end date/time
+   */
+  dtend(dtend: string): this {
+    this.fields.dtend = dtend;
+    return this;
+  }
+
+  /**
+   * Set the event status
+   */
+  status(status: "TENTATIVE" | "CONFIRMED" | "CANCELLED"): this {
+    this.fields.status = status;
+    return this;
+  }
+
+  /**
+   * Set whether the event takes up time on a calendar
+   */
+  transparency(transparency: "OPAQUE" | "TRANSPARENT"): this {
+    this.fields.transp = transparency;
+    return this;
+  }
 
   /**
    * Return the event, throwing a {@link BuildError} if `dtstart` is missing or empty.
    */
   build(): Types.VEvent {
-    if (!isCompleteEvent(this.event)) {
+    if (!isCompleteEvent(this.fields)) {
       throw new BuildError({ message: "Event requires dtstart" });
     }
-    return this.event;
+    return this.fields;
   }
 }
 
 /**
  * A mutable, chainable builder for a `VTodo`.
  */
-export class TodoBuilder {
-  private todo: Types.VTodo = {
+export class TodoBuilder extends ComponentBuilder {
+  protected readonly fields: Types.VTodo = {
     component: "VTODO",
   };
-
-  /**
-   * Set the unique identifier
-   */
-  uid(uid: string): this {
-    this.todo.uid = uid;
-    return this;
-  }
-
-  /**
-   * Set the start date/time
-   */
-  dtstart(dtstart: string): this {
-    this.todo.dtstart = dtstart;
-    return this;
-  }
 
   /**
    * Set the due date/time
    */
   due(due: string): this {
-    this.todo.due = due;
-    return this;
-  }
-
-  /**
-   * Set the duration
-   */
-  duration(duration: string): this {
-    this.todo.duration = duration;
-    return this;
-  }
-
-  /**
-   * Set the summary
-   */
-  summary(summary: string): this {
-    this.todo.summary = summary;
-    return this;
-  }
-
-  /**
-   * Set the description
-   */
-  description(description: string): this {
-    this.todo.description = description;
-    return this;
-  }
-
-  /**
-   * Set the location
-   */
-  location(location: string): this {
-    this.todo.location = location;
+    this.fields.due = due;
     return this;
   }
 
@@ -287,7 +378,7 @@ export class TodoBuilder {
    * Set the status
    */
   status(status: "NEEDS-ACTION" | "COMPLETED" | "IN-PROCESS" | "CANCELLED"): this {
-    this.todo.status = status;
+    this.fields.status = status;
     return this;
   }
 
@@ -295,7 +386,7 @@ export class TodoBuilder {
    * Set the percent complete, clamped to 0–100.
    */
   percentComplete(percent: number): this {
-    this.todo.percent = Math.max(0, Math.min(100, percent));
+    this.fields.percent = Math.max(0, Math.min(100, percent));
     return this;
   }
 
@@ -303,42 +394,7 @@ export class TodoBuilder {
    * Set the completed date/time
    */
   completed(completed: string): this {
-    this.todo.completed = completed;
-    return this;
-  }
-
-  /**
-   * Set priority (0-9)
-   */
-  priority(priority: number): this {
-    this.todo.priority = priority;
-    return this;
-  }
-
-  /**
-   * Set the timestamp
-   */
-  dtstamp(dtstamp: string): this {
-    this.todo.dtstamp = dtstamp;
-    return this;
-  }
-
-  /**
-   * Set the recurrence rule
-   */
-  rrule(rrule: string): this {
-    this.todo.rrule = rrule;
-    return this;
-  }
-
-  /**
-   * Add an alarm
-   */
-  addAlarm(alarm: Types.VAlarm): this {
-    if (!this.todo.alarms) {
-      this.todo.alarms = [];
-    }
-    this.todo.alarms.push(alarm);
+    this.fields.completed = completed;
     return this;
   }
 
@@ -346,7 +402,7 @@ export class TodoBuilder {
    * Return the to-do (the builder's own object; later setter calls still change it).
    */
   build(): Types.VTodo {
-    return this.todo;
+    return this.fields;
   }
 }
 
@@ -400,6 +456,70 @@ export class CalendarBuilder {
   }
 
   /**
+   * Set the unique identifier
+   */
+  uid(uid: string): this {
+    this.calendar.uid = uid;
+    return this;
+  }
+
+  /**
+   * Set where to view the calendar
+   */
+  url(url: string): this {
+    this.calendar.url = url;
+    return this;
+  }
+
+  /**
+   * Set the date/time of the last change
+   */
+  lastModified(lastModified: string): this {
+    this.calendar.lastmod = lastModified;
+    return this;
+  }
+
+  /**
+   * Set categories
+   */
+  categories(categories: string[]): this {
+    this.calendar.categories = categories;
+    return this;
+  }
+
+  /**
+   * Set how often to fetch the calendar again, as a duration (e.g. `PT12H`)
+   */
+  refreshInterval(interval: string): this {
+    this.calendar.refresh = interval;
+    return this;
+  }
+
+  /**
+   * Set where to fetch the calendar from, as a URI
+   */
+  source(source: string): this {
+    this.calendar.source = source;
+    return this;
+  }
+
+  /**
+   * Set the colour (a CSS3 colour name)
+   */
+  color(color: string): this {
+    this.calendar.color = color;
+    return this;
+  }
+
+  /**
+   * Add an image, by its URI
+   */
+  addImage(uri: string): this {
+    this.calendar.image = [...(this.calendar.image ?? []), uri];
+    return this;
+  }
+
+  /**
    * Add an event to the calendar
    */
   addEvent(event: Types.VEvent): this {
@@ -447,6 +567,14 @@ export class CalendarBuilder {
       this.calendar.journals = [];
     }
     this.calendar.journals.push(journal);
+    return this;
+  }
+
+  /**
+   * Add free/busy information to the calendar
+   */
+  addFreeBusy(freebusy: Types.VFreeBusy): this {
+    this.calendar.freebusys = [...(this.calendar.freebusys ?? []), freebusy];
     return this;
   }
 

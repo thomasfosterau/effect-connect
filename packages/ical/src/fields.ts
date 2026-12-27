@@ -10,6 +10,7 @@ import * as Arr from "effect/Array";
 import * as P from "effect/Predicate";
 import type * as ContentLine from "./ContentLine.js";
 import { fieldName, isTypedProperty } from "./properties.js";
+import { geoText, isFreeBusyPeriods, isGeo, periodsText } from "./structures.js";
 import type * as Types from "./types.js";
 
 /** What a component keeps besides its typed fields. A Schema class may hold `undefined` there. */
@@ -35,13 +36,12 @@ export const extraLines = (
 
 /**
  * The typed field's values. A field the component does not type is ignored:
- * the parser fills it from a line `extra` holds too. A structured `geo` is
- * the exception, since it has no such line.
+ * the parser fills it from a line `extra` holds too.
  */
 export const typedValues = ({ type, component }: Typed, name: string): ReadonlyArray<unknown> => {
   const field = fieldName(name);
   const value = P.hasProperty(component, field) ? component[field] : undefined;
-  return isTypedProperty(type)(name) || (name === "GEO" && P.isObject(value))
+  return isTypedProperty(type)(name)
     ? Arr.filter(
         Arr.isArray(value) ? value : [value],
         (item) => P.isNotNullish(item) && item !== "",
@@ -49,9 +49,9 @@ export const typedValues = ({ type, component }: Typed, name: string): ReadonlyA
     : [];
 };
 
-/** A property's value as the model keeps it, and the parameters of its line. */
+/** A property's value as the text of its line, and the parameters of that line. */
 export interface FieldValue {
-  readonly value: unknown;
+  readonly text: string;
   readonly parameters: ReadonlyArray<ContentLine.Parameter>;
 }
 
@@ -60,9 +60,17 @@ export const fieldValues = (subject: Typed, name: string): ReadonlyArray<FieldVa
   const parameters = subject.component.parameters?.[fieldName(name)] ?? [];
   return [
     ...Arr.map(typedValues(subject, name), (value, index) => ({
-      value,
+      // The parser reads an INTEGER as a number.
+      text: isGeo(value)
+        ? geoText(value)
+        : isFreeBusyPeriods(value)
+          ? periodsText(value)
+          : String(value),
       parameters: parameters[index] ?? [],
     })),
-    ...extraLines(subject.component, name),
+    ...Arr.map(extraLines(subject.component, name), (line) => ({
+      text: line.value,
+      parameters: line.parameters,
+    })),
   ];
 };

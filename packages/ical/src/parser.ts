@@ -6,9 +6,11 @@
  * `Effect` wrapper (`parse`) for use inside Effect programs. Content lines are
  * unfolded (RFC 5545 §3.1), component names are matched whatever their case,
  * property names are lower-cased into field names,
- * and `ATTENDEE`, `CATEGORIES`, `RDATE` and `EXDATE` collect into arrays.
+ * and the properties that may repeat (`ATTENDEE`, `CATEGORIES`, `EXDATE`, …)
+ * collect into arrays.
  * TEXT values (`SUMMARY`, `UID`, `TZID`, …) are unescaped, and each
- * `CATEGORIES` line splits at its unescaped commas. Other values are kept
+ * `CATEGORIES` and `RESOURCES` line splits at its unescaped commas. `GEO` and
+ * `FREEBUSY` are read into structures. Other values are kept
  * verbatim: dates, durations and recurrence rules are not decoded. Parameters
  * of the typed fields (`DTSTART;TZID=…`, `ATTENDEE;CN=…`) are kept in each
  * component's `parameters` (see {@link Types.FieldParameters}). Properties a
@@ -43,10 +45,13 @@ import {
   isArrayProperty,
   isIntegerProperty,
   isKnownChild,
+  isListProperty,
+  isModelField,
   isTextProperty,
   isTypedProperty,
   subComponents,
 } from "./properties.js";
+import { readStructure } from "./structures.js";
 import type * as Types from "./types.js";
 
 /**
@@ -87,7 +92,10 @@ export interface NameValue {
 }
 
 /** A property value as the parser produces it. */
-type PropertyValue = string | number | ReadonlyArray<string | number>;
+type PropertyValue = Item | ReadonlyArray<Item>;
+
+/** One value of a property. */
+type Item = string | number | Types.Geo | Types.FreeBusyPeriods;
 
 /**
  * One field of a parsed component: a property, a sub-component list, or one
@@ -192,17 +200,26 @@ const leadingInteger = /*#__PURE__*/ Compiler.jit(
   ),
 );
 
-const propertyValue = (name: string, value: string): string | number =>
-  isTextProperty(name)
-    ? ContentLine.unescapeText(value)
-    : isIntegerProperty(name)
-      ? Result.getOrElse(Parser.parse(leadingInteger, value), (): string | number => value)
-      : value;
+const propertyValue = (line: NameValue): Item =>
+  isTextProperty(line.name)
+    ? ContentLine.unescapeText(line.value)
+    : isIntegerProperty(line.name)
+      ? Result.getOrElse(Parser.parse(leadingInteger, line.value), (): Item => line.value)
+      : isStructured(line)
+        ? Option.getOrElse(readStructure(line), (): Item => line.value)
+        : line.value;
 
-/** Whether a component of type `componentType` types a line's property. */
+/** Whether the model holds a line's property as a structure. */
+const isStructured = ({ name }: NameValue): boolean => name === "GEO" || name === "FREEBUSY";
+
+/**
+ * Whether a component of type `componentType` types a line's property. A line
+ * whose value is not the structure the model holds is untyped.
+ */
 const isTypedLine = (componentType: string): ((line: NameValue) => boolean) => {
   const isTyped = isTypedProperty(componentType);
-  return ({ name }) => isTyped(name);
+  return (line) =>
+    isTyped(line.name) && (!isStructured(line) || Option.isSome(readStructure(line)));
 };
 
 /**
@@ -214,39 +231,45 @@ const isTypedLine = (componentType: string): ((line: NameValue) => boolean) => {
 const fieldParameters = (
   componentType: string,
   lines: ReadonlyArray<NameValue>,
-): Types.FieldParameters =>
-  R.filter(
+): Types.FieldParameters => {
+  const isArray = isArrayProperty(componentType);
+  return R.filter(
     R.map(
       Arr.groupBy(Arr.filter(lines, isTypedLine(componentType)), ({ name }) => fieldName(name)),
       (group): ReadonlyArray<ReadonlyArray<ContentLine.Parameter>> =>
-        isArrayProperty(group[0].name)
+        isArray(group[0].name)
           ? Arr.map(group, ({ parameters }) => parameters)
           : [Arr.headNonEmpty(group).parameters],
     ),
     (lists) => Arr.some(lists, Arr.isReadonlyArrayNonEmpty),
   );
+};
 
 /**
  * Collect a component's property lines into fields; repeatable properties
  * collect into arrays in order. Untyped properties are collected too, under
- * their lower-cased names, the last occurrence winning; {@link preserved}
- * keeps them as read in `extra`.
+ * their lower-cased names, the last occurrence winning, unless the model
+ * has a field of that name; {@link preserved} keeps them as read in `extra`.
  */
-const collectProperties = (lines: ReadonlyArray<NameValue>) => {
-  const [repeated, single] = Arr.partition(lines, (line) =>
-    isArrayProperty(line.name) ? Result.succeed(line) : Result.fail(line),
+const collectProperties = (componentType: string, lines: ReadonlyArray<NameValue>) => {
+  const isTyped = isTypedLine(componentType);
+  const isField = isModelField(componentType);
+  const isArray = isArrayProperty(componentType);
+  const [repeated, single] = Arr.partition(
+    Arr.filter(lines, (line) => isTyped(line) || !isField(fieldName(line.name))),
+    (line) => (isArray(line.name) ? Result.succeed(line) : Result.fail(line)),
   );
   const singles = R.fromEntries(
-    Arr.map(single, ({ name, value }) => [fieldName(name), propertyValue(name, value)] as const),
+    Arr.map(single, (line) => [fieldName(line.name), propertyValue(line)] as const),
   );
   const groups = Arr.groupBy(repeated, ({ name }) => fieldName(name));
   return {
     ...singles,
     ...R.map(groups, (group) =>
-      Arr.flatMap(group, ({ name, value }) =>
-        isTextProperty(name)
-          ? Arr.map(ContentLine.splitValue(value, ","), ContentLine.unescapeText)
-          : [propertyValue(name, value)],
+      Arr.flatMap(group, (line) =>
+        isListProperty(line.name)
+          ? Arr.map(ContentLine.splitValue(line.value, ","), ContentLine.unescapeText)
+          : [propertyValue(line)],
       ),
     ),
   };
@@ -266,7 +289,8 @@ const isRepeat = (
   lines: ReadonlyArray<NameValue>,
 ): ((line: NameValue) => boolean) => {
   const isTyped = isTypedLine(componentType);
-  const isHeldOnce = (line: NameValue): boolean => isTyped(line) && !isArrayProperty(line.name);
+  const isArray = isArrayProperty(componentType);
+  const isHeldOnce = (line: NameValue): boolean => isTyped(line) && !isArray(line.name);
   const held = R.map(
     Arr.groupBy(Arr.filter(lines, isHeldOnce), ({ name }) => name),
     (group) =>
@@ -432,7 +456,7 @@ export const assemble = (
   const extra = Arr.filter(lines, (line) => !isTyped(line) || repeats(line));
   return {
     component: {
-      ...collectProperties(held),
+      ...collectProperties(componentType, held),
       component: componentType,
       ...subComponentFields(componentType, children),
       ...preserved(componentType, held, extra, children),
@@ -616,6 +640,14 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
       method: calendar["method"],
       name: calendar["name"],
       description: calendar["description"],
+      uid: calendar["uid"],
+      url: calendar["url"],
+      lastmod: calendar["lastmod"],
+      categories: calendar["categories"],
+      refresh: calendar["refresh"],
+      source: calendar["source"],
+      color: calendar["color"],
+      image: calendar["image"],
       parameters: calendar["parameters"],
       extra: calendar["extra"],
       components: calendar["components"],

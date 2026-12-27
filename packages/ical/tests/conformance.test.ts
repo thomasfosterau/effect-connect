@@ -101,8 +101,8 @@ describe("validate", () => {
     ],
     [
       "a repeated property kept in extra",
-      event("SEQUENCE:1", "SEQUENCE:2"),
-      ["error events.0 SEQUENCE"],
+      event("SEQUENCE:1", "SEQUENCE:2", "GEO:1.5;2.5", "GEO:1;2"),
+      ["error events.0 GEO", "error events.0 SEQUENCE"],
     ],
     [
       "a repeated property the model holds once",
@@ -158,14 +158,6 @@ describe("validate", () => {
     ],
   ])("checks %s", (_, lines, expected) => {
     expect(issuesOf(lines)).toEqual(expected);
-  });
-
-  it("counts a structured geo and a GEO line together", () => {
-    const { events = [], ...rest } = calendar(...event("GEO:1.5;2.5"));
-    const doubled = Arr.map(events, (value) => ({ ...value, geo: { lat: 1, lon: 2 } }));
-    expect(summaries(Conformance.validate({ ...rest, events: doubled }))).toEqual([
-      "error events.0 GEO",
-    ]);
   });
 });
 

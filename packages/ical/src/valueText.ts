@@ -54,6 +54,24 @@ export const sign = /*#__PURE__*/ Parser.map(
 /** A number with an optional sign. */
 export const signed = (max: number) => Parser.seqWith([sign, digits(1, max)], signedValue);
 
+/** A `FLOAT` (RFC 5545 §3.3.7), which has no exponent. */
+export const float = /*#__PURE__*/ Parser.map(
+  /*#__PURE__*/ Parser.taken(
+    /*#__PURE__*/ Parser.seq(
+      sign,
+      /*#__PURE__*/ Token.takeWhile(Ascii.isDigit, { min: 1 }),
+      /*#__PURE__*/ Parser.opt(
+        /*#__PURE__*/ Parser.seq(
+          /*#__PURE__*/ Token.literal("."),
+          /*#__PURE__*/ Token.takeWhile(Ascii.isDigit, { min: 1 }),
+        ),
+      ),
+    ),
+  ),
+  // `+ 0` turns -0 into 0.
+  (text) => Number(text) + 0,
+);
+
 /** Never `-0`, which is not equal to `0`. */
 export const signedValue = (factor: number, value: number): number =>
   value === 0 ? 0 : factor * value;
