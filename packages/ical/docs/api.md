@@ -1,6 +1,6 @@
 # API reference
 
-Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavLock`](#locks-on-a-server-davlock), [`DavAuth`](#webdav-sign-in-davauth) and [`DavDiscovery`](#server-discovery-davdiscovery).
+Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavLock`](#locks-on-a-server-davlock), [`DavAuth`](#webdav-sign-in-davauth), [`CalendarFeed`](#a-feed-to-subscribe-to-calendarfeed) and [`DavDiscovery`](#server-discovery-davdiscovery).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
@@ -837,6 +837,30 @@ const signedIn = Layer.effect(
 
 After a 401, a request is sent again, so its body must not be a stream. `effect/http` redacts the `Authorization` header in traces and logs.
 
+## A feed to subscribe to: `CalendarFeed`
+
+`CalendarFeed.respond(calendar, options?)` answers a request of an `effect/http` server with a calendar, for programs that subscribe to a URL. Import it from its own path:
+
+```ts
+import type { VCalendar } from "@thomasfosterau/effect-ical";
+import * as CalendarFeed from "@thomasfosterau/effect-ical/CalendarFeed";
+import * as Digest from "effect/crypto/Digest";
+import * as Effect from "effect/Effect";
+import * as HttpRouter from "effect/http/HttpRouter";
+
+const feed = (load: Effect.Effect<VCalendar>) =>
+  HttpRouter.add(
+    "GET",
+    "/team.ics",
+    Effect.flatMap(load, (calendar) => CalendarFeed.respond(calendar, { filename: "team.ics" })),
+  ).pipe(HttpRouter.provideRequest(Digest.layerWebCrypto));
+```
+
+- A program that already has the calendar gets `304 Not Modified`. The answer is new whenever the text is, so give each event a `DTSTAMP` of when it changed, and not of now.
+- The time zones that the calendar uses are added. One that is not known is a `TimeZoneError`, and a calendar that cannot be written an `EncodeError`.
+- `cacheControl` is `private, no-cache` unless you say otherwise. For a feed that anyone may read, `public, max-age=3600` saves requests.
+- It answers whoever asks. Programs that subscribe often cannot sign in, so a private feed usually has a long random part in its URL.
+
 ## Server discovery: `DavDiscovery`
 
 From what a user types to their calendars or address books: DNS and `/.well-known/` (RFC 6764), then the user's principal and its home sets. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml` and a [`WebDav`](#webdav-client-webdav) service whose `HttpClient` signs the user in, such as with [`DavAuth`](#webdav-sign-in-davauth).
@@ -864,4 +888,4 @@ It uses HTTPS unless you give it an `http://` URL, and it rejects a server that 
 
 ## Standards
 
-Implements RFC 5545 content lines, components and escaping. `ContentLine` implements RFC 6868 parameter value encoding. Extensions from RFC 5546 (iTIP), RFC 7529 (non-Gregorian recurrence) and RFC 7986 (new properties) are not implemented, though their properties pass through the parser as plain fields.
+Implements RFC 5545 content lines, components and escaping. `ContentLine` implements RFC 6868 parameter value encoding. `Itip` implements the scheduling messages of RFC 5546, except for `VFREEBUSY`. The properties of RFC 7986 are in the object model. RFC 7529 (non-Gregorian recurrence) is not implemented; its properties and rule parts pass through the parser as they are.
