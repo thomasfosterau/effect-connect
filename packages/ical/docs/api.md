@@ -1,6 +1,6 @@
 # API reference
 
-Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`DavSync`](#keeping-a-copy-davsync), [`DavAuth`](#webdav-sign-in-davauth) and [`DavDiscovery`](#server-discovery-davdiscovery).
+Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavAuth`](#webdav-sign-in-davauth) and [`DavDiscovery`](#server-discovery-davdiscovery).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
@@ -396,7 +396,7 @@ Names are compared by namespace, whatever the prefix. `DavXml.dav("getetag")` ma
 | `parseError(xml)`, `hasCondition(error, name)` | The conditions in a `DAV:error`, such as `dav("valid-sync-token")`. |
 | `readProperty(response, property)` | `Result<Option<A>, DavXmlError>`: `None` unless the server returned the property with a 2xx status. |
 
-Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, `getLastModified`, `currentUserPrincipal`, `calendarHomeSet`, `addressBookHomeSet`, `calendarUserAddresses`, `scheduleInbox`, `scheduleOutbox`, `supportedComponents`, `calendarColor`, `getCtag`, `syncToken`, `currentUserPrivileges`, `quotaAvailableBytes`, `quotaUsedBytes`, `calendarData`, `addressData`. For another, write a `Property`: `{ name, decode }`.
+Properties to read: `displayName`, `resourceType`, `getEtag`, `getContentType`, `getLastModified`, `currentUserPrincipal`, `calendarHomeSet`, `addressBookHomeSet`, `addressBookDescription`, `supportedAddressData`, `maxResourceSize`, `calendarUserAddresses`, `scheduleInbox`, `scheduleOutbox`, `supportedComponents`, `calendarColor`, `calendarDescription`, `calendarOrder`, `calendarTimezone`, `getCtag`, `syncToken`, `currentUserPrivileges`, `quotaAvailableBytes`, `quotaUsedBytes`, `calendarData`, `addressData`. For another, write a `Property`: `{ name, decode }`.
 
 **Writing.** A `prop` list holds names, `Property` values or elements.
 
@@ -489,6 +489,85 @@ const pull = (
 - `failed` lists members that the server listed but did not give. The sync carries on without them and keeps the old token, so the next one tries them again.
 - It uses `sync-collection` (RFC 6578) and follows lists that the server cuts short. When the server no longer knows the token, it reads the whole list, still gives only the differences, and sets `hasExpiredToken`. Where the server has no `sync-collection`, it compares `getctag` and then every ETag.
 - It leaves out collections inside the collection. For a single report of your own, use `WebDav.report` with `DavXml.syncCollection`.
+
+## Calendars on a server: `CalDav`
+
+A CalDAV client ([RFC 4791](https://datatracker.ietf.org/doc/html/rfc4791)). Each function returns an Effect that needs the `WebDav` service above. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml`:
+
+```ts
+import * as CalDav from "@thomasfosterau/effect-ical/CalDav";
+import * as Effect from "effect/Effect";
+
+const january = { start: "20240101T000000Z", end: "20240201T000000Z" };
+
+const program = Effect.gen(function* () {
+  const [work] = yield* CalDav.listCalendars("/calendars/me/");
+  if (work === undefined) {
+    return [];
+  }
+  const { objects } = yield* CalDav.queryObjects(work.url, {
+    filter: { name: "VEVENT", timeRange: january },
+  });
+  return objects.flatMap(({ calendar }) => calendar.events ?? []);
+});
+```
+
+A server stores one object for each `UID`: an event with all its instances, a to-do and so on. An object is a `VCalendar`.
+
+| Export | Result |
+| --- | --- |
+| `listCalendars(home)` | `{ url, components, canWrite, displayName?, description?, color?, order?, timezone?, ctag?, syncToken? }` for each |
+| `makeCalendar(url, { components?, displayName?, … })`, `updateCalendar(url, …)` |  |
+| `getObject(url)` | `{ url, calendar, etag? }` |
+| `queryObjects(calendarUrl, { filter?, expand?, limitInstances?, timezone? })` | `{ objects, failed, isTruncated }`. `filter` is a component filter of `DavXml.calendarQuery`. `expand` returns each instance in a span as an event of its own. |
+| `getObjects(calendarUrl, urls)` | The same, in one request. An object that is gone is in `failed` with `status` 404. |
+| `freeBusy(calendarUrl, { start, end })` | The `VFREEBUSY` components |
+| `splitByUid(calendar)` | The objects in a calendar with several, such as an exported file, without its `METHOD` |
+| `createObject(calendarUrl, calendar)` | `{ url, etag? }`. The URL is made from the `UID`. It never replaces an object. |
+| `updateObject({ url, calendar, etag })` | `{ url, etag? }`. Only if the object still has that `etag`. |
+
+- To delete an object or a calendar, use `delete` of `WebDav`.
+- Objects from a query with `expand` or `limitInstances` have no `etag`, because writing one back would lose instances. Read the object with `getObject` to change it.
+- A write whose result has no `etag` may have been changed by the server, so read the object again before you update it.
+- `DavPreconditionFailed` means that the object has changed since you read it, or that there is one at the new URL. `CalendarUidConflict` means that an object at another URL has the `UID`; `existing` is its URL if the server says. `CalDavError` is a refused property, or a calendar that cannot be stored as one object.
+
+## Address books: `CardDav`
+
+A CardDAV client ([RFC 6352](https://datatracker.ietf.org/doc/html/rfc6352)). Each function returns an Effect that needs the `WebDav` service above. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml`:
+
+```ts
+import * as VCard from "@thomasfosterau/effect-ical/VCard";
+import * as CardDav from "@thomasfosterau/effect-ical/CardDav";
+import * as Effect from "effect/Effect";
+
+const program = Effect.gen(function* () {
+  const [friends] = yield* CardDav.listAddressBooks("/addressbooks/me/");
+  if (friends === undefined) {
+    return [];
+  }
+  yield* CardDav.createCard(friends, { ...VCard.make("Jane Doe"), uid: { value: "jane-1" } });
+  const { cards } = yield* CardDav.queryCards(friends, {
+    filters: [{ name: "FN", textMatches: [{ text: "jane" }] }],
+  });
+  return cards;
+});
+```
+
+| Export | Result |
+| --- | --- |
+| `listAddressBooks(home)` | `{ url, version, displayName?, description?, maxResourceSize?, ctag?, syncToken? }` for each. `version` is `"4.0"` if the server says that it takes vCard 4.0, otherwise `"3.0"`. |
+| `makeAddressBook(url, { displayName?, description? })`, `updateAddressBook(url, …)` |  |
+| `getCard(url)` | `{ url, card, etag? }` |
+| `queryCards(addressBook, { filters?, test?, limit? })` | `{ cards, failed, isTruncated }`. The filters are those of `DavXml.addressBookQuery`. Some servers ignore `limit`. |
+| `getCards(addressBook, urls)` | The same, in one request. A card that is gone is in `failed` with `status` 404. |
+| `createCard(addressBook, card)` | `{ url, etag? }`. The URL is made from the card's `uid`. It never replaces a card. |
+| `updateCard(addressBook, { url, card, etag })` | `{ url, etag? }`. Only if the card still has that `etag`. |
+
+- `addressBook` is one from `listAddressBooks`, or `{ url, version? }`. Cards are written in its `version`, 3.0 unless given.
+- To delete a card or an address book, use `delete` of `WebDav`.
+- A write whose result has no `etag` may have been changed by the server, so read the card again before you update it.
+- `DavPreconditionFailed` means that the card has changed since you read it, or that there is one at the new URL. `CardUidConflict` means that a card at another URL has the `UID`; `existing` is its URL if the server says. `CardDavError` is a resource that does not hold one vCard, a refused property or a card without a `UID`.
+- The groups of Apple's servers (`X-ADDRESSBOOKSERVER-KIND`, `X-ADDRESSBOOKSERVER-MEMBER`) stay in the card's `extra` and are written back.
 
 ## WebDAV sign-in: `DavAuth`
 
