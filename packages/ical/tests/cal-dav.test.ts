@@ -248,10 +248,10 @@ describe("writing objects", () => {
         }),
       ),
     );
-    expect(value).toEqual({ url: "/cal/work/a%40b%2Fc.ics" });
+    expect(value).toEqual({ url: "/cal/work/a%40b_c.ics" });
     expect(sent[0]).toMatchObject({
       method: "PUT",
-      url: `${work}a%40b%2Fc.ics`,
+      url: `${work}a%40b_c.ics`,
       headers: { "if-none-match": "*" },
     });
   });

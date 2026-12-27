@@ -197,7 +197,7 @@ describe("writing cards", () => {
   it.each([
     ["jane-1", "jane-1.vcf"],
     ["urn:uuid:4FBE8971", "4FBE8971.vcf"],
-    ["../a/b?c", "..%2Fa%2Fb%3Fc.vcf"],
+    ["../a/b?c", "_._a_b%3Fc.vcf"],
   ])("creates one at a URL made from its UID: %s", async (uid, name) => {
     const { value, sent } = await succeed(
       new Response(null, { status: 201, headers: { etag: '"1"' } }),
