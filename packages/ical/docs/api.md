@@ -363,6 +363,32 @@ const starts = (text: string) =>
 const Trigger = Schema.Union([Value.IsoDurationFromString, Value.DateTimeFromString]);
 ```
 
+## Dates of a recurrence rule: `Recurrence`
+
+`Recurrence.dates(rule, start)` is a stream of the dates that a `Value.RecurrenceRule` gives from `start` (usually an event's `DTSTART`), in order and of the same type as `start`. They are worked out as you read them, so take what you need of a rule without an end; it stops with the year 9999.
+
+```ts
+import { Recurrence, Value } from "@thomasfosterau/effect-ical";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+
+const paydays = Effect.gen(function* () {
+  const rule = yield* Schema.decodeEffect(Value.RecurrenceRuleFromString)(
+    "FREQ=MONTHLY;BYDAY=-1FR",
+  );
+  const start = yield* Schema.decodeEffect(Value.CalendarDateFromString)("20240126");
+  return yield* Recurrence.dates(rule, start).pipe(Stream.take(3), Stream.runCollect);
+  // 2024-01-26, 2024-02-23, 2024-03-29
+});
+```
+
+- **The start** is always the first date and counts for `count`, whether or not the rule has it.
+- **Times are wall-clock times.** An event at 09:00 in some zone stays at 09:00 when the clocks change, and may fall at a time that the clocks skip.
+- **`until`** as a date takes in the whole of that day. In UTC with a `start` in a zone it is an error, because to compare them takes the rules of the zone: convert it first.
+- **`RecurrenceError`** is also the failure for a rule whose parts do not fit together (`BYWEEKNO` in a `MONTHLY` rule), and for one that goes on without finding another date (30 February).
+- `RDATE`, `EXDATE` and `RECURRENCE-ID` are not looked at.
+
 ## WebDAV XML: `DavXml`
 
 The request and response bodies of WebDAV, CalDAV, CardDAV and collection sync. It does no I/O. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml`:

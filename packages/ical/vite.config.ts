@@ -246,6 +246,7 @@ export default defineConfig({
       DavSync: "src/DavSync.ts",
       DavXml: "src/DavXml.ts",
       Event: "src/Event.ts",
+      Recurrence: "src/Recurrence.ts",
       Todo: "src/Todo.ts",
       Value: "src/Value.ts",
       VCard: "src/VCard.ts",
