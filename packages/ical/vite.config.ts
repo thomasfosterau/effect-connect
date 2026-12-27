@@ -198,6 +198,7 @@ export default defineConfig({
       Calendar: "src/Calendar.ts",
       Conformance: "src/Conformance.ts",
       ContentLine: "src/ContentLine.ts",
+      DavXml: "src/DavXml.ts",
       Event: "src/Event.ts",
       Todo: "src/Todo.ts",
       VCard: "src/VCard.ts",
