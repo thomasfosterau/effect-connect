@@ -21,6 +21,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type { HttpClientResponse } from "effect/http/HttpClientResponse";
 import type { HttpMethod } from "effect/http/HttpMethod";
 import * as Url from "effect/http/Url";
+import * as UrlParams from "effect/http/UrlParams";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
@@ -391,13 +392,19 @@ export interface Service {
   ) => Effect.Effect<HttpClientResponse, DavError>;
 }
 
+// `HttpClientRequest.make` takes only the methods of HTTP itself.
 const request = (
   method: DavMethod | HttpMethod,
   url: string,
 ): HttpClientRequest.HttpClientRequest =>
-  // SAFETY: `HttpMethod` lists only the methods of HTTP itself, but a client
-  // passes the method to its transport as it is.
-  HttpClientRequest.make(method as HttpMethod)(url);
+  HttpClientRequest.makeWith(
+    method,
+    url,
+    UrlParams.empty,
+    Option.none(),
+    Headers.empty,
+    HttpBody.empty,
+  );
 
 const isSuccess = ({ status }: HttpClientResponse): boolean => status >= 200 && status < 300;
 
