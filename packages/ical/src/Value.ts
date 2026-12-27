@@ -1,6 +1,7 @@
 /**
  * The value types of RFC 5545 §3.3 as Effect Schemas: dates, date-times,
- * durations, periods, UTC offsets and recurrence rules.
+ * durations, periods, UTC offsets and recurrence rules; and those of RFC 6350
+ * §4 that only vCard has.
  *
  * The object model keeps each value as the text it was read from. The
  * `*FromString` schemas decode that text and write it back, and
@@ -11,118 +12,48 @@
  */
 
 import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
-import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as Arr from "effect/Array";
 import * as DateTimes from "effect/DateTime";
 import * as Durations from "effect/Duration";
-import * as Effect from "effect/Effect";
 import * as Num from "effect/Number";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as SchemaIssue from "effect/SchemaIssue";
-import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
 import type { Encodable } from "./components.js";
 import type * as ContentLine from "./ContentLine.js";
 import { fieldValues } from "./fields.js";
 import type * as Types from "./types.js";
+import {
+  constraint,
+  dateFields,
+  dateTimeFields,
+  dayExists,
+  digits,
+  fromText,
+  intBetween,
+  pad,
+  sign,
+  signed,
+  signedValue,
+  type YearMonthDay,
+} from "./valueText.js";
 
-// ---------------------------------------------------------------------------
-// Grammar and text helpers
-// ---------------------------------------------------------------------------
-
-/** A schema for `to` that reads it from text with a grammar. `what` names it in the error. */
-const fromText = <A, S extends Schema.Codec<A>>(
-  to: S & Schema.Codec<A>,
-  what: string,
-  grammar: Parser.Parser<A, unknown>,
-  print: (value: A) => string,
-) => {
-  const compiled = Compiler.jit(/*#__PURE__*/ Parser.allConsuming(grammar));
-  return Schema.String.pipe(
-    Schema.decodeTo(
-      to,
-      SchemaTransformation.transformEffect({
-        decode: (text: string, options) =>
-          Effect.mapError(
-            Effect.fromResult(/*#__PURE__*/ Parser.parse(compiled, text)),
-            () =>
-              new SchemaIssue.InvalidValue({ message: `"${text}" is not ${what}` }, text, options),
-          ),
-        encode: (value: A) => Effect.succeed(print(value)),
-      }),
-    ),
-  );
-};
-
-/** An unsigned number of `min` to `max` digits. */
-const digits = (min: number, max: number = min) =>
-  Parser.map(Token.takeWhile(Ascii.isDigit, { min, max }), Number);
-
-const sign = /*#__PURE__*/ Parser.map(
-  /*#__PURE__*/ Parser.opt(/*#__PURE__*/ Token.oneOf("+-")),
-  Option.match({ onNone: () => 1, onSome: (char) => (char === "-" ? -1 : 1) }),
-);
-
-/** A number with an optional sign. */
-const signed = (max: number) => Parser.seqWith([sign, digits(1, max)], signedValue);
-
-/** Never `-0`, which is not equal to `0`. */
-const signedValue = (factor: number, value: number): number => (value === 0 ? 0 : factor * value);
-
-const pad = (value: number, length = 2): string => Str.padStart(length, "0")(`${value}`);
-
-/** A check across the fields of a value. `description` is also its error message. */
-const constraint = <A>(identifier: string, description: string, holds: (value: A) => boolean) =>
-  Schema.makeFilter((value: A) => holds(value) || description, {
-    identifier,
-    title: identifier,
-    description,
-  });
-
-const intBetween = (minimum: number, maximum: number) =>
-  Schema.Int.check(Schema.isBetween({ minimum, maximum }));
+export {
+  DateAndOrTime,
+  DateAndOrTimeFromString,
+  LanguageTag,
+  Timestamp,
+  TimestampFromString,
+} from "./cardValue.js";
 
 // ---------------------------------------------------------------------------
 // DATE and DATE-TIME
 // ---------------------------------------------------------------------------
-
-interface YearMonthDay {
-  readonly year: number;
-  readonly month: number;
-  readonly day: number;
-}
-
-const isLeapYear = (year: number): boolean =>
-  year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-
-const daysIn = (year: number, month: number): number =>
-  month === 2 ? (isLeapYear(year) ? 29 : 28) : Arr.contains([4, 6, 9, 11], month) ? 30 : 31;
-
-const dayExists = constraint(
-  "DayExists",
-  "The month does not have that day",
-  ({ year, month, day }: YearMonthDay) => day <= daysIn(year, month),
-);
-
-const dateFields = {
-  year: intBetween(0, 9999),
-  month: intBetween(1, 12),
-  day: intBetween(1, 31),
-};
-
-const dateTimeFields = {
-  ...dateFields,
-  hour: intBetween(0, 23),
-  minute: intBetween(0, 59),
-  /** `60` is a leap second. */
-  second: intBetween(0, 60),
-};
 
 /**
  * A calendar date (`DATE`, RFC 5545 §3.3.4): a day, in no time zone.

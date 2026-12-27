@@ -171,6 +171,107 @@ describe("numbers", () => {
   });
 });
 
+describe("vCard dates and times", () => {
+  it.each([
+    ["19850412", { year: 1985, month: 4, day: 12 }],
+    ["1985-04", { year: 1985, month: 4 }],
+    ["1985", { year: 1985 }],
+    ["--0412", { month: 4, day: 12 }],
+    ["--0229", { month: 2, day: 29 }],
+    ["--04", { month: 4 }],
+    ["---12", { day: 12 }],
+    ["T102200", { hour: 10, minute: 22, second: 0 }],
+    ["T10", { hour: 10 }],
+    ["T-2200", { minute: 22, second: 0 }],
+    ["T-22", { minute: 22 }],
+    ["T--00", { second: 0 }],
+    ["T102200Z", { hour: 10, minute: 22, second: 0, offset: 0 }],
+    ["T10-0830", { hour: 10, offset: -30_600 }],
+    ["T-22+01", { minute: 22, offset: 3600 }],
+    ["--1022T1022", { month: 10, day: 22, hour: 10, minute: 22 }],
+    ["---22T10", { day: 22, hour: 10 }],
+  ])("read %s and write it back", (text, fields) => {
+    expect(Schema.decodeResult(Value.DateAndOrTimeFromString)(text)).toEqual(
+      Result.succeed({ _tag: "DateAndOrTime", ...fields }),
+    );
+    expect(rewritten(Value.DateAndOrTimeFromString, text)).toEqual(Result.succeed(text));
+  });
+
+  it.each([
+    "",
+    "T",
+    "1985-04-12",
+    "198504",
+    "--0230",
+    "--04T10",
+    "1985T10",
+    "T2560",
+    "19850412T-22",
+  ])("refuse %j", (text) => {
+    expect(succeeds(Value.DateAndOrTimeFromString)(text)).toBe(false);
+  });
+
+  it("refuse to write parts that no text has", () => {
+    const encode = Schema.encodeResult(Value.DateAndOrTimeFromString);
+    expect(
+      Arr.filter(
+        [
+          {},
+          { year: 1985, day: 12 },
+          { year: 1985, hour: 10 },
+          { day: 1, minute: 5 },
+          { offset: 0 },
+        ],
+        (fields) => Result.isSuccess(encode({ _tag: "DateAndOrTime", ...fields })),
+      ),
+    ).toEqual([]);
+  });
+
+  it("are complete in a timestamp", () => {
+    const texts = [
+      "19961022T140000",
+      "19961022T140000Z",
+      "19961022T140000-0500",
+      "19961022T14",
+      "19961022",
+    ];
+    expect(
+      Arr.map(texts, (text) => rewritten(Value.TimestampFromString, text)).slice(0, 3),
+    ).toEqual([
+      Result.succeed("19961022T140000"),
+      Result.succeed("19961022T140000Z"),
+      Result.succeed("19961022T140000-05"),
+    ]);
+    expect(Arr.filter(texts, succeeds(Value.TimestampFromString))).toHaveLength(3);
+  });
+});
+
+describe("language tags", () => {
+  const isTag = Schema.is(Value.LanguageTag);
+
+  it.each([
+    "en",
+    "zh-Hant-TW",
+    "zh-cmn-Hans-CN",
+    "es-419",
+    "sl-rozaj-biske",
+    "de-CH-1901",
+    "en-a-bbb-x-a-ccc",
+    "x-whatever",
+    "i-klingon",
+    "EN-GB-OED",
+  ])("accept %s", (tag) => {
+    expect(isTag(tag)).toBe(true);
+  });
+
+  it.each(["", "e", "en_US", "en-", "-en", "a-DE", "en-a", "en-x", "abcdefghi", "de-419-DE"])(
+    "refuse %j",
+    (tag) => {
+      expect(isTag(tag)).toBe(false);
+    },
+  );
+});
+
 describe("recurrence rules", () => {
   it("read every part, in any order", () => {
     expect(

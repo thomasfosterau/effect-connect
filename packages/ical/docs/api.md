@@ -307,7 +307,15 @@ The object model keeps dates, durations and recurrence rules as text. `Value` re
 | `Value.RecurrenceRuleFromString` | `FREQ=MONTHLY;BYDAY=-1FR` | `RecurrenceRule`: `frequency`, `until`, `count`, `interval`, `bySecond`, `byMinute`, `byHour`, `byDay`, `byMonthDay`, `byYearDay`, `byWeekNumber`, `byMonth`, `bySetPosition`, `weekStart` |
 | `Value.BooleanFromString`, `Value.IntegerFromString`, `Value.FloatFromString` | `TRUE`, `5`, `37.386013` | `boolean`, `number` |
 
-For `URI` and `CAL-ADDRESS`, use `Schema.URLFromString`. A rule with a part that RFC 5545 does not define (RFC 7529's `RSCALE`, for one) is an error, since ignoring the part would change what the rule means. Whether the parts of a rule make sense together is not checked.
+vCard has three more (RFC 6350 §4), for a value such as `card.bday?.value`:
+
+| Schema | Text | Decoded to |
+| --- | --- | --- |
+| `Value.DateAndOrTimeFromString` | `19850412`, `--0412`, `T1022` | `DateAndOrTime`: any of `year`, `month`, `day`, `hour`, `minute`, `second`, and `offset` in seconds (`0` for `Z`) |
+| `Value.TimestampFromString` | `19961022T140000Z` | `Timestamp`: the same fields, all present but `offset` |
+| `Value.LanguageTag` | `zh-Hant-TW` | The text, checked against the grammar of RFC 5646 |
+
+For `URI` and `CAL-ADDRESS`, use `Schema.URLFromString`. A recurrence rule with a part that RFC 5545 does not define (RFC 7529's `RSCALE`, for one) is an error, since ignoring the part would change what the rule means. Whether the parts of a rule make sense together is not checked.
 
 A date's time zone is in the `TZID` parameter, not in its text, so these read a property of a component:
 
