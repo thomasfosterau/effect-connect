@@ -389,6 +389,29 @@ const paydays = Effect.gen(function* () {
 - **`RecurrenceError`** is also the failure for a rule whose parts do not fit together (`BYWEEKNO` in a `MONTHLY` rule), and for one that goes on without finding another date (30 February).
 - `RDATE`, `EXDATE` and `RECURRENCE-ID` are not looked at.
 
+## Time zones: `TimeZone`
+
+A `DTSTART;TZID=X:20240115T100000` is an instant only once you know what `X` means. `TimeZone.toUtc` finds out, and gives the instant of a `Value.DateTime`:
+
+```ts
+import { TimeZone, type Value, type VCalendar } from "@thomasfosterau/effect-ical";
+
+const startOf = (calendar: VCalendar, start: Value.DateTime) =>
+  TimeZone.toUtc(start).pipe(TimeZone.withCalendar(calendar));
+```
+
+A `TZID` is looked up in this order:
+
+1. The calendar's own `VTIMEZONE`, inside `TimeZone.withCalendar(calendar)`. One that cannot be used is passed over.
+2. The `TimeZone.Resolver` service. By default that is `TimeZone.named`: the IANA name (`Europe/Berlin`), the Windows name that Outlook writes (`W. Europe Standard Time`), or either after a prefix (`/citadel.org/20210210_1/Europe/Berlin`).
+
+Otherwise the effect fails with a `TimeZoneError`. With `{ local, unknownAsFloating: true }` the time is read in the zone `local` instead, as a floating time is.
+
+- **A floating time** needs `local`, and fails without it.
+- **At a change of the clocks** (RFC 5545 §3.3.5): a time that is skipped has the offset from before the change, and one that is repeated is the first of the two.
+- `TimeZone.fromUtc(instant, zone)` goes the other way, and `TimeZone.resolve(tzid)` gives the `TimeZone` itself.
+- `TimeZone.fromVTimezone(definition)` reads one `VTIMEZONE`, and `TimeZone.fromZone(zone)` takes a zone of `effect/DateTime`.
+
 ## WebDAV XML: `DavXml`
 
 The request and response bodies of WebDAV, CalDAV, CardDAV and collection sync. It does no I/O. Import it from its own path; it needs the optional peer `@thomasfosterau/effect-xml`:
