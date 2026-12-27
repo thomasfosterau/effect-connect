@@ -16,14 +16,8 @@ import { CalendarPart, parseStream } from "../src/stream.ts";
 import type { VCalendar } from "../src/types.ts";
 import { parseInputs } from "./fixtures/corpus.ts";
 import { fuzzRuns, runResult, runTest } from "./helpers/effect.ts";
+import { chunks } from "./helpers/chunks.ts";
 import { mutate } from "./helpers/mutate.ts";
-
-/** The text in chunks of `size` characters. */
-const chunks = (text: string, size: number): ReadonlyArray<string> =>
-  Arr.map(
-    Arr.makeBy(Math.ceil(text.length / size), (index) => index * size),
-    (start) => text.slice(start, start + size),
-  );
 
 /** Every part emitted, and how the stream ended. */
 const run = <E>(text: Stream.Stream<string, E>) => {

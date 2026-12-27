@@ -209,6 +209,7 @@ The root `parse` reads every line with `ContentLine.parse`, falling back to its 
 | Export | Signature | Notes |
 | --- | --- | --- |
 | `VCard.parse` | `(text) => Effect<ReadonlyArray<VCard>, VCardParseError>` | Runs when the Effect runs. |
+| `VCard.parseStream` | `(text: Stream<string, E, R>) => Stream<VCard, VCardParseError \| E, R>` | Emits each card as soon as its `END` line arrives, and holds only the card it is reading. Chunks may split the text anywhere. An error comes after the cards read before it. |
 | `VCard.parseResult` | `(text) => Result<ReadonlyArray<VCard>, VCardParseError>` | Synchronous. Lines outside cards are ignored. Fails on a malformed line inside a card (with `line` / `column`), an unclosed card, a card nested in another (except a vCard 2.1 `AGENT`), and a card without a known `VERSION` or an `FN`. |
 | `VCard.encode` / `encodeResult` | `(card \| cards, options?) => Effect<string, VCardEncodeError>` / `Result<…>` | Writes `BEGIN`, `VERSION:4.0`, the typed properties in a fixed order, then `extra` in its order; folds at 75 octets; CRLF. Fails when a value that is not TEXT contains a line break. `{ version: "3.0" }` writes vCard 3.0. |
 | `VCard.make` | `(fn) => VCard` | A minimal card. |

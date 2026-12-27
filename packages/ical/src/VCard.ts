@@ -29,7 +29,9 @@ import * as Order from "effect/Order";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
+import { type Block, blocks, positionIn } from "./blocks.js";
 import * as ContentLine from "./ContentLine.js";
 import * as Legacy from "./vcardLegacy.js";
 
@@ -626,9 +628,14 @@ const toCard = (
  *
  * @category parsing
  */
-export const parseResult = (text: string): Result.Result<ReadonlyArray<VCard>, VCardParseError> => {
+export const parseResult = (text: string): Result.Result<ReadonlyArray<VCard>, VCardParseError> =>
+  readBlock({ text, newlines: 0 });
+
+/** The cards in a part of the input. */
+const readBlock = (block: Block): Result.Result<ReadonlyArray<VCard>, VCardParseError> => {
+  const { text } = block;
   const failure = (message: string, offset: number) =>
-    new VCardParseError({ message, ...ContentLine.positionOf(text, offset) });
+    new VCardParseError({ message, ...positionIn(block, offset) });
   const lines = Arr.map(ContentLine.unfold(text), locate(0));
 
   /**
@@ -713,6 +720,113 @@ export const parseResult = (text: string): Result.Result<ReadonlyArray<VCard>, V
  */
 export const parse = (text: string): Effect.Effect<ReadonlyArray<VCard>, VCardParseError> =>
   Effect.suspend(() => Effect.fromResult(parseResult(text)));
+
+/** The card being read from a stream. */
+interface Unread {
+  /** How many cards are open, nested ones included. */
+  readonly depth: number;
+  /** The text since the outermost card's `BEGIN`. */
+  readonly card: Block;
+}
+
+const noCard: Unread = { depth: 0, card: { text: "", newlines: 0 } };
+
+type ReadCards = Result.Result<ReadonlyArray<VCard>, VCardParseError>;
+
+/** Where a block's text goes from one marker line to the next. */
+interface Section {
+  /** 1 for a `BEGIN`, -1 for an `END`, 0 for the text before the first marker. */
+  readonly step: 1 | 0 | -1;
+  readonly from: number;
+}
+
+const sections = (text: string): ReadonlyArray<Section> => [
+  { step: 0, from: 0 },
+  ...Arr.filterMap(ContentLine.unfold(text), (line) => {
+    if (!Str.toUpperCase(line.text).includes("VCARD")) {
+      return Result.failVoid;
+    }
+    const located = locate(0)(line);
+    return isBegin(located)
+      ? Result.succeed<Section>({ step: 1, from: line.offset })
+      : isEnd(located)
+        ? Result.succeed<Section>({ step: -1, from: line.offset })
+        : Result.failVoid;
+  }),
+];
+
+/**
+ * The cards that a block of lines closes; at the end of the input, `None`, a
+ * card still open is one that fails.
+ */
+const readCards = (
+  unread: Unread,
+  input: Option.Option<Block>,
+): readonly [Unread, ReadonlyArray<ReadCards>] => {
+  if (Option.isNone(input)) {
+    return [noCard, unread.depth > 0 ? [readBlock(unread.card)] : []];
+  }
+  const block = input.value;
+  const all = sections(block.text);
+  const [last, read] = Arr.mapAccum(
+    all,
+    unread,
+    ({ depth, card }: Unread, { step, from }, index) => {
+      const text = block.text.slice(from, all[index + 1]?.from);
+      const opened: Block =
+        depth === 0
+          ? { text, newlines: positionIn(block, from).line - 1 }
+          : { ...card, text: card.text + text };
+      const open = depth + step;
+      return step === -1 && open <= 0
+        ? [noCard, Option.some(readBlock(opened))]
+        : [open === 0 ? noCard : { depth: open, card: opened }, Option.none()];
+    },
+  );
+  return [last, Arr.getSomes(read)];
+};
+
+/**
+ * Parse vCards from a stream of text, emitting each card as soon as its `END`
+ * line arrives.
+ *
+ * It emits the cards that {@link parse} returns for the whole text. An error
+ * comes after the cards that were read before it. Only the card being read is
+ * held in memory.
+ *
+ * Chunks may split the text anywhere. Decode bytes with `Stream.decodeText`
+ * first.
+ *
+ * @example
+ * ```ts
+ * import { VCard } from "@thomasfosterau/effect-ical"
+ * import * as Console from "effect/Console"
+ * import * as Stream from "effect/Stream"
+ *
+ * const program = Stream.make(
+ *   "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Jane",
+ *   " Doe\r\nEND:VCARD\r\n"
+ * ).pipe(
+ *   VCard.parseStream,
+ *   Stream.runForEach((card) => Console.log(card.fn[0]?.value)) // "Jane Doe"
+ * )
+ * ```
+ *
+ * @category parsing
+ */
+export const parseStream = <E, R>(
+  text: Stream.Stream<string, E, R>,
+): Stream.Stream<VCard, VCardParseError | E, R> =>
+  text.pipe(
+    blocks,
+    Stream.mapAccum(() => noCard, readCards),
+    Stream.flatMap(
+      Result.match({
+        onFailure: (error): Stream.Stream<VCard, VCardParseError> => Stream.fail(error),
+        onSuccess: (cards) => Stream.fromIterable(cards),
+      }),
+    ),
+  );
 
 // ---------------------------------------------------------------------------
 // Encoding

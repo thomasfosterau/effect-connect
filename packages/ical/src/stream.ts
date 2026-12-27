@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
+import { type Block, blocks, positionIn } from "./blocks.js";
 import * as ContentLine from "./ContentLine.js";
 import {
   assemble,
@@ -63,10 +64,6 @@ export type CalendarPart = Data.TaggedEnum<{
  */
 export const CalendarPart = /*#__PURE__*/ Data.taggedEnum<CalendarPart>();
 
-// ---------------------------------------------------------------------------
-// Lines
-// ---------------------------------------------------------------------------
-
 /** One content line, its index in the input and where it starts. */
 interface InputLine {
   readonly content: Contents[number];
@@ -74,84 +71,24 @@ interface InputLine {
   readonly position: () => ContentLine.Position;
 }
 
-/** The text not yet split into lines. */
-interface Pending {
-  readonly text: string;
-  /** Whether `text` ends with a line ending, so that the next chunk starts a line. */
-  readonly atLineStart: boolean;
-  /** How many content lines, and how many `\n`, came before `text`. */
-  readonly lines: number;
-  readonly newlines: number;
-}
-
-const noText: Pending = { text: "", atLineStart: false, lines: 0, newlines: 0 };
-
-/** Whether text after a line ending starts a new content line, not a fold or an empty line. */
-const startsLine = (text: string): boolean => text !== "" && !" \t\r".includes(text.charAt(0));
-
-/** The lines of `text`, which `pending` came before. */
-const linesOf = (text: string, pending: Pending): ReadonlyArray<InputLine> =>
-  Arr.map(ContentLine.unfold(text), (line, index) => ({
-    content: parseContentLine(line.text),
-    index: pending.lines + index,
-    position: () => {
-      const { line: number, column } = ContentLine.positionOf(text, line.offset);
-      return { line: pending.newlines + number, column };
-    },
-  }));
-
-/**
- * The content lines that `chunk` completes. A line is complete once the next
- * one starts, since until then a fold may continue it. Only the new chunk is
- * searched, so a very long line costs no more in small chunks than in one.
- */
-const splitLines = (
-  pending: Pending,
-  chunk: string,
-): readonly [Pending, ReadonlyArray<InputLine>] => {
-  const segments = `${pending.atLineStart ? "\n" : ""}${chunk}`.split("\n");
-  const atLineStart = chunk === "" ? pending.atLineStart : chunk.endsWith("\n");
-  return Option.match(
-    Arr.findLastIndex(segments, (segment, index) => index > 0 && startsLine(segment)),
-    {
-      onNone: () => [{ ...pending, text: pending.text + chunk, atLineStart }, []],
-      onSome: (index) => {
-        const rest = Arr.join(Arr.drop(segments, index), "\n");
-        const text = pending.text + chunk.slice(0, chunk.length - rest.length);
-        const lines = linesOf(text, pending);
-        return [
-          {
-            text: rest,
-            atLineStart,
-            lines: pending.lines + lines.length,
-            newlines: pending.newlines + text.split("\n").length - 1,
-          },
-          lines,
-        ];
-      },
-    },
-  );
-};
-
-/** {@link splitLines}, and at the end of the input the lines left, then `None`. */
-const splitInput = (
-  pending: Pending,
-  input: Option.Option<string>,
-): readonly [Pending, ReadonlyArray<Option.Option<InputLine>>] =>
+/** The lines of a block, `before` lines into the input; at the end of the input, `None`. */
+const inputLines = (
+  before: number,
+  input: Option.Option<Block>,
+): readonly [number, ReadonlyArray<Option.Option<InputLine>>] =>
   Option.match(input, {
-    onNone: () => [
-      noText,
-      Arr.append(Arr.map(linesOf(pending.text, pending), Option.some), Option.none()),
-    ],
-    onSome: (chunk) => {
-      const [rest, lines] = splitLines(pending, chunk);
-      return [rest, Arr.map(lines, Option.some)];
+    onNone: () => [before, [Option.none()]],
+    onSome: (block) => {
+      const lines = Arr.map(ContentLine.unfold(block.text), ({ text, offset }, index) =>
+        Option.some({
+          content: parseContentLine(text),
+          index: before + index,
+          position: () => positionIn(block, offset),
+        }),
+      );
+      return [before + lines.length, lines];
     },
   });
-
-// ---------------------------------------------------------------------------
-// Components
-// ---------------------------------------------------------------------------
 
 /** The components open at a line, innermost first. */
 interface Open {
@@ -426,10 +363,8 @@ export const parseStream = <E, R>(
   text: Stream.Stream<string, E, R>,
 ): Stream.Stream<CalendarPart, ParseError | E, R> =>
   text.pipe(
-    Stream.map(Option.some),
-    // The end of the input, which a failed input does not reach.
-    Stream.concat(Stream.succeed(Option.none<string>())),
-    Stream.mapAccum(() => noText, splitInput),
+    blocks,
+    Stream.mapAccum(() => 0, inputLines),
     Stream.mapAccum((): State => State.Outside({ ended: false }), readInput),
     Stream.takeUntil((output) => !Output.$is("Part")(output)),
     Stream.flatMap(
