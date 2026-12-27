@@ -464,6 +464,58 @@ const thisWeek = (calendar: VCalendar) =>
 - An event that the user has declined still counts, because a calendar does not say whose it is. Leave such events out first.
 - Where periods overlap, `BUSY-UNAVAILABLE` is stronger than `BUSY`, and that than `BUSY-TENTATIVE`.
 
+## Invitations: `Itip`
+
+`Itip` makes and applies scheduling messages (iTIP, [RFC 5546](https://datatracker.ietf.org/doc/html/rfc5546)). A message is a `VCalendar` with a `METHOD`, and it is about one object: the event, to-do or journal entry with one `UID`, and the occurrences of it that are different.
+
+```ts
+import { Itip, type VCalendar } from "@thomasfosterau/effect-ical";
+import * as Effect from "effect/Effect";
+
+// The organizer invites, and an attendee accepts.
+const invite = (meeting: VCalendar) => Itip.request(meeting).pipe(Effect.flatMap(Itip.toMime));
+
+const accept = (invitation: VCalendar) =>
+  Itip.reply(invitation, { attendee: "me@example.com", answer: "ACCEPTED" });
+
+// Either of them receives something.
+const receive = (message: VCalendar, stored: VCalendar, sender: string) =>
+  Itip.apply(message, { stored, user: "me@example.com", sender });
+```
+
+| Export | Sent by | Method |
+| --- | --- | --- |
+| `request(calendar)` | organizer | `REQUEST`: an invitation, or a change to one |
+| `cancel(calendar, { recurrenceId? })` | organizer | `CANCEL`, with a raised `SEQUENCE` |
+| `publish(calendar)`, `add(added)` | organizer | `PUBLISH`, `ADD` |
+| `declineCounter(calendar, { attendee, recurrenceId?, comment? })` | organizer | `DECLINECOUNTER` |
+| `reply(calendar, { attendee, answer, recurrenceId?, delegateTo?, comment? })` | attendee | `REPLY` |
+| `counter(proposal)` | attendee | `COUNTER` |
+| `refresh(calendar, { attendee, recurrenceId?, comment? })` | attendee | `REFRESH` |
+
+- `cancel` and `reply` give `{ message, calendar }`: what to send, and the sender's own copy to store. The others give the message.
+- With a `recurrenceId` (a `Value.CalendarDate` or `Value.DateTime`, such as the one of an occurrence from `Recurrence.occurrences`) a message is about that occurrence alone.
+- Every message has a `DTSTAMP` of now and leaves out the sender's alarms. Raise the `sequence` yourself when you change the time of an object, before you call `request`.
+- `toMime(message)` gives the `contentType` and `body` of the part to put in an email (iMIP, [RFC 6047](https://datatracker.ietf.org/doc/html/rfc6047)). Sending it is up to you.
+- A message that cannot be made or used is an `ItipError`.
+
+`apply(message, { stored?, user, sender })` gives an `Outcome`:
+
+| Outcome | Meaning |
+| --- | --- |
+| `Updated { calendar }` | Store this |
+| `Outdated` | A later revision or answer is already there |
+| `Unknown` | There is no stored object, or not that occurrence |
+| `Uninvited { attendee }` | An answer from someone who is not on the list |
+| `NeedsRefresh` | An occurrence was added: send a `refresh` to get the whole object |
+| `Asked { method }` | A `REFRESH`, `COUNTER` or `DECLINECOUNTER`, for you or the user to decide on |
+
+- **`sender` is where the message really came from**, such as the `From` of an email whose signature was checked. Anyone can write any `ORGANIZER` or `ATTENDEE` in a message. It must be the organizer, or for an answer that attendee; otherwise `apply` fails. `{ unverified: true }` turns the check off, and then a stranger can cancel a meeting.
+- Messages may come in any order: the later revision wins (`SEQUENCE`, then `DTSTAMP`), and for answers the later one of each attendee. For that, the organizer's copy keeps the time of an answer in an `X-EFFECT-ICAL-ANSWERED` parameter, which messages leave out.
+- An invitation does not bring its alarms, and the user's own stay. The user's answer stays too, unless the organizer raised the `SEQUENCE`, which asks again.
+- What is cancelled stays in the calendar with the status `CANCELLED`, so that an older invitation cannot bring it back.
+- `VFREEBUSY` messages are not handled here.
+
 ## JSON: `JCal` and `JCard`
 
 `JCal` writes and reads a calendar as jCal ([RFC 7265](https://datatracker.ietf.org/doc/html/rfc7265)), and `JCard` a card as jCard ([RFC 7095](https://datatracker.ietf.org/doc/html/rfc7095)):
