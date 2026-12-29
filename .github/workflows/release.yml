@@ -210,7 +210,7 @@ jobs:
             version=$(jq -r .version <<<"$entry")
             tarball=$(jq -r .tarball <<<"$entry")
             sbom=$(jq -r .sbom <<<"$entry")
-            [[ "$name" =~ ^@thomasfosterau/effect-connect(-[a-z0-9]+)*$ ]] || { echo "::error::$name is not one of this repository's packages"; exit 1; }
+            [[ "$name" =~ ^@thomasfosterau/(effect-connect(-[a-z0-9]+)*|effect-ical)$ ]] || { echo "::error::$name is not one of this repository's packages"; exit 1; }
             [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::$name has version $version"; exit 1; }
             [ "$tarball" = "thomasfosterau-${name#@thomasfosterau/}-$version.tgz" ] || { echo "::error::$name@$version is in $tarball"; exit 1; }
             [ "$sbom" = "${tarball%.tgz}.cdx.json" ] || { echo "::error::$name@$version has SBOM $sbom"; exit 1; }
