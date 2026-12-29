@@ -57,6 +57,12 @@ const message = (overrides: Partial<typeof PushMessage.Encoded> = {}) =>
     ...overrides,
   });
 
+/** The wake-up message with no payload, as a real `PushMessage`. */
+const bareMessage = () =>
+  Schema.decodeSync(PushMessage)({
+    subscription: { endpoint: ENDPOINT, keys: { p256dh: UA_PUBLIC, auth: AUTH } },
+  });
+
 interface CapturedRequest {
   readonly url: string;
   readonly method: string;
@@ -306,8 +312,7 @@ describe("PushService.send", () => {
     it.effect("sends a bare wake-up with an empty body and the default TTL", () =>
       Effect.gen(function* () {
         const calls = yield* StubCalls;
-        const { payload: _, ...bare } = message();
-        yield* Effect.flatMap(PushService, (push) => push.send(bare));
+        yield* Effect.flatMap(PushService, (push) => push.send(bareMessage()));
         const request = call(calls);
         expect(request.body).toHaveLength(0);
         expect(request.headers.get("content-encoding")).toBeNull();
