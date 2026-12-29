@@ -38,6 +38,9 @@ import type * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "@thomasfosterau/effect-connect-alchemy-cloudflare";
 import { CloudflareTcpConnector } from "@thomasfosterau/effect-connect-cloudflare";
 import { NodeTcpConnector } from "@thomasfosterau/effect-connect-node";
+import * as Ical from "@thomasfosterau/effect-ical";
+import type * as ICalDav from "@thomasfosterau/effect-ical/CalDav";
+import type * as IWebDav from "@thomasfosterau/effect-ical/WebDav";
 import type * as Scope from "effect/Scope";
 import type * as Imap from "@thomasfosterau/effect-connect/Imap";
 import type * as Smtp from "@thomasfosterau/effect-connect/Smtp";
@@ -376,3 +379,15 @@ export type Checks = [
     Equals<Resend.ResendSendPayload["to"], readonly [string, ...Array<string>]>
   >,
 ];
+
+// ── ical ──────────────────────────────────────────────────────────────────
+
+export const calendar: Effect.Effect<Ical.VCalendar, Ical.ParseError> = Ical.parse("");
+export const calendarText: Effect.Effect<string, Ical.EncodeError> = Effect.flatMap(
+  calendar.pipe(Effect.orDie),
+  Ical.encode,
+);
+export type DtstartIsText = Assert<Equals<Ical.Event.Event["dtstart"], string>>;
+export type CalendarsNeedWebDav = Assert<
+  Equals<Effect.Services<ReturnType<typeof ICalDav.listCalendars>>, IWebDav.WebDav>
+>;

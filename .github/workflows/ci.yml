@@ -70,3 +70,23 @@ jobs:
       - name: CI
         # Format, lint and type checks don't depend on Node: the latest leg runs only ci:node.
         run: vp run ${{ matrix.node == 'lts' && 'ci' || 'ci:node' }}
+
+  integration:
+    name: integration (Radicale, SabreDAV)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Until it has proved stable: it installs the servers from the network.
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          version-file: pnpm-workspace.yaml
+          node-version: lts
+          cache: true
+          run-install: true
+      - run: vp run --filter ./packages/ical test:integration

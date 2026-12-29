@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // An example may end by naming what it made.
+    "noUnusedLocals": false
+  }
+}

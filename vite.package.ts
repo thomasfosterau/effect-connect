@@ -9,11 +9,18 @@ const cacheInputs = [
   { pattern: "pnpm-lock.yaml", base: "workspace" as const },
 ];
 
-/** `modules` are the `src/<Module>.ts` files each published as a `./<Module>` subpath. */
-export const packageConfig = (modules: ReadonlyArray<string>) =>
+/**
+ * `modules` are the `src/<Module>.ts` files each published as a `./<Module>`
+ * subpath; `tasks` are commands only this package has.
+ */
+export const packageConfig = (
+  modules: ReadonlyArray<string>,
+  tasks: Readonly<Record<string, { readonly command: string; readonly cache: false }>> = {},
+) =>
   defineConfig({
     run: {
       tasks: {
+        ...tasks,
         check: {
           command: "tsc -p tsconfig.json",
           dependsOn: [{ task: "check", from: "dependencies" }],

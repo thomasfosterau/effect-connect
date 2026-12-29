@@ -11,6 +11,20 @@
     "packages/react-email/src/index.ts",
     "packages/mjml/src/index.ts",
     "packages/l10n/src/index.ts",
+    "packages/ical/src/index.ts",
+    "packages/ical/src/CalDav.ts",
+    "packages/ical/src/CalendarFeed.ts",
+    "packages/ical/src/CardDav.ts",
+    "packages/ical/src/DavAuth.ts",
+    "packages/ical/src/DavDiscovery.ts",
+    "packages/ical/src/DavLock.ts",
+    "packages/ical/src/DavServer.ts",
+    "packages/ical/src/DavStorage.ts",
+    "packages/ical/src/DavSync.ts",
+    "packages/ical/src/DavXml.ts",
+    "packages/ical/src/WebDav.ts",
+    "packages/ical/tests/**/*.types.ts",
+    "packages/ical/examples/*.ts",
     "packages/node/src/index.ts",
     "packages/cloudflare/src/index.ts",
     "packages/alchemy-cloudflare/src/index.ts",
@@ -54,6 +68,7 @@
     "@thomasfosterau/effect-connect-react-email",
     "@thomasfosterau/effect-connect-mjml",
     "@thomasfosterau/effect-connect-l10n",
+    "@thomasfosterau/effect-ical",
     "@thomasfosterau/effect-connect-node",
     "@thomasfosterau/effect-connect-cloudflare",
     "cheerio",
@@ -127,6 +142,10 @@
         "patterns": ["packages/l10n/**"]
       },
       {
+        "name": "ical",
+        "patterns": ["packages/ical/**"]
+      },
+      {
         "name": "node",
         "patterns": ["packages/node/**"]
       },
@@ -189,6 +208,10 @@
         "allow": ["core"]
       },
       {
+        "from": "ical",
+        "allow": []
+      },
+      {
         "from": "node",
         "allow": ["core"]
       },
@@ -216,6 +239,7 @@
           "react-email",
           "mjml",
           "l10n",
+          "ical",
           "node",
           "cloudflare",
           "alchemy-cloudflare"

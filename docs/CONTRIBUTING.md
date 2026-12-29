@@ -19,6 +19,7 @@ The main branch is `trunk`. Branch off `trunk`, open a pull request into `trunk`
 | `vp check` | Format and lint, type-aware |
 | `vp run check` | The type gate: every package, the emitted declarations (`tests/dist-consumer`) and docgen, which type-checks and runs every JSDoc `@example` |
 | `vp run -r test:unit` | Unit tests, plus `tests/workerd`: sends run in the real Workers runtime against a stub origin and a loopback SMTP server (needs `openssl`) |
+| `vp run test:integration` | From `packages/ical`: its WebDAV clients against Radicale and SabreDAV, which it starts; needs uv or pipx, PHP and Composer |
 | `vp run -r build` | `vp pack` each package's `dist/` |
 | `vp run ci` | Everything CI runs, in the same order |
 | `vp test run path/to/file` | One test file, from inside its package |
@@ -32,13 +33,13 @@ The main branch is `trunk`. Branch off `trunk`, open a pull request into `trunk`
 - **Lint.** Fix findings in code. A rule is relaxed only by a file-scoped override in `vite.config.ts`, with its reason; no inline disables.
 - **Providers** go through `effect/http` (`HttpClient`), never `globalThis.fetch` or a vendor SDK, and apply the core's `Http` transport rules. A vendor error body is truncated before it reaches a message, and a credential never appears in one.
 - **Comments.** A file-level comment only when it gives real context, in under 50 words. JSDoc where it helps someone reading IntelliSense, adding to the signature rather than restating it; docgen requires `@since` on every export, and runs every `@example`, so an example is a complete program that needs no network. Inline comments only for what the code can't say. Don't reference issues, PRs or CI runs.
-- **Tests** follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md): they check logic (edge cases, regressions, security properties). Don't test what the type system or a lint enforces. Effect tests use `@effect/vitest` (`it.effect`, `it.layer`); other imports come from `vite-plus/test`, never `vitest`. `packages/core/tests/Fuzz.test.ts` feeds the parsers seeded mutations of valid input and lists the seeds that fail: add a new parser to it, and run it for longer after changing one (`FUZZ_RUNS=20000`). A bug it finds gets a test of its own. Stub HTTP at the `HttpClient` seam; nothing reaches a vendor. `vp run test:coverage` holds each package to the floors in the root `vite.config.ts`: raise one as coverage grows, never lower one to pass.
+- **Tests** follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md): they check logic (edge cases, regressions, security properties). Don't test what the type system or a lint enforces. Effect tests use `@effect/vitest` (`it.effect`, `it.layer`); other imports come from `vite-plus/test`, never `vitest`. `packages/core/tests/Fuzz.test.ts` feeds the core's parsers seeded mutations of valid input and lists the seeds that fail: add a new parser to it, and run it for longer after changing one (`FUZZ_RUNS=20000`). A bug it finds gets a test of its own. Stub HTTP at the `HttpClient` seam; nothing reaches a vendor. `vp run test:coverage` holds each package to the floors in the root `vite.config.ts`: raise one as coverage grows, never lower one to pass.
 
 ## Before pushing
 
 Run `vp run ci`, or the gates one at a time: `vp check`, `vp run check`, `vp run -r test:unit`, `vp run -r build`, `pnpm audit --audit-level high` (network). Say in the PR body which gates couldn't run.
 
-CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the suites and builds) on `latest`, with a read-only token and no secrets; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
+CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the suites and builds) on `latest`, with a read-only token and no secrets; a job of its own runs effect-ical's `test:integration` and may fail without failing the workflow; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
 
 ## Changesets
 
