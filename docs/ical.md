@@ -122,7 +122,7 @@ const text = encodeSync(calendar);
 
 ## Fluent builders
 
-`createCalendar(prodid)`, `createEvent()` and `createTodo()` return mutable builders (`CalendarBuilder`, `EventBuilder`, `TodoBuilder`) whose setters return the builder, so calls chain. `build()` returns a `Result` with the object model value, or with a `BuildError` when an event has no `dtstart` or a calendar no `prodid`. `buildUnsafe()` returns the value itself and throws that error, for when you know the value is complete. A to-do has no required property, so its `build()` returns the value and cannot fail.
+`createCalendar(prodid)`, `createEvent()` and `createTodo()` return mutable builders (`CalendarBuilder`, `EventBuilder`, `TodoBuilder`) whose setters return the builder, so calls chain. `build()` returns a `Result` with the object model value, or with a `BuildError` when an event has no `dtstart` or a calendar no `prodid`. `buildUnsafe()` returns the value itself and throws that error, for when you know the value is complete. A built event has the type `BuiltEvent`: a `VEvent` whose `dtstart` is not optional. A to-do has no required property, so its `build()` returns the value and cannot fail.
 
 `event(fn)` with an incomplete event keeps the chain going, and the calendar's `build()` then fails with the error of the first one. `CalendarBuilder` also has `toICalString()`, which throws, and `toICalEffect()`, which fails with a `BuildError` or an `EncodeError`.
 
@@ -147,7 +147,7 @@ const event = createEvent()
   .uid("solo@example.com")
   .dtstart("20240301T090000Z")
   .summary("Focus time")
-  .build(); // Result<VEvent, BuildError>
+  .build(); // Result<BuiltEvent, BuildError>
 ```
 
 Both events and to-dos have the setters `uid`, `dtstamp`, `dtstart`, `duration`, `summary`, `description`, `location`, `organizer`, `addAttendee`, `attendees`, `categories`, `classification`, `url`, `rrule`, `rdates`, `exdates`, `geo(lat, lon)`, `priority`, `resources`, `sequence`, `created`, `lastModified`, `recurrenceId`, `addRelatedTo`, `addAttachment`, `addComment`, `addContact`, `addRequestStatus`, `addConference`, `color`, `addImage`, `addAlarm` and `addDisplayAlarm(trigger, description?)`. An event also has `dtend`, `status` and `transparency`; a to-do has `due`, `status`, `percentComplete` (clamped to 0–100) and `completed`. Calendar setters: `prodid`, `calscale`, `method`, `name`, `description`, `uid`, `url`, `lastModified`, `categories`, `refreshInterval`, `source`, `color`, `addImage`, `addEvent`, `event(fn)`, `addTodo`, `todo(fn)`, `addJournal`, `addFreeBusy`, `addTimezone`.

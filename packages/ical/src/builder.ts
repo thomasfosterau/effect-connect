@@ -30,8 +30,16 @@ export class BuildError extends Schema.TaggedError<BuildError, { readonly brand:
   },
 ) {}
 
+/**
+ * What an {@link EventBuilder} makes: a `VEVENT` whose `dtstart` is certain,
+ * which a parsed one's is not.
+ *
+ * @since 0.16.0
+ */
+export type BuiltEvent = Types.VEvent & { dtstart: string };
+
 /** An event under construction is complete once it has a non-empty `dtstart`. */
-const isCompleteEvent = (event: Partial<Types.VEvent>): event is Types.VEvent =>
+const isCompleteEvent = (event: Partial<Types.VEvent>): event is BuiltEvent =>
   P.isTruthy(event.dtstart);
 
 /** A calendar under construction is complete once it has a non-empty `prodid`. */
@@ -365,7 +373,7 @@ export class EventBuilder extends ComponentBuilder {
   /**
    * The event, or a {@link BuildError} if `dtstart` is missing or empty.
    */
-  build(): Result.Result<Types.VEvent, BuildError> {
+  build(): Result.Result<BuiltEvent, BuildError> {
     return Result.liftPredicate(
       this.fields,
       isCompleteEvent,
@@ -377,7 +385,7 @@ export class EventBuilder extends ComponentBuilder {
    * The event. Throws the {@link BuildError} of `build()`, so use it only where
    * `dtstart` is certain.
    */
-  buildUnsafe(): Types.VEvent {
+  buildUnsafe(): BuiltEvent {
     return orThrow(this.build());
   }
 }
