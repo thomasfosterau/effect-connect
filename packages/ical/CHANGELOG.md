@@ -1,5 +1,158 @@
 # @thomasfosterau/effect-ical
 
+## 0.16.0
+
+### Minor Changes
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`6c8da99`](https://github.com/thomasfosterau/effect-connect/commit/6c8da99005954f4f01ea429973f56186180e5ea1) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - **Breaking:** the builders report a missing property in their types instead of throwing.
+  
+  - `build()` of an event or a calendar returns a `Result` with a `BuildError`. The new `buildUnsafe()` returns the value and throws, as `build()` did.
+  - `CalendarBuilder.event(fn)` no longer throws for an event without a `dtstart`. The calendar's `build()` fails with that error.
+  - `toICalEffect()` can fail with a `BuildError`. Before, it threw.
+  - An event from a builder has the type `BuiltEvent`, in which `dtstart` is always there.
+  - `build()` of a to-do is unchanged, because it cannot fail.
+  
+  To migrate, handle the `Result` (for example with `Effect.fromResult(builder.build())`), or call `buildUnsafe()` where you know that the value is complete.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`f7a870d`](https://github.com/thomasfosterau/effect-connect/commit/f7a870d453c11fc7cae5bcc25a0002729e26749c) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `CalDav`, a CalDAV client on top of `WebDav`: `listCalendars`, `makeCalendar` and `updateCalendar`; `getObject`, `getObjects`, `queryObjects` and `freeBusy`; `createObject` and `updateObject`, which never replace an object that has changed; and `splitByUid`, which splits an exported calendar into the objects a server stores. It is only at its own subpath, `@thomasfosterau/effect-ical/CalDav`, and needs the optional peer `@thomasfosterau/effect-xml`.
+  
+  `DavXml` gains `calendarDescription`, `calendarOrder` and `calendarTimezone`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`8481b0d`](https://github.com/thomasfosterau/effect-connect/commit/8481b0d923875b8ed72d3dab4ec5b4f515a41bea) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add scheduling to `CalDav` (RFC 6638): `availability` asks the server when people are busy, `updateParticipation` stores an attendee's answer unless the organizer has changed the event, and `deliveries` and `setDelivery` read and set who sends the messages. Objects have their `scheduleTag`. `DavXml` has `scheduleTag` and `parseScheduleResponse`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`e3a29eb`](https://github.com/thomasfosterau/effect-connect/commit/e3a29eba1682c22e723037682e6e31e44ccd07bd) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `CalendarFeed`, at its own subpath: `respond` answers a route of `effect/http` with a calendar that others can subscribe to, or with `304 Not Modified`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`b33adf9`](https://github.com/thomasfosterau/effect-connect/commit/b33adf99cefe112230b9165519183e7abcc8e558) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `CardDav`, a CardDAV client on top of `WebDav`: `listAddressBooks`, `makeAddressBook` and `updateAddressBook`; `getCard`, `getCards` and `queryCards`; `createCard` and `updateCard`, which never replace a card that has changed and write the vCard version the server takes. It is only at its own subpath, `@thomasfosterau/effect-ical/CardDav`, and needs the optional peer `@thomasfosterau/effect-xml`.
+  
+  `DavXml` gains `addressBookDescription`, `supportedAddressData` and `maxResourceSize`, and `WebDav` gains `normalizeUrl` and `resolveUrl`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`bc58334`](https://github.com/thomasfosterau/effect-connect/commit/bc5833451afdc7f7fcdcbf587415bca47c2d081f) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Conformance`, opt-in checks of a calendar against RFC 5545 (and RFC 4791 for a CalDAV resource) and of a contact card against RFC 6350. `Conformance.validate` and `Conformance.validateCard` list the issues; `Conformance.orFail` fails when one is an error.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`8299995`](https://github.com/thomasfosterau/effect-connect/commit/82999951d0b055b1222668b3fa6dc65f4c81fac6) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DavAuth`, sign-in for WebDAV servers as transforms of the `HttpClient` of `effect/http`: `basic`, `bearer` (with a refresh after a 401) and `digest`. Each signs in only to the hosts you name, over HTTPS unless you name an `http://` origin. It is only at its own subpath, `@thomasfosterau/effect-ical/DavAuth`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`b28c13a`](https://github.com/thomasfosterau/effect-connect/commit/b28c13a88102dfcee424f9a3355755978ed98f9c) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DavDiscovery`: `discover("me@example.com", { service: "caldav" })` finds a user's calendars or address books through DNS and `/.well-known/` (RFC 6764), the user's principal and its home sets. DNS lookups need a `DnsResolver` (`nodeResolver` makes one from `node:dns/promises`); a host outside the domain is refused unless you trust it.
+  
+  It is only at its own subpath, `@thomasfosterau/effect-ical/DavDiscovery`, and needs the optional peer `@thomasfosterau/effect-xml`. `WebDav` also has `resolveUrl`, and `DavXml` has the properties `calendarUserAddresses`, `scheduleInbox` and `scheduleOutbox`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`72eaeda`](https://github.com/thomasfosterau/effect-connect/commit/72eaeda065fe148a140c0e68d5526b32d89ec8aa) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DavLock`, at its own subpath: `withLock` runs a program while it has a lock on a WebDAV resource, refreshes the lock, and gives it back. `WebDav` fails with `DavLocked` for status 423. `CalDav.searchPrincipals` finds people on the server. `DavXml` reads `owner`, `acl`, `principalCollections` and `lockDiscovery`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`cf5c48c`](https://github.com/thomasfosterau/effect-connect/commit/cf5c48c7c010a21a59cd287dfb1af2290c6c281d) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DavServer`, a CalDAV and CardDAV server for a route of `effect/http`, and `DavStorage`, the service where it keeps calendars and address books, with one in memory (`DavStorage.layerMemory`). It makes and changes collections, stores objects with ETags after checking them, and answers searches, busy times, multigets and `sync-collection`. They are only at their own subpaths, `@thomasfosterau/effect-ical/DavServer` and `@thomasfosterau/effect-ical/DavStorage`, and need the optional peer `@thomasfosterau/effect-xml`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`e20510f`](https://github.com/thomasfosterau/effect-connect/commit/e20510ff95234138da1eaedf02702ad77b1da0bb) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DavSync`, which keeps a copy of a calendar or address book up to date. `sync` gives a stream of batches, each with what changed, what is gone and the state to store. It uses `sync-collection` (RFC 6578) and falls back to a full list when the token has expired, or to comparing ETags where the server does not have it. `WebDav` gains `normalizeUrl`, a key for URLs, and `resolveUrl`.
+  
+  It is only at its own subpath, `@thomasfosterau/effect-ical/DavSync`, and needs the optional peer `@thomasfosterau/effect-xml`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`8a5a90f`](https://github.com/thomasfosterau/effect-connect/commit/8a5a90f4203a050b0e066a2abdf89b9a9fea64a5) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `DavXml`, the XML bodies of WebDAV, CalDAV, CardDAV and collection sync: `parseMultistatus` and `parseError` read responses, `propfind`, `propertyUpdate`, `mkcol`, `mkcalendar` and the `REPORT` writers write requests, and `readProperty` decodes common properties (`getEtag`, `resourceType`, `calendarHomeSet`, …). It does no I/O.
+  
+  It is only at its own subpath, `@thomasfosterau/effect-ical/DavXml`, and needs `@thomasfosterau/effect-xml`, a new **optional** peer dependency. If you do not import it, you need not install anything.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`d2545cb`](https://github.com/thomasfosterau/effect-connect/commit/d2545cbb366b58999d4bc598f2a68a6c952e6ad3) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `FreeBusy`: the periods that the events of a calendar make someone busy (`FreeBusy.fromCalendar`), put together with `FreeBusy.merge`, and `VFREEBUSY` components made from periods and read (`FreeBusy.make`, `FreeBusy.read`).
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`da88ffa`](https://github.com/thomasfosterau/effect-connect/commit/da88ffa0db93f68884ccd1c7ffc01d28bc3e1546) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Itip`, scheduling messages (iTIP): `request`, `cancel`, `publish`, `add` and `declineCounter` for an organizer, `reply`, `counter` and `refresh` for an attendee, `apply`, which puts a received message into the stored object, and `toMime`, the part of an email that carries one.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`919221e`](https://github.com/thomasfosterau/effect-connect/commit/919221ec627b35e7eccb57dbdac6c7eb5043ea68) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `JCal` and `JCard`, which write and read calendars as jCal (RFC 7265) and cards as jCard (RFC 7095). Unknown properties, parameters and components are kept.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`ba02c0c`](https://github.com/thomasfosterau/effect-connect/commit/ba02c0cf175430d7523c5d8c8118dff1fd405d26) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Keep every line of a property that repeats. When a component repeats a property that the model holds once, such as `DESCRIPTION` in a `VJOURNAL`, `TZNAME`, or `ATTACH` in an alarm, the field now holds the first line with a value, and the others are in `extra`. Before, the field held the last line and the others were lost.
+  
+  `Conformance.validate` now reports a typed property that repeats when RFC 5545 forbids it.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`e9fbc91`](https://github.com/thomasfosterau/effect-connect/commit/e9fbc91be9ddf6982058dd11748cae1b717bf054) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - effect-ical is now part of the effect-connect repository, and from this version its version number is that of the other packages there. The package's name and entry points stay the same. It now needs `effect` 4.1.0 or newer, because sign-in and calendar feeds use `effect/crypto`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`c17b5e4`](https://github.com/thomasfosterau/effect-connect/commit/c17b5e41efb2a6700fd19bed0d60c72111afab76) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Recurrence.occurrences`: a stream of when a calendar's events, to-dos and journal entries happen between two instants, with recurrence rules, extra and excluded dates and changed occurrences worked out. `TimeZone.zoneOf` gives the zone that a date-time is in.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`1dd801d`](https://github.com/thomasfosterau/effect-connect/commit/1dd801d461a35b143e3fc4df16e2af005e2ec778) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Read names in any case, and make `Calendar.decode` read what `parse` reads.
+  
+  - Component names are case-insensitive, as RFC 5545 says. `BEGIN:vevent` … `END:VEVENT` is now an event; before, it was dropped or kept as an unknown component. The name of an unknown component is upper-cased, as property names are.
+  - `Calendar.decode` uses the root parser instead of its own line reader. It now handles folded lines, parameters (`NAME;LANGUAGE=en:Team`), escaped text and lower-case names, and no longer takes an event's `DESCRIPTION` for the calendar's.
+  - `Calendar.decode` now fails where `parse` does: on a missing `VERSION`, a line without a `:`, or a calendar that is never closed. Error messages are the parser's. A `CALSCALE` other than `GREGORIAN` is a `ParseError` instead of a defect, and `gregorian` in any case is accepted.
+  - Parsing is a little faster: looking up a property name no longer scans a list.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`e2162bc`](https://github.com/thomasfosterau/effect-connect/commit/e2162bc2a5cd178eb71c500b755b0e3ddbe9238e) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - **Breaking (types only):** make the properties optional that `parse` does not check. The types promised them, but a file may lack them, so code that trusted the types could crash.
+  
+  - `VEvent.dtstart`
+  - `VFreeBusy.dtstart` and `VFreeBusy.dtend`
+  - `VTimezone.tzid`, and the `dtstart`, `tzoffsetfrom` and `tzoffsetto` of an `Observance`
+  - `VAlarm.action` and `VAlarm.trigger`
+  
+  They also promised that `status`, `class`, `transp` and the `action` of an alarm are one of the values of RFC 5545. These can now be any string, and editors still suggest the known ones.
+  
+  What the parser returns and the encoder writes is unchanged. `TimeZone.fromVTimezone` now fails for a definition without a `TZID`.
+  
+  To migrate, handle `undefined` where you read one of the optional properties, and any other string where you pass one of those values on as its narrow type. `Conformance` says what a calendar lacks.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`b913d0e`](https://github.com/thomasfosterau/effect-connect/commit/b913d0e282a8147378cc57aaae0d166456b9be3a) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Give `ParseError` a `reason`, so that code can tell a missing `VERSION` from a line that is not a content line without reading the message. It is one of `NoCalendar`, `UnclosedCalendar`, `InvalidLine`, `TooDeep`, `MissingVersion`, `UnsupportedVersion`, `MissingProdid`, `UnsupportedCalscale` and `InvalidJson`.
+  
+  **Breaking** only for code that makes a `ParseError` itself: `reason` is required.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`3fb09d5`](https://github.com/thomasfosterau/effect-connect/commit/3fb09d582194f211d7c99801d1e5cd56685d1383) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `parseStream` and `VCard.parseStream`, which parse a `Stream` of text and emit each component or card as soon as it is complete.
+  
+  Only the component or card being read is held in memory, so a feed or an address book of any size can be read.
+  
+  - `parseStream` emits `CalendarPart`s: the calendar's own properties (`Calendar`), a component of a type the model has a list for (`Component`), or any other component (`Unknown`). They hold what `parse` returns for the same text, except that `VERSION` and `PRODID` must come before the first component.
+  - `VCard.parseStream` emits the cards that `VCard.parse` returns.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`a2f3b75`](https://github.com/thomasfosterau/effect-connect/commit/a2f3b75b0cd80feae90a1ee6efdeee5e789a36b4) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Reading and writing vCard 3.0 understands `X-APPLE-OMIT-YEAR`: a birthday without a year is `BDAY:--0502` in the model, not one in 1604, and is written to 3.0 as Apple does. `TimeZone.named` knows `tzone://Microsoft/Utc`, which Exchange writes for UTC.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`66b628a`](https://github.com/thomasfosterau/effect-connect/commit/66b628a60a1ab6815f83ca5b720d8b01b215157c) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Recurrence`: `Recurrence.dates(rule, start)` is a stream of the dates that a recurrence rule gives, of the same type as `start` and worked out as you read them.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`7f4c3d4`](https://github.com/thomasfosterau/effect-connect/commit/7f4c3d49a819c0a50b94bab7455e40e20012306b) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Stop a line break in a value from adding content lines to the output. Before, a `summary`, `url` or `organizer` taken from user input could add attendees or whole events to an invite.
+  
+  - `Calendar.encode`, `Event.encode` and `Todo.encode` escape TEXT values and fold long lines, as the root `encode` does. They also write every property that is set: `Event.encode` left out `RDATE` and `EXDATE`, and `Calendar.encode` wrote only a few properties of each event and to-do. `Calendar.encode` now writes them in the root encoder's order.
+  - Every encoder refuses a line break in a value that is not TEXT (`URL`, `ORGANIZER`, `TEL`, dates, `extra` lines), and a line break or delimiter in a property, parameter, group or component name. `encode`, `encodeResult` and `encodeSync` report an `EncodeError`, `VCard.encode` a `VCardEncodeError`.
+  - `CRLF` and a lone `CR` in a TEXT or parameter value are written as one escaped newline. Before, the `CR` was written raw.
+  - Folding is much faster on long lines; its output is unchanged.
+  
+  If you escaped values yourself before passing them to the pipeable encoders, stop: they would now be escaped twice.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`caee7e0`](https://github.com/thomasfosterau/effect-connect/commit/caee7e06dc41d7a406c9649fe9697bb5140b5266) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Read and write every TEXT property as TEXT.
+  
+  `UID`, `PRODID`, `TZID`, `VERSION`, `CALSCALE`, `METHOD`, `ACTION`, `STATUS` and `CLASS` are now unescaped when read and escaped when written, as `SUMMARY` and the others already were.
+  
+  - A `VTIMEZONE` with `TZID:Canberra\, Melbourne` now has the `tzid` `Canberra, Melbourne`, the same text as the `TZID` parameter that refers to it.
+  - A `UID` that holds a comma or a semicolon reads as the application wrote it.
+  - Pass these values without escapes: a value that you escaped yourself is now escaped twice.
+  - A line break in one of them is written as `\n` instead of failing with an `EncodeError`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`161d239`](https://github.com/thomasfosterau/effect-connect/commit/161d23918ae61cc56d37c700d3d266c5afa78b99) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `TimeZone`, which finds what a `TZID` means: `TimeZone.toUtc` gives the instant of a `Value.DateTime` and `TimeZone.fromUtc` the wall-clock time of an instant. A `TZID` is looked up in the calendar's own `VTIMEZONE`s (`TimeZone.withCalendar`), then by its IANA or Windows name.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`b18bff5`](https://github.com/thomasfosterau/effect-connect/commit/b18bff514fd607237ce54ae0565413836c43d8a0) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - **Breaking:** report a value that is not safe to write as a typed error everywhere. A line break in a `url` or an `organizer` is what bad form input looks like, so it should be in the type.
+  
+  - `Event.encode`, `Todo.encode` and `Calendar.encode` fail with an `EncodeError`. Before, their type had no error.
+  - `ContentLine.format` returns a `Result<string, ContentLineError>`. Before, it returned the string.
+  
+  To migrate, handle `EncodeError` (for example with `Effect.catchTag("EncodeError", …)`, or `Effect.orDie` for values you trust), and read the text of `ContentLine.format(line)` with `Result.match`, or with `Result.getOrThrow` for a line you trust.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`8644906`](https://github.com/thomasfosterau/effect-connect/commit/864490655da097fddee7ed0de5bacf5c51b1ce3d) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Type the rest of RFC 5545 and RFC 7986: `SEQUENCE`, `CREATED`, `LAST-MODIFIED`, `RECURRENCE-ID`, `RELATED-TO`, `ATTACH`, `COMMENT`, `CONTACT`, `REQUEST-STATUS`, `COLOR` and `IMAGE` on events, to-dos and journal entries; `TRANSP`, `GEO`, `RESOURCES` and `CONFERENCE`; the properties to-dos, journal entries, free/busy, time zone observances and alarms lacked; and the RFC 7986 properties of a calendar. The builders and the `Event`, `Todo` and `Calendar` modules have setters for them.
+  
+  **What the parser returns for these properties changes:**
+  
+  - They leave `extra`. A property is in its field or in `extra`, never both.
+  - `event["recurrence-id"]`, `["related-to"]`, `["request-status"]` and `calendar.extra`'s `REFRESH-INTERVAL` are now `recurid`, `related`, `rstatus` and `refresh`.
+  - `attach` (but not an alarm's), `comment` (all but a time zone's), `contact` (but not free/busy's), `related`, `rstatus`, `image`, `conference` and `resources` are arrays.
+  - `geo` is `{ lat, lon }` and `freebusy` an array of `{ type, periods }`, as their types always said. A malformed one stays in `extra`.
+  - An untyped property named like a field of the model (`ALARMS`, `COMPONENTS`) no longer fills that field.
+  
+  The encoder adds the `VALUE` parameter RFC 7986 requires on `IMAGE`, `CONFERENCE`, `SOURCE` and `REFRESH-INTERVAL` when a component's `parameters` do not give one.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`57a6f03`](https://github.com/thomasfosterau/effect-connect/commit/57a6f036dbe13cf70a2a27b3bc091e6c09a8aaa7) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Value`, the value types of RFC 5545 §3.3 as Effect Schemas: dates, date-times, durations, periods, UTC offsets, recurrence rules, booleans, integers and floats. It is also at its own subpath, `@thomasfosterau/effect-ical/Value`.
+  
+  - `Value.readDates(event, "DTSTART")` reads a date property with its `TZID` and `VALUE`, and `Value.read` any other property with a schema. A `ValueError` names the property and the text that failed.
+  - `Value.formatDate` gives the text and parameters to write a date with.
+  - `Value.DateAndOrTimeFromString`, `Value.TimestampFromString` and `Value.LanguageTag` cover the types that only vCard has, such as a `BDAY` of `--0412`.
+  - The object model does not change: it keeps every value as text.
+  
+  `Conformance.validate` now also reports a date that does not exist, such as 30 February.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`978d670`](https://github.com/thomasfosterau/effect-connect/commit/978d670ee76ff731e3d263d8df0953c0bfbdeb1d) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `VCard.parse` and `VCard.parseResult` read vCard 3.0 and 2.1 cards, which failed before, into the vCard 4.0 model. The new optional `sourceVersion` field says which version a card was read from.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`6b3d1ba`](https://github.com/thomasfosterau/effect-connect/commit/6b3d1baca6ef23d6ce8b477bb826780945ba6e12) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `VCard.encode` and `VCard.encodeResult` take `{ version: "3.0" }` to write vCard 3.0. Without it they write vCard 4.0 as before.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`b7d5435`](https://github.com/thomasfosterau/effect-connect/commit/b7d543571232f0ec3d796c99cfc1bccc7876dea8) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `WebDav`, a WebDAV client as an Effect service: `propfind`, `proppatch`, `report`, `mkcol`, `get`, `put`, `delete`, `copy`, `move`, `options`, and `execute` for any other method. It sends its requests with the `HttpClient` you provide, fails with an error for each kind of refusal (`DavNotFound`, `DavPreconditionFailed`, …), and has `isSameUrl` to compare URLs however they are percent-encoded.
+  
+  It is only at its own subpath, `@thomasfosterau/effect-ical/WebDav`, and needs the optional peer `@thomasfosterau/effect-xml`.
+
+- [#334](https://github.com/thomasfosterau/effect-connect/pull/334) [`1d3071a`](https://github.com/thomasfosterau/effect-connect/commit/1d3071a28875c577d377853f84a71b791575de2c) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `TimeZone.addVTimezones`, which gives a calendar a `VTIMEZONE` for each `TZID` that it uses and does not define, and `TimeZone.toVTimezone`, which makes one from the offsets of a zone.
+
 ## 0.1.2
 
 ### Patch Changes
