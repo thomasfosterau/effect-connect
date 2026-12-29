@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-ical",
-  "version": "0.1.2",
+  "version": "0.16.0",
   "description": "iCalendar (RFC 5545) and vCard (RFC 6350) encoding and decoding for Effect: typed components, parsers, encoders and pipeable builders.",
   "keywords": [
     "calendar",

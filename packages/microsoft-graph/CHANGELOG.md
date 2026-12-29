@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-connect-microsoft-graph
 
+## 0.16.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @thomasfosterau/effect-connect@0.16.0
+
 ## 0.15.0
 
 ### Minor Changes
