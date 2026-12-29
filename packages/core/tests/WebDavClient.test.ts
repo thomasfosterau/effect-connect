@@ -100,10 +100,10 @@ const server = () => {
     const locked =
       Option.isSome(state.lock) &&
       !Option.contains(header(request, "if"), `(<${Option.getOrElse(state.lock, () => "")}>)`);
-    const stale = Option.match(header(request, "if-match"), {
-      onNone: () => false,
-      onSome: (etag) => !Option.exists(node, (n) => n !== "collection" && n.etag === etag),
-    });
+    const stale = Option.exists(
+      header(request, "if-match"),
+      (etag) => !Option.exists(node, (n) => n !== "collection" && n.etag === etag),
+    );
     if (locked) return empty(423);
     if (!hasParent(path)) return empty(409);
     if ((Option.contains(header(request, "if-none-match"), "*") && Option.isSome(node)) || stale)

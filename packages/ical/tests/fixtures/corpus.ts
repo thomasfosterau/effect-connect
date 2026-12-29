@@ -696,7 +696,7 @@ const moduleScenarios = (run: Run): R.ReadonlyRecord<string, () => Observed> => 
         ),
       ),
     );
-    return { event: { ...event }, encoded: run(Event.encode(event)) };
+    return { event, encoded: run(Event.encode(event)) };
   },
   revisionProperties: () =>
     run(
@@ -791,12 +791,12 @@ const moduleScenarios = (run: Run): R.ReadonlyRecord<string, () => Observed> => 
         ),
       ),
     );
-    return { todo: { ...todo }, encoded: run(Todo.encode(todo)) };
+    return { todo, encoded: run(Todo.encode(todo)) };
   },
-  todoNegativePercent: () => ({ ...Todo.withPercent(-5)(Todo.make()) }),
+  todoNegativePercent: () => Todo.withPercent(-5)(Todo.make()),
   calendarDefaults: () => ({
-    made: { ...Calendar.make("-//Made//EN") },
-    built: { ...Calendar.build(Calendar.builder()) },
+    made: Calendar.make("-//Made//EN"),
+    built: Calendar.build(Calendar.builder()),
   }),
   calendarEverything: () => {
     const event = Event.withStatus("CONFIRMED")(
