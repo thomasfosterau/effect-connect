@@ -114,6 +114,12 @@ catalogs:
     alchemy: 2.0.0-beta.87
     effect: ^4.1.0
 
+auditConfig:
+  # html-minifier-terser, bundled by mjml-browser, has no patched release. It
+  # runs only with mjml's `minify` option, which effect-connect-mjml never sets.
+  ignoreGhsas:
+    - GHSA-8hjf-fpv2-qp3w
+    - GHSA-fqqw-8w82-9whr
 overrides:
   # One copy, at the release `@alchemy.run/github` beta.87 uses. Move it with
   # alchemy; beta.88 uses the one alchemy-github asks for, so drop it then.
