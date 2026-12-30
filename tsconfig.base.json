@@ -29,6 +29,9 @@
         "name": "@effect/language-service",
         // Warnings show in the editor without failing the patched `tsc`.
         "ignoreEffectWarningsInTscExitCode": true,
+        // The core and effect-ical each parse XML with a release of their own, and
+        // tests/workerd bundles both. Neither passes the other an XML value.
+        "allowedDuplicatedPackages": ["@thomasfosterau/effect-xml"],
         "diagnosticSeverity": {
           "abortControllerInEffect": "warning",
           "asyncFunction": "warning",

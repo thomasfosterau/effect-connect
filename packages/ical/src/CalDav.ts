@@ -17,6 +17,7 @@ import * as Arr from "effect/Array";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import * as Random from "effect/Random";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
@@ -237,14 +238,25 @@ const componentValues = (components: ReadonlyArray<string>): ReadonlyArray<Xml.X
         ),
       ];
 
+/** The `fetch` of Cloudflare Workers takes only the methods it knows, and throws this before it sends anything. */
+const isRefusedByFetch = ({
+  reason,
+}: Extract<WebDav.DavError, { readonly _tag: "HttpClientError" }>): boolean =>
+  P.isTagged(reason, "TransportError") &&
+  reason.cause instanceof TypeError &&
+  Str.includes("MKCALENDAR")(reason.cause.message);
+
 const isUnsupportedMethod = (error: WebDav.DavError | DavXml.DavXmlError): boolean =>
-  "conditions" in error && (error.status === 405 || error.status === 501);
+  P.isTagged(error, "HttpClientError")
+    ? isRefusedByFetch(error)
+    : "conditions" in error && (error.status === 405 || error.status === 501);
 
 /**
  * Make a calendar at a URL, usually one below the user's calendar home. It
  * accepts only the `components` given, or what the server chooses. A server
  * without `MKCALENDAR` is asked with extended `MKCOL` (RFC 5689) instead; some,
- * such as Google's, have neither.
+ * such as Google's, have neither. Cloudflare Workers' `fetch` can't send
+ * `MKCALENDAR`, so there it is always `MKCOL`.
  *
  * @since 0.16.0
  */

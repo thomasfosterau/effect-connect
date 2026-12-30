@@ -740,6 +740,7 @@ A server stores one object for each `UID`: an event with all its instances, a to
 | `updateObject({ url, calendar, etag })` | `{ url, etag? }`. Only if the object still has that `etag`. |
 
 - To delete an object or a calendar, use `delete` of `WebDav`.
+- `makeCalendar` sends `MKCALENDAR`, or an extended `MKCOL` where the server lacks it. The `fetch` of Cloudflare Workers refuses `MKCALENDAR`, so a calendar made from a Worker needs a server with extended `MKCOL`.
 - Objects from a query with `expand` or `limitInstances` have no `etag`, because writing one back would lose instances. Read the object with `getObject` to change it.
 - A write whose result has no `etag` may have been changed by the server, so read the object again before you update it.
 - `DavPreconditionFailed` means that the object has changed since you read it, or that there is one at the new URL. `CalendarUidConflict` means that an object at another URL has the `UID`; `existing` is its URL if the server says. `CalDavError` is a refused property, or a calendar that cannot be stored as one object.

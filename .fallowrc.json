@@ -256,7 +256,8 @@
           "react-email",
           "mjml",
           "l10n",
-          "cloudflare"
+          "cloudflare",
+          "ical"
         ]
       }
     ]
