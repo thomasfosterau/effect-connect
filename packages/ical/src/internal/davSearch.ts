@@ -536,10 +536,7 @@ export const limitInstances = Effect.fn(function* (object: CalendarObject, span:
       if (component.recurid === undefined || (yield* happens(object, component, span))) {
         return true;
       }
-      const isAll = Arr.some(
-        component.parameters?.["recurid"]?.[0] ?? [],
-        (parameter) => parameter.name === "RANGE",
-      );
+      const isAll = Arr.isReadonlyArrayNonEmpty(Scheduled.rangeOf(component));
       const [id] = yield* instantsOf(object, component, "RECURRENCE-ID");
       return (
         isAll ||

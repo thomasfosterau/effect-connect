@@ -212,7 +212,9 @@ type Reader = ReturnType<typeof reader>;
 const latest = (changes: ReadonlyArray<Change>): ReadonlyArray<Change> =>
   Arr.map(R.values(Arr.groupBy(changes, ({ at, isRange }) => `${at} ${String(isRange)}`)), (same) =>
     Arr.reduce(same, Arr.headNonEmpty(same), (best, next) =>
-      (next.source.component.sequence ?? 0) >= (best.source.component.sequence ?? 0) ? next : best,
+      (next.source.component.sequence?.value ?? 0) >= (best.source.component.sequence?.value ?? 0)
+        ? next
+        : best,
     ),
   );
 
@@ -459,7 +461,7 @@ export const occurrences = (
       ({ component, index }) =>
         component.uid === undefined
           ? `no UID ${index}`
-          : `${component.component} UID ${component.uid}`,
+          : `${component.component} UID ${component.uid.value}`,
     ),
   );
   const prepared = Effect.forEach(

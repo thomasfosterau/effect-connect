@@ -19,8 +19,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as ContentLine from "./ContentLine.ts";
-import { extraLines, type Typed, typedValues } from "./internal/fields.ts";
-import { fieldName } from "./internal/properties.ts";
+import { extraLines, parametersOf, type Typed, typedProperties } from "./internal/fields.ts";
 import type * as Model from "./Model.ts";
 import * as Value from "./Value.ts";
 import type * as VCard from "./VCard.ts";
@@ -206,7 +205,7 @@ const propertyTables: R.ReadonlyRecord<string, PropertyTable> = {
 
 /** How many times a component holds a property. */
 const occurrences = (subject: Subject, name: string): number =>
-  typedValues(subject, name).length + extraLines(subject.component, name).length;
+  typedProperties(subject, name).length + extraLines(subject.component, name).length;
 
 const hasMethod = (calendar: Model.VCalendar): boolean =>
   occurrences({ type: "VCALENDAR", path: [], component: calendar }, "METHOD") > 0;
@@ -258,25 +257,25 @@ interface DateValue {
   readonly zone: string;
 }
 
-const parameterOf = (component: Model.Preserved, name: string, parameter: string): string =>
+const zoneOf = (parameters: ReadonlyArray<ContentLine.Parameter>): string =>
   Option.getOrElse(
     Option.flatMap(
-      Arr.findFirst(
-        component.parameters?.[fieldName(name)]?.[0] ?? [],
-        (p) => p.name === parameter,
-      ),
+      Arr.findFirst(parameters, ({ name }) => name === "TZID"),
       ({ values }) => Arr.head(values),
     ),
     () => "",
   );
 
 const dateOf = (subject: Subject, name: string): Option.Option<Result.Result<DateValue, string>> =>
-  Option.map(Option.filter(Arr.head(typedValues(subject, name)), P.isString), (value) =>
-    Option.match(dateKind(value), {
-      onNone: () => Result.fail(value),
-      onSome: (kind) =>
-        Result.succeed({ value, kind, zone: parameterOf(subject.component, name, "TZID") }),
-    }),
+  Option.flatMap(Arr.head(typedProperties(subject, name)), ({ value, parameters = [] }) =>
+    P.isString(value)
+      ? Option.some(
+          Option.match(dateKind(value), {
+            onNone: () => Result.fail(value),
+            onSome: (kind) => Result.succeed({ value, kind, zone: zoneOf(parameters) }),
+          }),
+        )
+      : Option.none(),
   );
 
 type ReadDate = ReturnType<typeof dateOf>;
@@ -387,7 +386,7 @@ const check = (subject: Subject): Issues =>
 const checkAlarms = (parent: Path, alarms?: ReadonlyArray<Model.VAlarm>): Issues =>
   Arr.flatMap(subjects("VALARM", parent, "alarms", alarms), (subject) => [
     ...check(subject),
-    ...checkAlarm(subject, Str.toUpperCase(subject.component.action ?? "")),
+    ...checkAlarm(subject, Str.toUpperCase(subject.component.action?.value ?? "")),
   ]);
 
 const checkTimezone = (subject: Subject & { readonly component: Model.VTimezone }): Issues => {
@@ -425,11 +424,10 @@ const entries = (calendar: Model.VCalendar): ReadonlyArray<Subject> => [
 
 const caldav = "RFC 4791 §4.1";
 
-/** Every parameter in a component, its sub-components included. */
-const parametersIn = (component: Model.Preserved): ReadonlyArray<ContentLine.Parameter> => [
-  ...Arr.flatten(Arr.flatten(R.values(component.parameters ?? {}))),
-  ...Arr.flatMap(component.extra ?? [], ({ parameters }) => parameters),
-  ...Arr.flatMap(component.components ?? [], unknownParameters),
+/** Every parameter in a component, its sub-components of an unknown type included. */
+const parametersIn = (subject: Subject): ReadonlyArray<ContentLine.Parameter> => [
+  ...parametersOf(subject),
+  ...Arr.flatMap(subject.component.components ?? [], unknownParameters),
 ];
 
 const unknownParameters = ({
@@ -441,15 +439,13 @@ const unknownParameters = ({
 ];
 
 const checkTimezonesDefined = (calendar: Model.VCalendar): Issues => {
-  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid);
-  const alarms = Arr.flatMap(
-    [...(calendar.events ?? []), ...(calendar.todos ?? [])],
-    (component) => component.alarms ?? [],
+  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid?.value);
+  const alarms = Arr.flatMap([...(calendar.events ?? []), ...(calendar.todos ?? [])], (component) =>
+    subjects("VALARM", [], "alarms", component.alarms),
   );
-  const used = Arr.flatMap(
-    [calendar, ...Arr.map(entries(calendar), ({ component }) => component), ...alarms],
-    (component) =>
-      Arr.flatMap(parametersIn(component), ({ name, values }) => (name === "TZID" ? values : [])),
+  const root: Subject = { type: "VCALENDAR", path: [], component: calendar };
+  const used = Arr.flatMap([root, ...entries(calendar), ...alarms], (subject) =>
+    Arr.flatMap(parametersIn(subject), ({ name, values }) => (name === "TZID" ? values : [])),
   );
   return Arr.map(Arr.difference(Arr.dedupe(used), defined), (zone) =>
     issueAt([], caldav)("error", "TZID", `No VTIMEZONE defines the TZID "${zone}"`),
@@ -459,7 +455,9 @@ const checkTimezonesDefined = (calendar: Model.VCalendar): Issues => {
 const checkCalDav = (calendar: Model.VCalendar): Issues => {
   const issue = issueAt([], caldav);
   const all = entries(calendar);
-  const uids = Arr.dedupe(Arr.flatMap(all, (subject) => typedValues(subject, "UID")));
+  const uids = Arr.dedupe(
+    Arr.flatMap(all, (subject) => Arr.map(typedProperties(subject, "UID"), ({ value }) => value)),
+  );
   const types = Arr.dedupe(Arr.map(all, ({ type }) => type));
   const masters = Arr.filter(all, (subject) => occurrences(subject, "RECURRENCE-ID") === 0);
   return [

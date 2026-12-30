@@ -11,12 +11,6 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Str from "effect/String";
 
-/** A set of names, as a record: one own-property lookup, which every parsed line does several of. */
-type NameSet = R.ReadonlyRecord<string, boolean>;
-
-const nameSet = (names: ReadonlyArray<string>): NameSet =>
-  R.fromIterableWith(names, (name) => [name, true]);
-
 /** RFC property names whose field name is not simply the lower-cased name. */
 const propertyNameMap: R.ReadonlyRecord<string, string> = {
   "PERCENT-COMPLETE": "percent",
@@ -219,6 +213,10 @@ export const isTypedProperty = (componentType: string): ((name: string) => boole
   return (name) => R.has(typed, name);
 };
 
+/** The names of the properties that a component of type `componentType` types. */
+export const typedNames = (componentType: string): ReadonlyArray<string> =>
+  R.keys(typedBy(componentType));
+
 /**
  * Whether the (upper-cased) property `name` collects into an array in a
  * component of type `componentType`.
@@ -264,25 +262,3 @@ export const isKnownChild =
   (componentType: string) =>
   (childType: string): boolean =>
     Arr.some(subComponents(componentType), ([, type]) => type === childType);
-
-/** The fields a component of each type fills from something other than an untyped line. */
-const modelFields = /*#__PURE__*/ R.map(typedProperties, (typed, componentType): NameSet =>
-  nameSet([
-    "component",
-    "parameters",
-    "extra",
-    "components",
-    ...Arr.map(R.keys(typed), fieldName),
-    ...Arr.map(subComponents(componentType), ([field]) => field),
-  ]),
-);
-
-/**
- * Whether a field of a component of type `componentType` belongs to the model,
- * so that an untyped line whose lower-cased name happens to be that of the
- * field (`ALARMS`, `RELATED`) does not fill it.
- */
-export const isModelField = (componentType: string): ((field: string) => boolean) => {
-  const fields = Option.getOrElse(R.get(modelFields, componentType), () => nameSet([]));
-  return (field) => R.has(fields, field);
-};

@@ -163,17 +163,26 @@ describe("fromVTimezone", () => {
   });
 
   it.each<[string, string, Partial<Model.Observance>]>([
-    ["an offset that is none", "TZOFFSETTO", { tzoffsetto: "one hour" }],
-    ["a start in UTC", "not a local time", { dtstart: "20240101T000000Z" }],
-    ["a rule for every second", "more than once a day", { rrule: "FREQ=SECONDLY" }],
-    ["a rule for many times a day", "more than once a day", { rrule: "FREQ=YEARLY;BYHOUR=1,2" }],
-    ["a rule without a meaning", "BYWEEKNO", { rrule: "FREQ=MONTHLY;BYWEEKNO=2" }],
+    ["an offset that is none", "TZOFFSETTO", { tzoffsetto: { value: "one hour" } }],
+    ["a start in UTC", "not a local time", { dtstart: { value: "20240101T000000Z" } }],
+    ["a rule for every second", "more than once a day", { rrule: { value: "FREQ=SECONDLY" } }],
+    [
+      "a rule for many times a day",
+      "more than once a day",
+      { rrule: { value: "FREQ=YEARLY;BYHOUR=1,2" } },
+    ],
+    ["a rule without a meaning", "BYWEEKNO", { rrule: { value: "FREQ=MONTHLY;BYWEEKNO=2" } }],
   ])("refuses %s", (_, message, change) => {
     const definition: Model.VTimezone = {
       component: "VTIMEZONE",
-      tzid: "Office",
+      tzid: { value: "Office" },
       standard: [
-        { dtstart: "20240101T000000", tzoffsetfrom: "+0100", tzoffsetto: "+0100", ...change },
+        {
+          dtstart: { value: "20240101T000000" },
+          tzoffsetfrom: { value: "+0100" },
+          tzoffsetto: { value: "+0100" },
+          ...change,
+        },
       ],
     };
     expect(TimeZone.fromVTimezone(definition)).toMatchObject({
@@ -182,7 +191,7 @@ describe("fromVTimezone", () => {
   });
 
   it("refuses a definition without observances", () => {
-    expect(TimeZone.fromVTimezone({ component: "VTIMEZONE", tzid: "X" })).toMatchObject({
+    expect(TimeZone.fromVTimezone({ component: "VTIMEZONE", tzid: { value: "X" } })).toMatchObject({
       failure: { message: expect.stringContaining("no STANDARD") },
     });
   });
@@ -211,7 +220,7 @@ describe("toUtc", () => {
           TimeZone.withCalendar({
             component: "VCALENDAR",
             version: "2.0",
-            prodid: "x",
+            prodid: { value: "x" },
             timezones: [newYork],
           }),
         ),
@@ -265,16 +274,16 @@ describe("toUtc", () => {
 });
 
 describe("withCalendar", () => {
-  const broken: Model.VTimezone = { component: "VTIMEZONE", tzid: "Europe/Paris" };
+  const broken: Model.VTimezone = { component: "VTIMEZONE", tzid: { value: "Europe/Paris" } };
   const calendar: Model.VCalendar = {
     component: "VCALENDAR",
     version: "2.0",
-    prodid: "x",
+    prodid: { value: "x" },
     timezones: [
       definitionOf("Europe/Berlin", observance("STANDARD", "19700101T000000", "+0500", "+0500")),
       broken,
       { component: "VTIMEZONE" },
-      { ...broken, tzid: "Office" },
+      { ...broken, tzid: { value: "Office" } },
     ],
   };
   const offset = (tzid: string) =>
@@ -315,7 +324,7 @@ it("gives the wall-clock time of an instant", () => {
 const changesOf = ({ standard = [], daylight = [] }: Model.VTimezone) =>
   Arr.map([...standard, ...daylight], ({ dtstart, tzoffsetfrom, tzoffsetto, rrule }) =>
     Arr.join(
-      [tzoffsetfrom, tzoffsetto, dtstart, rrule].map((part) => part ?? ""),
+      [tzoffsetfrom, tzoffsetto, dtstart, rrule].map((part) => part?.value ?? ""),
       " ",
     ).trim(),
   );
@@ -380,17 +389,22 @@ describe("addVTimezones", () => {
   const calendar: Model.VCalendar = {
     component: "VCALENDAR",
     version: "2.0",
-    prodid: "x",
+    prodid: { value: "x" },
     timezones: [newYork],
     events: [
       {
         component: "VEVENT",
-        dtstart: "20240115T100000",
-        rdate: ["20180115T100000Z/20180115T110000Z", "20180116T100000/PT1H"],
-        parameters: {
-          dtstart: [[{ name: "TZID", values: ["America/New_York"] }]],
-          rdate: [[], [{ name: "TZID", values: ["W. Europe Standard Time"] }]],
+        dtstart: {
+          value: "20240115T100000",
+          parameters: [{ name: "TZID", values: ["America/New_York"] }],
         },
+        rdate: [
+          { value: "20180115T100000Z/20180115T110000Z" },
+          {
+            value: "20180116T100000/PT1H",
+            parameters: [{ name: "TZID", values: ["W. Europe Standard Time"] }],
+          },
+        ],
       },
     ],
   };
@@ -399,7 +413,10 @@ describe("addVTimezones", () => {
     const complete = runResult(TimeZone.addVTimezones(calendar));
     expect(
       Result.map(complete, ({ timezones = [] }) =>
-        Arr.map(timezones, ({ tzid, standard }) => `${tzid} ${standard?.[0]?.dtstart}`),
+        Arr.map(
+          timezones,
+          ({ tzid, standard }) => `${tzid?.value} ${standard?.[0]?.dtstart?.value}`,
+        ),
       ),
     ).toEqual(
       Result.succeed([
@@ -416,8 +433,7 @@ describe("addVTimezones", () => {
     const events = [
       {
         component: "VEVENT" as const,
-        dtstart: "20240115T100000",
-        parameters: { dtstart: [[{ name: "TZID", values: ["Mars"] }]] },
+        dtstart: { value: "20240115T100000", parameters: [{ name: "TZID", values: ["Mars"] }] },
       },
     ];
     expect(runResult(TimeZone.addVTimezones({ ...calendar, events }))).toMatchObject({

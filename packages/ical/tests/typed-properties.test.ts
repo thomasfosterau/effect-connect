@@ -47,8 +47,8 @@ const freeBusy = (...lines: ReadonlyArray<string>): VFreeBusy => {
 const calendarOf = (fields: Partial<VEvent>) => ({
   component: "VCALENDAR" as const,
   version: "2.0" as const,
-  prodid: "-//Test//EN",
-  events: [{ component: "VEVENT" as const, dtstart: "20240101", ...fields }],
+  prodid: { value: "-//Test//EN" },
+  events: [{ component: "VEVENT" as const, dtstart: { value: "20240101" }, ...fields }],
 });
 
 const linesOf = (text: string, name: string) =>
@@ -58,14 +58,21 @@ describe("lists", () => {
   it("split at commas only where a line holds a list", () => {
     expect(
       event("COMMENT:a, b", "COMMENT:c\\, d", "RESOURCES:a,b\\, c", "RESOURCES:d"),
-    ).toMatchObject({ comment: ["a, b", "c, d"], resources: ["a", "b, c", "d"] });
+    ).toMatchObject({
+      comment: [{ value: "a, b" }, { value: "c, d" }],
+      resources: [{ value: ["a", "b, c"] }, { value: ["d"] }],
+    });
   });
 
   it("escape TEXT values, and refuse a line break in any other", () => {
-    expect(encodeSync(calendarOf({ comment: ["a,b\nATTENDEE:x"], related: ["a;b"] }))).toContain(
-      "RELATED-TO:a\\;b\r\nCOMMENT:a\\,b\\nATTENDEE:x\r\n",
-    );
-    expect(Result.isFailure(encodeResult(calendarOf({ rstatus: ["2.0;ok\r\nX:1"] })))).toBe(true);
+    expect(
+      encodeSync(
+        calendarOf({ comment: [{ value: "a,b\nATTENDEE:x" }], related: [{ value: "a;b" }] }),
+      ),
+    ).toContain("RELATED-TO:a\\;b\r\nCOMMENT:a\\,b\\nATTENDEE:x\r\n");
+    expect(
+      Result.isFailure(encodeResult(calendarOf({ rstatus: [{ value: "2.0;ok\r\nX:1" }] }))),
+    ).toBe(true);
   });
 });
 
@@ -82,11 +89,11 @@ describe("properties with known values", () => {
     // The types have to allow any string here.
     const unknown: VEvent = {
       component: "VEVENT",
-      dtstart: "20240101",
-      status: Str.toLowerCase("X-HELD"),
-      class: Str.toUpperCase("x-secret"),
-      transp: Str.trim(" maybe"),
-      alarms: [{ component: "VALARM", action: Str.toUpperCase("procedure") }],
+      dtstart: { value: "20240101" },
+      status: { value: Str.toLowerCase("X-HELD") },
+      class: { value: Str.toUpperCase("x-secret") },
+      transp: { value: Str.trim(" maybe") },
+      alarms: [{ component: "VALARM", action: { value: Str.toUpperCase("procedure") } }],
     };
     expect(read).toEqual(unknown);
   });
@@ -97,7 +104,7 @@ describe("GEO", () => {
     ["GEO:37.386013;-122.082932", { lat: 37.386013, lon: -122.082932 }],
     ["GEO:+1;-0", { lat: 1, lon: 0 }],
   ])("reads %s", (line, geo) => {
-    expect(event(line).geo).toEqual(geo);
+    expect(event(line).geo?.value).toEqual(geo);
   });
 
   it.each(["GEO:1", "GEO:1;2;3", "GEO:1,2", "GEO:1e3;2", "GEO:", "GEO:north;south"])(
@@ -111,13 +118,13 @@ describe("GEO", () => {
 
   it("reads the first well-formed line, and keeps the others", () => {
     expect(event("GEO:x", "GEO:1;2", "GEO:3;4")).toMatchObject({
-      geo: { lat: 1, lon: 2 },
+      geo: { value: { lat: 1, lon: 2 } },
       extra: [{ value: "x" }, { value: "3;4" }],
     });
   });
 
   it("is written without an exponent", () => {
-    const text = encodeSync(calendarOf({ geo: { lat: 1e-7, lon: -2.5e-9 } }));
+    const text = encodeSync(calendarOf({ geo: { value: { lat: 1e-7, lon: -2.5e-9 } } }));
     const [, line = ""] = /GEO:(.*)\r\n/.exec(text) ?? [];
     expect(line).not.toContain("e");
     expect(Arr.map(line.split(";"), Number)).toEqual([1e-7, -2.5e-9]);
@@ -131,21 +138,29 @@ describe("FREEBUSY", () => {
       "FREEBUSY;FBTYPE=X-MAYBE;X-A=1:20240102T000000Z/PT1H",
     );
     const periods = [{ start: "20240102T000000Z", end: "PT1H" }];
-    expect(component.freebusy).toEqual([
-      { type: "BUSY-UNAVAILABLE", periods: [{ start: "20240101T000000Z", end: "PT1H" }] },
-      { periods },
+    expect(component.freebusy).toMatchObject([
+      {
+        value: { type: "BUSY-UNAVAILABLE", periods: [{ start: "20240101T000000Z", end: "PT1H" }] },
+      },
+      { value: { periods } },
     ]);
     const text = encodeSync({
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//EN",
+      prodid: { value: "-//Test//EN" },
       freebusys: [
         component,
         {
           ...component,
           freebusy: [
-            { type: "FREE", periods },
-            { type: "BUSY", periods },
+            { value: { type: "FREE", periods } },
+            {
+              value: { type: "BUSY", periods },
+              parameters: [
+                { name: "FBTYPE", values: ["FREE"] },
+                { name: "X-A", values: ["1"] },
+              ],
+            },
           ],
         },
       ],
@@ -178,7 +193,7 @@ describe("an untyped line named like a field of the model", () => {
     const parsedEvent = event(...Arr.map(names, (name) => `${name}:x`));
     expect(parsedEvent).toEqual({
       component: "VEVENT",
-      dtstart: "20240101",
+      dtstart: { value: "20240101" },
       extra: Arr.map(names, (name) => ({ name, parameters: [], value: "x" })),
     });
     expect(encodeSync(calendarOf(parsedEvent)).match(/:x\r\n/g)).toHaveLength(names.length);
@@ -189,15 +204,15 @@ describe("the VALUE that RFC 7986 requires", () => {
   it("is added when the parameters do not say the type", () => {
     const text = encodeSync(
       calendarOf({
-        image: ["https://example.com/a", "https://example.com/b", "AAEC", "AAEC"],
-        parameters: {
-          image: [
-            [],
-            [{ name: "DISPLAY", values: ["BADGE"] }],
-            [{ name: "VALUE", values: ["BINARY"] }],
-            [{ name: "ENCODING", values: ["BASE64"] }],
-          ],
-        },
+        image: [
+          { value: "https://example.com/a" },
+          {
+            value: "https://example.com/b",
+            parameters: [{ name: "DISPLAY", values: ["BADGE"] }],
+          },
+          { value: "AAEC", parameters: [{ name: "VALUE", values: ["BINARY"] }] },
+          { value: "AAEC", parameters: [{ name: "ENCODING", values: ["BASE64"] }] },
+        ],
       }),
     );
     expect(linesOf(text, "IMAGE")).toEqual([

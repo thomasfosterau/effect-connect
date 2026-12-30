@@ -37,12 +37,12 @@ describe("component names", () => {
     expect(parsed(text)).toEqual({
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//EN",
+      prodid: { value: "-//Test//EN" },
       events: [
         {
           component: "VEVENT",
-          uid: "a",
-          alarms: [{ component: "VALARM", action: "DISPLAY" }],
+          uid: { value: "a" },
+          alarms: [{ component: "VALARM", action: { value: "DISPLAY" } }],
         },
       ],
       components: [{ component: "X-CUSTOM", properties: [] }],

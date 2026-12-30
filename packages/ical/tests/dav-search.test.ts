@@ -306,11 +306,15 @@ describe("parts of objects", () => {
     expect(calendar).not.toHaveProperty("timezones");
     expect(calendar.events).toHaveLength(2);
     expect(calendar.events).toMatchObject([
-      { recurid: "20240115T090000Z", dtstart: "20240115T090000Z", dtend: "20240115T100000Z" },
-      { recurid: "20240205T090000Z", dtstart: "20240131T090000Z" },
+      {
+        recurid: { value: "20240115T090000Z" },
+        dtstart: { value: "20240115T090000Z" },
+        dtend: { value: "20240115T100000Z" },
+      },
+      { recurid: { value: "20240205T090000Z" }, dtstart: { value: "20240131T090000Z" } },
     ]);
     expect(calendar.events?.[0]).not.toHaveProperty("rrule");
-    expect(calendar.events?.[0]?.parameters?.["dtstart"]).toEqual([[]]);
+    expect(calendar.events?.[0]?.dtstart).not.toHaveProperty("parameters");
     expect(calendar.events?.[1]).not.toHaveProperty("dtend");
   });
 
@@ -320,17 +324,19 @@ describe("parts of objects", () => {
       ...block("VTODO", "UID:2", "DUE:20240115T100000Z"),
     );
     const { events, todos } = await runTest(Search.expand(parsed(all), january));
-    expect(events).toMatchObject([{ dtstart: "20240115", dtend: "20240116" }]);
+    expect(events).toMatchObject([
+      { dtstart: { value: "20240115" }, dtend: { value: "20240116" } },
+    ]);
     expect(events?.[0]).not.toHaveProperty("recurid");
-    expect(todos).toMatchObject([{ due: "20240115T100000Z" }]);
+    expect(todos).toMatchObject([{ due: { value: "20240115T100000Z" } }]);
   });
 
   it("keeps the changed occurrences that are or were in the time", async () => {
     const calendar = await runTest(Search.limitInstances(parsed(recurring), january));
-    expect(Arr.map(calendar.events ?? [], ({ recurid }) => recurid)).toEqual([
+    expect(Arr.map(calendar.events ?? [], ({ recurid }) => recurid)).toMatchObject([
       undefined,
-      "20240122T100000",
-      "20240205T100000",
+      { value: "20240122T100000" },
+      { value: "20240205T100000" },
     ]);
     expect(calendar.timezones).toHaveLength(1);
   });

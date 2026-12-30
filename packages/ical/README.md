@@ -19,11 +19,19 @@ import * as Effect from "effect/Effect";
 const text = Encoder.encodeSync({
   component: "VCALENDAR",
   version: "2.0",
-  prodid: "-//Example Corp//Example App//EN",
-  events: [{ component: "VEVENT", dtstart: "20240115T100000Z", summary: "Team standup" }],
+  prodid: { value: "-//Example Corp//Example App//EN" },
+  events: [
+    {
+      component: "VEVENT",
+      dtstart: { value: "20240115T100000Z" },
+      summary: { value: "Team standup" },
+    },
+  ],
 });
 
-const summary = Parser.parse(text).pipe(Effect.map((calendar) => calendar.events?.[0]?.summary));
+const summary = Parser.parse(text).pipe(
+  Effect.map((calendar) => calendar.events?.[0]?.summary?.value),
+);
 ```
 
 ## Entry points

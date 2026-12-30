@@ -2,6 +2,9 @@
  * Fluent, mutable builders for the plain {@link Model.VCalendar} object
  * model: `createCalendar(prodid)`, `createEvent()` and `createTodo()`.
  *
+ * A setter takes a text, or a {@link Model.Property} when the line needs
+ * parameters, such as the `TZID` of a start.
+ *
  * Each setter mutates the builder and returns it, so calls chain; `build()`
  * gives the builder's own object (later setter calls still change it).
  *
@@ -9,6 +12,7 @@
  * @since 0.1.0
  */
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -36,15 +40,15 @@ export class BuildError extends Schema.TaggedError<BuildError, { readonly brand:
  *
  * @since 0.16.0
  */
-export type BuiltEvent = Model.VEvent & { dtstart: string };
+export type BuiltEvent = Model.VEvent & { dtstart: Model.Property };
 
 /** An event under construction is complete once it has a non-empty `dtstart`. */
 const isCompleteEvent = (event: Partial<Model.VEvent>): event is BuiltEvent =>
-  P.isTruthy(event.dtstart);
+  P.isTruthy(event.dtstart?.value);
 
 /** A calendar under construction is complete once it has a non-empty `prodid`. */
 const isCompleteCalendar = (calendar: Partial<Model.VCalendar>): calendar is Model.VCalendar =>
-  P.isTruthy(calendar.prodid);
+  P.isTruthy(calendar.prodid?.value);
 
 /** The value, or its error as an exception. */
 const orThrow = <A>(result: Result.Result<A, BuildError>): A =>
@@ -54,6 +58,14 @@ const orThrow = <A>(result: Result.Result<A, BuildError>): A =>
     },
     onSuccess: (value) => value,
   });
+
+/** A property, or its value alone when it needs no parameters. */
+type Settable = string | Model.Property;
+
+const isValue = (settable: Settable): settable is string => P.isString(settable);
+
+const toProperty = (settable: Settable): Model.Property =>
+  isValue(settable) ? { value: settable } : settable;
 
 /** What the event and to-do builders both set. */
 type SharedFields = Partial<Model.ActionProperties>;
@@ -68,91 +80,88 @@ abstract class ComponentBuilder {
   /**
    * Set the unique identifier
    */
-  uid(uid: string): this {
-    this.fields.uid = uid;
+  uid(uid: Settable): this {
+    this.fields.uid = toProperty(uid);
     return this;
   }
 
   /**
    * Set the timestamp
    */
-  dtstamp(dtstamp: string): this {
-    this.fields.dtstamp = dtstamp;
+  dtstamp(dtstamp: Settable): this {
+    this.fields.dtstamp = toProperty(dtstamp);
     return this;
   }
 
   /**
    * Set the start date/time
    */
-  dtstart(dtstart: string): this {
-    this.fields.dtstart = dtstart;
+  dtstart(dtstart: Settable): this {
+    this.fields.dtstart = toProperty(dtstart);
     return this;
   }
 
   /**
    * Set the duration (alternative to an end or due date)
    */
-  duration(duration: string): this {
-    this.fields.duration = duration;
+  duration(duration: Settable): this {
+    this.fields.duration = toProperty(duration);
     return this;
   }
 
   /**
    * Set the summary/title
    */
-  summary(summary: string): this {
-    this.fields.summary = summary;
+  summary(summary: Settable): this {
+    this.fields.summary = toProperty(summary);
     return this;
   }
 
   /**
    * Set the description
    */
-  description(description: string): this {
-    this.fields.description = description;
+  description(description: Settable): this {
+    this.fields.description = toProperty(description);
     return this;
   }
 
   /**
    * Set the location
    */
-  location(location: string): this {
-    this.fields.location = location;
+  location(location: Settable): this {
+    this.fields.location = toProperty(location);
     return this;
   }
 
   /**
    * Set the organizer
    */
-  organizer(organizer: string): this {
-    this.fields.organizer = organizer;
+  organizer(organizer: Settable): this {
+    this.fields.organizer = toProperty(organizer);
     return this;
   }
 
   /**
    * Add an attendee
    */
-  addAttendee(attendee: string): this {
-    if (!this.fields.attendee) {
-      this.fields.attendee = [];
-    }
-    this.fields.attendee.push(attendee);
+  addAttendee(attendee: Settable): this {
+    this.fields.attendee = [...(this.fields.attendee ?? []), toProperty(attendee)];
     return this;
   }
 
   /**
    * Set attendees
    */
-  attendees(attendees: string[]): this {
-    this.fields.attendee = attendees;
+  attendees(attendees: ReadonlyArray<Settable>): this {
+    this.fields.attendee = Arr.map(attendees, toProperty);
     return this;
   }
 
   /**
    * Set categories
    */
-  categories(categories: string[]): this {
-    this.fields.categories = categories;
+  categories(categories: ReadonlyArray<string>): this {
+    this.fields.categories = [{ value: categories }];
     return this;
   }
 
@@ -160,39 +169,39 @@ abstract class ComponentBuilder {
    * Set classification
    */
   classification(classification: "PUBLIC" | "PRIVATE" | "CONFIDENTIAL"): this {
-    this.fields.class = classification;
+    this.fields.class = { value: classification };
     return this;
   }
 
   /**
    * Set the URL
    */
-  url(url: string): this {
-    this.fields.url = url;
+  url(url: Settable): this {
+    this.fields.url = toProperty(url);
     return this;
   }
 
   /**
    * Set the recurrence rule
    */
-  rrule(rrule: string): this {
-    this.fields.rrule = rrule;
+  rrule(rrule: Settable): this {
+    this.fields.rrule = toProperty(rrule);
     return this;
   }
 
   /**
    * Set the recurrence dates (`RDATE`)
    */
-  rdates(rdates: string[]): this {
-    this.fields.rdate = rdates;
+  rdates(rdates: ReadonlyArray<Settable>): this {
+    this.fields.rdate = Arr.map(rdates, toProperty);
     return this;
   }
 
   /**
    * Set the exception dates (`EXDATE`)
    */
-  exdates(exdates: string[]): this {
-    this.fields.exdate = exdates;
+  exdates(exdates: ReadonlyArray<Settable>): this {
+    this.fields.exdate = Arr.map(exdates, toProperty);
     return this;
   }
 
@@ -200,7 +209,7 @@ abstract class ComponentBuilder {
    * Set geographic position
    */
   geo(lat: number, lon: number): this {
-    this.fields.geo = { lat, lon };
+    this.fields.geo = { value: { lat, lon } };
     return this;
   }
 
@@ -208,15 +217,15 @@ abstract class ComponentBuilder {
    * Set priority (0-9, where 0 = undefined, 1 = highest, 9 = lowest)
    */
   priority(priority: number): this {
-    this.fields.priority = priority;
+    this.fields.priority = { value: priority };
     return this;
   }
 
   /**
    * Set the resources it needs
    */
-  resources(resources: string[]): this {
-    this.fields.resources = resources;
+  resources(resources: ReadonlyArray<string>): this {
+    this.fields.resources = [{ value: resources }];
     return this;
   }
 
@@ -224,95 +233,95 @@ abstract class ComponentBuilder {
    * Set the revision number
    */
   sequence(sequence: number): this {
-    this.fields.sequence = sequence;
+    this.fields.sequence = { value: sequence };
     return this;
   }
 
   /**
    * Set the creation date/time
    */
-  created(created: string): this {
-    this.fields.created = created;
+  created(created: Settable): this {
+    this.fields.created = toProperty(created);
     return this;
   }
 
   /**
    * Set the date/time of the last change
    */
-  lastModified(lastModified: string): this {
-    this.fields.lastmod = lastModified;
+  lastModified(lastModified: Settable): this {
+    this.fields.lastmod = toProperty(lastModified);
     return this;
   }
 
   /**
    * Set the occurrence it replaces (`RECURRENCE-ID`): that occurrence's original start
    */
-  recurrenceId(recurrenceId: string): this {
-    this.fields.recurid = recurrenceId;
+  recurrenceId(recurrenceId: Settable): this {
+    this.fields.recurid = toProperty(recurrenceId);
     return this;
   }
 
   /**
    * Add a related component, by its `UID`
    */
-  addRelatedTo(uid: string): this {
-    this.fields.related = [...(this.fields.related ?? []), uid];
+  addRelatedTo(uid: Settable): this {
+    this.fields.related = [...(this.fields.related ?? []), toProperty(uid)];
     return this;
   }
 
   /**
    * Add an attachment, by its URI
    */
-  addAttachment(attachment: string): this {
-    this.fields.attach = [...(this.fields.attach ?? []), attachment];
+  addAttachment(attachment: Settable): this {
+    this.fields.attach = [...(this.fields.attach ?? []), toProperty(attachment)];
     return this;
   }
 
   /**
    * Add a comment
    */
-  addComment(comment: string): this {
-    this.fields.comment = [...(this.fields.comment ?? []), comment];
+  addComment(comment: Settable): this {
+    this.fields.comment = [...(this.fields.comment ?? []), toProperty(comment)];
     return this;
   }
 
   /**
    * Add a contact
    */
-  addContact(contact: string): this {
-    this.fields.contact = [...(this.fields.contact ?? []), contact];
+  addContact(contact: Settable): this {
+    this.fields.contact = [...(this.fields.contact ?? []), toProperty(contact)];
     return this;
   }
 
   /**
    * Add a request status (`REQUEST-STATUS`), such as `2.0;Success`
    */
-  addRequestStatus(status: string): this {
-    this.fields.rstatus = [...(this.fields.rstatus ?? []), status];
+  addRequestStatus(status: Settable): this {
+    this.fields.rstatus = [...(this.fields.rstatus ?? []), toProperty(status)];
     return this;
   }
 
   /**
    * Add a conference to join, by its URI
    */
-  addConference(uri: string): this {
-    this.fields.conference = [...(this.fields.conference ?? []), uri];
+  addConference(uri: Settable): this {
+    this.fields.conference = [...(this.fields.conference ?? []), toProperty(uri)];
     return this;
   }
 
   /**
    * Set the colour (a CSS3 colour name)
    */
-  color(color: string): this {
-    this.fields.color = color;
+  color(color: Settable): this {
+    this.fields.color = toProperty(color);
     return this;
   }
 
   /**
    * Add an image, by its URI
    */
-  addImage(uri: string): this {
-    this.fields.image = [...(this.fields.image ?? []), uri];
+  addImage(uri: Settable): this {
+    this.fields.image = [...(this.fields.image ?? []), toProperty(uri)];
     return this;
   }
 
@@ -330,9 +339,15 @@ abstract class ComponentBuilder {
   /**
    * Add a `DISPLAY` alarm firing at `trigger` (e.g. `-PT15M`), with an optional description.
    */
-  addDisplayAlarm(trigger: string, description?: string): this {
-    const alarm: Model.VAlarm = { component: "VALARM", action: "DISPLAY", trigger };
-    return this.addAlarm(description === undefined ? alarm : { ...alarm, description });
+  addDisplayAlarm(trigger: Settable, description?: Settable): this {
+    const alarm: Model.VAlarm = {
+      component: "VALARM",
+      action: { value: "DISPLAY" },
+      trigger: toProperty(trigger),
+    };
+    return this.addAlarm(
+      description === undefined ? alarm : { ...alarm, description: toProperty(description) },
+    );
   }
 }
 
@@ -349,8 +364,8 @@ export class EventBuilder extends ComponentBuilder {
   /**
    * Set the end date/time
    */
-  dtend(dtend: string): this {
-    this.fields.dtend = dtend;
+  dtend(dtend: Settable): this {
+    this.fields.dtend = toProperty(dtend);
     return this;
   }
 
@@ -358,7 +373,7 @@ export class EventBuilder extends ComponentBuilder {
    * Set the event status
    */
   status(status: "TENTATIVE" | "CONFIRMED" | "CANCELLED"): this {
-    this.fields.status = status;
+    this.fields.status = { value: status };
     return this;
   }
 
@@ -366,7 +381,7 @@ export class EventBuilder extends ComponentBuilder {
    * Set whether the event takes up time on a calendar
    */
   transparency(transparency: "OPAQUE" | "TRANSPARENT"): this {
-    this.fields.transp = transparency;
+    this.fields.transp = { value: transparency };
     return this;
   }
 
@@ -403,8 +418,8 @@ export class TodoBuilder extends ComponentBuilder {
   /**
    * Set the due date/time
    */
-  due(due: string): this {
-    this.fields.due = due;
+  due(due: Settable): this {
+    this.fields.due = toProperty(due);
     return this;
   }
 
@@ -412,7 +427,7 @@ export class TodoBuilder extends ComponentBuilder {
    * Set the status
    */
   status(status: "NEEDS-ACTION" | "COMPLETED" | "IN-PROCESS" | "CANCELLED"): this {
-    this.fields.status = status;
+    this.fields.status = { value: status };
     return this;
   }
 
@@ -420,15 +435,15 @@ export class TodoBuilder extends ComponentBuilder {
    * Set the percent complete, clamped to 0–100.
    */
   percentComplete(percent: number): this {
-    this.fields.percent = Math.max(0, Math.min(100, percent));
+    this.fields.percent = { value: Math.max(0, Math.min(100, percent)) };
     return this;
   }
 
   /**
    * Set the completed date/time
    */
-  completed(completed: string): this {
-    this.fields.completed = completed;
+  completed(completed: Settable): this {
+    this.fields.completed = toProperty(completed);
     return this;
   }
 
@@ -456,8 +471,8 @@ export class CalendarBuilder {
   /**
    * Set the product identifier
    */
-  prodid(prodid: string): this {
-    this.calendar.prodid = prodid;
+  prodid(prodid: Settable): this {
+    this.calendar.prodid = toProperty(prodid);
     return this;
   }
 
@@ -465,95 +480,95 @@ export class CalendarBuilder {
    * Set the calendar scale (default: GREGORIAN)
    */
   calscale(calscale: "GREGORIAN"): this {
-    this.calendar.calscale = calscale;
+    this.calendar.calscale = { value: calscale };
     return this;
   }
 
   /**
    * Set the method (used with iTIP)
    */
-  method(method: string): this {
-    this.calendar.method = method;
+  method(method: Settable): this {
+    this.calendar.method = toProperty(method);
     return this;
   }
 
   /**
    * Set the calendar name
    */
-  name(name: string): this {
-    this.calendar.name = name;
+  name(name: Settable): this {
+    this.calendar.name = toProperty(name);
     return this;
   }
 
   /**
    * Set the calendar description
    */
-  description(description: string): this {
-    this.calendar.description = description;
+  description(description: Settable): this {
+    this.calendar.description = toProperty(description);
     return this;
   }
 
   /**
    * Set the unique identifier
    */
-  uid(uid: string): this {
-    this.calendar.uid = uid;
+  uid(uid: Settable): this {
+    this.calendar.uid = toProperty(uid);
     return this;
   }
 
   /**
    * Set where to view the calendar
    */
-  url(url: string): this {
-    this.calendar.url = url;
+  url(url: Settable): this {
+    this.calendar.url = toProperty(url);
     return this;
   }
 
   /**
    * Set the date/time of the last change
    */
-  lastModified(lastModified: string): this {
-    this.calendar.lastmod = lastModified;
+  lastModified(lastModified: Settable): this {
+    this.calendar.lastmod = toProperty(lastModified);
     return this;
   }
 
   /**
    * Set categories
    */
-  categories(categories: string[]): this {
-    this.calendar.categories = categories;
+  categories(categories: ReadonlyArray<string>): this {
+    this.calendar.categories = [{ value: categories }];
     return this;
   }
 
   /**
    * Set how often to fetch the calendar again, as a duration (e.g. `PT12H`)
    */
-  refreshInterval(interval: string): this {
-    this.calendar.refresh = interval;
+  refreshInterval(interval: Settable): this {
+    this.calendar.refresh = toProperty(interval);
     return this;
   }
 
   /**
    * Set where to fetch the calendar from, as a URI
    */
-  source(source: string): this {
-    this.calendar.source = source;
+  source(source: Settable): this {
+    this.calendar.source = toProperty(source);
     return this;
   }
 
   /**
    * Set the colour (a CSS3 colour name)
    */
-  color(color: string): this {
-    this.calendar.color = color;
+  color(color: Settable): this {
+    this.calendar.color = toProperty(color);
     return this;
   }
 
   /**
    * Add an image, by its URI
    */
-  addImage(uri: string): this {
-    this.calendar.image = [...(this.calendar.image ?? []), uri];
+  addImage(uri: Settable): this {
+    this.calendar.image = [...(this.calendar.image ?? []), toProperty(uri)];
     return this;
   }
 

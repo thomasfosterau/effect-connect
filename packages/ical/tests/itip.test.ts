@@ -67,7 +67,7 @@ const text = (value: VCalendar) =>
 /** An invitation as the organizer's program could have written it. */
 const invite = (...object: ReadonlyArray<string>): VCalendar => ({
   ...calendar(...object),
-  method: "REQUEST",
+  method: { value: "REQUEST" },
 });
 
 const todo = (...own: ReadonlyArray<string>) =>
@@ -100,7 +100,7 @@ const from = (sender: string, user: string, stored?: VCalendar): Itip.ApplyOptio
 /** A message with another `DTSTAMP`, as if it was made then. */
 const stamped = (message: VCalendar, dtstamp: string): VCalendar => ({
   ...message,
-  events: Arr.map(message.events ?? [], (each) => ({ ...each, dtstamp })),
+  events: Arr.map(message.events ?? [], (each) => ({ ...each, dtstamp: { value: dtstamp } })),
 });
 
 const accept = (invitation: VCalendar, attendee: string, answer: Itip.Answer = "ACCEPTED") =>
@@ -113,22 +113,22 @@ describe("messages the organizer makes", () => {
         calendar(...zone, ...event("DTSTART;TZID=Office:20240115T100000", "SEQUENCE:2", ...alarm)),
       ),
     );
-    expect(message.method).toBe("REQUEST");
-    expect(message.timezones?.[0]?.tzid).toBe("Office");
-    expect(message.events?.[0]).toMatchObject({ sequence: 2 });
+    expect(message.method?.value).toBe("REQUEST");
+    expect(message.timezones?.[0]?.tzid?.value).toBe("Office");
+    expect(message.events?.[0]).toMatchObject({ sequence: { value: 2 } });
     expect(text(message)).not.toContain("VALARM");
     expect(lines(message, "DTSTAMP")).not.toEqual(["DTSTAMP:20240101T000000Z"]);
   });
 
   it("publishes without the attendees", async () => {
     const message = await runTest(Itip.publish(calendar(...event(...daily))));
-    expect(message.method).toBe("PUBLISH");
+    expect(message.method?.value).toBe("PUBLISH");
     expect(lines(message, "ATTENDEE")).toEqual([]);
   });
 
   it("adds an occurrence, which has no RECURRENCE-ID", async () => {
     const added = event("DTSTART:20240201T100000Z", "SEQUENCE:1");
-    expect((await runTest(Itip.add(calendar(...added)))).method).toBe("ADD");
+    expect((await runTest(Itip.add(calendar(...added)))).method?.value).toBe("ADD");
     expect(
       failureTag(Itip.add(calendar(...event("DTSTART:20240201", "RECURRENCE-ID:20240201")))),
     ).toEqual(Option.some("ItipError"));
@@ -199,7 +199,7 @@ describe("messages an attendee makes", () => {
         comment: "Maybe",
       }),
     );
-    expect(message.method).toBe("REPLY");
+    expect(message.method?.value).toBe("REPLY");
     expect(lines(message, "ATTENDEE")).toEqual([
       "ATTENDEE;PARTSTAT=TENTATIVE:mailto:Ann@example.com",
     ]);
@@ -245,12 +245,12 @@ describe("messages an attendee makes", () => {
   it("asks for the latest version, and proposes and declines changes", async () => {
     const stored = calendar(...event(...daily));
     const refresh = await runTest(Itip.refresh(stored, { attendee: ann }));
-    expect(refresh.method).toBe("REFRESH");
+    expect(refresh.method?.value).toBe("REFRESH");
     expect(lines(refresh, "ATTENDEE")).toHaveLength(1);
     const counter = await runTest(Itip.counter(stored));
-    expect(counter.method).toBe("COUNTER");
+    expect(counter.method?.value).toBe("COUNTER");
     const declined = await runTest(Itip.declineCounter(stored, { attendee: ann, comment: "No" }));
-    expect(declined.method).toBe("DECLINECOUNTER");
+    expect(declined.method?.value).toBe("DECLINECOUNTER");
     const outcomes = await runTest(
       Effect.all(
         [
@@ -346,12 +346,12 @@ describe("applying an invitation", () => {
       ...message,
       events: Arr.map(message.events ?? [], (each) => ({
         ...each,
-        organizer: "mailto:thief@example.com",
+        organizer: { value: "mailto:thief@example.com" },
       })),
     };
     const another: VCalendar = {
       ...message,
-      events: Arr.map(message.events ?? [], (each) => ({ ...each, uid: "other" })),
+      events: Arr.map(message.events ?? [], (each) => ({ ...each, uid: { value: "other" } })),
     };
     expect(
       Arr.map(
@@ -361,7 +361,7 @@ describe("applying an invitation", () => {
           Itip.apply(others, from("thief@example.com", ann, stored)),
           Itip.apply(others, { sender: { unverified: true }, user: ann, stored }),
           Itip.apply(another, from(boss, ann, stored)),
-          Itip.apply({ ...message, method: "NONSENSE" }, from(boss, ann, stored)),
+          Itip.apply({ ...message, method: { value: "NONSENSE" } }, from(boss, ann, stored)),
         ],
         failureTag,
       ),
@@ -463,7 +463,7 @@ describe("applying an answer", () => {
 
   it("refuses an answer for someone else, one to an attendee, and one for two", async () => {
     const { message } = await runTest(accept(stored, ann));
-    const both = { ...calendar(...event(...daily, "SEQUENCE:1")), method: "REPLY" };
+    const both = { ...calendar(...event(...daily, "SEQUENCE:1")), method: { value: "REPLY" } };
     expect(
       Arr.map(
         [
@@ -502,8 +502,10 @@ describe("toMime", () => {
 
   it.each([undefined, "", "REQUEST\r\nBcc: x@example.com"])("refuses the method %j", (method) => {
     const plain = calendar(...event(...daily));
-    expect(failureTag(Itip.toMime({ ...plain, ...(method !== undefined && { method }) }))).toEqual(
-      Option.some("ItipError"),
-    );
+    expect(
+      failureTag(
+        Itip.toMime({ ...plain, ...(method !== undefined && { method: { value: method } }) }),
+      ),
+    ).toEqual(Option.some("ItipError"));
   });
 });

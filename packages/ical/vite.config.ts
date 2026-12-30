@@ -2,6 +2,7 @@ import { packageConfig } from "../../vite.package.ts";
 
 export default packageConfig(
   [
+    "Attendee",
     "Builder",
     "CalDav",
     "Calendar",

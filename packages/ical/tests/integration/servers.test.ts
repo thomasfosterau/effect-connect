@@ -126,18 +126,18 @@ const withAddressBook = <A, E>(
 
 const event = (uid: string, more: Partial<VEvent> = {}): VEvent => ({
   component: "VEVENT",
-  uid,
-  dtstamp: "20240101T000000Z",
-  dtstart: "20240115T100000Z",
-  dtend: "20240115T110000Z",
-  summary: uid,
+  uid: { value: uid },
+  dtstamp: { value: "20240101T000000Z" },
+  dtstart: { value: "20240115T100000Z" },
+  dtend: { value: "20240115T110000Z" },
+  summary: { value: uid },
   ...more,
 });
 
 const holding = (...events: Array<VEvent>): VCalendar => ({
   component: "VCALENDAR",
   version: "2.0",
-  prodid: "-//effect-ical//Integration//EN",
+  prodid: { value: "-//effect-ical//Integration//EN" },
   events,
 });
 
@@ -146,7 +146,7 @@ const january = { start: "20240101T000000Z", end: "20240201T000000Z" };
 const summaries = ({ objects }: CalDav.CalendarObjects) =>
   Arr.sort(
     Arr.flatMap(objects, ({ calendar }) =>
-      Arr.map(calendar.events ?? [], ({ summary = "" }) => summary),
+      Arr.map(calendar.events ?? [], ({ summary }) => summary?.value ?? ""),
     ),
     Order.String,
   );
@@ -247,19 +247,24 @@ describe("calendars", () => {
         yield* CalDav.createObject(
           calendar,
           holding(
-            event("weekly", { rrule: "FREQ=WEEKLY;COUNT=3" }),
+            event("weekly", { rrule: { value: "FREQ=WEEKLY;COUNT=3" } }),
             event("weekly", {
-              recurid: "20240122T100000Z",
-              dtstart: "20240122T120000Z",
-              dtend: "20240122T130000Z",
-              summary: "moved",
+              recurid: { value: "20240122T100000Z" },
+              dtstart: { value: "20240122T120000Z" },
+              dtend: { value: "20240122T130000Z" },
+              summary: { value: "moved" },
             }),
           ),
         );
         yield* CalDav.createObject(calendar, holding(event("./a\\ü 1")));
         yield* CalDav.createObject(
           calendar,
-          holding(event("later", { dtstart: "20250115T100000Z", dtend: "20250115T110000Z" })),
+          holding(
+            event("later", {
+              dtstart: { value: "20250115T100000Z" },
+              dtend: { value: "20250115T110000Z" },
+            }),
+          ),
         );
         return {
           inJanuary: yield* CalDav.queryObjects(calendar, {
@@ -286,10 +291,10 @@ describe("calendars", () => {
         const taken = yield* Effect.flip(CalDav.createObject(calendar, holding(event("one"))));
         expect(taken._tag).toMatch(/^(DavPreconditionFailed|CalendarUidConflict)$/);
 
-        const changed = holding(event("one", { location: "Here" }));
+        const changed = holding(event("one", { location: { value: "Here" } }));
         yield* CalDav.updateObject({ url: written.url, etag, calendar: changed });
         const read = yield* CalDav.getObject(written.url);
-        expect(read.calendar.events?.[0]?.location).toBe("Here");
+        expect(read.calendar.events?.[0]?.location?.value).toBe("Here");
 
         const stale = yield* Effect.flip(
           CalDav.updateObject({ url: written.url, etag, calendar: changed }),
@@ -319,7 +324,7 @@ describe("calendars", () => {
         yield* CalDav.updateObject({
           url: one.url,
           etag: yield* etagOf(one),
-          calendar: holding(event("one", { summary: "changed" })),
+          calendar: holding(event("one", { summary: { value: "changed" } })),
         });
         const dav = yield* WebDav.WebDav;
         yield* dav.delete(two.url);
@@ -344,21 +349,21 @@ describe("calendars", () => {
     const { theirs, ours } = await withCalendar((calendar) =>
       Effect.gen(function* () {
         const events = [
-          event("weekly", { rrule: "FREQ=WEEKLY;COUNT=5" }),
+          event("weekly", { rrule: { value: "FREQ=WEEKLY;COUNT=5" } }),
           event("maybe", {
-            dtstart: "20240116T100000Z",
-            dtend: "20240116T110000Z",
-            status: "TENTATIVE",
+            dtstart: { value: "20240116T100000Z" },
+            dtend: { value: "20240116T110000Z" },
+            status: { value: "TENTATIVE" },
           }),
           event("off", {
-            dtstart: "20240117T100000Z",
-            dtend: "20240117T110000Z",
-            status: "CANCELLED",
+            dtstart: { value: "20240117T100000Z" },
+            dtend: { value: "20240117T110000Z" },
+            status: { value: "CANCELLED" },
           }),
           event("free", {
-            dtstart: "20240118T100000Z",
-            dtend: "20240118T110000Z",
-            transp: "TRANSPARENT",
+            dtstart: { value: "20240118T100000Z" },
+            dtend: { value: "20240118T110000Z" },
+            transp: { value: "TRANSPARENT" },
           }),
         ];
         yield* Effect.forEach(events, (each) => CalDav.createObject(calendar, holding(each)), {
@@ -392,7 +397,10 @@ describe("scheduling", () => {
   };
 
   const invitation = holding(
-    event("invited", { organizer: me, attendee: [you, "mailto:nobody@example.com"] }),
+    event("invited", {
+      organizer: { value: me },
+      attendee: [{ value: you }, { value: "mailto:nobody@example.com" }],
+    }),
   );
 
   /** What the organizer and the attendee do on a server that sends the messages itself. */
@@ -406,7 +414,9 @@ describe("scheduling", () => {
 
               const { scheduleInbox: inbox = "" } = yield* discover("caldav");
               const { objects: messages } = yield* CalDav.queryObjects(inbox);
-              expect(Arr.map(messages, ({ calendar }) => calendar.method)).toEqual(["REQUEST"]);
+              expect(Arr.map(messages, ({ calendar }) => calendar.method)).toEqual([
+                { value: "REQUEST" },
+              ]);
               const dav = yield* WebDav.WebDav;
               yield* dav.delete(messages[0]?.url ?? "");
 
@@ -422,7 +432,7 @@ describe("scheduling", () => {
 
         const { calendar } = yield* CalDav.getObject(written.url);
         const [meeting = event("none")] = calendar.events ?? [];
-        expect(meeting.parameters?.["attendee"]?.[0]).toContainEqual({
+        expect(meeting.attendee?.[0]?.parameters).toContainEqual({
           name: "PARTSTAT",
           values: ["ACCEPTED"],
         });

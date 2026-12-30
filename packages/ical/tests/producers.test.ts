@@ -31,9 +31,7 @@ describe("calendars", () => {
   it.each(R.toEntries(calendars))("writes back what %s has", async (_, text) => {
     const calendar = await runTest(parse(text));
     const written = await runTest(encode(calendar));
-    // The model has no empty text: a line without a value is the same as none.
-    const kept = Arr.filter(meaning(text), (line) => !/^(DESCRIPTION|LOCATION):$/.test(line));
-    expect(meaning(written)).toEqual(kept);
+    expect(meaning(written)).toEqual(meaning(text));
   });
 
   it.each([
@@ -87,7 +85,7 @@ describe("calendars", () => {
     expect(
       Arr.map(found, ({ startsAt, component }) => {
         const start = DateTime.formatIso(startsAt).replace(":00.000Z", "Z");
-        return `${start} ${component.summary}`;
+        return `${start} ${component.summary?.value}`;
       }),
     ).toEqual(expected);
   });

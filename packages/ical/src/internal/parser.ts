@@ -42,7 +42,6 @@ import {
   isIntegerProperty,
   isKnownChild,
   isListProperty,
-  isModelField,
   isTextProperty,
   isTypedProperty,
   subComponents,
@@ -105,20 +104,18 @@ export interface NameValue {
   readonly content: ContentLine.ContentLine;
 }
 
-/** A property value as the parser produces it. */
-type PropertyValue = Item | ReadonlyArray<Item>;
-
-/** One value of a property. */
-type Item = string | number | Model.Geo | Model.FreeBusyPeriods;
+/** The value of a property as the parser produces it. */
+type Item = string | number | Model.Geo | Model.FreeBusyPeriods | ReadonlyArray<string>;
 
 /**
  * One field of a parsed component: a property, a sub-component list, or one
  * of the {@link Model.Preserved} fields.
  */
 type FieldValue =
-  | PropertyValue
+  | Model.Property<Item>
+  | ReadonlyArray<Model.Property<Item>>
+  | string
   | ReadonlyArray<RawComponent>
-  | Model.FieldParameters
   | ReadonlyArray<ContentLine.ContentLine>
   | ReadonlyArray<Model.UnknownComponent>;
 
@@ -218,13 +215,21 @@ const leadingInteger = /*#__PURE__*/ Compiler.jit(
 );
 
 const propertyValue = (line: NameValue): Item =>
-  isTextProperty(line.name)
-    ? ContentLine.unescapeText(line.value)
-    : isIntegerProperty(line.name)
-      ? Result.getOrElse(Parser.parse(leadingInteger, line.value), (): Item => line.value)
-      : isStructured(line)
-        ? Option.getOrElse(readStructure(line), (): Item => line.value)
-        : line.value;
+  isListProperty(line.name)
+    ? Arr.map(ContentLine.splitValue(line.value, ","), ContentLine.unescapeText)
+    : isTextProperty(line.name)
+      ? ContentLine.unescapeText(line.value)
+      : isIntegerProperty(line.name)
+        ? Result.getOrElse(Parser.parse(leadingInteger, line.value), (): Item => line.value)
+        : isStructured(line)
+          ? Option.getOrElse(readStructure(line), (): Item => line.value)
+          : line.value;
+
+/** A line as the model holds it: its value, and its parameters if it has any. */
+const toProperty = (line: NameValue): Model.Property<Item> => ({
+  value: propertyValue(line),
+  ...(Arr.isReadonlyArrayNonEmpty(line.parameters) && { parameters: line.parameters }),
+});
 
 /** Whether the model holds a line's property as a structure. */
 const isStructured = ({ name }: NameValue): boolean => name === "GEO" || name === "FREEBUSY";
@@ -240,54 +245,20 @@ const isTypedLine = (componentType: string): ((line: NameValue) => boolean) => {
 };
 
 /**
- * The parameters of a component's typed property lines, by field (see
- * {@link Model.FieldParameters}): the held line's for a single-valued
- * property, every line's for a repeatable one, and only the fields where some
- * line carried parameters.
- */
-const fieldParameters = (
-  componentType: string,
-  lines: ReadonlyArray<NameValue>,
-): Model.FieldParameters => {
-  const isArray = isArrayProperty(componentType);
-  return R.filter(
-    R.map(
-      Arr.groupBy(Arr.filter(lines, isTypedLine(componentType)), ({ name }) => fieldName(name)),
-      (group): ReadonlyArray<ReadonlyArray<ContentLine.Parameter>> =>
-        isArray(group[0].name)
-          ? Arr.map(group, ({ parameters }) => parameters)
-          : [Arr.headNonEmpty(group).parameters],
-    ),
-    (lists) => Arr.some(lists, Arr.isReadonlyArrayNonEmpty),
-  );
-};
-
-/**
- * Collect a component's property lines into fields; repeatable properties
- * collect into arrays in order. Untyped properties are collected too, under
- * their lower-cased names, the last occurrence winning, unless the model
- * has a field of that name; {@link preserved} keeps them as read in `extra`.
+ * Collect a component's typed property lines into fields, a repeatable
+ * property as a list with an item for each line. {@link preserved} keeps the
+ * other lines as read, in `extra`.
  */
 const collectProperties = (componentType: string, lines: ReadonlyArray<NameValue>) => {
-  const isTyped = isTypedLine(componentType);
-  const isField = isModelField(componentType);
   const isArray = isArrayProperty(componentType);
-  const [repeated, single] = Arr.partition(
-    Arr.filter(lines, (line) => isTyped(line) || !isField(fieldName(line.name))),
-    (line) => (isArray(line.name) ? Result.succeed(line) : Result.fail(line)),
+  const [repeated, single] = Arr.partition(Arr.filter(lines, isTypedLine(componentType)), (line) =>
+    isArray(line.name) ? Result.succeed(line) : Result.fail(line),
   );
-  const singles = R.fromEntries(
-    Arr.map(single, (line) => [fieldName(line.name), propertyValue(line)] as const),
-  );
-  const groups = Arr.groupBy(repeated, ({ name }) => fieldName(name));
   return {
-    ...singles,
-    ...R.map(groups, (group) =>
-      Arr.flatMap(group, (line) =>
-        isListProperty(line.name)
-          ? Arr.map(ContentLine.splitValue(line.value, ","), ContentLine.unescapeText)
-          : [propertyValue(line)],
-      ),
+    ...R.fromEntries(Arr.map(single, (line) => [fieldName(line.name), toProperty(line)] as const)),
+    ...R.map(
+      Arr.groupBy(repeated, ({ name }) => fieldName(name)),
+      Arr.map(toProperty),
     ),
   };
 };
@@ -321,34 +292,26 @@ const isRepeat = (
 
 /**
  * The {@link Model.Preserved} fields of a component, each set only when
- * non-empty: its typed fields' `parameters`, the property lines that no field
- * holds, as read (`extra`), and its children of a type it does not hold in a
- * field, verbatim (`components`).
+ * non-empty: the property lines that no field holds, as read (`extra`), and
+ * its children of a type it does not hold in a field, verbatim (`components`).
  */
 const preserved = (
   componentType: string,
-  held: ReadonlyArray<NameValue>,
   extra: ReadonlyArray<NameValue>,
   children: ReadonlyArray<ParsedComponent>,
-): Model.Preserved => {
-  const parameters = fieldParameters(componentType, held);
+): Model.Preserved => ({
   // One `getSomes` per field: each record is homogeneous in its value type.
-  return {
-    ...R.getSomes({
-      parameters: R.isEmptyRecord(parameters) ? Option.none() : Option.some(parameters),
-    }),
-    ...R.getSomes({ extra: nonEmpty(Arr.map(extra, ({ content }) => content)) }),
-    ...R.getSomes({
-      components: nonEmpty(
-        Arr.filterMap(children, (child) =>
-          isKnownChild(componentType)(child.componentType)
-            ? Result.failVoid
-            : Result.succeed(child.raw),
-        ),
+  ...R.getSomes({ extra: nonEmpty(Arr.map(extra, ({ content }) => content)) }),
+  ...R.getSomes({
+    components: nonEmpty(
+      Arr.filterMap(children, (child) =>
+        isKnownChild(componentType)(child.componentType)
+          ? Result.failVoid
+          : Result.succeed(child.raw),
       ),
-    }),
-  };
-};
+    ),
+  }),
+});
 
 /** A component kept verbatim: its property lines as read and its children, in order. */
 const verbatim = (
@@ -482,7 +445,7 @@ export const assemble = (
       ...collectProperties(componentType, held),
       component: componentType,
       ...subComponentFields(componentType, children),
-      ...preserved(componentType, held, extra, children),
+      ...preserved(componentType, extra, children),
     },
     raw: verbatim(componentType, lines, children),
     componentType,
@@ -621,13 +584,11 @@ export const isCalendarBegin = (content: Contents[number]): boolean =>
     onSuccess: (line) => line.name === "BEGIN" && componentName(line) === "VCALENDAR",
   });
 
-/**
- * A raw `VERSION` field as text, the way `String()` renders a property
- * value. `VERSION` is single-valued, so it is always a string or a number;
- * anything else (unreachable from parsed text) renders as a placeholder.
- */
-const describeField = (value: FieldValue): string =>
-  P.isString(value) || P.isNumber(value) ? String(value) : "[component]";
+const isText = (field?: FieldValue): field is Model.Property =>
+  P.hasProperty(field, "value") && P.isString(field.value);
+
+/** The text of a TEXT property that a component has once, or `""` without one. */
+const textOf = (field?: FieldValue): string => (isText(field) ? field.value : "");
 
 /**
  * The {@link Model.VCalendar} lists that hold a calendar's children, those not empty.
@@ -655,7 +616,7 @@ export const componentLists = (
  * {@link Model.VCalendar} component lists.
  */
 export const toCalendar = ({ component: calendar, children }: ParsedComponent) => {
-  const version = calendar["version"];
+  const version = textOf(calendar["version"]);
   const prodid = calendar["prodid"];
   if (!version) {
     return Result.fail(
@@ -666,11 +627,11 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
     return Result.fail(
       new ParseError({
         reason: "UnsupportedVersion",
-        message: `VERSION must be "2.0", got "${describeField(version)}"`,
+        message: `VERSION must be "2.0", got "${version}"`,
       }),
     );
   }
-  if (!prodid || !P.isString(prodid)) {
+  if (!isText(prodid) || prodid.value === "") {
     return Result.fail(
       new ParseError({ reason: "MissingProdid", message: "PRODID property is required" }),
     );
@@ -689,7 +650,6 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
       source: calendar["source"],
       color: calendar["color"],
       image: calendar["image"],
-      parameters: calendar["parameters"],
       extra: calendar["extra"],
       components: calendar["components"],
     },

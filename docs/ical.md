@@ -18,7 +18,7 @@ The package root exports each module as a namespace, and each is also a subpath 
 | `Parser.parseResult` | `(text: string) => Result<VCalendar, ParseError>` | The same parse, synchronously. |
 | `Parser.ParseError` | tagged error, `_tag: "ParseError"`, `reason`, `message`, optional `line` / `column` | No `VCALENDAR`, an unclosed calendar, a line without `:`, a missing or non-`2.0` `VERSION`, or a missing `PRODID`. For a line without `:` or an unclosed component, `line` and `column` (1-based) locate the offending line or the component's `BEGIN` line. `reason` says which it is for code: `NoCalendar`, `UnclosedCalendar`, `InvalidLine`, `TooDeep`, `MissingVersion`, `UnsupportedVersion`, `MissingProdid`, `UnsupportedCalscale` (`Calendar.decode`) or `InvalidJson` (`JCal`). |
 
-Text before the first `BEGIN:VCALENDAR` and after its `END:VCALENDAR` is ignored. Nothing inside it is lost: every component keeps the properties it does not type (`X-` and other IANA properties) in `extra`, as `ContentLine` values in their original order with raw values and parameters, and the sub-components of a type it does not hold (`VAVAILABILITY`, an `X-` component, a `VALARM` in a `VJOURNAL`) in `components`, verbatim as `UnknownComponent`s. Component names match whatever their case (`BEGIN:vevent`), and an unknown component's name is upper-cased. Property names become lower-cased fields (`PERCENT-COMPLETE` → `percent`, `LAST-MODIFIED` → `lastmod`, `RECURRENCE-ID` → `recurid`, `RELATED-TO` → `related`, `REQUEST-STATUS` → `rstatus`, `REFRESH-INTERVAL` → `refresh`, `X-WR-CALNAME` → `"x-wr-calname"` on a component, kept as before alongside `extra`, which is the documented way to read them; an untyped property whose name is that of a field of the model, such as `ALARMS`, is in `extra` only); `PRIORITY`, `PERCENT-COMPLETE`, `REPEAT` and `SEQUENCE` become numbers when they are integers. `GEO` becomes `{ lat, lon }`, and each `FREEBUSY` line `{ type, periods }`; one that is malformed stays in `extra`. TEXT values (`UID`, `SUMMARY`, `DESCRIPTION`, `LOCATION`, `STATUS`, `CLASS`, `ACTION`, `COMMENT`, `CONTACT`, `RELATED-TO`, `TRANSP`, `COLOR`, `TZID`, `TZNAME`, `PRODID`, `VERSION`, `CALSCALE`, `METHOD`, `NAME`, `X-WR-CALNAME`, `X-WR-CALDESC`) are unescaped (`\\`, `\;`, `\,`, `\n` / `\N`; other backslash sequences are kept), and each `CATEGORIES` or `RESOURCES` line splits at its unescaped commas. When a component repeats a property that the model holds once (a second `DESCRIPTION` in a `VJOURNAL`, `TZNAME` or `ATTACH`), the field holds the first line with a value, and the others are in `extra`. The parameters of the typed fields (`DTSTART;TZID=…`, `ATTENDEE;CN=…`) are kept in the component's `parameters`, keyed by field name, with one parameter list per content line: `event.parameters?.dtstart?.[0]` is `DTSTART`'s, and `event.parameters?.attendee?.[i]` is the `i`-th attendee's. A field is present only when one of its lines carried parameters. Lines are read with `ContentLine.parse`, so a quoted `:` in a parameter value stays in the parameter; a line it rejects (an unterminated quote) is still read, without parameters.
+Text before the first `BEGIN:VCALENDAR` and after its `END:VCALENDAR` is ignored. Nothing inside it is lost: every component keeps the properties it does not type (`X-` and other IANA properties) in `extra`, as `ContentLine` values in their original order with raw values and parameters, and the sub-components of a type it does not hold (`VAVAILABILITY`, an `X-` component, a `VALARM` in a `VJOURNAL`) in `components`, verbatim as `UnknownComponent`s. Component names match whatever their case (`BEGIN:vevent`), and an unknown component's name is upper-cased. Property names become lower-cased fields (`PERCENT-COMPLETE` → `percent`, `LAST-MODIFIED` → `lastmod`, `RECURRENCE-ID` → `recurid`, `RELATED-TO` → `related`, `REQUEST-STATUS` → `rstatus`, `REFRESH-INTERVAL` → `refresh`), each a `Property`: `{ value, parameters? }`. `PRIORITY`, `PERCENT-COMPLETE`, `REPEAT` and `SEQUENCE` become numbers when they are integers. `GEO` becomes `{ lat, lon }`, and each `FREEBUSY` line `{ type, periods }`; one that is malformed stays in `extra`. TEXT values (`UID`, `SUMMARY`, `DESCRIPTION`, `LOCATION`, `STATUS`, `CLASS`, `ACTION`, `COMMENT`, `CONTACT`, `RELATED-TO`, `TRANSP`, `COLOR`, `TZID`, `TZNAME`, `PRODID`, `VERSION`, `CALSCALE`, `METHOD`, `NAME`, `X-WR-CALNAME`, `X-WR-CALDESC`) are unescaped (`\\`, `\;`, `\,`, `\n` / `\N`; other backslash sequences are kept), and each `CATEGORIES` or `RESOURCES` line is a list, split at its unescaped commas. When a component repeats a property that the model holds once (a second `DESCRIPTION` in a `VJOURNAL`, `TZNAME` or `ATTACH`), the field holds the first line with a value, and the others are in `extra`. The parameters of a line (`DTSTART;TZID=…`, `ATTENDEE;CN=…`) are in the `parameters` of its property, which is missing when there are none. Those of a `VERSION` line are not kept. Lines are read with `ContentLine.parse`, so a quoted `:` in a parameter value stays in the parameter; a line it rejects (an unterminated quote) is still read, without parameters.
 
 ```ts
 import { Parser } from "@thomasfosterau/effect-ical";
@@ -28,7 +28,7 @@ const result = Parser.parseResult(
   "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nEND:VCALENDAR\r\n",
 );
 if (Result.isSuccess(result)) {
-  console.log(result.success.prodid); // "-//Example//EN"
+  console.log(result.success.prodid.value); // "-//Example//EN"
 } else {
   console.log(result.failure.message);
 }
@@ -60,7 +60,9 @@ const printSummaries = (bytes: Stream.Stream<Uint8Array>) =>
     Parser.parseStream,
     Stream.filter(Parser.CalendarPart.$is("Component")),
     Stream.runForEach(({ component }) =>
-      component.component === "VEVENT" ? Console.log(component.summary) : Console.log("other"),
+      component.component === "VEVENT"
+        ? Console.log(component.summary?.value)
+        : Console.log("other"),
     ),
   );
 ```
@@ -74,11 +76,11 @@ const printSummaries = (bytes: Stream.Stream<Uint8Array>) =>
 | `Encoder.encodeSync` | `(calendar: VCalendar) => string` | Throws the `EncodeError`. |
 | `Encoder.EncodeError` | tagged error, `_tag: "EncodeError"`, `message` | `version` or `prodid` missing or empty (only possible for a value that bypassed the types), or a line that is not safe to write: a line break in a value that is not TEXT, or a delimiter in a name. |
 
-Components are written in a fixed order: timezones, events, to-dos, journals, free/busy. Optional string properties that are empty are omitted; numeric ones (`priority`, `percent`, `repeat`, `sequence`) are written whenever set, `0` included. The same TEXT values, and each `CATEGORIES` or `RESOURCES` item, are escaped (`\`, `;`, `,`, and a line break as `\n`); every other value is written as given, and one that contains a line break fails with an `EncodeError`, because it would add content lines of its own (an attendee or a whole event, say, from a pasted URL). Each typed field's line carries the parameters its component's `parameters` keeps for it, so `encode(parse(text))` keeps `TZID`, `VALUE=DATE`, `CN`, `PARTSTAT` and the rest. A component's `extra` lines follow its typed fields, and its unknown `components` follow its typed sub-components, so `encode(parse(text))` writes back every line `text` held, possibly in another order. `IMAGE`, `CONFERENCE`, `SOURCE` and `REFRESH-INTERVAL` lines get the `VALUE` parameter RFC 7986 requires (`URI`, or `DURATION` for the last) when `parameters` has no `VALUE` or `ENCODING` for them; for a base64 image, set those.
+Components are written in a fixed order: timezones, events, to-dos, journals, free/busy. An optional property with an empty value is omitted, unless it is TEXT: a parsed `LOCATION:` is written back. Numbers are written whenever set, `0` included. The same TEXT values, and each `CATEGORIES` or `RESOURCES` item, are escaped (`\`, `;`, `,`, and a line break as `\n`); every other value is written as given, and one that contains a line break fails with an `EncodeError`, because it would add content lines of its own (an attendee or a whole event, say, from a pasted URL). Each line carries the `parameters` of its property, so `encode(parse(text))` keeps `TZID`, `VALUE=DATE`, `CN`, `PARTSTAT` and the rest. A component's `extra` lines follow its typed fields, and its unknown `components` follow its typed sub-components, so `encode(parse(text))` writes back every line `text` held, possibly in another order. `IMAGE`, `CONFERENCE`, `SOURCE` and `REFRESH-INTERVAL` lines get the `VALUE` parameter RFC 7986 requires (`URI`, or `DURATION` for the last) when their `parameters` have no `VALUE` or `ENCODING`; for a base64 image, set those.
 
 ## The object model
 
-`Model` has `VCalendar`, `VEvent`, `VTodo`, `VJournal`, `VFreeBusy`, `VTimezone` and `VAlarm`: plain TypeScript interfaces, one per component, each with a `component` discriminant (`"VEVENT"`, …). `VCalendar` holds the components in `timezones`, `events`, `todos`, `journals` and `freebusys`; events and to-dos hold their alarms in `alarms`. Every component (and each `STANDARD` / `DAYLIGHT` `Observance`) may also carry `parameters` (`FieldParameters`), the parameters of its typed fields, `extra`, its untyped property lines, and `components`, its unknown sub-components (`Preserved`).
+`Model` has `VCalendar`, `VEvent`, `VTodo`, `VJournal`, `VFreeBusy`, `VTimezone` and `VAlarm`: plain TypeScript interfaces, one per component, each with a `component` discriminant (`"VEVENT"`, …). `VCalendar` holds the components in `timezones`, `events`, `todos`, `journals` and `freebusys`; events and to-dos hold their alarms in `alarms`. Every component (and each `STANDARD` / `DAYLIGHT` `Observance`) may also carry `extra`, its untyped property lines, and `components`, its unknown sub-components (`Preserved`).
 
 | Component | Typed properties, by field |
 | --- | --- |
@@ -92,7 +94,7 @@ Components are written in a fixed order: timezones, events, to-dos, journals, fr
 | `VALARM` | `action`, `trigger`, `duration`, `repeat`, `description`, `summary`, `attendee[]`, `attach`, `uid`, `acknowledged`, `related[]` |
 | `VCALENDAR` | `version`, `prodid`, `calscale`, `method`, `name`, `description`, `uid`, `url`, `lastmod`, `categories[]`, `refresh`, `source`, `color`, `image[]` |
 
-A list holds one value per line, except `categories` and `resources`, which hold every item. The parameters that give a value its meaning are in `parameters`: `event.parameters?.related?.[i]` has the `RELTYPE` of `event.related[i]`.
+Every field but `component` and the calendar's `version` is a `Model.Property<A>`: `{ value, parameters? }`, as in `VCard`. `A` is a string, but a number for `priority`, `percent`, `repeat` and `sequence`, `{ lat, lon }` for `geo`, `{ type?, periods }` for `freebusy`, and a list of texts for `categories` and `resources`. A field with `[]` is a list with one property for each line. A type that `freebusy` has in its value is written as `FBTYPE`, whatever its parameters say.
 
 ```ts
 import { Encoder, type Model } from "@thomasfosterau/effect-ical";
@@ -100,17 +102,25 @@ import { Encoder, type Model } from "@thomasfosterau/effect-ical";
 const calendar: Model.VCalendar = {
   component: "VCALENDAR",
   version: "2.0",
-  prodid: "-//Example Corp//Example App//EN",
+  prodid: { value: "-//Example Corp//Example App//EN" },
   todos: [
     {
       component: "VTODO",
-      uid: "proposal@example.com",
-      due: "20240205T170000Z",
-      summary: "Write the proposal",
-      status: "IN-PROCESS",
-      percent: 50,
+      uid: { value: "proposal@example.com" },
+      due: {
+        value: "20240205T170000",
+        parameters: [{ name: "TZID", values: ["Europe/Paris"] }],
+      },
+      summary: { value: "Write the proposal" },
+      status: { value: "IN-PROCESS" },
+      percent: { value: 50 },
       alarms: [
-        { component: "VALARM", action: "DISPLAY", trigger: "-PT1H", description: "Due soon" },
+        {
+          component: "VALARM",
+          action: { value: "DISPLAY" },
+          trigger: { value: "-PT1H" },
+          description: { value: "Due soon" },
+        },
       ],
     },
   ],
@@ -118,6 +128,35 @@ const calendar: Model.VCalendar = {
 
 const text = Encoder.encodeSync(calendar);
 ```
+
+`Value.readDates(component, property)` reads a date with its time zone, and `Value.formatDate(date)` makes the property for one: see [dates](#typed-values-value).
+
+### Attendees: `Attendee`
+
+`Attendee.fromProperty` reads a property of `attendee`, or an `organizer`, into an `Attendee`: its `address`, and `cn`, `cutype`, `member`, `role`, `partstat`, `rsvp`, `delegatedTo`, `delegatedFrom`, `sentBy`, `dir` and `language`. A parameter that none of these holds, or that does not fit, is in `parameters`. `Attendee.toProperty` makes the property again.
+
+```ts
+import { Attendee, Builder, type Model } from "@thomasfosterau/effect-ical";
+
+const whoComes = (event: Model.VEvent) =>
+  (event.attendee ?? [])
+    .map(Attendee.fromProperty)
+    .filter(({ partstat }) => partstat === "ACCEPTED")
+    .map(({ address, cn }) => cn ?? address);
+
+const event = Builder.createEvent()
+  .dtstart("20240115T100000Z")
+  .addAttendee(
+    Attendee.toProperty({
+      address: "mailto:ann@example.com",
+      cn: "Ann",
+      role: "CHAIR",
+      rsvp: true,
+    }),
+  );
+```
+
+To change someone's answer, use [`Itip.reply`](#invitations-itip).
 
 ## Fluent builders
 
@@ -147,6 +186,17 @@ const event = Builder.createEvent()
   .dtstart("20240301T090000Z")
   .summary("Focus time")
   .build(); // Result<BuiltEvent, BuildError>
+```
+
+A setter for a text or a date takes a string, or a `Property` when the line needs parameters:
+
+```ts
+import { Builder } from "@thomasfosterau/effect-ical";
+
+const event = Builder.createEvent().dtstart({
+  value: "20240301T090000",
+  parameters: [{ name: "TZID", values: ["Europe/Paris"] }],
+});
 ```
 
 Both events and to-dos have the setters `uid`, `dtstamp`, `dtstart`, `duration`, `summary`, `description`, `location`, `organizer`, `addAttendee`, `attendees`, `categories`, `classification`, `url`, `rrule`, `rdates`, `exdates`, `geo(lat, lon)`, `priority`, `resources`, `sequence`, `created`, `lastModified`, `recurrenceId`, `addRelatedTo`, `addAttachment`, `addComment`, `addContact`, `addRequestStatus`, `addConference`, `color`, `addImage`, `addAlarm` and `addDisplayAlarm(trigger, description?)`. An event also has `dtend`, `status` and `transparency`; a to-do has `due`, `status`, `percentComplete` (clamped to 0–100) and `completed`. Calendar setters: `prodid`, `calscale`, `method`, `name`, `description`, `uid`, `url`, `lastModified`, `categories`, `refreshInterval`, `source`, `color`, `addImage`, `addEvent`, `event(fn)`, `addTodo`, `todo(fn)`, `addJournal`, `addFreeBusy`, `addTimezone`.

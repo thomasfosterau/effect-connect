@@ -14,15 +14,17 @@ import { runTest } from "./helpers/effect.ts";
 const calendar: VCalendar = {
   component: "VCALENDAR",
   version: "2.0",
-  prodid: "-//Test//EN",
+  prodid: { value: "-//Test//EN" },
   events: [
     {
       component: "VEVENT",
-      uid: "a",
-      dtstamp: "20240101T000000Z",
-      dtstart: "20240115T100000",
-      parameters: { dtstart: [[{ name: "TZID", values: ["Europe/Paris"] }]] },
-      summary: "Stand-up",
+      uid: { value: "a" },
+      dtstamp: { value: "20240101T000000Z" },
+      dtstart: {
+        value: "20240115T100000",
+        parameters: [{ name: "TZID", values: ["Europe/Paris"] }],
+      },
+      summary: { value: "Stand-up" },
     },
   ],
 };
@@ -50,8 +52,8 @@ describe("respond", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-cache");
     expect(response.headers.has("content-disposition")).toBe(false);
     const sent = await response.text().then((text) => runTest(parse(text)));
-    expect(sent.events?.[0]?.summary).toBe("Stand-up");
-    expect(sent.timezones?.[0]?.tzid).toBe("Europe/Paris");
+    expect(sent.events?.[0]?.summary?.value).toBe("Stand-up");
+    expect(sent.timezones?.[0]?.tzid?.value).toBe("Europe/Paris");
   });
 
   it("sends nothing to a program that has it already", async () => {

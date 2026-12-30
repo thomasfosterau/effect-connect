@@ -147,7 +147,7 @@ const toComponent = ({
  * ```ts
  * import { JCal } from "@thomasfosterau/effect-ical"
  *
- * JCal.encodeResult({ component: "VCALENDAR", version: "2.0", prodid: "-//Example//EN" })
+ * JCal.encodeResult({ component: "VCALENDAR", version: "2.0", prodid: { value: "-//Example//EN" } })
  * // Result.succeed(["vcalendar", [["version", {}, "text", "2.0"], ["prodid", {}, "text", "-//Example//EN"]], []])
  * ```
  *

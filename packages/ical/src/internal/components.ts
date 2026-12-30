@@ -8,12 +8,13 @@
 
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as ContentLine from "../ContentLine.ts";
-import { fieldName, isTextProperty } from "./properties.ts";
-import { geoText, periodsParameters, periodsText } from "./structures.ts";
+import { isTextProperty } from "./properties.ts";
+import { geoText, isFreeBusyPeriods, isGeo, periodsParameters, periodsText } from "./structures.ts";
 import type * as Model from "../Model.ts";
 
 /** Content lines still to be formatted. */
@@ -25,14 +26,21 @@ type Unset = undefined;
 /**
  * A component as the encoder reads it: any field may be missing, since a
  * parsed component may lack one its type requires, and every list is
- * read-only, so the Schema classes fit too.
+ * read-only. A property may be its bare value, so the Schema classes fit too.
  */
 export type Encodable<T> = { readonly [K in keyof T]?: EncodableField<T[K]> | Unset };
 
 type EncodableField<V> =
   V extends ReadonlyArray<infer A>
-    ? ReadonlyArray<A extends Model.Component | Model.VAlarm ? Encodable<A> : A>
-    : V;
+    ? | ReadonlyArray<A extends Model.Component | Model.VAlarm ? Encodable<A> : A>
+      | (A extends ContentLine.ContentLine
+          ? never
+          : A extends Model.Property<infer B>
+            ? ReadonlyArray<B extends ReadonlyArray<infer C> ? C : B>
+            : never)
+    : V extends Model.Property<infer B>
+      ? V | B
+      : V;
 
 /** A component's parameter list for one content line. */
 type Parameters = ReadonlyArray<ContentLine.Parameter>;
@@ -66,60 +74,75 @@ const withValueType = (name: string, parameters: Parameters): Parameters =>
         onSome: (type) => [{ name: "VALUE", values: [type] }, ...parameters],
       });
 
-/**
- * The property-line writers for one component, each escaping a TEXT value and
- * writing the parameters `parameters` keeps for its field (see
- * {@link Model.FieldParameters}).
- */
-const writers = (parameters: Model.FieldParameters = {}) => {
-  const parametersOf = (name: string, index = 0): Parameters =>
-    parameters[fieldName(name)]?.[index] ?? [];
-  const line = (name: string, value: string, index = 0): ContentLine.ContentLine =>
-    contentLine(
-      name,
-      isTextProperty(name) ? ContentLine.escapeText(value) : value,
-      withValueType(name, parametersOf(name, index)),
-    );
-  return {
-    /**
-     * A property line, written even when `value` is empty: for the properties
-     * a component is of little use without.
-     */
-    kept: (name: string, value?: string): Lines => (value === undefined ? [] : [line(name, value)]),
-    /** A property line when `value` is a non-empty string, otherwise nothing. */
-    optional: (name: string, value?: string): Lines => (value ? [line(name, value)] : []),
-    /** A property line when `value` is a number (zero included), otherwise nothing. */
-    optionalNumber: (name: string, value?: number): Lines =>
-      value === undefined ? [] : [line(name, value.toString())],
-    /** One property line per value, in order, each with its own parameters. */
-    each: (name: string, values: ReadonlyArray<string> = []): Lines =>
-      Arr.map(values, (value, index) => line(name, value, index)),
-    /** One TEXT-list line (`CATEGORIES`, `RESOURCES`): every item escaped, joined with `,`. */
-    textList: (name: string, values?: ReadonlyArray<string>): Lines =>
-      values
-        ? [
-            contentLine(
-              name,
-              Arr.join(Arr.map(values, ContentLine.escapeText), ","),
-              parametersOf(name),
-            ),
-          ]
-        : [],
-    geo: (value?: Model.Geo): Lines =>
-      value === undefined ? [] : [contentLine("GEO", geoText(value), parametersOf("GEO"))],
-    /** One `FREEBUSY` line per entry. */
-    freeBusy: (entries: ReadonlyArray<Model.FreeBusyPeriods> = []): Lines =>
-      Arr.map(entries, (entry, index) =>
-        contentLine(
-          "FREEBUSY",
-          periodsText(entry),
-          periodsParameters(entry, parametersOf("FREEBUSY", index)),
-        ),
-      ),
-  };
+/** The value of a property that the encoder can write. */
+type Value = string | number | Model.Geo | Model.FreeBusyPeriods | ReadonlyArray<string>;
+
+/** A property, or its value alone. */
+type Written<A extends Value> = A | Model.Property<A>;
+
+const isProperty = <A extends Value>(written: Written<A>): written is Model.Property<A> =>
+  P.hasProperty(written, "value");
+
+/** A value as the text of its line. */
+const valueText = (name: string, value: Value): string =>
+  P.isString(value)
+    ? isTextProperty(name)
+      ? ContentLine.escapeText(value)
+      : value
+    : P.isNumber(value)
+      ? `${value}`
+      : isGeo(value)
+        ? geoText(value)
+        : isFreeBusyPeriods(value)
+          ? periodsText(value)
+          : Arr.join(Arr.map(value, ContentLine.escapeText), ",");
+
+/** The line of a property, with the parameters that it has and those that it needs. */
+const line = (name: string, written: Written<Value>): ContentLine.ContentLine => {
+  const { value, parameters = [] } = isProperty(written) ? written : { value: written };
+  return contentLine(
+    name,
+    valueText(name, value),
+    isFreeBusyPeriods(value)
+      ? periodsParameters(value, parameters)
+      : withValueType(name, parameters),
+  );
 };
 
-type Writers = ReturnType<typeof writers>;
+const write = {
+  /**
+   * A property line, written even when the value is empty: for the properties
+   * a component is of little use without.
+   */
+  kept: (name: string, property?: Written<Value>): Lines =>
+    property === undefined ? [] : [line(name, property)],
+  /**
+   * A property line when there is a value. An empty one is written only for a
+   * TEXT property, as a parsed calendar may have one.
+   */
+  optional: (name: string, property?: Written<Value>): Lines =>
+    property === undefined ||
+    property === "" ||
+    (isProperty(property) && property.value === "" && !isTextProperty(name))
+      ? []
+      : [line(name, property)],
+  /** One property line for each value, in order. */
+  each: (name: string, properties: ReadonlyArray<Written<Value>> = []): Lines =>
+    Arr.map(properties, (property) => line(name, property)),
+  /** The lines of a TEXT list (`CATEGORIES`, `RESOURCES`): one for each list, or one for bare texts. */
+  textList: (
+    name: string,
+    lists: ReadonlyArray<string> | ReadonlyArray<Model.Property<ReadonlyArray<string>>> = [],
+  ): Lines =>
+    Arr.every(lists, P.isString)
+      ? Arr.isReadonlyArrayEmpty(lists)
+        ? []
+        : [line(name, lists)]
+      : write.each(
+          name,
+          Arr.filter(lists, ({ value }) => Arr.isReadonlyArrayNonEmpty(value)),
+        ),
+};
 
 /** `BEGIN:<name>`, the body, `END:<name>`. */
 const block = (name: string, body: ReadonlyArray<Lines>): Lines => [
@@ -154,15 +177,14 @@ const body = (
   unknownsLines(preserved),
 ];
 
-const alarmLines = (alarm: Encodable<Model.VAlarm>): Lines => {
-  const write = writers(alarm.parameters);
-  return block(
+const alarmLines = (alarm: Encodable<Model.VAlarm>): Lines =>
+  block(
     "VALARM",
     body(alarm, [
       write.kept("ACTION", alarm.action),
       write.kept("TRIGGER", alarm.trigger),
       write.optional("DURATION", alarm.duration),
-      write.optionalNumber("REPEAT", alarm.repeat),
+      write.optional("REPEAT", alarm.repeat),
       write.optional("DESCRIPTION", alarm.description),
       write.optional("SUMMARY", alarm.summary),
       write.each("ATTENDEE", alarm.attendee),
@@ -172,17 +194,13 @@ const alarmLines = (alarm: Encodable<Model.VAlarm>): Lines => {
       write.each("RELATED-TO", alarm.related),
     ]),
   );
-};
 
 const alarmsLines = (alarms: ReadonlyArray<Encodable<Model.VAlarm>> = []): Lines =>
   Arr.flatMap(alarms, alarmLines);
 
 /** The lines of an event, a to-do or a journal entry that follow those of its own kind. */
-const revisionLines = (
-  write: Writers,
-  component: Encodable<Model.SchedulingProperties>,
-): ReadonlyArray<Lines> => [
-  write.optionalNumber("SEQUENCE", component.sequence),
+const revisionLines = (component: Encodable<Model.SchedulingProperties>): ReadonlyArray<Lines> => [
+  write.optional("SEQUENCE", component.sequence),
   write.optional("CREATED", component.created),
   write.optional("LAST-MODIFIED", component.lastmod),
   write.optional("RECURRENCE-ID", component.recurid),
@@ -196,10 +214,7 @@ const revisionLines = (
 ];
 
 /** Who a to-do or a journal entry involves, and the dates it repeats on. */
-const groupLines = (
-  write: Writers,
-  component: Encodable<Model.SchedulingProperties>,
-): ReadonlyArray<Lines> => [
+const groupLines = (component: Encodable<Model.SchedulingProperties>): ReadonlyArray<Lines> => [
   write.optional("ORGANIZER", component.organizer),
   write.each("ATTENDEE", component.attendee),
   write.textList("CATEGORIES", component.categories),
@@ -209,9 +224,8 @@ const groupLines = (
 ];
 
 /** An event's lines, from `BEGIN:VEVENT` to `END:VEVENT`. */
-export const eventLines = (event: Encodable<Model.VEvent>): Lines => {
-  const write = writers(event.parameters);
-  return block(
+export const eventLines = (event: Encodable<Model.VEvent>): Lines =>
+  block(
     "VEVENT",
     body(
       event,
@@ -232,23 +246,21 @@ export const eventLines = (event: Encodable<Model.VEvent>): Lines => {
         write.each("RDATE", event.rdate),
         write.each("EXDATE", event.exdate),
         write.optional("URL", event.url),
-        write.geo(event.geo),
-        write.optionalNumber("PRIORITY", event.priority),
+        write.optional("GEO", event.geo),
+        write.optional("PRIORITY", event.priority),
         write.optional("CLASS", event.class),
         write.optional("TRANSP", event.transp),
         write.textList("RESOURCES", event.resources),
         write.each("CONFERENCE", event.conference),
-        ...revisionLines(write, event),
+        ...revisionLines(event),
       ],
       [alarmsLines(event.alarms)],
     ),
   );
-};
 
 /** A to-do's lines, from `BEGIN:VTODO` to `END:VTODO`. */
-export const todoLines = (todo: Encodable<Model.VTodo>): Lines => {
-  const write = writers(todo.parameters);
-  return block(
+export const todoLines = (todo: Encodable<Model.VTodo>): Lines =>
+  block(
     "VTODO",
     body(
       todo,
@@ -262,25 +274,23 @@ export const todoLines = (todo: Encodable<Model.VTodo>): Lines => {
         write.optional("DESCRIPTION", todo.description),
         write.optional("LOCATION", todo.location),
         write.optional("STATUS", todo.status),
-        write.optionalNumber("PERCENT-COMPLETE", todo.percent),
+        write.optional("PERCENT-COMPLETE", todo.percent),
         write.optional("COMPLETED", todo.completed),
-        write.optionalNumber("PRIORITY", todo.priority),
+        write.optional("PRIORITY", todo.priority),
         write.optional("RRULE", todo.rrule),
-        ...groupLines(write, todo),
+        ...groupLines(todo),
         write.optional("CLASS", todo.class),
-        write.geo(todo.geo),
+        write.optional("GEO", todo.geo),
         write.textList("RESOURCES", todo.resources),
         write.each("CONFERENCE", todo.conference),
-        ...revisionLines(write, todo),
+        ...revisionLines(todo),
       ],
       [alarmsLines(todo.alarms)],
     ),
   );
-};
 
-const journalLines = (journal: Encodable<Model.VJournal>): Lines => {
-  const write = writers(journal.parameters);
-  return block(
+const journalLines = (journal: Encodable<Model.VJournal>): Lines =>
+  block(
     "VJOURNAL",
     body(journal, [
       write.optional("UID", journal.uid),
@@ -291,15 +301,13 @@ const journalLines = (journal: Encodable<Model.VJournal>): Lines => {
       write.optional("STATUS", journal.status),
       write.optional("CLASS", journal.class),
       write.optional("RRULE", journal.rrule),
-      ...groupLines(write, journal),
-      ...revisionLines(write, journal),
+      ...groupLines(journal),
+      ...revisionLines(journal),
     ]),
   );
-};
 
-const freeBusyLines = (freebusy: Encodable<Model.VFreeBusy>): Lines => {
-  const write = writers(freebusy.parameters);
-  return block(
+const freeBusyLines = (freebusy: Encodable<Model.VFreeBusy>): Lines =>
+  block(
     "VFREEBUSY",
     body(freebusy, [
       write.optional("UID", freebusy.uid),
@@ -309,18 +317,16 @@ const freeBusyLines = (freebusy: Encodable<Model.VFreeBusy>): Lines => {
       write.optional("ORGANIZER", freebusy.organizer),
       write.optional("URL", freebusy.url),
       write.each("ATTENDEE", freebusy.attendee),
-      write.freeBusy(freebusy.freebusy),
+      write.each("FREEBUSY", freebusy.freebusy),
       write.optional("CONTACT", freebusy.contact),
       write.each("COMMENT", freebusy.comment),
       write.each("REQUEST-STATUS", freebusy.rstatus),
     ]),
   );
-};
 
 const observanceLines =
   (name: "STANDARD" | "DAYLIGHT") =>
   (observance: Encodable<Model.Observance>): Lines => {
-    const write = writers(observance.parameters);
     return block(
       name,
       body(observance, [
@@ -335,9 +341,8 @@ const observanceLines =
     );
   };
 
-const timezoneLines = (timezone: Encodable<Model.VTimezone>): Lines => {
-  const write = writers(timezone.parameters);
-  return block(
+const timezoneLines = (timezone: Encodable<Model.VTimezone>): Lines =>
+  block(
     "VTIMEZONE",
     body(
       timezone,
@@ -352,15 +357,13 @@ const timezoneLines = (timezone: Encodable<Model.VTimezone>): Lines => {
       ],
     ),
   );
-};
 
 /**
  * A calendar's lines, from `BEGIN:VCALENDAR` to `END:VCALENDAR`: its
  * properties, then its timezones, events, to-dos, journals and free/busy.
  */
-export const calendarLines = (calendar: Encodable<Model.VCalendar>): Lines => {
-  const write = writers(calendar.parameters);
-  return block(
+export const calendarLines = (calendar: Encodable<Model.VCalendar>): Lines =>
+  block(
     "VCALENDAR",
     body(
       calendar,
@@ -389,7 +392,6 @@ export const calendarLines = (calendar: Encodable<Model.VCalendar>): Lines => {
       ],
     ),
   );
-};
 
 /**
  * An encoder's failure: a calendar lacks its required `version` or `prodid`,

@@ -319,149 +319,175 @@ const multiByteText = "Café ☕ réunion — 東京 meeting with 🎉 emoji and
 
 /** Calendar values fed to the encoder. */
 export const encodeInputs: R.ReadonlyRecord<string, Model.VCalendar> = {
-  minimal: { component: "VCALENDAR", version: "2.0", prodid: "-//Test//EN" },
+  minimal: { component: "VCALENDAR", version: "2.0", prodid: { value: "-//Test//EN" } },
   // Deliberately invalid input, to exercise the encoder's own required-property
   // checks for callers that bypass the types.
   missingVersion: erase(
-    { component: "VCALENDAR", version: "2.0", prodid: "-//Test//EN" },
+    { component: "VCALENDAR", version: "2.0", prodid: { value: "-//Test//EN" } },
     "version",
   ),
-  missingProdid: erase({ component: "VCALENDAR", version: "2.0", prodid: "-//Test//EN" }, "prodid"),
+  missingProdid: erase(
+    { component: "VCALENDAR", version: "2.0", prodid: { value: "-//Test//EN" } },
+    "prodid",
+  ),
   escapedIdentifiers: {
     component: "VCALENDAR",
     version: "2.0",
-    prodid: "-//Example, Inc.//App//EN",
-    timezones: [{ component: "VTIMEZONE", tzid: "(UTC+10:00) Canberra, Melbourne, Sydney" }],
-    events: [{ component: "VEVENT", uid: "a,b;c", dtstart: "20240115T100000" }],
+    prodid: { value: "-//Example, Inc.//App//EN" },
+    timezones: [
+      { component: "VTIMEZONE", tzid: { value: "(UTC+10:00) Canberra, Melbourne, Sydney" } },
+    ],
+    events: [
+      { component: "VEVENT", uid: { value: "a,b;c" }, dtstart: { value: "20240115T100000" } },
+    ],
   },
-  emptyProdid: { component: "VCALENDAR", version: "2.0", prodid: "" },
+  emptyProdid: { component: "VCALENDAR", version: "2.0", prodid: { value: "" } },
   everything: {
     component: "VCALENDAR",
     version: "2.0",
-    prodid: "-//Test//EN",
-    calscale: "GREGORIAN",
-    method: "PUBLISH",
-    name: "Name; with, specials\\",
-    description: "Line one\nLine two",
+    prodid: { value: "-//Test//EN" },
+    calscale: { value: "GREGORIAN" },
+    method: { value: "PUBLISH" },
+    name: { value: "Name; with, specials\\" },
+    description: { value: "Line one\nLine two" },
     timezones: [
       {
         component: "VTIMEZONE",
-        tzid: "Europe/London",
-        lastmod: "20240101T000000Z",
-        tzurl: "http://tz.example/london",
+        tzid: { value: "Europe/London" },
+        lastmod: { value: "20240101T000000Z" },
+        tzurl: { value: "http://tz.example/london" },
         standard: [
           {
-            dtstart: "19701025T020000",
-            tzoffsetfrom: "+0100",
-            tzoffsetto: "+0000",
-            rrule: "FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
-            tzname: "GMT",
+            dtstart: { value: "19701025T020000" },
+            tzoffsetfrom: { value: "+0100" },
+            tzoffsetto: { value: "+0000" },
+            rrule: { value: "FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU" },
+            tzname: { value: "GMT" },
           },
         ],
-        daylight: [{ dtstart: "19700329T010000", tzoffsetfrom: "+0000", tzoffsetto: "+0100" }],
+        daylight: [
+          {
+            dtstart: { value: "19700329T010000" },
+            tzoffsetfrom: { value: "+0000" },
+            tzoffsetto: { value: "+0100" },
+          },
+        ],
       },
-      { component: "VTIMEZONE", tzid: "UTC" },
+      { component: "VTIMEZONE", tzid: { value: "UTC" } },
     ],
     events: [
       {
         component: "VEVENT",
-        uid: "event1",
-        dtstamp: "20240101T000000Z",
-        dtstart: "20240101T120000Z",
-        dtend: "20240101T130000Z",
-        duration: "PT1H",
-        summary: "Summary; with, specials",
-        description: "Description\nwith newline",
-        location: "Room, 1",
-        organizer: "mailto:org@example.com",
-        attendee: ["mailto:a@example.com", "mailto:b@example.com"],
-        categories: ["WORK", "MEETING"],
-        status: "CONFIRMED",
-        rrule: "FREQ=WEEKLY;COUNT=4",
-        rdate: ["20240201T120000Z"],
-        exdate: ["20240301T120000Z", "20240401T120000Z"],
-        url: "https://example.com/event",
-        geo: { lat: 37.386013, lon: -122.082932 },
-        priority: 0,
-        class: "PUBLIC",
+        uid: { value: "event1" },
+        dtstamp: { value: "20240101T000000Z" },
+        dtstart: { value: "20240101T120000Z" },
+        dtend: { value: "20240101T130000Z" },
+        duration: { value: "PT1H" },
+        summary: { value: "Summary; with, specials" },
+        description: { value: "Description\nwith newline" },
+        location: { value: "Room, 1" },
+        organizer: { value: "mailto:org@example.com" },
+        attendee: [{ value: "mailto:a@example.com" }, { value: "mailto:b@example.com" }],
+        categories: [{ value: ["WORK", "MEETING"] }],
+        status: { value: "CONFIRMED" },
+        rrule: { value: "FREQ=WEEKLY;COUNT=4" },
+        rdate: [{ value: "20240201T120000Z" }],
+        exdate: [{ value: "20240301T120000Z" }, { value: "20240401T120000Z" }],
+        url: { value: "https://example.com/event" },
+        geo: { value: { lat: 37.386013, lon: -122.082932 } },
+        priority: { value: 0 },
+        class: { value: "PUBLIC" },
         alarms: [
           {
             component: "VALARM",
-            action: "EMAIL",
-            trigger: "-PT15M",
-            duration: "PT5M",
-            repeat: 0,
-            description: "Alarm; description",
-            summary: "Alarm, summary",
-            attendee: ["mailto:a@example.com"],
-            attach: "https://example.com/sound.wav",
+            action: { value: "EMAIL" },
+            trigger: { value: "-PT15M" },
+            duration: { value: "PT5M" },
+            repeat: { value: 0 },
+            description: { value: "Alarm; description" },
+            summary: { value: "Alarm, summary" },
+            attendee: [{ value: "mailto:a@example.com" }],
+            attach: { value: "https://example.com/sound.wav" },
           },
         ],
       },
-      { component: "VEVENT", dtstart: "20240102", summary: "", uid: "" },
-      { component: "VEVENT", dtstart: "20240103", summary: longText },
-      { component: "VEVENT", dtstart: "20240104", description: multiByteText },
+      {
+        component: "VEVENT",
+        dtstart: { value: "20240102" },
+        summary: { value: "" },
+        uid: { value: "" },
+      },
+      { component: "VEVENT", dtstart: { value: "20240103" }, summary: { value: longText } },
+      {
+        component: "VEVENT",
+        dtstart: { value: "20240104" },
+        description: { value: multiByteText },
+      },
     ],
     todos: [
       {
         component: "VTODO",
-        uid: "todo1",
-        dtstamp: "20240101T000000Z",
-        dtstart: "20240101T090000Z",
-        due: "20240105T170000Z",
-        duration: "P1D",
-        summary: "Todo; summary",
-        description: "Todo, description",
-        location: "Desk",
-        status: "IN-PROCESS",
-        percent: 0,
-        completed: "20240104T170000Z",
-        priority: 9,
-        rrule: "FREQ=DAILY",
-        alarms: [{ component: "VALARM", action: "DISPLAY", trigger: "-PT1H" }],
+        uid: { value: "todo1" },
+        dtstamp: { value: "20240101T000000Z" },
+        dtstart: { value: "20240101T090000Z" },
+        due: { value: "20240105T170000Z" },
+        duration: { value: "P1D" },
+        summary: { value: "Todo; summary" },
+        description: { value: "Todo, description" },
+        location: { value: "Desk" },
+        status: { value: "IN-PROCESS" },
+        percent: { value: 0 },
+        completed: { value: "20240104T170000Z" },
+        priority: { value: 9 },
+        rrule: { value: "FREQ=DAILY" },
+        alarms: [
+          { component: "VALARM", action: { value: "DISPLAY" }, trigger: { value: "-PT1H" } },
+        ],
       },
       { component: "VTODO" },
     ],
     journals: [
       {
         component: "VJOURNAL",
-        uid: "journal1",
-        dtstamp: "20240101T000000Z",
-        dtstart: "20240101",
-        summary: "Journal; summary",
-        description: "Journal, description",
-        status: "FINAL",
-        class: "CONFIDENTIAL",
+        uid: { value: "journal1" },
+        dtstamp: { value: "20240101T000000Z" },
+        dtstart: { value: "20240101" },
+        summary: { value: "Journal; summary" },
+        description: { value: "Journal, description" },
+        status: { value: "FINAL" },
+        class: { value: "CONFIDENTIAL" },
       },
       { component: "VJOURNAL" },
     ],
     freebusys: [
       {
         component: "VFREEBUSY",
-        uid: "fb1",
-        dtstamp: "20240101T000000Z",
-        dtstart: "20240101T000000Z",
-        dtend: "20240102T000000Z",
-        organizer: "mailto:org@example.com",
-        url: "https://example.com/fb",
-        attendee: ["mailto:a@example.com"],
+        uid: { value: "fb1" },
+        dtstamp: { value: "20240101T000000Z" },
+        dtstart: { value: "20240101T000000Z" },
+        dtend: { value: "20240102T000000Z" },
+        organizer: { value: "mailto:org@example.com" },
+        url: { value: "https://example.com/fb" },
+        attendee: [{ value: "mailto:a@example.com" }],
         freebusy: [
           {
-            type: "BUSY",
-            periods: [
-              { start: "20240101T090000Z", end: "20240101T100000Z" },
-              { start: "20240101T110000Z", end: "20240101T120000Z" },
-            ],
+            value: {
+              type: "BUSY",
+              periods: [
+                { start: "20240101T090000Z", end: "20240101T100000Z" },
+                { start: "20240101T110000Z", end: "20240101T120000Z" },
+              ],
+            },
           },
-          { periods: [{ start: "20240101T130000Z", end: "PT1H" }] },
+          { value: { periods: [{ start: "20240101T130000Z", end: "PT1H" }] } },
         ],
       },
-      { component: "VFREEBUSY", dtstart: "20240101", dtend: "20240102" },
+      { component: "VFREEBUSY", dtstart: { value: "20240101" }, dtend: { value: "20240102" } },
     ],
   },
-  exactly75: { component: "VCALENDAR", version: "2.0", prodid: "X".repeat(68) },
-  exactly76: { component: "VCALENDAR", version: "2.0", prodid: "X".repeat(69) },
-  veryLong: { component: "VCALENDAR", version: "2.0", prodid: "Y".repeat(400) },
+  exactly75: { component: "VCALENDAR", version: "2.0", prodid: { value: "X".repeat(68) } },
+  exactly76: { component: "VCALENDAR", version: "2.0", prodid: { value: "X".repeat(69) } },
+  veryLong: { component: "VCALENDAR", version: "2.0", prodid: { value: "Y".repeat(400) } },
 };
 
 /** A failure as recorded: the error's tag and message. */
@@ -541,7 +567,11 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
           .dtstamp("20240101T000000Z")
           .addDisplayAlarm("-PT15M", "Reminder")
           .addDisplayAlarm("-PT5M")
-          .addAlarm({ component: "VALARM", action: "AUDIO", trigger: "-PT1M" }),
+          .addAlarm({
+            component: "VALARM",
+            action: { value: "AUDIO" },
+            trigger: { value: "-PT1M" },
+          }),
       )
       .todo((t) =>
         t
@@ -558,12 +588,16 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
           .priority(2)
           .dtstamp("20240101T000000Z")
           .rrule("FREQ=WEEKLY")
-          .addAlarm({ component: "VALARM", action: "DISPLAY", trigger: "-PT1H" }),
+          .addAlarm({
+            component: "VALARM",
+            action: { value: "DISPLAY" },
+            trigger: { value: "-PT1H" },
+          }),
       )
-      .addJournal({ component: "VJOURNAL", uid: "j1", summary: "Journal" })
-      .addTimezone({ component: "VTIMEZONE", tzid: "UTC" })
-      .addEvent({ component: "VEVENT", dtstart: "20240105" })
-      .addTodo({ component: "VTODO", uid: "t2" })
+      .addJournal({ component: "VJOURNAL", uid: { value: "j1" }, summary: { value: "Journal" } })
+      .addTimezone({ component: "VTIMEZONE", tzid: { value: "UTC" } })
+      .addEvent({ component: "VEVENT", dtstart: { value: "20240105" } })
+      .addTodo({ component: "VTODO", uid: { value: "t2" } })
       .buildUnsafe(),
   toICalString: () =>
     Builder.createCalendar("-//Test//EN")
@@ -583,8 +617,8 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
       .event((e) =>
         e
           .dtstart("20240115T100000Z")
-          .rdates(["20240201T100000Z"])
-          .exdates(["20240202T100000Z"])
+          .rdates([{ value: "20240201T100000Z" }])
+          .exdates([{ value: "20240202T100000Z" }])
           .geo(-42.88, 147.33)
           .resources(["Projector", "Room 1"])
           .sequence(1)
@@ -605,8 +639,8 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
       .todo((t) =>
         t
           .dtstart("20240115T100000Z")
-          .rdates(["20240201T100000Z"])
-          .exdates(["20240202T100000Z"])
+          .rdates([{ value: "20240201T100000Z" }])
+          .exdates([{ value: "20240202T100000Z" }])
           .geo(-42.88, 147.33)
           .resources(["Projector", "Room 1"])
           .sequence(1)
@@ -631,15 +665,17 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
       )
       .addFreeBusy({
         component: "VFREEBUSY",
-        dtstart: "20240115T000000Z",
-        dtend: "20240116T000000Z",
-        freebusy: [{ type: "FREE", periods: [{ start: "20240115T090000Z", end: "PT1H" }] }],
+        dtstart: { value: "20240115T000000Z" },
+        dtend: { value: "20240116T000000Z" },
+        freebusy: [
+          { value: { type: "FREE", periods: [{ start: "20240115T090000Z", end: "PT1H" }] } },
+        ],
       })
       .toICalString(),
   attendeesReplace: () =>
     Builder.createEvent()
       .addAttendee("mailto:a@example.com")
-      .attendees(["mailto:b@example.com"])
+      .attendees([{ value: "mailto:b@example.com" }])
       .dtstart("1")
       .buildUnsafe(),
   negativePercent: () => Builder.createTodo().percentComplete(-20).build(),

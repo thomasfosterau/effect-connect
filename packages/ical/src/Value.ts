@@ -895,7 +895,11 @@ const errorAt =
  * ```ts
  * import { type Model, Value } from "@thomasfosterau/effect-ical"
  *
- * const event: Model.VEvent = { component: "VEVENT", dtstart: "20240115", rrule: "FREQ=DAILY" }
+ * const event: Model.VEvent = {
+ *   component: "VEVENT",
+ *   dtstart: { value: "20240115" },
+ *   rrule: { value: "FREQ=DAILY" },
+ * }
  * Value.read(event, "RRULE", Value.RecurrenceRuleFromString) // Result.succeed([{ frequency: "DAILY" }])
  * ```
  *

@@ -66,10 +66,10 @@ export interface Sent {
 
 const fail = (message: string) => new Objects.ItipError({ message });
 
-const nowText = Effect.flatMap(DateTime.now, (now) =>
+const nowStamp = Effect.flatMap(DateTime.now, (now) =>
   Effect.mapBoth(Effect.fromResult(Value.formatDate(Value.fromDateTime(now))), {
     onFailure: ({ message }) => fail(message),
-    onSuccess: ({ value }) => value,
+    onSuccess: (stamp) => stamp,
   }),
 );
 
@@ -81,7 +81,7 @@ const forgetAnswerTimes = (component: Objects.Scheduled): Objects.Scheduled =>
     ? component
     : Objects.withAttendees(
         component,
-        Arr.map(Objects.attendeesOf(component), (attendee) =>
+        Arr.map(component.attendee, (attendee) =>
           Objects.withParameter(attendee, answeredAt, Option.none()),
         ),
       );
@@ -102,7 +102,7 @@ const messageOf = Effect.fn(function* (
   calendar: Model.VCalendar,
   components: ReadonlyArray<Objects.Scheduled>,
 ) {
-  const dtstamp = yield* nowText;
+  const dtstamp = yield* nowStamp;
   const message: Model.VCalendar = {
     ...Objects.withComponents(
       {
@@ -113,7 +113,7 @@ const messageOf = Effect.fn(function* (
       },
       Arr.map(components, (component) => ({ ...withoutPrivate(component), dtstamp })),
     ),
-    method,
+    method: { value: method },
   };
   return message;
 });
@@ -169,7 +169,7 @@ export const publish = Effect.fn("Itip.publish")(function* (
     "PUBLISH",
     calendar,
     Arr.map(components, (component): Objects.Scheduled => {
-      const { attendee: _attendee, ...others } = Objects.withoutParameters(component, ["attendee"]);
+      const { attendee: _attendee, ...others } = component;
       return others;
     }),
   );
@@ -195,9 +195,6 @@ export const add = Effect.fn("Itip.add")(function* (
     : yield* fail("ADD has one component, without a RECURRENCE-ID");
 });
 
-/** The fields that a message about a component needs to say which one it is. */
-const identifying = ["uid", "sequence", "organizer", "dtstart", "recurid", "summary"] as const;
-
 /** A component with only what says which one it is. */
 const reference = (component: Objects.Scheduled): Objects.Scheduled => {
   const shared = {
@@ -209,9 +206,6 @@ const reference = (component: Objects.Scheduled): Objects.Scheduled => {
       dtstart: Option.fromUndefinedOr(component.dtstart),
     }),
     ...(component.sequence !== undefined && { sequence: component.sequence }),
-    parameters: R.filter(component.parameters ?? {}, (_, field) =>
-      Arr.some(identifying, (name) => name === field),
-    ),
   };
   return { ...shared, component: component.component };
 };
@@ -273,21 +267,20 @@ export const cancel = Effect.fn("Itip.cancel")(function* (
   { recurrenceId }: About = {},
 ): Effect.fn.Return<Sent, Failure> {
   const { own, targets } = yield* chosen(calendar, recurrenceId);
-  const sequence =
-    Arr.reduce(
-      Arr.map(own, ({ component }) => component.sequence ?? 0),
-      0,
-      Num.max,
-    ) + 1;
-  const dtstamp = yield* nowText;
+  const highest = Arr.reduce(
+    Arr.map(own, ({ component }) => component.sequence?.value ?? 0),
+    0,
+    Num.max,
+  );
+  const revision = { sequence: { value: highest + 1 }, status: { value: "CANCELLED" as const } };
+  const dtstamp = yield* nowStamp;
   const whole = Arr.filter(targets, ({ key }) => key === Objects.wholeObject);
   const message = yield* messageOf(
     "CANCEL",
     calendar,
     Arr.map(Arr.isReadonlyArrayNonEmpty(whole) ? whole : targets, ({ component }) => ({
-      ...Objects.withAttendees(reference(component), Objects.attendeesOf(component)),
-      sequence,
-      status: "CANCELLED" as const,
+      ...Objects.withAttendees(reference(component), component.attendee ?? []),
+      ...revision,
     })),
   );
   return {
@@ -297,7 +290,7 @@ export const cancel = Effect.fn("Itip.cancel")(function* (
       own,
       Arr.map(targets, ({ key, component }) => ({
         key,
-        component: { ...component, sequence, dtstamp, status: "CANCELLED" as const },
+        component: { ...component, ...revision, dtstamp },
       })),
     ),
   };
@@ -369,12 +362,12 @@ export const reply = Effect.fn("Itip.reply")(function* (
     Arr.map(answered, ({ component }) => ({
       ...Objects.withAttendees(
         reference(component),
-        Arr.filter(Objects.attendeesOf(component), ({ address }) =>
-          Objects.isSameAddress(address, attendee),
-        ),
+        Arr.filter(component.attendee ?? [], ({ value }) => Objects.isSameAddress(value, attendee)),
       ),
-      ...R.getSomes({ comment: Option.map(Option.fromUndefinedOr(comment), Arr.of) }),
-      rstatus: ["2.0;Success"],
+      ...R.getSomes({
+        comment: Option.map(Option.fromUndefinedOr(comment), (value) => [{ value }]),
+      }),
+      rstatus: [{ value: "2.0;Success" }],
     })),
   );
   return {
@@ -405,9 +398,7 @@ const about = Effect.fn(function* (
   const them = Arr.head(
     Arr.flatMap(targets, ({ component }) =>
       Arr.map(
-        Arr.filter(Objects.attendeesOf(component), ({ address }) =>
-          Objects.isSameAddress(address, attendee),
-        ),
+        Arr.filter(component.attendee ?? [], ({ value }) => Objects.isSameAddress(value, attendee)),
         (found) => ({ component, found }),
       ),
     ),
@@ -419,7 +410,9 @@ const about = Effect.fn(function* (
   return yield* messageOf(method, calendar, [
     {
       ...Objects.withAttendees(reference(component), [found]),
-      ...R.getSomes({ comment: Option.map(Option.fromUndefinedOr(comment), Arr.of) }),
+      ...R.getSomes({
+        comment: Option.map(Option.fromUndefinedOr(comment), (value) => [{ value }]),
+      }),
     },
   ]);
 });
@@ -527,10 +520,10 @@ const keepOwn = (
   }
   const own = previous.value;
   const mine = Option.filter(
-    Arr.findFirst(Objects.attendeesOf(own), ({ address }) => Objects.isSameAddress(address, user)),
+    Arr.findFirst(own.attendee ?? [], ({ value }) => Objects.isSameAddress(value, user)),
     // A new revision asks again; another edit of the same one does not.
     (me) =>
-      (own.sequence ?? 0) === (incoming.sequence ?? 0) &&
+      (own.sequence?.value ?? 0) === (incoming.sequence?.value ?? 0) &&
       Option.exists(Objects.parameterOf(me, "PARTSTAT"), (answer) => answer !== "NEEDS-ACTION"),
   );
   const answered = Option.getOrElse(
@@ -555,7 +548,7 @@ const addTimezones = (calendar: Model.VCalendar, message: Model.VCalendar): Mode
   const received = message.timezones ?? [];
   const kept = Arr.filter(
     calendar.timezones ?? [],
-    ({ tzid }) => !Arr.some(received, (zone) => zone.tzid === tzid),
+    ({ tzid }) => !Arr.some(received, (zone) => zone.tzid?.value === tzid?.value),
   );
   const timezones = [...received, ...kept];
   return { ...calendar, ...(Arr.isArrayNonEmpty(timezones) && { timezones }) };
@@ -621,7 +614,7 @@ const cancelled = ({ key, component }: Objects.Keyed, by: Objects.Scheduled): Ob
   key,
   component: {
     ...component,
-    status: "CANCELLED" as const,
+    status: { value: "CANCELLED" as const },
     ...(by.sequence !== undefined && { sequence: by.sequence }),
     ...(by.dtstamp !== undefined && { dtstamp: by.dtstamp }),
   },
@@ -682,7 +675,7 @@ const applyAnswer = Effect.fn(function* (
   own: ReadonlyArray<Objects.Keyed>,
   stored: Model.VCalendar,
 ) {
-  const [them, ...others] = Objects.attendeesOf(answer);
+  const [them, ...others] = answer.attendee ?? [];
   const partstat = Option.flatMap(Option.fromUndefinedOr(them), (attendee) =>
     Objects.parameterOf(attendee, "PARTSTAT"),
   );
@@ -694,20 +687,20 @@ const applyAnswer = Effect.fn(function* (
     return Result.fail<Outcome>(Outcome.Unknown());
   }
   const { key, component } = target.value;
-  const known = Arr.findFirst(Objects.attendeesOf(component), ({ address }) =>
-    Objects.isSameAddress(address, them.address),
+  const known = Arr.findFirst(component.attendee ?? [], ({ value }) =>
+    Objects.isSameAddress(value, them.value),
   );
   if (Option.isNone(known)) {
-    return Result.fail<Outcome>(Outcome.Uninvited({ attendee: them.address }));
+    return Result.fail<Outcome>(Outcome.Uninvited({ attendee: them.value }));
   }
-  const at = Str.toUpperCase(answer.dtstamp ?? "");
+  const at = Str.toUpperCase(answer.dtstamp?.value ?? "");
   const isLate =
-    (answer.sequence ?? 0) < (component.sequence ?? 0) ||
+    (answer.sequence?.value ?? 0) < (component.sequence?.value ?? 0) ||
     Option.exists(Objects.parameterOf(known.value, answeredAt), (last) => at <= last);
   if (isLate) {
     return Result.fail<Outcome>(Outcome.Outdated());
   }
-  const changed = Objects.changeAttendee(component, them.address, (attendee) =>
+  const changed = Objects.changeAttendee(component, them.value, (attendee) =>
     Objects.withParameter(
       Objects.withParameter(
         Objects.withParameter(attendee, "PARTSTAT", partstat),
@@ -748,7 +741,10 @@ const checkOrganizer = (
   { sender }: ApplyOptions,
 ) =>
   Effect.gen(function* () {
-    const organizers = Arr.map([...received, ...own], ({ component }) => component.organizer);
+    const organizers = Arr.map(
+      [...received, ...own],
+      ({ component }) => component.organizer?.value,
+    );
     const [organizer] = organizers;
     if (organizer === undefined) {
       return yield* fail("The message has no ORGANIZER");
@@ -773,7 +769,7 @@ const checkAttendee = (
     const isMine = Arr.every(
       own,
       ({ component }) =>
-        component.organizer !== undefined && Objects.isSameAddress(component.organizer, user),
+        component.organizer !== undefined && Objects.isSameAddress(component.organizer.value, user),
     );
     if (!isMine) {
       return yield* fail(`${user} is not the ORGANIZER, who alone gets answers`);
@@ -781,9 +777,7 @@ const checkAttendee = (
     const isTheirs =
       !P.isString(sender) ||
       Arr.every(received, ({ component }) =>
-        Arr.some(Objects.attendeesOf(component), ({ address }) =>
-          Objects.isSameAddress(address, sender),
-        ),
+        Arr.some(component.attendee ?? [], ({ value }) => Objects.isSameAddress(value, sender)),
       );
     return isTheirs
       ? yield* Effect.void
@@ -828,12 +822,12 @@ export const apply = Effect.fn("Itip.apply")(function* (
   options: ApplyOptions,
 ): Effect.fn.Return<Outcome, Failure> {
   const { stored } = options;
-  const method: string = Str.toUpperCase(message.method ?? "");
+  const method: string = Str.toUpperCase(message.method?.value ?? "");
   const components = yield* Objects.objectOf(message);
   const received = yield* Objects.keyed(message, components);
   const mine = stored === undefined ? [] : yield* Objects.objectOf(stored);
   const [{ component: kind, uid }] = components;
-  if (Arr.some(mine, (each) => each.uid !== uid || each.component !== kind)) {
+  if (Arr.some(mine, (each) => each.uid?.value !== uid?.value || each.component !== kind)) {
     return yield* fail("The message is about another object than the stored one");
   }
   const own = stored === undefined ? [] : yield* Objects.keyed(stored, mine);
@@ -880,7 +874,7 @@ export const toMime = Effect.fn("Itip.toMime")(function* (
   message: Model.VCalendar,
 ): Effect.fn.Return<MimePart, Objects.ItipError | EncodeError> {
   const [{ component }] = yield* Objects.objectOf(message);
-  const { method = "" } = message;
+  const method = message.method?.value ?? "";
   // It goes into a header, where a line break would start another.
   return /^[A-Za-z]+$/.test(method)
     ? {

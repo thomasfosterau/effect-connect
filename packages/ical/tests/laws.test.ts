@@ -136,19 +136,19 @@ describe("content lines", () => {
 const calendar = (value: string): VCalendar => ({
   component: "VCALENDAR",
   version: "2.0",
-  prodid: "-//Test//EN",
-  name: value,
-  description: value,
+  prodid: { value: "-//Test//EN" },
+  name: { value: value },
+  description: { value: value },
   timezones: [
     {
       component: "VTIMEZONE",
-      tzid: "UTC",
+      tzid: { value: "UTC" },
       standard: [
         {
-          dtstart: "19700101T000000",
-          tzoffsetfrom: "+0000",
-          tzoffsetto: "+0000",
-          tzname: value,
+          dtstart: { value: "19700101T000000" },
+          tzoffsetfrom: { value: "+0000" },
+          tzoffsetto: { value: "+0000" },
+          tzname: { value: value },
         },
       ],
     },
@@ -156,11 +156,11 @@ const calendar = (value: string): VCalendar => ({
   events: [
     {
       component: "VEVENT",
-      dtstart: "20240101",
-      summary: value,
-      description: value,
-      location: value,
-      categories: [value, value],
+      dtstart: { value: "20240101" },
+      summary: { value: value },
+      description: { value: value },
+      location: { value: value },
+      categories: [{ value: [value, value] }],
     },
   ],
 });

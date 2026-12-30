@@ -122,10 +122,10 @@ const isBusyType = Schema.is(Schema.Literals(types));
 /** What an event says about its time; `None` if it leaves it free. */
 const typeOf = ({ component }: Occurrences.Occurrence): Option.Option<BusyType> =>
   component.component !== "VEVENT" ||
-  component.transp === "TRANSPARENT" ||
-  component.status === "CANCELLED"
+  component.transp?.value === "TRANSPARENT" ||
+  component.status?.value === "CANCELLED"
     ? Option.none()
-    : Option.some(component.status === "TENTATIVE" ? "BUSY-TENTATIVE" : "BUSY");
+    : Option.some(component.status?.value === "TENTATIVE" ? "BUSY-TENTATIVE" : "BUSY");
 
 /** The end of a period. Its times are in UTC, where a day is always 24 hours. */
 const endOf = (
@@ -160,8 +160,9 @@ export const read = Effect.fn("FreeBusy.read")(function* (
   // A line that does not hold periods is not in `freebusy`, and is an error here.
   yield* Effect.fromResult(Value.readDates(others, "FREEBUSY"));
   const periods = yield* Effect.forEach(
-    Arr.filter(entries, ({ type }) => type !== "FREE"),
+    Arr.filter(entries, ({ value }) => value.type !== "FREE"),
     Effect.fn(function* (entry) {
+      const { type } = entry.value;
       const values = yield* Effect.fromResult(
         Value.readDates({ ...others, freebusy: [entry] }, "FREEBUSY"),
       );
@@ -171,7 +172,7 @@ export const read = Effect.fn("FreeBusy.read")(function* (
           const start = yield* TimeZone.toUtc(value.start, options);
           const period: Period = {
             // A type of its own (`X-…`) is busy (RFC 5545 §3.2.9).
-            type: isBusyType(entry.type) ? entry.type : "BUSY",
+            type: isBusyType(type) ? type : "BUSY",
             start,
             end: yield* endOf(start, value.end, options),
           };
@@ -246,10 +247,7 @@ export const fromCalendar = Effect.fn("FreeBusy.fromCalendar")(function* (
  *
  * @since 0.16.0
  */
-export interface MakeOptions extends Pick<
-  Model.VFreeBusy,
-  "organizer" | "attendee" | "url" | "parameters"
-> {
+export interface MakeOptions extends Pick<Model.VFreeBusy, "organizer" | "attendee" | "url"> {
   readonly uid: string;
   readonly from: DateTime.DateTime;
   readonly to: DateTime.DateTime;
@@ -302,17 +300,17 @@ export const make = Effect.fn("FreeBusy.make")(function* (
           { concurrency: 1 },
         ),
       };
-      return entry;
+      return { value: entry };
     }),
     { concurrency: 1 },
   );
   const component: Model.VFreeBusy = {
     ...others,
     component: "VFREEBUSY",
-    uid,
-    dtstamp: yield* textOf("DTSTAMP", yield* DateTime.now),
-    dtstart: yield* textOf("DTSTART", from),
-    dtend: yield* textOf("DTEND", to),
+    uid: { value: uid },
+    dtstamp: { value: yield* textOf("DTSTAMP", yield* DateTime.now) },
+    dtstart: { value: yield* textOf("DTSTART", from) },
+    dtend: { value: yield* textOf("DTEND", to) },
     freebusy,
   };
   return component;
