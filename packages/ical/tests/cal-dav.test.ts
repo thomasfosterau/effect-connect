@@ -19,16 +19,16 @@ const span = { start: "20240101T000000Z", end: "20240201T000000Z" };
 
 const event = (uid: string, more: Partial<VEvent> = {}): VEvent => ({
   component: "VEVENT",
-  uid,
-  dtstamp: "20240101T000000Z",
-  dtstart: "20240115T100000Z",
+  uid: { value: uid },
+  dtstamp: { value: "20240101T000000Z" },
+  dtstart: { value: "20240115T100000Z" },
   ...more,
 });
 
 const calendarOf = (more: Partial<VCalendar>): VCalendar => ({
   component: "VCALENDAR",
   version: "2.0",
-  prodid: "-//Test//EN",
+  prodid: { value: "-//Test//EN" },
   ...more,
 });
 
@@ -152,7 +152,7 @@ describe("reading objects", () => {
       new Response(encodeSync(calendarOf({ events: [event("a")] })), { headers: { etag: '"1"' } }),
       CalDav.getObject(`${work}a.ics`),
     );
-    expect(value).toMatchObject({ etag: '"1"', calendar: { events: [{ uid: "a" }] } });
+    expect(value).toMatchObject({ etag: '"1"', calendar: { events: [{ uid: { value: "a" } }] } });
     const { error } = await fail(new Response("<html>"), CalDav.getObject(`${work}a.ics`));
     expect(error).toMatchObject({ _tag: "ParseError" });
   });
@@ -227,27 +227,27 @@ describe("reading objects", () => {
 
 describe("splitting a calendar", () => {
   it("keeps the instances of an event together, and loses nothing but METHOD", () => {
-    const zone = { component: "VTIMEZONE", tzid: "X" } as const;
-    const moved = event("a", { recurid: "20240116T100000Z" });
+    const zone = { component: "VTIMEZONE", tzid: { value: "X" } } as const;
+    const moved = event("a", { recurid: { value: "20240116T100000Z" } });
     const available = {
       component: "VAVAILABILITY",
       properties: [{ name: "UID", parameters: [], value: "a" }],
     };
     const objects = CalDav.splitByUid(
       calendarOf({
-        method: "PUBLISH",
-        name: "Work",
+        method: { value: "PUBLISH" },
+        name: { value: "Work" },
         timezones: [zone],
         events: [event("a"), event("b"), moved],
-        todos: [{ component: "VTODO", uid: "a" }],
+        todos: [{ component: "VTODO", uid: { value: "a" } }],
         components: [available],
       }),
     );
-    const shared = calendarOf({ name: "Work", timezones: [zone] });
+    const shared = calendarOf({ name: { value: "Work" }, timezones: [zone] });
     expect(objects).toEqual([
       { ...shared, events: [event("a"), moved] },
       { ...shared, events: [event("b")] },
-      { ...shared, todos: [{ component: "VTODO", uid: "a" }] },
+      { ...shared, todos: [{ component: "VTODO", uid: { value: "a" } }] },
       { ...shared, components: [available] },
     ]);
   });
@@ -266,7 +266,7 @@ describe("writing objects", () => {
       CalDav.createObject(
         "/cal/work",
         calendarOf({
-          events: [event("a@b/c"), event("a@b/c", { recurid: "20240116T100000Z" })],
+          events: [event("a@b/c"), event("a@b/c", { recurid: { value: "20240116T100000Z" } })],
         }),
       ),
     );
@@ -280,9 +280,12 @@ describe("writing objects", () => {
 
   it.each([
     ["nothing", {}],
-    ["a METHOD", { method: "PUBLISH", events: [event("a")] }],
+    ["a METHOD", { method: { value: "PUBLISH" }, events: [event("a")] }],
     ["two UIDs", { events: [event("a"), event("b")] }],
-    ["two types", { events: [event("a")], todos: [{ component: "VTODO" as const, uid: "a" }] }],
+    [
+      "two types",
+      { events: [event("a")], todos: [{ component: "VTODO" as const, uid: { value: "a" } }] },
+    ],
     ["no UID", { todos: [{ component: "VTODO" as const }] }],
     ["an empty UID", { events: [event("")] }],
     ["a UID that no URL can hold", { events: [event("\uD800")] }],
@@ -345,7 +348,9 @@ describe("scheduling", () => {
   it("asks when people are busy, and tells no answer from a free one", async () => {
     const free = encodeSync(
       calendarOf({
-        freebusys: [{ component: "VFREEBUSY", dtstart: span.start, dtend: span.end }],
+        freebusys: [
+          { component: "VFREEBUSY", dtstart: { value: span.start }, dtend: { value: span.end } },
+        ],
       }),
     );
     const { value, sent } = await succeed(
@@ -403,17 +408,20 @@ describe("scheduling", () => {
 
   it("reads and sets who sends the messages", () => {
     const meeting = event("a", {
-      organizer: me,
-      attendee: [ann, "mailto:bob@example.com"],
-      parameters: {
-        attendee: [
-          [
+      organizer: { value: me },
+      attendee: [
+        {
+          value: ann,
+          parameters: [
             { name: "CN", values: ["Ann"] },
             { name: "SCHEDULE-STATUS", values: ["1.1,5.1"] },
           ],
-          [{ name: "SCHEDULE-AGENT", values: ["X-OTHER"] }],
-        ],
-      },
+        },
+        {
+          value: "mailto:bob@example.com",
+          parameters: [{ name: "SCHEDULE-AGENT", values: ["X-OTHER"] }],
+        },
+      ],
     });
     expect(CalDav.deliveries(meeting)).toEqual([
       { address: me, agent: "SERVER", statuses: [] },

@@ -38,6 +38,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./Attendee": "./src/Attendee.ts",
     "./Builder": "./src/Builder.ts",
     "./CalDav": "./src/CalDav.ts",
     "./Calendar": "./src/Calendar.ts",
@@ -72,6 +73,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./Attendee": {
+        "types": "./dist/Attendee.d.ts",
+        "default": "./dist/Attendee.js"
       },
       "./Builder": {
         "types": "./dist/Builder.d.ts",

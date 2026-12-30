@@ -395,7 +395,7 @@ describe("Value.read", () => {
       Value.read(
         {
           component: "VALARM",
-          trigger: "19970714T173000Z",
+          trigger: { value: "19970714T173000Z" },
         },
         "TRIGGER",
         trigger,

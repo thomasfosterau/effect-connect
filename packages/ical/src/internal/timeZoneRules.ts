@@ -143,9 +143,9 @@ const wallText = ({ wall }: Change): string =>
   timeText({ _tag: "Floating", ...RuleDates.fromSeconds(wall) });
 
 const observanceOf = (changes: Arr.NonEmptyReadonlyArray<Change>): Model.Observance => ({
-  dtstart: wallText(changes[0]),
-  tzoffsetfrom: offsetText(changes[0].before),
-  tzoffsetto: offsetText(changes[0].after),
+  dtstart: { value: wallText(changes[0]) },
+  tzoffsetfrom: { value: offsetText(changes[0].before) },
+  tzoffsetto: { value: offsetText(changes[0].after) },
 });
 
 /** Summer time starts when the clocks go forward, and back again within about a year. */
@@ -205,7 +205,7 @@ export const describe = (
         Option.liftPredicate(Arr.isReadonlyArrayNonEmpty)(regular),
         (found, changes): Described => ({
           first: changes[0],
-          observance: { ...observanceOf(changes), rrule: ruleText(found) },
+          observance: { ...observanceOf(changes), rrule: { value: ruleText(found) } },
         }),
       ),
     ),
@@ -225,7 +225,10 @@ export const describe = (
       first: changes[0],
       observance: Arr.match(Arr.drop(changes, 1), {
         onEmpty: () => observanceOf(changes),
-        onNonEmpty: (more) => ({ ...observanceOf(changes), rdate: Arr.map(more, wallText) }),
+        onNonEmpty: (more) => ({
+          ...observanceOf(changes),
+          rdate: Arr.map(more, (change) => ({ value: wallText(change) })),
+        }),
       }),
     }),
   );
@@ -244,7 +247,7 @@ export const describe = (
   );
   return {
     component: "VTIMEZONE",
-    tzid,
+    tzid: { value: tzid },
     standard,
     ...R.filter({ daylight }, Arr.isReadonlyArrayNonEmpty),
   };

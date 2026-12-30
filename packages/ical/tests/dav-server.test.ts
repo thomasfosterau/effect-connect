@@ -92,17 +92,17 @@ const start = async ({ storage: overrides = {}, ...options }: Setup = {}) => {
 
 const event = (uid: string, more: Partial<VEvent> = {}): VEvent => ({
   component: "VEVENT",
-  uid,
-  dtstamp: "20240101T000000Z",
-  dtstart: "20240115T100000Z",
-  summary: uid,
+  uid: { value: uid },
+  dtstamp: { value: "20240101T000000Z" },
+  dtstart: { value: "20240115T100000Z" },
+  summary: { value: uid },
   ...more,
 });
 
 const holding = (...events: Array<VEvent>): VCalendar => ({
   component: "VCALENDAR",
   version: "2.0",
-  prodid: "-//effect-ical//Test//EN",
+  prodid: { value: "-//effect-ical//Test//EN" },
   events,
 });
 
@@ -407,12 +407,12 @@ describe("objects", () => {
       Effect.gen(function* () {
         const { url, etag = "" } = yield* CalDav.createObject(work, holding(event("one")));
         expect(etag).toMatch(/^"[^"]+"$/);
-        const changed = holding(event("one", { summary: "changed" }));
+        const changed = holding(event("one", { summary: { value: "changed" } }));
         const updated = yield* CalDav.updateObject({ url, etag, calendar: changed });
         expect(updated.etag).not.toBe(etag);
         const read = yield* CalDav.getObject(url);
         expect(read.etag).toBe(updated.etag);
-        expect(read.calendar.events?.[0]?.summary).toBe("changed");
+        expect(read.calendar.events?.[0]?.summary?.value).toBe("changed");
 
         const stale = yield* Effect.flip(CalDav.updateObject({ url, etag, calendar: changed }));
         expect(stale._tag).toBe("DavPreconditionFailed");
@@ -570,7 +570,7 @@ describe("sync", () => {
         expect(Arr.map(first.changed, ({ url }) => url)).toEqual([one.url, two.url]);
         expect((yield* collect(work, first.state)).changed).toEqual([]);
 
-        const calendar = holding(event("one", { summary: "changed" }));
+        const calendar = holding(event("one", { summary: { value: "changed" } }));
         yield* CalDav.updateObject({ url: one.url, etag: one.etag ?? "", calendar });
         yield* (yield* WebDav.WebDav).delete(two.url);
         const second = yield* collect(work, first.state);
@@ -707,7 +707,7 @@ describe("other requests", () => {
       Effect.gen(function* () {
         yield* CalDav.createObject(
           work,
-          holding(event("floating", { dtstart: "20240115T100000" })),
+          holding(event("floating", { dtstart: { value: "20240115T100000" } })),
         );
         const find = (hour: string, timezone?: string) =>
           Effect.map(
@@ -743,7 +743,9 @@ describe("other requests", () => {
     const { objects } = await run(
       CalDav.queryObjects(work, { filter: { name: "VEVENT", timeRange: span }, expand: span }),
     );
-    expect(Arr.map(objects, ({ calendar }) => calendar.events?.[0]?.dtstart)).toEqual(["soon"]);
+    expect(Arr.map(objects, ({ calendar }) => calendar.events?.[0]?.dtstart)).toEqual([
+      { value: "soon" },
+    ]);
     expect(await run(CalDav.freeBusy(work, span))).toHaveLength(1);
   });
 
@@ -752,7 +754,10 @@ describe("other requests", () => {
     const span = { start: "20240101T000000Z", end: "20250101T000000Z" };
     const errors = await run(
       Effect.gen(function* () {
-        yield* CalDav.createObject(work, holding(event("often", { rrule: "FREQ=SECONDLY" })));
+        yield* CalDav.createObject(
+          work,
+          holding(event("often", { rrule: { value: "FREQ=SECONDLY" } })),
+        );
         return [
           yield* Effect.flip(CalDav.queryObjects(work, { expand: span })),
           yield* Effect.flip(CalDav.freeBusy(work, span)),

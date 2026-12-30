@@ -6,10 +6,9 @@
  * octets (UTF-8) onto continuation lines. TEXT values (`SUMMARY`, `UID`,
  * `TZID`, …) and each `CATEGORIES` item are escaped; every other value is written verbatim, and one that contains a line
  * break fails the encoding: written as it is, it would add content lines of its
- * own. Optional string properties that are empty are omitted.
- * Each typed field's line carries the parameters its component's
- * `parameters` keeps for it (see {@link Model.FieldParameters}); then come
- * the component's `extra` lines and, after its typed sub-components, its
+ * own. A property that is not TEXT and has an empty value is omitted, unless
+ * its component needs it. After the typed properties, each with its own
+ * parameters, come the component's `extra` lines and, after its typed sub-components, its
  * unknown `components`, both verbatim (see {@link Model.Preserved}).
  *
  * @module
@@ -45,7 +44,7 @@ export {
  * import { Encoder } from "@thomasfosterau/effect-ical"
  * import * as Result from "effect/Result"
  *
- * const result = Encoder.encodeResult({ component: "VCALENDAR", version: "2.0", prodid: "-//Example//EN" })
+ * const result = Encoder.encodeResult({ component: "VCALENDAR", version: "2.0", prodid: { value: "-//Example//EN" } })
  * console.log(Result.getOrElse(result, () => "")) // "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n..."
  * ```
  *
@@ -55,7 +54,7 @@ export const encodeResult = (calendar: Model.VCalendar): Result.Result<string, E
   if (!calendar.version) {
     return Result.fail(new EncodeError({ message: "VERSION property is required" }));
   }
-  if (!calendar.prodid) {
+  if (!calendar.prodid?.value) {
     return Result.fail(new EncodeError({ message: "PRODID property is required" }));
   }
   return Result.map(formatLines(calendarLines(calendar)), joinLines);
@@ -70,7 +69,7 @@ export const encodeResult = (calendar: Model.VCalendar): Result.Result<string, E
  * import { Encoder } from "@thomasfosterau/effect-ical"
  * import * as Effect from "effect/Effect"
  *
- * const program = Encoder.encode({ component: "VCALENDAR", version: "2.0", prodid: "-//Example//EN" })
+ * const program = Encoder.encode({ component: "VCALENDAR", version: "2.0", prodid: { value: "-//Example//EN" } })
  * const text = await Effect.runPromise(program)
  * ```
  *
@@ -87,7 +86,7 @@ export const encode = (calendar: Model.VCalendar): Effect.Effect<string, EncodeE
  * ```ts
  * import { Encoder } from "@thomasfosterau/effect-ical"
  *
- * const text = Encoder.encodeSync({ component: "VCALENDAR", version: "2.0", prodid: "-//Example//EN" })
+ * const text = Encoder.encodeSync({ component: "VCALENDAR", version: "2.0", prodid: { value: "-//Example//EN" } })
  * ```
  *
  * @since 0.1.0

@@ -83,7 +83,7 @@ export {
  *
  * const result = Parser.parseResult("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nEND:VCALENDAR\r\n")
  * if (Result.isSuccess(result)) {
- *   console.log(result.success.prodid) // "-//Example//EN"
+ *   console.log(result.success.prodid.value) // "-//Example//EN"
  * }
  * ```
  *

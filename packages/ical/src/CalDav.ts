@@ -517,11 +517,11 @@ interface Part {
 }
 
 const toPart = (
-  { component, uid }: { readonly component: string; readonly uid?: string },
+  { component, uid }: { readonly component: string; readonly uid?: Model.Property },
   contents: Contents,
 ): Part => ({
   name: component,
-  uid: Option.filter(Option.fromUndefinedOr(uid), Str.isNonEmpty),
+  uid: Option.filter(Option.fromUndefinedOr(uid?.value), Str.isNonEmpty),
   contents,
 });
 
@@ -808,14 +808,14 @@ export const availability = Effect.fn("CalDav.availability")(function* (
     uid: `freebusy-${yield* Random.nextInt}`,
     from,
     to,
-    organizer,
-    attendee: [...attendees],
+    organizer: { value: organizer },
+    attendee: Arr.map(attendees, (value) => ({ value })),
   });
   const body = yield* Encoder.encode({
     component: "VCALENDAR",
     version: "2.0",
-    prodid: "-//thomasfosterau//effect-ical//EN",
-    method: "REQUEST",
+    prodid: { value: "-//thomasfosterau//effect-ical//EN" },
+    method: { value: "REQUEST" },
     freebusys: [question],
   });
   const response = yield* dav.execute("POST", outbox, { contentType: calendarType, body });
@@ -861,15 +861,12 @@ const toAgent = (agent: string): ScheduleAgent =>
   );
 
 /** The organizer, if there is one, and then the attendees. */
-const people = (component: Component): ReadonlyArray<Scheduled.Attendee> => [
-  ...Arr.map(Option.toArray(Option.fromUndefinedOr(component.organizer)), (address) => ({
-    address,
-    parameters: component.parameters?.["organizer"]?.[0] ?? [],
-  })),
-  ...Scheduled.attendeesOf(component),
+const people = ({ organizer, attendee = [] }: Component): ReadonlyArray<Model.Property> => [
+  ...Option.toArray(Option.fromUndefinedOr(organizer)),
+  ...attendee,
 ];
 
-const statusesOf = (person: Scheduled.Attendee): ReadonlyArray<string> =>
+const statusesOf = (person: Model.Property): ReadonlyArray<string> =>
   Option.match(Scheduled.parameterOf(person, "SCHEDULE-STATUS"), {
     onNone: () => [],
     onSome: (list) => Arr.filter(Arr.map(Str.split(list, ","), Str.trim), Str.isNonEmpty),
@@ -883,7 +880,7 @@ const statusesOf = (person: Scheduled.Attendee): ReadonlyArray<string> =>
  */
 export const deliveries = (component: Component): ReadonlyArray<Delivery> =>
   Arr.map(people(component), (person) => ({
-    address: person.address,
+    address: person.value,
     agent: Option.match(Scheduled.parameterOf(person, "SCHEDULE-AGENT"), {
       onNone: () => "SERVER",
       onSome: toAgent,
@@ -918,9 +915,9 @@ export const setDelivery = <A extends Component>(
     readonly forceSend?: "REQUEST" | "REPLY";
   },
 ): A => {
-  const change = (person: Scheduled.Attendee): Scheduled.Attendee["parameters"] =>
-    to !== undefined && !Scheduled.isSameAddress(person.address, to)
-      ? person.parameters
+  const change = (person: Model.Property): Model.Property =>
+    to !== undefined && !Scheduled.isSameAddress(person.value, to)
+      ? person
       : Arr.reduce(
           [
             { name: "SCHEDULE-AGENT", value: agent },
@@ -931,17 +928,10 @@ export const setDelivery = <A extends Component>(
             value === undefined
               ? changed
               : Scheduled.withParameter(changed, name, Option.some(value)),
-        ).parameters;
-  const [organizer, attendee] = [
-    component.organizer === undefined ? [] : Arr.map(Arr.take(people(component), 1), change),
-    Arr.map(Scheduled.attendeesOf(component), change),
-  ];
+        );
   return {
     ...component,
-    parameters: {
-      ...component.parameters,
-      ...(Arr.isArrayNonEmpty(organizer) && { organizer }),
-      ...(Arr.isArrayNonEmpty(attendee) && { attendee }),
-    },
+    ...(component.organizer !== undefined && { organizer: change(component.organizer) }),
+    ...(component.attendee !== undefined && { attendee: Arr.map(component.attendee, change) }),
   };
 };

@@ -131,7 +131,7 @@ export const main = Effect.fn("examples/effect-api")(function* () {
   // `parse` fails with a tagged `ParseError`, which `Effect.catchTag` handles.
   const result = yield* pipe(
     Parser.parse("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"),
-    Effect.map((parsed) => `Parsed ${parsed.prodid}`),
+    Effect.map((parsed) => `Parsed ${parsed.prodid.value}`),
     Effect.catchTag("ParseError", (error) => Effect.succeed(`Could not parse: ${error.message}`)),
   );
   yield* Console.log(result);

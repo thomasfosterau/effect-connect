@@ -19,9 +19,9 @@ describe("Builder API", () => {
 
       expect(calendar.component).toBe("VCALENDAR");
       expect(calendar.version).toBe("2.0");
-      expect(calendar.prodid).toBe("-//Test//Test//EN");
-      expect(calendar.name).toBe("My Calendar");
-      expect(calendar.description).toBe("Test calendar");
+      expect(calendar.prodid.value).toBe("-//Test//Test//EN");
+      expect(calendar.name?.value).toBe("My Calendar");
+      expect(calendar.description?.value).toBe("Test calendar");
     });
 
     it("should create a calendar with events", () => {
@@ -33,8 +33,8 @@ describe("Builder API", () => {
         .buildUnsafe();
 
       expect(calendar.events?.length).toBe(2);
-      expect(calendar.events?.[0]?.uid).toBe("event1");
-      expect(calendar.events?.[1]?.uid).toBe("event2");
+      expect(calendar.events?.[0]?.uid?.value).toBe("event1");
+      expect(calendar.events?.[1]?.uid?.value).toBe("event2");
     });
 
     it("should create a calendar with todos", () => {
@@ -43,8 +43,8 @@ describe("Builder API", () => {
         .buildUnsafe();
 
       expect(calendar.todos?.length).toBe(1);
-      expect(calendar.todos?.[0]?.uid).toBe("todo1");
-      expect(calendar.todos?.[0]?.status).toBe("NEEDS-ACTION");
+      expect(calendar.todos?.[0]?.uid?.value).toBe("todo1");
+      expect(calendar.todos?.[0]?.status?.value).toBe("NEEDS-ACTION");
     });
 
     it("should encode calendar to iCal string", () => {
@@ -97,12 +97,12 @@ describe("Builder API", () => {
         .buildUnsafe();
 
       expect(event.component).toBe("VEVENT");
-      expect(event.uid).toBe("test-event");
-      expect(event.dtstart).toBe("20240101T120000Z");
-      expect(event.dtend).toBe("20240101T130000Z");
-      expect(event.summary).toBe("Test Event");
-      expect(event.description).toBe("Event description");
-      expect(event.location).toBe("Test Location");
+      expect(event.uid?.value).toBe("test-event");
+      expect(event.dtstart.value).toBe("20240101T120000Z");
+      expect(event.dtend?.value).toBe("20240101T130000Z");
+      expect(event.summary?.value).toBe("Test Event");
+      expect(event.description?.value).toBe("Event description");
+      expect(event.location?.value).toBe("Test Location");
     });
 
     it("should add attendees to event", () => {
@@ -113,8 +113,8 @@ describe("Builder API", () => {
         .buildUnsafe();
 
       expect(event.attendee?.length).toBe(2);
-      expect(event.attendee?.[0]).toBe("mailto:user1@example.com");
-      expect(event.attendee?.[1]).toBe("mailto:user2@example.com");
+      expect(event.attendee?.[0]?.value).toBe("mailto:user1@example.com");
+      expect(event.attendee?.[1]?.value).toBe("mailto:user2@example.com");
     });
 
     it("should set event properties", () => {
@@ -128,12 +128,12 @@ describe("Builder API", () => {
         .url("https://example.com")
         .buildUnsafe();
 
-      expect(event.status).toBe("CONFIRMED");
-      expect(event.priority).toBe(5);
-      expect(event.class).toBe("PRIVATE");
-      expect(event.categories).toEqual(["Work", "Meeting"]);
-      expect(event.geo).toEqual({ lat: 40.7128, lon: -74.006 });
-      expect(event.url).toBe("https://example.com");
+      expect(event.status?.value).toBe("CONFIRMED");
+      expect(event.priority?.value).toBe(5);
+      expect(event.class?.value).toBe("PRIVATE");
+      expect(event.categories).toEqual([{ value: ["Work", "Meeting"] }]);
+      expect(event.geo?.value).toEqual({ lat: 40.7128, lon: -74.006 });
+      expect(event.url?.value).toBe("https://example.com");
     });
 
     it("should add alarms to event", () => {
@@ -144,9 +144,9 @@ describe("Builder API", () => {
         .buildUnsafe();
 
       expect(event.alarms?.length).toBe(2);
-      expect(event.alarms?.[0]?.action).toBe("DISPLAY");
-      expect(event.alarms?.[0]?.trigger).toBe("-PT15M");
-      expect(event.alarms?.[1]?.trigger).toBe("-PT1H");
+      expect(event.alarms?.[0]?.action?.value).toBe("DISPLAY");
+      expect(event.alarms?.[0]?.trigger?.value).toBe("-PT15M");
+      expect(event.alarms?.[1]?.trigger?.value).toBe("-PT1H");
     });
 
     it.each([createEvent(), createEvent().dtstart("")])("fails without a dtstart", (builder) => {
@@ -166,25 +166,25 @@ describe("Builder API", () => {
         .build();
 
       expect(todo.component).toBe("VTODO");
-      expect(todo.uid).toBe("test-todo");
-      expect(todo.summary).toBe("Complete task");
-      expect(todo.description).toBe("Task description");
-      expect(todo.status).toBe("NEEDS-ACTION");
-      expect(todo.priority).toBe(1);
+      expect(todo.uid?.value).toBe("test-todo");
+      expect(todo.summary?.value).toBe("Complete task");
+      expect(todo.description?.value).toBe("Task description");
+      expect(todo.status?.value).toBe("NEEDS-ACTION");
+      expect(todo.priority?.value).toBe(1);
     });
 
     it("should set percent complete", () => {
       const todo = createTodo().summary("Task").percentComplete(50).build();
 
-      expect(todo.percent).toBe(50);
+      expect(todo.percent?.value).toBe(50);
     });
 
     it("should clamp percent complete to 0-100", () => {
       const todo1 = createTodo().percentComplete(-10).build();
       const todo2 = createTodo().percentComplete(150).build();
 
-      expect(todo1.percent).toBe(0);
-      expect(todo2.percent).toBe(100);
+      expect(todo1.percent?.value).toBe(0);
+      expect(todo2.percent?.value).toBe(100);
     });
 
     it("should set due date and completed date", () => {
@@ -195,9 +195,9 @@ describe("Builder API", () => {
         .completed("20240104T160000Z")
         .build();
 
-      expect(todo.dtstart).toBe("20240101T090000Z");
-      expect(todo.due).toBe("20240105T170000Z");
-      expect(todo.completed).toBe("20240104T160000Z");
+      expect(todo.dtstart?.value).toBe("20240101T090000Z");
+      expect(todo.due?.value).toBe("20240105T170000Z");
+      expect(todo.completed?.value).toBe("20240104T160000Z");
     });
   });
 
@@ -225,20 +225,25 @@ describe("Builder API", () => {
       const result = parseResult(icalString);
       assert(Result.isSuccess(result));
       const calendar = result.success;
-      expect(calendar.prodid).toBe("-//Test//Test//EN");
-      expect(calendar.name).toBe("Test Calendar");
-      expect(calendar.calscale).toBe("GREGORIAN");
+      expect(calendar.prodid.value).toBe("-//Test//Test//EN");
+      expect(calendar.name?.value).toBe("Test Calendar");
+      expect(calendar.calscale?.value).toBe("GREGORIAN");
 
       expect(calendar.events).toMatchObject([
         {
-          uid: "event-123",
-          summary: "Team Meeting",
-          description: "Weekly sync",
-          status: "CONFIRMED",
+          uid: { value: "event-123" },
+          summary: { value: "Team Meeting" },
+          description: { value: "Weekly sync" },
+          status: { value: "CONFIRMED" },
         },
       ]);
       expect(calendar.todos).toMatchObject([
-        { uid: "todo-456", summary: "Review PR", status: "IN-PROCESS", percent: 75 },
+        {
+          uid: { value: "todo-456" },
+          summary: { value: "Review PR" },
+          status: { value: "IN-PROCESS" },
+          percent: { value: 75 },
+        },
       ]);
     });
   });

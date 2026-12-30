@@ -59,7 +59,7 @@ const instants = (components: string, window?: Window) =>
     read(components, window),
     Arr.map(
       ({ component, startsAt, endsAt }) =>
-        `${component.summary ?? "-"} ${DateTime.formatIso(startsAt).slice(0, 16)}/${DateTime.formatIso(endsAt).slice(0, 16)}`,
+        `${component.summary?.value ?? "-"} ${DateTime.formatIso(startsAt).slice(0, 16)}/${DateTime.formatIso(endsAt).slice(0, 16)}`,
     ),
   );
 
@@ -68,7 +68,8 @@ const walls = (components: string, window?: Window) =>
   Result.map(
     read(components, window),
     Arr.map(
-      ({ component, start, end }) => `${component.summary ?? "-"} ${textOf(start)}/${textOf(end)}`,
+      ({ component, start, end }) =>
+        `${component.summary?.value ?? "-"} ${textOf(start)}/${textOf(end)}`,
     ),
   );
 
@@ -282,7 +283,9 @@ describe("changed occurrences", () => {
     expect(
       Result.map(
         read([revision(2), weekly, revision(1)].join("\n")),
-        Arr.map(({ component, recurrenceId }) => `${component.summary} ${textOf(recurrenceId)}`),
+        Arr.map(
+          ({ component, recurrenceId }) => `${component.summary?.value} ${textOf(recurrenceId)}`,
+        ),
       ),
     ).toEqual(
       Result.succeed([

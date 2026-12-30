@@ -25,7 +25,7 @@ END:VCALENDAR
     const calendar = result.success;
     expect(calendar.component).toBe("VCALENDAR");
     expect(calendar.version).toBe("2.0");
-    expect(calendar.prodid).toBe("-//Test//Test//EN");
+    expect(calendar.prodid.value).toBe("-//Test//Test//EN");
   });
 
   it("should parse a VCALENDAR with VEVENT", () => {
@@ -47,12 +47,12 @@ END:VCALENDAR
     assert(Result.isSuccess(result));
     const calendar = result.success;
     const event = only(calendar.events);
-    expect(event.uid).toBe("event123");
-    expect(event.dtstart).toBe("20240101T120000Z");
-    expect(event.dtend).toBe("20240101T130000Z");
-    expect(event.summary).toBe("Test Event");
-    expect(event.description).toBe("This is a test event");
-    expect(event.location).toBe("Test Location");
+    expect(event.uid?.value).toBe("event123");
+    expect(event.dtstart?.value).toBe("20240101T120000Z");
+    expect(event.dtend?.value).toBe("20240101T130000Z");
+    expect(event.summary?.value).toBe("Test Event");
+    expect(event.description?.value).toBe("This is a test event");
+    expect(event.location?.value).toBe("Test Location");
   });
 
   it("should parse folded lines correctly", () => {
@@ -71,7 +71,7 @@ END:VCALENDAR
     const result = parseResult(ical);
     assert(Result.isSuccess(result));
     const event = result.success.events?.[0];
-    expect(event?.summary).toBe(
+    expect(event?.summary?.value).toBe(
       "This is a very long summary that has been folded according to RFC 5545 line folding rules",
     );
   });
@@ -97,8 +97,8 @@ END:VCALENDAR
     assert(Result.isSuccess(result));
     const calendar = result.success;
     expect(calendar.events?.length).toBe(2);
-    expect(calendar.events?.[0]?.uid).toBe("event1");
-    expect(calendar.events?.[1]?.uid).toBe("event2");
+    expect(calendar.events?.[0]?.uid?.value).toBe("event1");
+    expect(calendar.events?.[1]?.uid?.value).toBe("event2");
   });
 
   it("should parse events with alarms", () => {
@@ -121,8 +121,8 @@ END:VCALENDAR
     const result = parseResult(ical);
     assert(Result.isSuccess(result));
     const alarm = only(only(result.success.events).alarms);
-    expect(alarm.action).toBe("DISPLAY");
-    expect(alarm.trigger).toBe("-PT15M");
+    expect(alarm.action?.value).toBe("DISPLAY");
+    expect(alarm.trigger?.value).toBe("-PT15M");
   });
 
   it("should fail on invalid iCalendar (missing VERSION)", () => {
@@ -178,8 +178,8 @@ END:VCALENDAR
       "\r\n\nBEGIN:VCALENDAR\nVERSION:2.0\r\n\r\n\nPRODID:a\rb\nNAME:x\n\n\ty\r\nEND:VCALENDAR";
     const result = parseResult(ical);
     assert(Result.isSuccess(result));
-    expect(result.success.prodid).toBe("a\rb");
-    expect(result.success.name).toBe("xy");
+    expect(result.success.prodid.value).toBe("a\rb");
+    expect(result.success.name?.value).toBe("xy");
   });
 });
 
@@ -188,7 +188,7 @@ describe("iCalendar Encoder", () => {
     const calendar: VCalendar = {
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//Test//EN",
+      prodid: { value: "-//Test//Test//EN" },
     };
 
     const ical = encodeSync(calendar);
@@ -201,18 +201,18 @@ describe("iCalendar Encoder", () => {
   it("should encode a VCALENDAR with VEVENT", () => {
     const event: VEvent = {
       component: "VEVENT",
-      uid: "event123",
-      dtstart: "20240101T120000Z",
-      dtend: "20240101T130000Z",
-      summary: "Test Event",
-      description: "This is a test event",
-      location: "Test Location",
+      uid: { value: "event123" },
+      dtstart: { value: "20240101T120000Z" },
+      dtend: { value: "20240101T130000Z" },
+      summary: { value: "Test Event" },
+      description: { value: "This is a test event" },
+      location: { value: "Test Location" },
     };
 
     const calendar: VCalendar = {
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//Test//EN",
+      prodid: { value: "-//Test//Test//EN" },
       events: [event],
     };
 
@@ -230,16 +230,18 @@ describe("iCalendar Encoder", () => {
   it("should fold long lines", () => {
     const event: VEvent = {
       component: "VEVENT",
-      uid: "long-event-123",
-      dtstart: "20240101T120000Z",
-      summary:
-        "This is a very long summary that should be folded according to RFC 5545 line folding rules to ensure proper formatting",
+      uid: { value: "long-event-123" },
+      dtstart: { value: "20240101T120000Z" },
+      summary: {
+        value:
+          "This is a very long summary that should be folded according to RFC 5545 line folding rules to ensure proper formatting",
+      },
     };
 
     const calendar: VCalendar = {
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//Test//EN",
+      prodid: { value: "-//Test//Test//EN" },
       events: [event],
     };
 
@@ -253,14 +255,14 @@ describe("iCalendar Encoder", () => {
   it("should escape special characters", () => {
     const event: VEvent = {
       component: "VEVENT",
-      dtstart: "20240101T120000Z",
-      summary: "Test; Event, with\\special\ncharacters",
+      dtstart: { value: "20240101T120000Z" },
+      summary: { value: "Test; Event, with\\special\ncharacters" },
     };
 
     const calendar: VCalendar = {
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//Test//EN",
+      prodid: { value: "-//Test//Test//EN" },
       events: [event],
     };
 
@@ -274,14 +276,14 @@ describe("iCalendar Encoder", () => {
   it("should encode events with alarms", () => {
     const event: VEvent = {
       component: "VEVENT",
-      dtstart: "20240101T120000Z",
-      summary: "Event with Alarm",
+      dtstart: { value: "20240101T120000Z" },
+      summary: { value: "Event with Alarm" },
       alarms: [
         {
           component: "VALARM",
-          action: "DISPLAY",
-          trigger: "-PT15M",
-          description: "Reminder",
+          action: { value: "DISPLAY" },
+          trigger: { value: "-PT15M" },
+          description: { value: "Reminder" },
         },
       ],
     };
@@ -289,7 +291,7 @@ describe("iCalendar Encoder", () => {
     const calendar: VCalendar = {
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//Test//EN",
+      prodid: { value: "-//Test//Test//EN" },
       events: [event],
     };
 
@@ -307,14 +309,14 @@ describe("Round-trip encoding and parsing", () => {
     const original: VCalendar = {
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//Test//EN",
+      prodid: { value: "-//Test//Test//EN" },
       events: [
         {
           component: "VEVENT",
-          uid: "event123",
-          dtstart: "20240101T120000Z",
-          dtend: "20240101T130000Z",
-          summary: "Test Event",
+          uid: { value: "event123" },
+          dtstart: { value: "20240101T120000Z" },
+          dtend: { value: "20240101T130000Z" },
+          summary: { value: "Test Event" },
         },
       ],
     };
@@ -324,41 +326,41 @@ describe("Round-trip encoding and parsing", () => {
     assert(Result.isSuccess(result));
     const parsed = result.success;
     expect(parsed.version).toBe(original.version);
-    expect(parsed.prodid).toBe(original.prodid);
+    expect(parsed.prodid.value).toBe(original.prodid.value);
     expect(parsed.events?.length).toBe(1);
-    expect(parsed.events?.[0]?.uid).toBe("event123");
-    expect(parsed.events?.[0]?.summary).toBe("Test Event");
+    expect(parsed.events?.[0]?.uid?.value).toBe("event123");
+    expect(parsed.events?.[0]?.summary?.value).toBe("Test Event");
   });
 
   it("should round-trip a complex calendar with multiple components", () => {
     const original: VCalendar = {
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//Test//EN",
-      calscale: "GREGORIAN",
-      name: "Test Calendar",
+      prodid: { value: "-//Test//Test//EN" },
+      calscale: { value: "GREGORIAN" },
+      name: { value: "Test Calendar" },
       events: [
         {
           component: "VEVENT",
-          uid: "event1",
-          dtstart: "20240101T120000Z",
-          dtend: "20240101T130000Z",
-          summary: "Event 1",
-          description: "First event",
-          location: "Office",
-          status: "CONFIRMED",
-          priority: 5,
+          uid: { value: "event1" },
+          dtstart: { value: "20240101T120000Z" },
+          dtend: { value: "20240101T130000Z" },
+          summary: { value: "Event 1" },
+          description: { value: "First event" },
+          location: { value: "Office" },
+          status: { value: "CONFIRMED" },
+          priority: { value: 5 },
         },
         {
           component: "VEVENT",
-          uid: "event2",
-          dtstart: "20240102T140000Z",
-          summary: "Event 2",
+          uid: { value: "event2" },
+          dtstart: { value: "20240102T140000Z" },
+          summary: { value: "Event 2" },
           alarms: [
             {
               component: "VALARM",
-              action: "DISPLAY",
-              trigger: "-PT15M",
+              action: { value: "DISPLAY" },
+              trigger: { value: "-PT15M" },
             },
           ],
         },
@@ -366,11 +368,11 @@ describe("Round-trip encoding and parsing", () => {
       todos: [
         {
           component: "VTODO",
-          uid: "todo1",
-          dtstart: "20240103T090000Z",
-          summary: "Task 1",
-          status: "NEEDS-ACTION",
-          priority: 1,
+          uid: { value: "todo1" },
+          dtstart: { value: "20240103T090000Z" },
+          summary: { value: "Task 1" },
+          status: { value: "NEEDS-ACTION" },
+          priority: { value: 1 },
         },
       ],
     };
@@ -380,9 +382,9 @@ describe("Round-trip encoding and parsing", () => {
     assert(Result.isSuccess(result));
     const parsed = result.success;
     expect(parsed.version).toBe(original.version);
-    expect(parsed.prodid).toBe(original.prodid);
-    expect(parsed.calscale).toBe(original.calscale);
-    expect(parsed.name).toBe(original.name);
+    expect(parsed.prodid.value).toBe(original.prodid.value);
+    expect(parsed.calscale?.value).toBe(original.calscale?.value);
+    expect(parsed.name?.value).toBe(original.name?.value);
     expect(parsed.events?.length).toBe(2);
     expect(parsed.todos?.length).toBe(1);
   });
@@ -393,7 +395,7 @@ const priorityOf = (value: string) => {
     `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:x\nBEGIN:VEVENT\nDTSTART:1\nPRIORITY:${value}\nEND:VEVENT\nEND:VCALENDAR\n`,
   );
   assert(Result.isSuccess(result));
-  return result.success.events?.[0]?.priority;
+  return result.success.events?.[0]?.priority?.value;
 };
 
 describe("numeric properties", () => {
@@ -423,19 +425,19 @@ describe("TEXT round-trip", () => {
     const calendar: VCalendar = {
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//EN",
-      name: tricky,
-      description: tricky,
+      prodid: { value: "-//Test//EN" },
+      name: { value: tricky },
+      description: { value: tricky },
       timezones: [
         {
           component: "VTIMEZONE",
-          tzid: "X",
+          tzid: { value: "X" },
           standard: [
             {
-              dtstart: "19700101T000000",
-              tzoffsetfrom: "+0000",
-              tzoffsetto: "+0000",
-              tzname: tricky,
+              dtstart: { value: "19700101T000000" },
+              tzoffsetfrom: { value: "+0000" },
+              tzoffsetto: { value: "+0000" },
+              tzname: { value: tricky },
             },
           ],
         },
@@ -443,23 +445,23 @@ describe("TEXT round-trip", () => {
       events: [
         {
           component: "VEVENT",
-          dtstart: "20240101T120000Z",
-          summary: tricky,
-          description: tricky,
-          location: tricky,
-          categories: ["Work, mostly", "Back\\slash", "Plain"],
+          dtstart: { value: "20240101T120000Z" },
+          summary: { value: tricky },
+          description: { value: tricky },
+          location: { value: tricky },
+          categories: [{ value: ["Work, mostly", "Back\\slash", "Plain"] }],
         },
       ],
     };
     const parsed = roundTrip(calendar);
-    expect(parsed.name).toBe(tricky);
-    expect(parsed.description).toBe(tricky);
-    expect(parsed.timezones?.[0]?.standard?.[0]?.tzname).toBe(tricky);
+    expect(parsed.name?.value).toBe(tricky);
+    expect(parsed.description?.value).toBe(tricky);
+    expect(parsed.timezones?.[0]?.standard?.[0]?.tzname?.value).toBe(tricky);
     expect(parsed.events?.[0]).toMatchObject({
-      summary: tricky,
-      description: tricky,
-      location: tricky,
-      categories: ["Work, mostly", "Back\\slash", "Plain"],
+      summary: { value: tricky },
+      description: { value: tricky },
+      location: { value: tricky },
+      categories: [{ value: ["Work, mostly", "Back\\slash", "Plain"] }],
     });
   });
 
@@ -467,13 +469,13 @@ describe("TEXT round-trip", () => {
     const calendar: VCalendar = {
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//EN",
+      prodid: { value: "-//Test//EN" },
       events: [
         {
           component: "VEVENT",
-          dtstart: "20240101T120000Z",
-          summary: "a\\b;c,d\ne",
-          categories: ["x,y", "z"],
+          dtstart: { value: "20240101T120000Z" },
+          summary: { value: "a\\b;c,d\ne" },
+          categories: [{ value: ["x,y", "z"] }],
         },
       ],
     };
@@ -486,6 +488,6 @@ describe("TEXT round-trip", () => {
       "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:x\nBEGIN:VEVENT\nDTSTART:1\nSUMMARY:a\\Nb\\tc\nEND:VEVENT\nEND:VCALENDAR\n",
     );
     assert(Result.isSuccess(result));
-    expect(result.success.events?.[0]?.summary).toBe("a\nb\\tc");
+    expect(result.success.events?.[0]?.summary?.value).toBe("a\nb\\tc");
   });
 });

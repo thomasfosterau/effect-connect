@@ -136,7 +136,7 @@ describe("parseStream", () => {
     ]);
     expect(tagged(parts, "Calendar").map(({ calendar }) => calendar.name)).toEqual([
       undefined,
-      "Late",
+      { value: "Late" },
     ]);
   });
 
@@ -195,6 +195,6 @@ describe("parseStream", () => {
         Stream.runCollect,
       ),
     );
-    expect(tagged(parts, "Calendar")[0]?.calendar.name).toBe("Réunion 東京");
+    expect(tagged(parts, "Calendar")[0]?.calendar.name?.value).toBe("Réunion 東京");
   });
 });

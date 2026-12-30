@@ -507,7 +507,7 @@ const readCalendarObject = (text: string, accepts: ReadonlyArray<string>) =>
     const { uid } = first.value;
     return uid === undefined
       ? yield* invalid(caldav("valid-calendar-object-resource"), "it has no UID")
-      : uid;
+      : uid.value;
   });
 
 /** Checks an object for an address book, and gives its `UID`. */
@@ -1203,7 +1203,7 @@ const freeBusy = (id: DavStorage.CollectionId, { timeRange }: ReportOf<"freeBusy
         Encoder.encode({
           component: "VCALENDAR",
           version: "2.0",
-          prodid: "-//thomasfosterau//effect-ical//EN",
+          prodid: { value: "-//thomasfosterau//effect-ical//EN" },
           freebusys: [component],
         }),
       ),

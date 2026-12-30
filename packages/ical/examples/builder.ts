@@ -47,13 +47,13 @@ export const main = Effect.fn("examples/builder")(function* () {
   );
 
   yield* Console.log("Calendar created:");
-  yield* Console.log(`- Name: ${calendar1.name}`);
+  yield* Console.log(`- Name: ${calendar1.name?.value}`);
   yield* Console.log(`- Events: ${calendar1.events?.length}`);
   yield* Console.log(
-    `- Event 1: ${calendar1.events?.[0]?.summary} at ${calendar1.events?.[0]?.dtstart}`,
+    `- Event 1: ${calendar1.events?.[0]?.summary?.value} at ${calendar1.events?.[0]?.dtstart?.value}`,
   );
   yield* Console.log(
-    `- Event 2: ${calendar1.events?.[1]?.summary} at ${calendar1.events?.[1]?.dtstart}`,
+    `- Event 2: ${calendar1.events?.[1]?.summary?.value} at ${calendar1.events?.[1]?.dtstart?.value}`,
   );
 
   yield* Console.log("\n=== Example 2: Creating a calendar with todos ===\n");
@@ -83,12 +83,12 @@ export const main = Effect.fn("examples/builder")(function* () {
     .buildUnsafe();
 
   yield* Console.log("Task list created:");
-  yield* Console.log(`- Name: ${calendar2.name}`);
+  yield* Console.log(`- Name: ${calendar2.name?.value}`);
   yield* Console.log(`- Todos: ${calendar2.todos?.length}`);
   yield* Console.log(
-    `- Task 1: ${calendar2.todos?.[0]?.summary} (${calendar2.todos?.[0]?.percent}% complete)`,
+    `- Task 1: ${calendar2.todos?.[0]?.summary?.value} (${calendar2.todos?.[0]?.percent?.value}% complete)`,
   );
-  yield* Console.log(`- Task 2: ${calendar2.todos?.[1]?.summary}`);
+  yield* Console.log(`- Task 2: ${calendar2.todos?.[1]?.summary?.value}`);
 
   yield* Console.log("\n=== Example 3: Creating and encoding to iCal format ===\n");
 
@@ -147,9 +147,9 @@ export const main = Effect.fn("examples/builder")(function* () {
         .priority(1)
         .addAlarm({
           component: "VALARM",
-          action: "DISPLAY",
-          trigger: "-PT2H",
-          description: "Bug fix due in 2 hours!",
+          action: { value: "DISPLAY" },
+          trigger: { value: "-PT2H" },
+          description: { value: "Bug fix due in 2 hours!" },
         }),
     )
     .todo((t) =>
@@ -158,9 +158,9 @@ export const main = Effect.fn("examples/builder")(function* () {
     .buildUnsafe();
 
   yield* Console.log("Complex calendar created:");
-  yield* Console.log(`- Name: ${complexCalendar.name}`);
-  yield* Console.log(`- Description: ${complexCalendar.description}`);
-  yield* Console.log(`- Method: ${complexCalendar.method}`);
+  yield* Console.log(`- Name: ${complexCalendar.name?.value}`);
+  yield* Console.log(`- Description: ${complexCalendar.description?.value}`);
+  yield* Console.log(`- Method: ${complexCalendar.method?.value}`);
   yield* Console.log(`- Events: ${complexCalendar.events?.length}`);
   yield* Console.log(`- Todos: ${complexCalendar.todos?.length}`);
 
@@ -177,9 +177,9 @@ export const main = Effect.fn("examples/builder")(function* () {
     .status("CONFIRMED")
     .organizer("mailto:manager@example.com")
     .attendees([
-      "mailto:client@example.com",
-      "mailto:team1@example.com",
-      "mailto:team2@example.com",
+      { value: "mailto:client@example.com" },
+      { value: "mailto:team1@example.com" },
+      { value: "mailto:team2@example.com" },
     ])
     .buildUnsafe();
 
@@ -200,8 +200,8 @@ export const main = Effect.fn("examples/builder")(function* () {
     .buildUnsafe();
 
   yield* Console.log("Calendar with standalone components:");
-  yield* Console.log(`- Event: ${calendar5.events?.[0]?.summary}`);
-  yield* Console.log(`- Todo: ${calendar5.todos?.[0]?.summary}`);
+  yield* Console.log(`- Event: ${calendar5.events?.[0]?.summary?.value}`);
+  yield* Console.log(`- Todo: ${calendar5.todos?.[0]?.summary?.value}`);
 
   yield* Console.log("\n=== Example 6: Method chaining for clean code ===\n");
 

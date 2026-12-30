@@ -11,13 +11,17 @@
  * @since 0.1.0
  */
 
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
 import { calendarLines, type EncodeError, formatLines, joinLines } from "./internal/components.ts";
 import { Event } from "./Event.ts";
+import type * as Model from "./Model.ts";
 import { ParseError, parseResult } from "./Parser.ts";
 import { describedFields } from "./internal/schemaFields.ts";
 import { Todo } from "./Todo.ts";
@@ -300,8 +304,37 @@ export const encode = (calendar: Calendar): Effect.Effect<string, EncodeError> =
     ),
   );
 
-/** The fields of a parsed calendar that hold components. */
-const componentFields = ["events", "todos", "journals", "freebusys", "timezones"] as const;
+const valueOf = <A>(property?: Model.Property<A>): Option.Option<A> =>
+  Option.map(Option.fromUndefinedOr(property), ({ value }) => value);
+
+/** A calendar's own properties as the Schema class has them: only the values. */
+const valuesOf = (calendar: Model.VCalendar) => ({
+  component: calendar.component,
+  version: calendar.version,
+  prodid: calendar.prodid.value,
+  ...R.getSomes({
+    calscale: Option.map(valueOf(calendar.calscale), Str.toUpperCase),
+    method: valueOf(calendar.method),
+    name: valueOf(calendar.name),
+    description: valueOf(calendar.description),
+    uid: valueOf(calendar.uid),
+    url: valueOf(calendar.url),
+    lastmod: valueOf(calendar.lastmod),
+    refresh: valueOf(calendar.refresh),
+    source: valueOf(calendar.source),
+    color: valueOf(calendar.color),
+  }),
+  ...R.getSomes({
+    categories: Option.map(
+      Option.fromUndefinedOr(calendar.categories),
+      Arr.flatMap(({ value }) => value),
+    ),
+    image: Option.map(
+      Option.fromUndefinedOr(calendar.image),
+      Arr.map(({ value }) => value),
+    ),
+  }),
+});
 
 const decodeCalendar = /*#__PURE__*/ Schema.decodeUnknownResult(Calendar);
 
@@ -322,15 +355,11 @@ export const decode = (icalString: string): Effect.Effect<Calendar, ParseError> 
       Result.flatMap(parseResult(icalString), (calendar) =>
         Result.mapError(
           // Decoding (not `new Calendar`) because the parser keeps any CALSCALE.
-          decodeCalendar({
-            ...Struct.omit(calendar, componentFields),
-            calscale:
-              calendar.calscale === undefined ? undefined : Str.toUpperCase(calendar.calscale),
-          }),
+          decodeCalendar(valuesOf(calendar)),
           () =>
             new ParseError({
               reason: "UnsupportedCalscale",
-              message: `CALSCALE must be GREGORIAN, got "${calendar.calscale}"`,
+              message: `CALSCALE must be GREGORIAN, got "${calendar.calscale?.value}"`,
             }),
         ),
       ),

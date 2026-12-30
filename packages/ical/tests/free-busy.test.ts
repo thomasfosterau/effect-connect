@@ -201,18 +201,22 @@ describe("make", () => {
   it("writes a component that reads back the same", async () => {
     const periods = [period("BUSY", 1, 2), period("BUSY-TENTATIVE", 4, 5), period("BUSY", 6, 7)];
     const made = await runTest(
-      FreeBusy.make(periods, { ...range, uid: "1", attendee: ["mailto:me@example.com"] }),
+      FreeBusy.make(periods, {
+        ...range,
+        uid: "1",
+        attendee: [{ value: "mailto:me@example.com" }],
+      }),
     );
     expect(made).toMatchObject({
-      uid: "1",
-      dtstart: "20240115T000000Z",
-      dtend: "20240117T000000Z",
-      attendee: ["mailto:me@example.com"],
+      uid: { value: "1" },
+      dtstart: { value: "20240115T000000Z" },
+      dtend: { value: "20240117T000000Z" },
+      attendee: [{ value: "mailto:me@example.com" }],
     });
     const text = encodeResult({
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "x",
+      prodid: { value: "x" },
       freebusys: [made],
     });
     expect(Result.getOrElse(text, () => "").split("\r\n")).toEqual(

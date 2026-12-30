@@ -244,8 +244,14 @@ const byInstant = Order.mapInput(Num.Order, ({ at }: { readonly at: number }) =>
  *
  * const definition: Model.VTimezone = {
  *   component: "VTIMEZONE",
- *   tzid: "Office",
- *   standard: [{ dtstart: "19700101T000000", tzoffsetfrom: "+0100", tzoffsetto: "+0100" }],
+ *   tzid: { value: "Office" },
+ *   standard: [
+ *     {
+ *       dtstart: { value: "19700101T000000" },
+ *       tzoffsetfrom: { value: "+0100" },
+ *       tzoffsetto: { value: "+0100" },
+ *     },
+ *   ],
  * }
  * TimeZone.fromVTimezone(definition) // Result.succeed({ id: "Office", … })
  * ```
@@ -255,7 +261,8 @@ const byInstant = Order.mapInput(Num.Order, ({ at }: { readonly at: number }) =>
 export const fromVTimezone = (
   definition: Model.VTimezone,
 ): Result.Result<TimeZone, TimeZoneError> => {
-  const { tzid, standard = [], daylight = [] } = definition;
+  const { standard = [], daylight = [] } = definition;
+  const tzid = definition.tzid?.value;
   if (tzid === undefined) {
     return Result.fail(new TimeZoneError({ message: "The VTIMEZONE has no TZID", tzid: "" }));
   }
@@ -331,7 +338,7 @@ export interface ToVTimezoneOptions {
  *   from: DateTime.makeUnsafe("2024-01-01T00:00:00Z"),
  *   to: DateTime.makeUnsafe("2024-12-31T00:00:00Z"),
  * })
- * definition.daylight?.[0]?.rrule // "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3"
+ * definition.daylight?.[0]?.rrule?.value // "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3"
  * ```
  *
  * @since 0.16.0
@@ -435,7 +442,7 @@ const zonedTimes = (
 export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
   calendar: Model.VCalendar,
 ): Effect.fn.Return<Model.VCalendar, TimeZoneError | Value.ValueError> {
-  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid);
+  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid?.value);
   const times = Arr.filter(
     yield* Effect.fromResult(zonedTimes(calendar)),
     ({ tzid }) => !Arr.contains(defined, tzid),
@@ -492,7 +499,7 @@ export const withCalendar =
       Arr.flatMap(calendar.timezones ?? [], (definition) =>
         definition.tzid === undefined
           ? []
-          : [[definition.tzid, fromVTimezone(definition)] as const],
+          : [[definition.tzid.value, fromVTimezone(definition)] as const],
       ),
     );
     return Effect.flatMap(Resolver, (parent) =>

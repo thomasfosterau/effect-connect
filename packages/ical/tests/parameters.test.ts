@@ -1,6 +1,6 @@
 /**
- * Property parameters of typed fields are kept in `parameters` and written
- * back by the encoder.
+ * Every typed field keeps the parameters of its line next to its value, and
+ * the encoder writes them back.
  */
 
 import * as Result from "effect/Result";
@@ -37,43 +37,48 @@ const text = calendar(
 );
 
 describe("parameters", () => {
-  it("keeps each typed field's parameters, one list per line", () => {
+  it("keeps each typed field's parameters with its value", () => {
     const event = parsed(text).events?.[0];
-    expect(event?.dtstart).toBe("20240115T100000");
-    expect(event?.parameters).toEqual({
-      dtstart: [[{ name: "TZID", values: ["Europe/Paris"] }]],
-      dtend: [[{ name: "VALUE", values: ["DATE"] }]],
+    const paris = [{ name: "TZID", values: ["Europe/Paris"] }];
+    expect(event).toEqual({
+      component: "VEVENT",
+      uid: { value: "a" },
+      dtstart: { value: "20240115T100000", parameters: paris },
+      dtend: { value: "20240116", parameters: [{ name: "VALUE", values: ["DATE"] }] },
       attendee: [
-        [
-          { name: "CN", values: ["Doe, Jane"] },
-          { name: "PARTSTAT", values: ["ACCEPTED"] },
-          { name: "RSVP", values: ["TRUE"] },
-        ],
-        [],
+        {
+          value: "mailto:jane@example.com",
+          parameters: [
+            { name: "CN", values: ["Doe, Jane"] },
+            { name: "PARTSTAT", values: ["ACCEPTED"] },
+            { name: "RSVP", values: ["TRUE"] },
+          ],
+        },
+        { value: "mailto:bob@example.com" },
       ],
-      organizer: [[{ name: "CN", values: ["Room: 4"] }]],
-      exdate: [[{ name: "TZID", values: ["Europe/Paris"] }]],
-    });
-    expect(event?.alarms?.[0]?.parameters).toEqual({
-      trigger: [[{ name: "RELATED", values: ["END"] }]],
+      organizer: {
+        value: "mailto:room@example.com",
+        parameters: [{ name: "CN", values: ["Room: 4"] }],
+      },
+      exdate: [{ value: "20240122T100000", parameters: paris }],
+      alarms: [
+        {
+          component: "VALARM",
+          action: { value: "DISPLAY" },
+          trigger: { value: "-PT5M", parameters: [{ name: "RELATED", values: ["END"] }] },
+        },
+      ],
     });
   });
 
   it("keeps a quoted `:` inside the parameter, not the value", () => {
-    expect(parsed(text).events?.[0]?.organizer).toBe("mailto:room@example.com");
-  });
-
-  it("sets no `parameters` when no line carries any", () => {
-    const calendarValue = parsed(calendar("BEGIN:VEVENT", "DTSTART:20240101", "END:VEVENT"));
-    expect(calendarValue).not.toHaveProperty("parameters");
-    expect(calendarValue.events?.[0]).not.toHaveProperty("parameters");
+    expect(parsed(text).events?.[0]?.organizer?.value).toBe("mailto:room@example.com");
   });
 
   it("keeps the parameters of the line the field holds", () => {
     const event = parsed(calendar("BEGIN:VEVENT", "DTSTART:1", "DTSTART;TZID=A:2", "END:VEVENT"))
       .events?.[0];
-    expect(event?.dtstart).toBe("1");
-    expect(event).not.toHaveProperty("parameters");
+    expect(event?.dtstart).toEqual({ value: "1" });
   });
 
   it("keeps calendar-level and observance parameters", () => {
@@ -91,17 +96,20 @@ describe("parameters", () => {
         "END:VTIMEZONE",
       ),
     );
-    expect(value.parameters).toEqual({ name: [[{ name: "LANGUAGE", values: ["en"] }]] });
-    expect(value.timezones?.[0]?.standard?.[0]?.parameters).toEqual({
-      tzname: [[{ name: "LANGUAGE", values: ["fr"] }]],
+    expect(value.name).toEqual({
+      value: "Work",
+      parameters: [{ name: "LANGUAGE", values: ["en"] }],
+    });
+    expect(value.timezones?.[0]?.standard?.[0]?.tzname).toEqual({
+      value: "CET",
+      parameters: [{ name: "LANGUAGE", values: ["fr"] }],
     });
   });
 
   it("reads a line `ContentLine.parse` rejects as before, without parameters", () => {
     const event = parsed(calendar("BEGIN:VEVENT", 'DTSTART;X="unterminated:20240101', "END:VEVENT"))
       .events?.[0];
-    expect(event?.dtstart).toBe("20240101");
-    expect(event).not.toHaveProperty("parameters");
+    expect(event?.dtstart).toEqual({ value: "20240101" });
   });
 
   it("encodes the parameters back, so encode → parse keeps them", () => {
@@ -117,29 +125,35 @@ describe("parameters", () => {
     expect(parsed(encoded)).toEqual(parsed(text));
   });
 
-  it("writes parameters set by hand, CATEGORIES with its first list", () => {
+  it("writes parameters set by hand, and one line for each list of categories", () => {
     const encoded = encodeSync({
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//EN",
-      parameters: { prodid: [[{ name: "X-A", values: ["1"] }]] },
+      prodid: { value: "-//Test//EN", parameters: [{ name: "X-A", values: ["1"] }] },
       events: [
         {
           component: "VEVENT",
-          dtstart: "20240101",
-          categories: ["A", "B"],
-          rdate: ["20240102", "20240103"],
-          parameters: {
-            dtstart: [[{ name: "VALUE", values: ["DATE"] }]],
-            categories: [[{ name: "LANGUAGE", values: ["en"] }], []],
-            rdate: [[], [{ name: "VALUE", values: ["DATE"] }]],
-          },
+          dtstart: { value: "20240101", parameters: [{ name: "VALUE", values: ["DATE"] }] },
+          categories: [
+            { value: ["A", "B"], parameters: [{ name: "LANGUAGE", values: ["en"] }] },
+            { value: [] },
+            { value: ["C"] },
+          ],
+          rdate: [
+            { value: "20240102" },
+            { value: "20240103", parameters: [{ name: "VALUE", values: ["DATE"] }] },
+          ],
         },
       ],
     });
     expect(encoded).toContain("PRODID;X-A=1:-//Test//EN\r\n");
     expect(encoded).toContain("DTSTART;VALUE=DATE:20240101\r\n");
-    expect(encoded).toContain("CATEGORIES;LANGUAGE=en:A,B\r\n");
+    expect(encoded).toContain("CATEGORIES;LANGUAGE=en:A,B\r\nCATEGORIES:C\r\n");
     expect(encoded).toContain("RDATE:20240102\r\nRDATE;VALUE=DATE:20240103\r\n");
+  });
+
+  it("writes an empty text, as a parsed calendar may have one, but no other empty value", () => {
+    const empty = calendar("BEGIN:VEVENT", "DTSTART:20240101", "SUMMARY:", "URL:", "END:VEVENT");
+    expect(encodeSync(parsed(empty))).toBe(empty.replace("URL:\r\n", ""));
   });
 });

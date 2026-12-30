@@ -3,19 +3,27 @@
     "simple": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//Test//EN",
+        "prodid": {
+          "value": "-//Test//Test//EN"
+        },
         "version": "2.0"
       }
     },
     "crlf": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
         "events": [
           {
-            "uid": "a",
-            "dtstart": "20240101T120000Z",
+            "uid": {
+              "value": "a"
+            },
+            "dtstart": {
+              "value": "20240101T120000Z"
+            },
             "component": "VEVENT"
           }
         ]
@@ -24,14 +32,24 @@
     "folded": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
         "events": [
           {
-            "uid": "e",
-            "dtstart": "20240101T120000Z",
-            "summary": "This is a very long summary that has been folded according to RFC 5545 line folding rules",
-            "description": "tabcontinued",
+            "uid": {
+              "value": "e"
+            },
+            "dtstart": {
+              "value": "20240101T120000Z"
+            },
+            "summary": {
+              "value": "This is a very long summary that has been folded according to RFC 5545 line folding rules"
+            },
+            "description": {
+              "value": "tabcontinued"
+            },
             "component": "VEVENT"
           }
         ]
@@ -40,34 +58,68 @@
     "everyComponent": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
-        "calscale": "GREGORIAN",
-        "method": "PUBLISH",
-        "name": "Work",
-        "description": "Work calendar",
+        "calscale": {
+          "value": "GREGORIAN"
+        },
+        "method": {
+          "value": "PUBLISH"
+        },
+        "name": {
+          "value": "Work"
+        },
+        "description": {
+          "value": "Work calendar"
+        },
         "timezones": [
           {
-            "tzid": "Europe/London",
-            "lastmod": "20240101T000000Z",
-            "tzurl": "http://tz.example/london",
+            "tzid": {
+              "value": "Europe/London"
+            },
+            "lastmod": {
+              "value": "20240101T000000Z"
+            },
+            "tzurl": {
+              "value": "http://tz.example/london"
+            },
             "component": "VTIMEZONE",
             "standard": [
               {
-                "dtstart": "19701025T020000",
-                "tzoffsetfrom": "+0100",
-                "tzoffsetto": "+0000",
-                "tzname": "GMT",
-                "rrule": "FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
+                "dtstart": {
+                  "value": "19701025T020000"
+                },
+                "tzoffsetfrom": {
+                  "value": "+0100"
+                },
+                "tzoffsetto": {
+                  "value": "+0000"
+                },
+                "tzname": {
+                  "value": "GMT"
+                },
+                "rrule": {
+                  "value": "FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU"
+                },
                 "component": "STANDARD"
               }
             ],
             "daylight": [
               {
-                "dtstart": "19700329T010000",
-                "tzoffsetfrom": "+0000",
-                "tzoffsetto": "+0100",
-                "tzname": "BST",
+                "dtstart": {
+                  "value": "19700329T010000"
+                },
+                "tzoffsetfrom": {
+                  "value": "+0000"
+                },
+                "tzoffsetto": {
+                  "value": "+0100"
+                },
+                "tzname": {
+                  "value": "BST"
+                },
                 "component": "DAYLIGHT"
               }
             ]
@@ -75,49 +127,31 @@
         ],
         "events": [
           {
-            "uid": "event1",
-            "dtstamp": "20240101T000000Z",
-            "dtstart": "20240101T120000",
-            "dtend": "20240101T130000Z",
-            "summary": "Event, escaped",
-            "attendee": ["mailto:john@example.com", "mailto:jane@example.com"],
-            "categories": ["WORK", "MEETING", "EXTRA"],
-            "rdate": ["20240201T120000Z"],
-            "exdate": ["20240301T120000Z", "20240401T120000Z"],
-            "priority": 5,
-            "sequence": 2,
-            "geo": {
-              "lat": 37.386013,
-              "lon": -122.082932
+            "uid": {
+              "value": "event1"
             },
-            "status": "CONFIRMED",
-            "class": "PRIVATE",
-            "component": "VEVENT",
-            "alarms": [
+            "dtstamp": {
+              "value": "20240101T000000Z"
+            },
+            "dtstart": {
+              "value": "20240101T120000",
+              "parameters": [
+                {
+                  "name": "TZID",
+                  "values": ["Europe/London"]
+                }
+              ]
+            },
+            "dtend": {
+              "value": "20240101T130000Z"
+            },
+            "summary": {
+              "value": "Event, escaped"
+            },
+            "attendee": [
               {
-                "action": "DISPLAY",
-                "trigger": "-PT15M",
-                "repeat": 3,
-                "duration": "PT5M",
-                "component": "VALARM"
-              },
-              {
-                "action": "AUDIO",
-                "trigger": "-PT5M",
-                "component": "VALARM"
-              }
-            ],
-            "parameters": {
-              "dtstart": [
-                [
-                  {
-                    "name": "TZID",
-                    "values": ["Europe/London"]
-                  }
-                ]
-              ],
-              "attendee": [
-                [
+                "value": "mailto:john@example.com",
+                "parameters": [
                   {
                     "name": "CN",
                     "values": ["Doe, John"]
@@ -126,22 +160,100 @@
                     "name": "ROLE",
                     "values": ["REQ-PARTICIPANT"]
                   }
-                ],
-                []
-              ]
-            }
+                ]
+              },
+              {
+                "value": "mailto:jane@example.com"
+              }
+            ],
+            "categories": [
+              {
+                "value": ["WORK", "MEETING"]
+              },
+              {
+                "value": ["EXTRA"]
+              }
+            ],
+            "rdate": [
+              {
+                "value": "20240201T120000Z"
+              }
+            ],
+            "exdate": [
+              {
+                "value": "20240301T120000Z"
+              },
+              {
+                "value": "20240401T120000Z"
+              }
+            ],
+            "priority": {
+              "value": 5
+            },
+            "sequence": {
+              "value": 2
+            },
+            "geo": {
+              "value": {
+                "lat": 37.386013,
+                "lon": -122.082932
+              }
+            },
+            "status": {
+              "value": "CONFIRMED"
+            },
+            "class": {
+              "value": "PRIVATE"
+            },
+            "component": "VEVENT",
+            "alarms": [
+              {
+                "action": {
+                  "value": "DISPLAY"
+                },
+                "trigger": {
+                  "value": "-PT15M"
+                },
+                "repeat": {
+                  "value": 3
+                },
+                "duration": {
+                  "value": "PT5M"
+                },
+                "component": "VALARM"
+              },
+              {
+                "action": {
+                  "value": "AUDIO"
+                },
+                "trigger": {
+                  "value": "-PT5M"
+                },
+                "component": "VALARM"
+              }
+            ]
           }
         ],
         "todos": [
           {
-            "uid": "todo1",
-            "percent": 40,
-            "priority": "high",
+            "uid": {
+              "value": "todo1"
+            },
+            "percent": {
+              "value": 40
+            },
+            "priority": {
+              "value": "high"
+            },
             "component": "VTODO",
             "alarms": [
               {
-                "action": "DISPLAY",
-                "trigger": "-PT1H",
+                "action": {
+                  "value": "DISPLAY"
+                },
+                "trigger": {
+                  "value": "-PT1H"
+                },
                 "component": "VALARM"
               }
             ]
@@ -149,38 +261,46 @@
         ],
         "journals": [
           {
-            "uid": "journal1",
-            "summary": "Notes",
+            "uid": {
+              "value": "journal1"
+            },
+            "summary": {
+              "value": "Notes"
+            },
             "component": "VJOURNAL"
           }
         ],
         "freebusys": [
           {
-            "uid": "fb1",
-            "dtstart": "20240101T000000Z",
-            "dtend": "20240102T000000Z",
+            "uid": {
+              "value": "fb1"
+            },
+            "dtstart": {
+              "value": "20240101T000000Z"
+            },
+            "dtend": {
+              "value": "20240102T000000Z"
+            },
             "freebusy": [
               {
-                "type": "BUSY",
-                "periods": [
-                  {
-                    "start": "20240101T090000Z",
-                    "end": "20240101T100000Z"
-                  }
-                ]
-              }
-            ],
-            "component": "VFREEBUSY",
-            "parameters": {
-              "freebusy": [
-                [
+                "value": {
+                  "type": "BUSY",
+                  "periods": [
+                    {
+                      "start": "20240101T090000Z",
+                      "end": "20240101T100000Z"
+                    }
+                  ]
+                },
+                "parameters": [
                   {
                     "name": "FBTYPE",
                     "values": ["BUSY"]
                   }
                 ]
-              ]
-            }
+              }
+            ],
+            "component": "VFREEBUSY"
           }
         ],
         "extra": [
@@ -207,12 +327,18 @@
     "lowercaseNames": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
         "events": [
           {
-            "summary": "lower",
-            "dtstart": "20240101",
+            "summary": {
+              "value": "lower"
+            },
+            "dtstart": {
+              "value": "20240101"
+            },
             "component": "VEVENT"
           }
         ]
@@ -221,7 +347,9 @@
     "junkAround": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0"
       }
     },
@@ -276,7 +404,9 @@
     "unclosedEvent": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
         "extra": [
           {
@@ -301,12 +431,15 @@
     "mismatchedEnd": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
         "events": [
           {
-            "dtstart": "20240101",
-            "end": "VCALENDAR",
+            "dtstart": {
+              "value": "20240101"
+            },
             "component": "VEVENT",
             "extra": [
               {
@@ -322,7 +455,9 @@
     "unclosedEventThenInvalid": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
         "extra": [
           {
@@ -336,7 +471,9 @@
     "leadingContinuation": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0"
       }
     },
@@ -349,7 +486,9 @@
     "duplicateProperty": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//First//EN",
+        "prodid": {
+          "value": "-//First//EN"
+        },
         "version": "2.0",
         "extra": [
           {
@@ -360,8 +499,12 @@
         ],
         "events": [
           {
-            "dtstart": "1",
-            "summary": "a",
+            "dtstart": {
+              "value": "1"
+            },
+            "summary": {
+              "value": "a"
+            },
             "component": "VEVENT",
             "extra": [
               {
@@ -382,12 +525,18 @@
     "oddParameters": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
         "events": [
           {
-            "dtstart": "20240101",
-            "url": "https://example.com/a:b",
+            "dtstart": {
+              "value": "20240101"
+            },
+            "url": {
+              "value": "https://example.com/a:b"
+            },
             "component": "VEVENT"
           }
         ]
@@ -396,7 +545,9 @@
     "emptyBegin": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
         "components": [
           {
@@ -409,13 +560,21 @@
     "descriptionAfterEvent": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
-        "description": "calendar description",
+        "description": {
+          "value": "calendar description"
+        },
         "events": [
           {
-            "dtstart": "20240101",
-            "description": "event description",
+            "dtstart": {
+              "value": "20240101"
+            },
+            "description": {
+              "value": "event description"
+            },
             "component": "VEVENT"
           }
         ]
@@ -424,7 +583,9 @@
     "nestedCalendar": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Outer//EN",
+        "prodid": {
+          "value": "-//Outer//EN"
+        },
         "version": "2.0",
         "components": [
           {
@@ -448,35 +609,43 @@
     "calendarValuesWithColons": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "urn:example:prodid",
+        "prodid": {
+          "value": "urn:example:prodid"
+        },
         "version": "2.0",
-        "method": "REQUEST"
+        "method": {
+          "value": "REQUEST"
+        }
       }
     },
     "escapedIdentifiers": {
       "ok": {
         "component": "VCALENDAR",
         "version": "2.0",
-        "prodid": "-//Example, Inc.//App//EN",
+        "prodid": {
+          "value": "-//Example, Inc.//App//EN"
+        },
         "timezones": [
           {
             "component": "VTIMEZONE",
-            "tzid": "(UTC+10:00) Canberra, Melbourne, Sydney"
+            "tzid": {
+              "value": "(UTC+10:00) Canberra, Melbourne, Sydney"
+            }
           }
         ],
         "events": [
           {
             "component": "VEVENT",
-            "uid": "a,b;c",
-            "dtstart": "20240115T100000",
-            "parameters": {
-              "dtstart": [
-                [
-                  {
-                    "name": "TZID",
-                    "values": ["(UTC+10:00) Canberra, Melbourne, Sydney"]
-                  }
-                ]
+            "uid": {
+              "value": "a,b;c"
+            },
+            "dtstart": {
+              "value": "20240115T100000",
+              "parameters": [
+                {
+                  "name": "TZID",
+                  "values": ["(UTC+10:00) Canberra, Melbourne, Sydney"]
+                }
               ]
             }
           }
@@ -486,42 +655,56 @@
     "everyProperty": {
       "ok": {
         "component": "VCALENDAR",
-        "prodid": "-//Test//EN",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
         "version": "2.0",
-        "uid": "cal",
-        "url": "https://example.com/",
-        "lastmod": "20240101T000000Z",
-        "categories": ["Team", "Public"],
-        "refresh": "PT12H",
-        "source": "https://example.com/c.ics",
-        "color": "navy",
-        "image": ["https://example.com/c.png"],
-        "parameters": {
-          "refresh": [
-            [
-              {
-                "name": "VALUE",
-                "values": ["DURATION"]
-              }
-            ]
-          ],
-          "source": [
-            [
-              {
-                "name": "VALUE",
-                "values": ["URI"]
-              }
-            ]
-          ],
-          "image": [
-            [
-              {
-                "name": "VALUE",
-                "values": ["URI"]
-              }
-            ]
+        "uid": {
+          "value": "cal"
+        },
+        "url": {
+          "value": "https://example.com/"
+        },
+        "lastmod": {
+          "value": "20240101T000000Z"
+        },
+        "categories": [
+          {
+            "value": ["Team", "Public"]
+          }
+        ],
+        "refresh": {
+          "value": "PT12H",
+          "parameters": [
+            {
+              "name": "VALUE",
+              "values": ["DURATION"]
+            }
           ]
         },
+        "source": {
+          "value": "https://example.com/c.ics",
+          "parameters": [
+            {
+              "name": "VALUE",
+              "values": ["URI"]
+            }
+          ]
+        },
+        "color": {
+          "value": "navy"
+        },
+        "image": [
+          {
+            "value": "https://example.com/c.png",
+            "parameters": [
+              {
+                "name": "VALUE",
+                "values": ["URI"]
+              }
+            ]
+          }
+        ],
         "extra": [
           {
             "name": "X-WR-CALNAME",
@@ -531,15 +714,34 @@
         ],
         "timezones": [
           {
-            "tzid": "A",
+            "tzid": {
+              "value": "A"
+            },
             "component": "VTIMEZONE",
             "standard": [
               {
-                "dtstart": "19701025T020000",
-                "tzoffsetfrom": "+0100",
-                "tzoffsetto": "+0000",
-                "rdate": ["19711031T020000", "19721029T020000"],
-                "comment": ["Winter"],
+                "dtstart": {
+                  "value": "19701025T020000"
+                },
+                "tzoffsetfrom": {
+                  "value": "+0100"
+                },
+                "tzoffsetto": {
+                  "value": "+0000"
+                },
+                "rdate": [
+                  {
+                    "value": "19711031T020000"
+                  },
+                  {
+                    "value": "19721029T020000"
+                  }
+                ],
+                "comment": [
+                  {
+                    "value": "Winter"
+                  }
+                ],
                 "component": "STANDARD"
               }
             ]
@@ -547,268 +749,365 @@
         ],
         "events": [
           {
-            "uid": "e",
-            "dtstart": "20240115T100000Z",
-            "organizer": "mailto:ann@example.com",
-            "class": "PRIVATE",
-            "url": "https://example.com/1",
-            "rrule": "FREQ=DAILY;COUNT=3",
-            "sequence": 2,
-            "created": "20240101T080000Z",
-            "lastmod": "20240102T080000Z",
-            "recurid": "20240115T100000Z",
-            "color": "turquoise",
-            "geo": {
-              "lat": -42.88,
-              "lon": 147.33
+            "uid": {
+              "value": "e"
             },
-            "transp": "TRANSPARENT",
-            "attendee": ["mailto:bob@example.com"],
-            "categories": ["Work", "Plan, B"],
-            "rdate": ["20240201,20240202"],
-            "exdate": ["20240203T090000"],
-            "related": ["a,b", "c"],
-            "attach": ["https://example.com/a.txt", "AAEC"],
-            "comment": ["One, two", "Three"],
-            "contact": ["Jim, 555-1234"],
-            "rstatus": ["2.0;Success", "3.1;Invalid property value;DTSTART:96-Apr-01"],
-            "image": ["https://example.com/i.png"],
-            "resources": ["Projector", "Room 1"],
-            "conference": ["https://meet.example.com/a", "tel:+1-555"],
+            "dtstart": {
+              "value": "20240115T100000Z"
+            },
+            "organizer": {
+              "value": "mailto:ann@example.com",
+              "parameters": [
+                {
+                  "name": "CN",
+                  "values": ["Ann"]
+                }
+              ]
+            },
+            "class": {
+              "value": "PRIVATE"
+            },
+            "url": {
+              "value": "https://example.com/1"
+            },
+            "rrule": {
+              "value": "FREQ=DAILY;COUNT=3"
+            },
+            "sequence": {
+              "value": 2
+            },
+            "created": {
+              "value": "20240101T080000Z"
+            },
+            "lastmod": {
+              "value": "20240102T080000Z"
+            },
+            "recurid": {
+              "value": "20240115T100000Z",
+              "parameters": [
+                {
+                  "name": "RANGE",
+                  "values": ["THISANDFUTURE"]
+                }
+              ]
+            },
+            "color": {
+              "value": "turquoise"
+            },
+            "geo": {
+              "value": {
+                "lat": -42.88,
+                "lon": 147.33
+              }
+            },
+            "transp": {
+              "value": "TRANSPARENT"
+            },
+            "attendee": [
+              {
+                "value": "mailto:bob@example.com",
+                "parameters": [
+                  {
+                    "name": "PARTSTAT",
+                    "values": ["ACCEPTED"]
+                  }
+                ]
+              }
+            ],
+            "categories": [
+              {
+                "value": ["Work", "Plan, B"],
+                "parameters": [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ]
+              }
+            ],
+            "rdate": [
+              {
+                "value": "20240201,20240202",
+                "parameters": [
+                  {
+                    "name": "VALUE",
+                    "values": ["DATE"]
+                  }
+                ]
+              }
+            ],
+            "exdate": [
+              {
+                "value": "20240203T090000",
+                "parameters": [
+                  {
+                    "name": "TZID",
+                    "values": ["Europe/Paris"]
+                  }
+                ]
+              }
+            ],
+            "related": [
+              {
+                "value": "a,b",
+                "parameters": [
+                  {
+                    "name": "RELTYPE",
+                    "values": ["SIBLING"]
+                  }
+                ]
+              },
+              {
+                "value": "c"
+              }
+            ],
+            "attach": [
+              {
+                "value": "https://example.com/a.txt",
+                "parameters": [
+                  {
+                    "name": "FMTTYPE",
+                    "values": ["text/plain"]
+                  }
+                ]
+              },
+              {
+                "value": "AAEC",
+                "parameters": [
+                  {
+                    "name": "VALUE",
+                    "values": ["BINARY"]
+                  },
+                  {
+                    "name": "ENCODING",
+                    "values": ["BASE64"]
+                  }
+                ]
+              }
+            ],
+            "comment": [
+              {
+                "value": "One, two",
+                "parameters": [
+                  {
+                    "name": "LANGUAGE",
+                    "values": ["en"]
+                  }
+                ]
+              },
+              {
+                "value": "Three"
+              }
+            ],
+            "contact": [
+              {
+                "value": "Jim, 555-1234"
+              }
+            ],
+            "rstatus": [
+              {
+                "value": "2.0;Success"
+              },
+              {
+                "value": "3.1;Invalid property value;DTSTART:96-Apr-01"
+              }
+            ],
+            "image": [
+              {
+                "value": "https://example.com/i.png",
+                "parameters": [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "DISPLAY",
+                    "values": ["BADGE"]
+                  }
+                ]
+              }
+            ],
+            "resources": [
+              {
+                "value": ["Projector", "Room 1"]
+              }
+            ],
+            "conference": [
+              {
+                "value": "https://meet.example.com/a",
+                "parameters": [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  },
+                  {
+                    "name": "FEATURE",
+                    "values": ["AUDIO", "VIDEO"]
+                  }
+                ]
+              },
+              {
+                "value": "tel:+1-555",
+                "parameters": [
+                  {
+                    "name": "VALUE",
+                    "values": ["URI"]
+                  }
+                ]
+              }
+            ],
             "component": "VEVENT",
             "alarms": [
               {
-                "action": "DISPLAY",
-                "trigger": "-PT5M",
-                "uid": "alarm",
-                "acknowledged": "20240115T095500Z",
-                "related": ["other"],
-                "component": "VALARM",
-                "parameters": {
-                  "related": [
-                    [
+                "action": {
+                  "value": "DISPLAY"
+                },
+                "trigger": {
+                  "value": "-PT5M"
+                },
+                "uid": {
+                  "value": "alarm"
+                },
+                "acknowledged": {
+                  "value": "20240115T095500Z"
+                },
+                "related": [
+                  {
+                    "value": "other",
+                    "parameters": [
                       {
                         "name": "RELTYPE",
                         "values": ["SNOOZE"]
                       }
                     ]
-                  ]
-                }
+                  }
+                ],
+                "component": "VALARM"
               }
-            ],
-            "parameters": {
-              "organizer": [
-                [
-                  {
-                    "name": "CN",
-                    "values": ["Ann"]
-                  }
-                ]
-              ],
-              "attendee": [
-                [
-                  {
-                    "name": "PARTSTAT",
-                    "values": ["ACCEPTED"]
-                  }
-                ]
-              ],
-              "categories": [
-                [
-                  {
-                    "name": "LANGUAGE",
-                    "values": ["en"]
-                  }
-                ]
-              ],
-              "rdate": [
-                [
-                  {
-                    "name": "VALUE",
-                    "values": ["DATE"]
-                  }
-                ]
-              ],
-              "exdate": [
-                [
-                  {
-                    "name": "TZID",
-                    "values": ["Europe/Paris"]
-                  }
-                ]
-              ],
-              "recurid": [
-                [
-                  {
-                    "name": "RANGE",
-                    "values": ["THISANDFUTURE"]
-                  }
-                ]
-              ],
-              "related": [
-                [
-                  {
-                    "name": "RELTYPE",
-                    "values": ["SIBLING"]
-                  }
-                ],
-                []
-              ],
-              "attach": [
-                [
-                  {
-                    "name": "FMTTYPE",
-                    "values": ["text/plain"]
-                  }
-                ],
-                [
-                  {
-                    "name": "VALUE",
-                    "values": ["BINARY"]
-                  },
-                  {
-                    "name": "ENCODING",
-                    "values": ["BASE64"]
-                  }
-                ]
-              ],
-              "comment": [
-                [
-                  {
-                    "name": "LANGUAGE",
-                    "values": ["en"]
-                  }
-                ],
-                []
-              ],
-              "image": [
-                [
-                  {
-                    "name": "VALUE",
-                    "values": ["URI"]
-                  },
-                  {
-                    "name": "DISPLAY",
-                    "values": ["BADGE"]
-                  }
-                ]
-              ],
-              "conference": [
-                [
-                  {
-                    "name": "VALUE",
-                    "values": ["URI"]
-                  },
-                  {
-                    "name": "FEATURE",
-                    "values": ["AUDIO", "VIDEO"]
-                  }
-                ],
-                [
-                  {
-                    "name": "VALUE",
-                    "values": ["URI"]
-                  }
-                ]
-              ]
-            }
+            ]
           }
         ],
         "todos": [
           {
-            "uid": "t",
-            "organizer": "mailto:ann@example.com",
-            "class": "PRIVATE",
-            "url": "https://example.com/1",
-            "rrule": "FREQ=DAILY;COUNT=3",
-            "sequence": 2,
-            "created": "20240101T080000Z",
-            "lastmod": "20240102T080000Z",
-            "recurid": "20240115T100000Z",
-            "color": "turquoise",
-            "geo": {
-              "lat": -42.88,
-              "lon": 147.33
+            "uid": {
+              "value": "t"
             },
-            "attendee": ["mailto:bob@example.com"],
-            "categories": ["Work", "Plan, B"],
-            "rdate": ["20240201,20240202"],
-            "exdate": ["20240203T090000"],
-            "related": ["a,b", "c"],
-            "attach": ["https://example.com/a.txt", "AAEC"],
-            "comment": ["One, two", "Three"],
-            "contact": ["Jim, 555-1234"],
-            "rstatus": ["2.0;Success", "3.1;Invalid property value;DTSTART:96-Apr-01"],
-            "image": ["https://example.com/i.png"],
-            "resources": ["Projector", "Room 1"],
-            "conference": ["https://meet.example.com/a", "tel:+1-555"],
-            "component": "VTODO",
-            "parameters": {
-              "organizer": [
-                [
-                  {
-                    "name": "CN",
-                    "values": ["Ann"]
-                  }
-                ]
-              ],
-              "attendee": [
-                [
+            "organizer": {
+              "value": "mailto:ann@example.com",
+              "parameters": [
+                {
+                  "name": "CN",
+                  "values": ["Ann"]
+                }
+              ]
+            },
+            "class": {
+              "value": "PRIVATE"
+            },
+            "url": {
+              "value": "https://example.com/1"
+            },
+            "rrule": {
+              "value": "FREQ=DAILY;COUNT=3"
+            },
+            "sequence": {
+              "value": 2
+            },
+            "created": {
+              "value": "20240101T080000Z"
+            },
+            "lastmod": {
+              "value": "20240102T080000Z"
+            },
+            "recurid": {
+              "value": "20240115T100000Z",
+              "parameters": [
+                {
+                  "name": "RANGE",
+                  "values": ["THISANDFUTURE"]
+                }
+              ]
+            },
+            "color": {
+              "value": "turquoise"
+            },
+            "geo": {
+              "value": {
+                "lat": -42.88,
+                "lon": 147.33
+              }
+            },
+            "attendee": [
+              {
+                "value": "mailto:bob@example.com",
+                "parameters": [
                   {
                     "name": "PARTSTAT",
                     "values": ["ACCEPTED"]
                   }
                 ]
-              ],
-              "categories": [
-                [
+              }
+            ],
+            "categories": [
+              {
+                "value": ["Work", "Plan, B"],
+                "parameters": [
                   {
                     "name": "LANGUAGE",
                     "values": ["en"]
                   }
                 ]
-              ],
-              "rdate": [
-                [
+              }
+            ],
+            "rdate": [
+              {
+                "value": "20240201,20240202",
+                "parameters": [
                   {
                     "name": "VALUE",
                     "values": ["DATE"]
                   }
                 ]
-              ],
-              "exdate": [
-                [
+              }
+            ],
+            "exdate": [
+              {
+                "value": "20240203T090000",
+                "parameters": [
                   {
                     "name": "TZID",
                     "values": ["Europe/Paris"]
                   }
                 ]
-              ],
-              "recurid": [
-                [
-                  {
-                    "name": "RANGE",
-                    "values": ["THISANDFUTURE"]
-                  }
-                ]
-              ],
-              "related": [
-                [
+              }
+            ],
+            "related": [
+              {
+                "value": "a,b",
+                "parameters": [
                   {
                     "name": "RELTYPE",
                     "values": ["SIBLING"]
                   }
-                ],
-                []
-              ],
-              "attach": [
-                [
+                ]
+              },
+              {
+                "value": "c"
+              }
+            ],
+            "attach": [
+              {
+                "value": "https://example.com/a.txt",
+                "parameters": [
                   {
                     "name": "FMTTYPE",
                     "values": ["text/plain"]
                   }
-                ],
-                [
+                ]
+              },
+              {
+                "value": "AAEC",
+                "parameters": [
                   {
                     "name": "VALUE",
                     "values": ["BINARY"]
@@ -818,18 +1117,39 @@
                     "values": ["BASE64"]
                   }
                 ]
-              ],
-              "comment": [
-                [
+              }
+            ],
+            "comment": [
+              {
+                "value": "One, two",
+                "parameters": [
                   {
                     "name": "LANGUAGE",
                     "values": ["en"]
                   }
-                ],
-                []
-              ],
-              "image": [
-                [
+                ]
+              },
+              {
+                "value": "Three"
+              }
+            ],
+            "contact": [
+              {
+                "value": "Jim, 555-1234"
+              }
+            ],
+            "rstatus": [
+              {
+                "value": "2.0;Success"
+              },
+              {
+                "value": "3.1;Invalid property value;DTSTART:96-Apr-01"
+              }
+            ],
+            "image": [
+              {
+                "value": "https://example.com/i.png",
+                "parameters": [
                   {
                     "name": "VALUE",
                     "values": ["URI"]
@@ -839,9 +1159,17 @@
                     "values": ["BADGE"]
                   }
                 ]
-              ],
-              "conference": [
-                [
+              }
+            ],
+            "resources": [
+              {
+                "value": ["Projector", "Room 1"]
+              }
+            ],
+            "conference": [
+              {
+                "value": "https://meet.example.com/a",
+                "parameters": [
                   {
                     "name": "VALUE",
                     "values": ["URI"]
@@ -850,106 +1178,136 @@
                     "name": "FEATURE",
                     "values": ["AUDIO", "VIDEO"]
                   }
-                ],
-                [
+                ]
+              },
+              {
+                "value": "tel:+1-555",
+                "parameters": [
                   {
                     "name": "VALUE",
                     "values": ["URI"]
                   }
                 ]
-              ]
-            }
+              }
+            ],
+            "component": "VTODO"
           }
         ],
         "journals": [
           {
-            "uid": "j",
-            "organizer": "mailto:ann@example.com",
-            "class": "PRIVATE",
-            "url": "https://example.com/1",
-            "rrule": "FREQ=DAILY;COUNT=3",
-            "sequence": 2,
-            "created": "20240101T080000Z",
-            "lastmod": "20240102T080000Z",
-            "recurid": "20240115T100000Z",
-            "color": "turquoise",
-            "attendee": ["mailto:bob@example.com"],
-            "categories": ["Work", "Plan, B"],
-            "rdate": ["20240201,20240202"],
-            "exdate": ["20240203T090000"],
-            "related": ["a,b", "c"],
-            "attach": ["https://example.com/a.txt", "AAEC"],
-            "comment": ["One, two", "Three"],
-            "contact": ["Jim, 555-1234"],
-            "rstatus": ["2.0;Success", "3.1;Invalid property value;DTSTART:96-Apr-01"],
-            "image": ["https://example.com/i.png"],
-            "component": "VJOURNAL",
-            "parameters": {
-              "organizer": [
-                [
-                  {
-                    "name": "CN",
-                    "values": ["Ann"]
-                  }
-                ]
-              ],
-              "attendee": [
-                [
+            "uid": {
+              "value": "j"
+            },
+            "organizer": {
+              "value": "mailto:ann@example.com",
+              "parameters": [
+                {
+                  "name": "CN",
+                  "values": ["Ann"]
+                }
+              ]
+            },
+            "class": {
+              "value": "PRIVATE"
+            },
+            "url": {
+              "value": "https://example.com/1"
+            },
+            "rrule": {
+              "value": "FREQ=DAILY;COUNT=3"
+            },
+            "sequence": {
+              "value": 2
+            },
+            "created": {
+              "value": "20240101T080000Z"
+            },
+            "lastmod": {
+              "value": "20240102T080000Z"
+            },
+            "recurid": {
+              "value": "20240115T100000Z",
+              "parameters": [
+                {
+                  "name": "RANGE",
+                  "values": ["THISANDFUTURE"]
+                }
+              ]
+            },
+            "color": {
+              "value": "turquoise"
+            },
+            "attendee": [
+              {
+                "value": "mailto:bob@example.com",
+                "parameters": [
                   {
                     "name": "PARTSTAT",
                     "values": ["ACCEPTED"]
                   }
                 ]
-              ],
-              "categories": [
-                [
+              }
+            ],
+            "categories": [
+              {
+                "value": ["Work", "Plan, B"],
+                "parameters": [
                   {
                     "name": "LANGUAGE",
                     "values": ["en"]
                   }
                 ]
-              ],
-              "rdate": [
-                [
+              }
+            ],
+            "rdate": [
+              {
+                "value": "20240201,20240202",
+                "parameters": [
                   {
                     "name": "VALUE",
                     "values": ["DATE"]
                   }
                 ]
-              ],
-              "exdate": [
-                [
+              }
+            ],
+            "exdate": [
+              {
+                "value": "20240203T090000",
+                "parameters": [
                   {
                     "name": "TZID",
                     "values": ["Europe/Paris"]
                   }
                 ]
-              ],
-              "recurid": [
-                [
-                  {
-                    "name": "RANGE",
-                    "values": ["THISANDFUTURE"]
-                  }
-                ]
-              ],
-              "related": [
-                [
+              }
+            ],
+            "related": [
+              {
+                "value": "a,b",
+                "parameters": [
                   {
                     "name": "RELTYPE",
                     "values": ["SIBLING"]
                   }
-                ],
-                []
-              ],
-              "attach": [
-                [
+                ]
+              },
+              {
+                "value": "c"
+              }
+            ],
+            "attach": [
+              {
+                "value": "https://example.com/a.txt",
+                "parameters": [
                   {
                     "name": "FMTTYPE",
                     "values": ["text/plain"]
                   }
-                ],
-                [
+                ]
+              },
+              {
+                "value": "AAEC",
+                "parameters": [
                   {
                     "name": "VALUE",
                     "values": ["BINARY"]
@@ -959,18 +1317,39 @@
                     "values": ["BASE64"]
                   }
                 ]
-              ],
-              "comment": [
-                [
+              }
+            ],
+            "comment": [
+              {
+                "value": "One, two",
+                "parameters": [
                   {
                     "name": "LANGUAGE",
                     "values": ["en"]
                   }
-                ],
-                []
-              ],
-              "image": [
-                [
+                ]
+              },
+              {
+                "value": "Three"
+              }
+            ],
+            "contact": [
+              {
+                "value": "Jim, 555-1234"
+              }
+            ],
+            "rstatus": [
+              {
+                "value": "2.0;Success"
+              },
+              {
+                "value": "3.1;Invalid property value;DTSTART:96-Apr-01"
+              }
+            ],
+            "image": [
+              {
+                "value": "https://example.com/i.png",
+                "parameters": [
                   {
                     "name": "VALUE",
                     "values": ["URI"]
@@ -980,53 +1359,72 @@
                     "values": ["BADGE"]
                   }
                 ]
-              ]
-            }
+              }
+            ],
+            "component": "VJOURNAL"
           }
         ],
         "freebusys": [
           {
-            "uid": "f",
-            "dtstart": "20240115T000000Z",
-            "dtend": "20240116T000000Z",
-            "contact": "Jim",
+            "uid": {
+              "value": "f"
+            },
+            "dtstart": {
+              "value": "20240115T000000Z"
+            },
+            "dtend": {
+              "value": "20240116T000000Z"
+            },
+            "contact": {
+              "value": "Jim"
+            },
             "freebusy": [
               {
-                "type": "BUSY-TENTATIVE",
-                "periods": [
-                  {
-                    "start": "20240115T090000Z",
-                    "end": "PT1H"
-                  },
-                  {
-                    "start": "20240115T140000Z",
-                    "end": "20240115T150000Z"
-                  }
-                ]
-              },
-              {
-                "periods": [
-                  {
-                    "start": "20240115T160000Z",
-                    "end": "PT1H"
-                  }
-                ]
-              }
-            ],
-            "comment": ["One", "Two"],
-            "rstatus": ["2.0;Success"],
-            "component": "VFREEBUSY",
-            "parameters": {
-              "freebusy": [
-                [
+                "value": {
+                  "type": "BUSY-TENTATIVE",
+                  "periods": [
+                    {
+                      "start": "20240115T090000Z",
+                      "end": "PT1H"
+                    },
+                    {
+                      "start": "20240115T140000Z",
+                      "end": "20240115T150000Z"
+                    }
+                  ]
+                },
+                "parameters": [
                   {
                     "name": "FBTYPE",
                     "values": ["BUSY-TENTATIVE"]
                   }
-                ],
-                []
-              ]
-            }
+                ]
+              },
+              {
+                "value": {
+                  "periods": [
+                    {
+                      "start": "20240115T160000Z",
+                      "end": "PT1H"
+                    }
+                  ]
+                }
+              }
+            ],
+            "comment": [
+              {
+                "value": "One"
+              },
+              {
+                "value": "Two"
+              }
+            ],
+            "rstatus": [
+              {
+                "value": "2.0;Success"
+              }
+            ],
+            "component": "VFREEBUSY"
           }
         ]
       }
@@ -1035,22 +1433,49 @@
       "ok": {
         "component": "VCALENDAR",
         "version": "2.0",
-        "prodid": "-//Test//EN",
-        "method": "CANCEL",
+        "prodid": {
+          "value": "-//Test//EN"
+        },
+        "method": {
+          "value": "CANCEL"
+        },
         "timezones": [
           {
             "component": "VTIMEZONE",
-            "standard": [{ "component": "STANDARD", "tzname": "X" }]
+            "standard": [
+              {
+                "component": "STANDARD",
+                "tzname": {
+                  "value": "X"
+                }
+              }
+            ]
           }
         ],
         "events": [
           {
             "component": "VEVENT",
-            "uid": "e",
-            "alarms": [{ "component": "VALARM", "description": "Soon" }]
+            "uid": {
+              "value": "e"
+            },
+            "alarms": [
+              {
+                "component": "VALARM",
+                "description": {
+                  "value": "Soon"
+                }
+              }
+            ]
           }
         ],
-        "freebusys": [{ "component": "VFREEBUSY", "uid": "f" }]
+        "freebusys": [
+          {
+            "component": "VFREEBUSY",
+            "uid": {
+              "value": "f"
+            }
+          }
+        ]
       }
     }
   },
@@ -1290,7 +1715,7 @@
       }
     },
     "everything": {
-      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nNAME:Name\\; with\\, specials\\\\\r\nDESCRIPTION:Line one\\nLine two\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/London\r\nLAST-MODIFIED:20240101T000000Z\r\nTZURL:http://tz.example/london\r\nBEGIN:STANDARD\r\nDTSTART:19701025T020000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nTZNAME:GMT\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:19700329T010000\r\nTZOFFSETFROM:+0000\r\nTZOFFSETTO:+0100\r\nEND:DAYLIGHT\r\nEND:VTIMEZONE\r\nBEGIN:VTIMEZONE\r\nTZID:UTC\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nDTSTART:20240101T120000Z\r\nUID:event1\r\nDTSTAMP:20240101T000000Z\r\nDTEND:20240101T130000Z\r\nDURATION:PT1H\r\nSUMMARY:Summary\\; with\\, specials\r\nDESCRIPTION:Description\\nwith newline\r\nLOCATION:Room\\, 1\r\nORGANIZER:mailto:org@example.com\r\nATTENDEE:mailto:a@example.com\r\nATTENDEE:mailto:b@example.com\r\nCATEGORIES:WORK,MEETING\r\nSTATUS:CONFIRMED\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nRDATE:20240201T120000Z\r\nEXDATE:20240301T120000Z\r\nEXDATE:20240401T120000Z\r\nURL:https://example.com/event\r\nGEO:37.386013;-122.082932\r\nPRIORITY:0\r\nCLASS:PUBLIC\r\nBEGIN:VALARM\r\nACTION:EMAIL\r\nTRIGGER:-PT15M\r\nDURATION:PT5M\r\nREPEAT:0\r\nDESCRIPTION:Alarm\\; description\r\nSUMMARY:Alarm\\, summary\r\nATTENDEE:mailto:a@example.com\r\nATTACH:https://example.com/sound.wav\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240102\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240103\r\nSUMMARY:This is a very long summary that should be folded according to RFC \r\n 5545 line folding rules to ensure proper formatting\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240104\r\nDESCRIPTION:Café ☕ réunion — 東京 meeting with 🎉 emoji and ümla\r\n uts Café ☕ réunion — 東京 meeting with 🎉 emoji and ümlauts Caf\r\n é ☕ réunion — 東京 meeting with 🎉 emoji and ümlauts Café ☕ \r\n réunion — 東京 meeting with 🎉 emoji and ümlauts \r\nEND:VEVENT\r\nBEGIN:VTODO\r\nUID:todo1\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101T090000Z\r\nDUE:20240105T170000Z\r\nDURATION:P1D\r\nSUMMARY:Todo\\; summary\r\nDESCRIPTION:Todo\\, description\r\nLOCATION:Desk\r\nSTATUS:IN-PROCESS\r\nPERCENT-COMPLETE:0\r\nCOMPLETED:20240104T170000Z\r\nPRIORITY:9\r\nRRULE:FREQ=DAILY\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VTODO\r\nBEGIN:VTODO\r\nEND:VTODO\r\nBEGIN:VJOURNAL\r\nUID:journal1\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101\r\nSUMMARY:Journal\\; summary\r\nDESCRIPTION:Journal\\, description\r\nSTATUS:FINAL\r\nCLASS:CONFIDENTIAL\r\nEND:VJOURNAL\r\nBEGIN:VJOURNAL\r\nEND:VJOURNAL\r\nBEGIN:VFREEBUSY\r\nUID:fb1\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101T000000Z\r\nDTEND:20240102T000000Z\r\nORGANIZER:mailto:org@example.com\r\nURL:https://example.com/fb\r\nATTENDEE:mailto:a@example.com\r\nFREEBUSY;FBTYPE=BUSY:20240101T090000Z/20240101T100000Z,20240101T110000Z/202\r\n 40101T120000Z\r\nFREEBUSY:20240101T130000Z/PT1H\r\nEND:VFREEBUSY\r\nBEGIN:VFREEBUSY\r\nDTSTART:20240101\r\nDTEND:20240102\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
+      "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nNAME:Name\\; with\\, specials\\\\\r\nDESCRIPTION:Line one\\nLine two\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/London\r\nLAST-MODIFIED:20240101T000000Z\r\nTZURL:http://tz.example/london\r\nBEGIN:STANDARD\r\nDTSTART:19701025T020000\r\nTZOFFSETFROM:+0100\r\nTZOFFSETTO:+0000\r\nRRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU\r\nTZNAME:GMT\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT\r\nDTSTART:19700329T010000\r\nTZOFFSETFROM:+0000\r\nTZOFFSETTO:+0100\r\nEND:DAYLIGHT\r\nEND:VTIMEZONE\r\nBEGIN:VTIMEZONE\r\nTZID:UTC\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nDTSTART:20240101T120000Z\r\nUID:event1\r\nDTSTAMP:20240101T000000Z\r\nDTEND:20240101T130000Z\r\nDURATION:PT1H\r\nSUMMARY:Summary\\; with\\, specials\r\nDESCRIPTION:Description\\nwith newline\r\nLOCATION:Room\\, 1\r\nORGANIZER:mailto:org@example.com\r\nATTENDEE:mailto:a@example.com\r\nATTENDEE:mailto:b@example.com\r\nCATEGORIES:WORK,MEETING\r\nSTATUS:CONFIRMED\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nRDATE:20240201T120000Z\r\nEXDATE:20240301T120000Z\r\nEXDATE:20240401T120000Z\r\nURL:https://example.com/event\r\nGEO:37.386013;-122.082932\r\nPRIORITY:0\r\nCLASS:PUBLIC\r\nBEGIN:VALARM\r\nACTION:EMAIL\r\nTRIGGER:-PT15M\r\nDURATION:PT5M\r\nREPEAT:0\r\nDESCRIPTION:Alarm\\; description\r\nSUMMARY:Alarm\\, summary\r\nATTENDEE:mailto:a@example.com\r\nATTACH:https://example.com/sound.wav\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240102\r\nUID:\r\nSUMMARY:\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240103\r\nSUMMARY:This is a very long summary that should be folded according to RFC \r\n 5545 line folding rules to ensure proper formatting\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nDTSTART:20240104\r\nDESCRIPTION:Café ☕ réunion — 東京 meeting with 🎉 emoji and ümla\r\n uts Café ☕ réunion — 東京 meeting with 🎉 emoji and ümlauts Caf\r\n é ☕ réunion — 東京 meeting with 🎉 emoji and ümlauts Café ☕ \r\n réunion — 東京 meeting with 🎉 emoji and ümlauts \r\nEND:VEVENT\r\nBEGIN:VTODO\r\nUID:todo1\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101T090000Z\r\nDUE:20240105T170000Z\r\nDURATION:P1D\r\nSUMMARY:Todo\\; summary\r\nDESCRIPTION:Todo\\, description\r\nLOCATION:Desk\r\nSTATUS:IN-PROCESS\r\nPERCENT-COMPLETE:0\r\nCOMPLETED:20240104T170000Z\r\nPRIORITY:9\r\nRRULE:FREQ=DAILY\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VTODO\r\nBEGIN:VTODO\r\nEND:VTODO\r\nBEGIN:VJOURNAL\r\nUID:journal1\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101\r\nSUMMARY:Journal\\; summary\r\nDESCRIPTION:Journal\\, description\r\nSTATUS:FINAL\r\nCLASS:CONFIDENTIAL\r\nEND:VJOURNAL\r\nBEGIN:VJOURNAL\r\nEND:VJOURNAL\r\nBEGIN:VFREEBUSY\r\nUID:fb1\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101T000000Z\r\nDTEND:20240102T000000Z\r\nORGANIZER:mailto:org@example.com\r\nURL:https://example.com/fb\r\nATTENDEE:mailto:a@example.com\r\nFREEBUSY;FBTYPE=BUSY:20240101T090000Z/20240101T100000Z,20240101T110000Z/202\r\n 40101T120000Z\r\nFREEBUSY:20240101T130000Z/PT1H\r\nEND:VFREEBUSY\r\nBEGIN:VFREEBUSY\r\nDTSTART:20240101\r\nDTEND:20240102\r\nEND:VFREEBUSY\r\nEND:VCALENDAR\r\n"
     },
     "exactly75": {
       "ok": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\r\nEND:VCALENDAR\r\n"
@@ -1306,110 +1731,223 @@
     "calendarWithEverything": {
       "component": "VCALENDAR",
       "version": "2.0",
-      "prodid": "-//Test//EN",
-      "calscale": "GREGORIAN",
-      "method": "PUBLISH",
-      "name": "Name",
-      "description": "Description",
+      "prodid": {
+        "value": "-//Test//EN"
+      },
+      "calscale": {
+        "value": "GREGORIAN"
+      },
+      "method": {
+        "value": "PUBLISH"
+      },
+      "name": {
+        "value": "Name"
+      },
+      "description": {
+        "value": "Description"
+      },
       "events": [
         {
           "component": "VEVENT",
-          "uid": "e1",
-          "dtstart": "20240101T120000Z",
-          "dtend": "20240101T130000Z",
-          "duration": "PT1H",
-          "summary": "Summary",
-          "description": "Description",
-          "location": "Location",
-          "organizer": "mailto:org@example.com",
-          "attendee": ["mailto:a@example.com", "mailto:b@example.com"],
-          "categories": ["A", "B"],
-          "status": "TENTATIVE",
-          "rrule": "FREQ=DAILY",
-          "url": "https://example.com",
-          "geo": {
-            "lat": 1.5,
-            "lon": -2.25
+          "uid": {
+            "value": "e1"
           },
-          "priority": 3,
-          "class": "PRIVATE",
-          "dtstamp": "20240101T000000Z",
+          "dtstart": {
+            "value": "20240101T120000Z"
+          },
+          "dtend": {
+            "value": "20240101T130000Z"
+          },
+          "duration": {
+            "value": "PT1H"
+          },
+          "summary": {
+            "value": "Summary"
+          },
+          "description": {
+            "value": "Description"
+          },
+          "location": {
+            "value": "Location"
+          },
+          "organizer": {
+            "value": "mailto:org@example.com"
+          },
+          "attendee": [
+            {
+              "value": "mailto:a@example.com"
+            },
+            {
+              "value": "mailto:b@example.com"
+            }
+          ],
+          "categories": [
+            {
+              "value": ["A", "B"]
+            }
+          ],
+          "status": {
+            "value": "TENTATIVE"
+          },
+          "rrule": {
+            "value": "FREQ=DAILY"
+          },
+          "url": {
+            "value": "https://example.com"
+          },
+          "geo": {
+            "value": {
+              "lat": 1.5,
+              "lon": -2.25
+            }
+          },
+          "priority": {
+            "value": 3
+          },
+          "class": {
+            "value": "PRIVATE"
+          },
+          "dtstamp": {
+            "value": "20240101T000000Z"
+          },
           "alarms": [
             {
               "component": "VALARM",
-              "action": "DISPLAY",
-              "trigger": "-PT15M",
-              "description": "Reminder"
+              "action": {
+                "value": "DISPLAY"
+              },
+              "trigger": {
+                "value": "-PT15M"
+              },
+              "description": {
+                "value": "Reminder"
+              }
             },
             {
               "component": "VALARM",
-              "action": "DISPLAY",
-              "trigger": "-PT5M"
+              "action": {
+                "value": "DISPLAY"
+              },
+              "trigger": {
+                "value": "-PT5M"
+              }
             },
             {
               "component": "VALARM",
-              "action": "AUDIO",
-              "trigger": "-PT1M"
+              "action": {
+                "value": "AUDIO"
+              },
+              "trigger": {
+                "value": "-PT1M"
+              }
             }
           ]
         },
         {
           "component": "VEVENT",
-          "dtstart": "20240105"
+          "dtstart": {
+            "value": "20240105"
+          }
         }
       ],
       "todos": [
         {
           "component": "VTODO",
-          "uid": "t1",
-          "dtstart": "20240101",
-          "due": "20240102",
-          "duration": "P1D",
-          "summary": "Todo",
-          "description": "Todo description",
-          "location": "Desk",
-          "status": "COMPLETED",
-          "percent": 100,
-          "completed": "20240102",
-          "priority": 2,
-          "dtstamp": "20240101T000000Z",
-          "rrule": "FREQ=WEEKLY",
+          "uid": {
+            "value": "t1"
+          },
+          "dtstart": {
+            "value": "20240101"
+          },
+          "due": {
+            "value": "20240102"
+          },
+          "duration": {
+            "value": "P1D"
+          },
+          "summary": {
+            "value": "Todo"
+          },
+          "description": {
+            "value": "Todo description"
+          },
+          "location": {
+            "value": "Desk"
+          },
+          "status": {
+            "value": "COMPLETED"
+          },
+          "percent": {
+            "value": 100
+          },
+          "completed": {
+            "value": "20240102"
+          },
+          "priority": {
+            "value": 2
+          },
+          "dtstamp": {
+            "value": "20240101T000000Z"
+          },
+          "rrule": {
+            "value": "FREQ=WEEKLY"
+          },
           "alarms": [
             {
               "component": "VALARM",
-              "action": "DISPLAY",
-              "trigger": "-PT1H"
+              "action": {
+                "value": "DISPLAY"
+              },
+              "trigger": {
+                "value": "-PT1H"
+              }
             }
           ]
         },
         {
           "component": "VTODO",
-          "uid": "t2"
+          "uid": {
+            "value": "t2"
+          }
         }
       ],
       "journals": [
         {
           "component": "VJOURNAL",
-          "uid": "j1",
-          "summary": "Journal"
+          "uid": {
+            "value": "j1"
+          },
+          "summary": {
+            "value": "Journal"
+          }
         }
       ],
       "timezones": [
         {
           "component": "VTIMEZONE",
-          "tzid": "UTC"
+          "tzid": {
+            "value": "UTC"
+          }
         }
       ]
     },
     "toICalString": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nNAME:Calendar\r\nBEGIN:VEVENT\r\nDTSTART:20240101T120000Z\r\nUID:e\r\nSUMMARY:Meeting\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
     "attendeesReplace": {
       "component": "VEVENT",
-      "attendee": ["mailto:b@example.com"],
-      "dtstart": "1"
+      "attendee": [
+        {
+          "value": "mailto:b@example.com"
+        }
+      ],
+      "dtstart": {
+        "value": "1"
+      }
     },
     "negativePercent": {
       "component": "VTODO",
-      "percent": 0
+      "percent": {
+        "value": 0
+      }
     },
     "emptyTodo": {
       "component": "VTODO"

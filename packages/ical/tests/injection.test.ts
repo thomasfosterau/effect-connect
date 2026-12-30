@@ -27,25 +27,35 @@ const breaks = [
 const calendar = (fields: Partial<Model.VCalendar>): Model.VCalendar => ({
   component: "VCALENDAR",
   version: "2.0",
-  prodid: "-//Test//EN",
+  prodid: { value: "-//Test//EN" },
   ...fields,
 });
 
 const withEvent = (fields: Partial<Model.VEvent>) =>
-  calendar({ events: [{ component: "VEVENT", dtstart: "20240101", ...fields }] });
+  calendar({ events: [{ component: "VEVENT", dtstart: { value: "20240101" }, ...fields }] });
 
 describe.each(breaks)("a %s in a value", (_, eol) => {
   const attack = `x${eol}ATTENDEE:mailto:mallory@example.com`;
 
   it.each<[string, Model.VCalendar]>([
-    ["url", withEvent({ url: attack })],
-    ["organizer", withEvent({ organizer: attack })],
-    ["attendee", withEvent({ attendee: ["mailto:a@example.com", attack] })],
-    ["dtstart", withEvent({ dtstart: attack })],
+    ["url", withEvent({ url: { value: attack } })],
+    ["organizer", withEvent({ organizer: { value: attack } })],
+    ["attendee", withEvent({ attendee: [{ value: "mailto:a@example.com" }, { value: attack }] })],
+    ["dtstart", withEvent({ dtstart: { value: attack } })],
     ["extra", withEvent({ extra: [{ name: "X-A", parameters: [], value: attack }] })],
     ["component name", calendar({ components: [{ component: attack, properties: [] }] })],
-    ["lastmod", calendar({ timezones: [{ component: "VTIMEZONE", tzid: "A", lastmod: attack }] })],
-    ["tzurl", calendar({ timezones: [{ component: "VTIMEZONE", tzid: "A", tzurl: attack }] })],
+    [
+      "lastmod",
+      calendar({
+        timezones: [{ component: "VTIMEZONE", tzid: { value: "A" }, lastmod: { value: attack } }],
+      }),
+    ],
+    [
+      "tzurl",
+      calendar({
+        timezones: [{ component: "VTIMEZONE", tzid: { value: "A" }, tzurl: { value: attack } }],
+      }),
+    ],
   ])("fails the root encoder: %s", (_field, value) => {
     const result = encodeResult(value);
     assert(Result.isFailure(result));
@@ -54,14 +64,14 @@ describe.each(breaks)("a %s in a value", (_, eol) => {
 
   it("is escaped by the root encoder in every TEXT value", () => {
     const written = calendar({
-      prodid: attack,
-      method: attack,
-      timezones: [{ component: "VTIMEZONE", tzid: attack }],
+      prodid: { value: attack },
+      method: { value: attack },
+      timezones: [{ component: "VTIMEZONE", tzid: { value: attack } }],
       events: [
         {
           component: "VEVENT",
-          dtstart: "20240101",
-          uid: attack,
+          dtstart: { value: "20240101" },
+          uid: { value: attack },
         },
       ],
     });

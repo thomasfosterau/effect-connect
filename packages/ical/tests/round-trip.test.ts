@@ -191,8 +191,6 @@ describe("lossless round-trip", () => {
         ),
       ),
     ).toEqual(["1 Rue de Rivoli, Paris"]);
-    // An untyped property can also be read under its lower-cased name.
-    expect(event).toMatchObject({ "x-microsoft-cdo-ownerapptid": "-1234567" });
   });
 
   it("keeps unknown components verbatim, nested ones included", () => {
@@ -238,14 +236,22 @@ describe("lossless round-trip", () => {
     const built = encodeSync({
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//EN",
-      events: [{ component: "VEVENT", dtstart: "20240101", geo: { lat: 1.5, lon: -2 } }],
+      prodid: { value: "-//Test//EN" },
+      events: [
+        {
+          component: "VEVENT",
+          dtstart: { value: "20240101" },
+          geo: { value: { lat: 1.5, lon: -2 } },
+        },
+      ],
       freebusys: [
         {
           component: "VFREEBUSY",
-          dtstart: "20240101",
-          dtend: "20240102",
-          freebusy: [{ type: "BUSY", periods: [{ start: "20240101T090000Z", end: "PT1H" }] }],
+          dtstart: { value: "20240101" },
+          dtend: { value: "20240102" },
+          freebusy: [
+            { value: { type: "BUSY", periods: [{ start: "20240101T090000Z", end: "PT1H" }] } },
+          ],
         },
       ],
     });
@@ -257,12 +263,12 @@ describe("lossless round-trip", () => {
     const encoded = encodeSync({
       component: "VCALENDAR",
       version: "2.0",
-      prodid: "-//Test//EN",
+      prodid: { value: "-//Test//EN" },
       extra: [{ name: "X-WR-CALNAME", parameters: [], value: "Team" }],
       components: [
         { component: "X-THING", properties: [{ name: "X-A", parameters: [], value: "1" }] },
       ],
-      events: [{ component: "VEVENT", dtstart: "20240101" }],
+      events: [{ component: "VEVENT", dtstart: { value: "20240101" } }],
     });
     expect(encoded).toBe(
       [
@@ -315,10 +321,10 @@ describe("lossless round-trip", () => {
       "",
     ].join("\r\n");
     const calendar = parsed(text);
-    expect(calendar.timezones?.[0]?.standard?.[0]?.tzname).toBe("GMT");
-    expect(calendar.events?.[0]?.alarms?.[0]?.attach).toBe("https://example.com/a");
+    expect(calendar.timezones?.[0]?.standard?.[0]?.tzname?.value).toBe("GMT");
+    expect(calendar.events?.[0]?.alarms?.[0]?.attach?.value).toBe("https://example.com/a");
     expect(calendar.journals?.[0]).toMatchObject({
-      description: "one, two",
+      description: { value: "one, two" },
       extra: [{ value: "" }, { value: "three" }],
     });
     expect(canonical(encodeSync(calendar))).toEqual(canonical(text));

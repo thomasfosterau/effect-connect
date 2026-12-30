@@ -10,7 +10,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
-import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
@@ -74,22 +73,14 @@ export const objectOf = (
     components[0].uid !== undefined &&
     Arr.every(
       components,
-      ({ component, uid }) => uid === components[0].uid && component === components[0].component,
+      ({ component, uid }) =>
+        uid?.value === components[0].uid?.value && component === components[0].component,
     )
     ? Effect.succeed(components)
     : new ItipError({
         message: "The calendar must hold one event, to-do or journal entry, with a UID",
       });
 };
-
-/** The component without the parameters of these fields. */
-export const withoutParameters = (
-  component: Scheduled,
-  fields: ReadonlyArray<string>,
-): Scheduled => ({
-  ...component,
-  parameters: R.filter(component.parameters ?? {}, (_, field) => !Arr.contains(fields, field)),
-});
 
 // ---------------------------------------------------------------------------
 // Which occurrence
@@ -196,8 +187,11 @@ const idOf = (
         : Effect.succeedSome(id),
   });
 
-const rangeOf = ({ parameters }: Scheduled): ReadonlyArray<ContentLine.Parameter> =>
-  Arr.filter(parameters?.["recurid"]?.[0] ?? [], ({ name }) => name === "RANGE");
+const isRange = ({ name }: ContentLine.Parameter): boolean => name === "RANGE";
+
+/** The `RANGE` of a `RECURRENCE-ID`: the occurrences that a component is about beside its own. */
+export const rangeOf = ({ recurid }: Scheduled): ReadonlyArray<ContentLine.Parameter> =>
+  Arr.filter(recurid?.parameters ?? [], isRange);
 
 /** The stored component that one of a message is about, with the `RANGE` that the message gives it. */
 export const targetOf = Effect.fn(function* (
@@ -213,34 +207,30 @@ export const targetOf = Effect.fn(function* (
   const range = rangeOf(about);
   return Option.map(yield* occurrenceAt(stored, own, id.value), ({ key, component }): Keyed => ({
     key,
-    component: Arr.isReadonlyArrayEmpty(range)
-      ? component
-      : {
-          ...component,
-          parameters: {
-            ...component.parameters,
-            recurid: [
-              [
-                ...Arr.filter(
-                  component.parameters?.["recurid"]?.[0] ?? [],
-                  ({ name }) => name !== "RANGE",
-                ),
+    component:
+      Arr.isReadonlyArrayEmpty(range) || component.recurid === undefined
+        ? component
+        : {
+            ...component,
+            recurid: {
+              ...component.recurid,
+              parameters: [
+                ...Arr.filter(component.recurid.parameters ?? [], P.not(isRange)),
                 ...range,
               ],
-            ],
+            },
           },
-        },
   }));
 });
 
-/** The fields that say when all the occurrences are, rather than one. */
-const repeating = ["rrule", "rdate", "exdate", "dtend", "due", "duration", "dtstart"];
-
-const textOf = (value: Start) =>
-  Effect.mapError(
-    Effect.fromResult(Value.formatDate(value)),
-    ({ message }) => new ItipError({ message }),
-  );
+const propertyOf = (value: Start) =>
+  Effect.mapBoth(Effect.fromResult(Value.formatDate(value)), {
+    onFailure: ({ message }) => new ItipError({ message }),
+    onSuccess: ({ value: text, parameters }): Model.Property => ({
+      value: text,
+      ...(Arr.isReadonlyArrayNonEmpty(parameters) && { parameters }),
+    }),
+  });
 
 /** An occurrence as a component of its own, with a `RECURRENCE-ID`. */
 export const instanceOf = Effect.fn(function* ({
@@ -249,35 +239,21 @@ export const instanceOf = Effect.fn(function* ({
   start,
   end,
 }: Occurrences.Occurrence) {
-  const [id, from, to] = yield* Effect.all([textOf(recurrenceId), textOf(start), textOf(end)], {
-    concurrency: 1,
-  });
-  const {
-    rrule: _rrule,
-    rdate: _rdate,
-    exdate: _exdate,
-    ...fields
-  } = withoutParameters(component, repeating);
-  const parameters = {
-    ...fields.parameters,
-    recurid: [id.parameters],
-    dtstart: [from.parameters],
-  };
-  const times = { recurid: id.value, dtstart: from.value };
+  const [recurid, dtstart, finish] = yield* Effect.all(
+    [propertyOf(recurrenceId), propertyOf(start), propertyOf(end)],
+    { concurrency: 1 },
+  );
+  // The rule says when all the occurrences are, rather than one.
+  const { rrule: _rrule, rdate: _rdate, exdate: _exdate, ...fields } = component;
   if (fields.component === "VJOURNAL") {
-    const journal: Scheduled = { ...fields, ...times, parameters };
+    const journal: Scheduled = { ...fields, recurid, dtstart };
     return journal;
   }
   const { duration: _duration, ...timed } = fields;
   const instance: Scheduled =
     timed.component === "VEVENT"
-      ? {
-          ...timed,
-          ...times,
-          dtend: to.value,
-          parameters: { ...parameters, dtend: [to.parameters] },
-        }
-      : { ...timed, ...times, due: to.value, parameters: { ...parameters, due: [to.parameters] } };
+      ? { ...timed, recurid, dtstart, dtend: finish }
+      : { ...timed, recurid, dtstart, due: finish };
   return instance;
 });
 
@@ -285,28 +261,11 @@ export const instanceOf = Effect.fn(function* ({
 // Attendees
 // ---------------------------------------------------------------------------
 
-export interface Attendee {
-  readonly address: string;
-  readonly parameters: ReadonlyArray<ContentLine.Parameter>;
-}
-
-export const attendeesOf = ({ attendee = [], parameters }: Scheduled): ReadonlyArray<Attendee> =>
-  Arr.map(attendee, (address, index) => ({
-    address,
-    parameters: parameters?.["attendee"]?.[index] ?? [],
-  }));
-
+/** The component with these attendees in the place of its own. */
 export const withAttendees = (
   component: Scheduled,
-  attendees: ReadonlyArray<Attendee>,
-): Scheduled => ({
-  ...component,
-  attendee: Arr.map(attendees, ({ address }) => address),
-  parameters: {
-    ...component.parameters,
-    attendee: Arr.map(attendees, ({ parameters }) => parameters),
-  },
-});
+  attendees: ReadonlyArray<Model.Property>,
+): Scheduled => ({ ...component, attendee: [...attendees] });
 
 /** An address to compare: `mailto:` may be left out, and the case does not matter. */
 const normalize = (address: string): string => {
@@ -317,7 +276,10 @@ const normalize = (address: string): string => {
 export const isSameAddress = (self: string, that: string): boolean =>
   normalize(self) === normalize(that);
 
-export const parameterOf = ({ parameters }: Attendee, name: string): Option.Option<string> =>
+export const parameterOf = (
+  { parameters = [] }: Model.Property,
+  name: string,
+): Option.Option<string> =>
   Option.flatMap(
     Arr.findFirst(parameters, (parameter) => parameter.name === name),
     ({ values }) => Arr.head(values),
@@ -325,25 +287,25 @@ export const parameterOf = ({ parameters }: Attendee, name: string): Option.Opti
 
 /** The attendee with this parameter, or without it. */
 export const withParameter = (
-  { address, parameters }: Attendee,
+  { value, parameters = [] }: Model.Property,
   name: string,
-  value: Option.Option<string>,
-): Attendee => ({
-  address,
-  parameters: [
+  text: Option.Option<string>,
+): Model.Property => {
+  const changed = [
     ...Arr.filter(parameters, (parameter) => parameter.name !== name),
-    ...Option.toArray(Option.map(value, (text) => ({ name, values: [text] }))),
-  ],
-});
+    ...Option.toArray(Option.map(text, (one) => ({ name, values: [one] }))),
+  ];
+  return { value, ...(Arr.isArrayNonEmpty(changed) && { parameters: changed }) };
+};
 
 /** Changes one attendee; `None` if the component does not have them. */
 export const changeAttendee = (
   component: Scheduled,
   address: string,
-  change: (attendee: Attendee) => Attendee,
+  change: (attendee: Model.Property) => Model.Property,
 ): Option.Option<Scheduled> => {
-  const attendees = attendeesOf(component);
-  const isThem = (attendee: Attendee) => isSameAddress(attendee.address, address);
+  const attendees = component.attendee ?? [];
+  const isThem = ({ value }: Model.Property) => isSameAddress(value, address);
   return Arr.some(attendees, isThem)
     ? Option.some(
         withAttendees(
@@ -360,8 +322,8 @@ export const changeAttendee = (
 
 /** Whether a component is a later revision than another (RFC 5546 §2.1.5). */
 export const isNewer = (self: Scheduled, that: Scheduled): boolean => {
-  const [own, other] = [self.sequence ?? 0, that.sequence ?? 0];
+  const [own, other] = [self.sequence?.value ?? 0, that.sequence?.value ?? 0];
   return own === other
-    ? Str.toUpperCase(self.dtstamp ?? "") > Str.toUpperCase(that.dtstamp ?? "")
+    ? Str.toUpperCase(self.dtstamp?.value ?? "") > Str.toUpperCase(that.dtstamp?.value ?? "")
     : own > other;
 };
