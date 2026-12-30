@@ -6,7 +6,7 @@ import * as Str from "effect/String";
 import { describe, expect, it } from "vite-plus/test";
 import * as Calendar from "../src/Calendar.ts";
 import * as JCal from "../src/JCal.ts";
-import { parseResult, type ParseError } from "../src/parser.ts";
+import { parseResult, type ParseError } from "../src/Parser.ts";
 import { runResult } from "./helpers/effect.ts";
 
 const calendar = (...lines: ReadonlyArray<string>) =>

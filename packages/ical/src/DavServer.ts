@@ -50,9 +50,9 @@ import * as ServerXml from "./internal/davServerXml.ts";
 import * as Search from "./internal/davSearch.ts";
 import * as DavStorage from "./DavStorage.ts";
 import * as DavXml from "./DavXml.ts";
-import * as Encoder from "./encoder.ts";
+import * as Encoder from "./Encoder.ts";
 import * as FreeBusy from "./FreeBusy.ts";
-import * as Parser from "./parser.ts";
+import * as Parser from "./Parser.ts";
 import * as TimeZone from "./TimeZone.ts";
 import * as VCard from "./VCard.ts";
 

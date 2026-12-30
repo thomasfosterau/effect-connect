@@ -26,11 +26,11 @@ import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
 import * as Objects from "./internal/davObjects.ts";
 import * as DavXml from "./DavXml.ts";
-import * as Encoder from "./encoder.ts";
+import * as Encoder from "./Encoder.ts";
 import * as FreeBusy from "./FreeBusy.ts";
-import * as Parser from "./parser.ts";
+import * as Parser from "./Parser.ts";
 import * as Scheduled from "./internal/scheduled.ts";
-import type * as Types from "./types.ts";
+import type * as Model from "./Model.ts";
 import type { ValueError } from "./Value.ts";
 import * as WebDav from "./WebDav.ts";
 
@@ -110,7 +110,7 @@ export type CalendarProperties = Partial<
  */
 export interface StoredObject {
   readonly url: string;
-  readonly calendar: Types.VCalendar;
+  readonly calendar: Model.VCalendar;
   /** Its version, for {@link updateObject}. */
   readonly etag?: string;
   /** Its version for an attendee, for {@link updateParticipation}. */
@@ -365,12 +365,12 @@ export const searchPrincipals = Effect.fn("CalDav.searchPrincipals")(function* (
 // Reading objects
 // ---------------------------------------------------------------------------
 
-const reader: Objects.Reader<Types.VCalendar> = {
+const reader: Objects.Reader<Model.VCalendar> = {
   property: DavXml.calendarData,
   parse: (_, text) => Parser.parseResult(text),
 };
 
-const toObjects = ({ objects, ...rest }: Objects.Found<Types.VCalendar>): CalendarObjects => ({
+const toObjects = ({ objects, ...rest }: Objects.Found<Model.VCalendar>): CalendarObjects => ({
   objects: Arr.map(objects, ({ value, ...stored }) => ({ ...stored, calendar: value })),
   ...rest,
 });
@@ -492,7 +492,7 @@ export const freeBusy = Effect.fn("CalDav.freeBusy")(function* (
   calendar: string,
   span: Span,
 ): Effect.fn.Return<
-  ReadonlyArray<Types.VFreeBusy>,
+  ReadonlyArray<Model.VFreeBusy>,
   WebDav.DavError | DavXml.DavXmlError | Parser.ParseError,
   WebDav.WebDav
 > {
@@ -507,7 +507,7 @@ export const freeBusy = Effect.fn("CalDav.freeBusy")(function* (
 // Writing objects
 // ---------------------------------------------------------------------------
 
-type Contents = Pick<Types.VCalendar, "events" | "todos" | "journals" | "freebusys" | "components">;
+type Contents = Pick<Model.VCalendar, "events" | "todos" | "journals" | "freebusys" | "components">;
 
 /** One component, and the type and `UID` that everything in its object has. */
 interface Part {
@@ -530,7 +530,7 @@ const typedParts = ({
   todos = [],
   journals = [],
   freebusys = [],
-}: Types.VCalendar): ReadonlyArray<Part> => [
+}: Model.VCalendar): ReadonlyArray<Part> => [
   ...Arr.map(events, (event) => toPart(event, { events: [event] })),
   ...Arr.map(todos, (todo) => toPart(todo, { todos: [todo] })),
   ...Arr.map(journals, (journal) => toPart(journal, { journals: [journal] })),
@@ -538,7 +538,7 @@ const typedParts = ({
 ];
 
 /** The components of a type that the model does not hold, such as `VAVAILABILITY`. */
-const otherParts = ({ components = [] }: Types.VCalendar): ReadonlyArray<Part> =>
+const otherParts = ({ components = [] }: Model.VCalendar): ReadonlyArray<Part> =>
   Arr.map(components, (component) => ({
     name: component.component,
     uid: Option.filter(
@@ -585,11 +585,11 @@ const joinContents = (all: ReadonlyArray<Contents>): Contents =>
  *
  * @example
  * ```ts
- * import type { VCalendar } from "@thomasfosterau/effect-ical"
+ * import type { Model } from "@thomasfosterau/effect-ical"
  * import * as CalDav from "@thomasfosterau/effect-ical/CalDav"
  * import * as Effect from "effect/Effect"
  *
- * const importAll = (calendar: string, file: VCalendar) =>
+ * const importAll = (calendar: string, file: Model.VCalendar) =>
  *   Effect.forEach(CalDav.splitByUid(file), (object) => CalDav.createObject(calendar, object), {
  *     concurrency: 4,
  *   })
@@ -597,7 +597,7 @@ const joinContents = (all: ReadonlyArray<Contents>): Contents =>
  *
  * @since 0.16.0
  */
-export const splitByUid = (calendar: Types.VCalendar): ReadonlyArray<Types.VCalendar> => {
+export const splitByUid = (calendar: Model.VCalendar): ReadonlyArray<Model.VCalendar> => {
   const shared = Struct.omit(calendar, [
     "method",
     "events",
@@ -613,7 +613,7 @@ export const splitByUid = (calendar: Types.VCalendar): ReadonlyArray<Types.VCale
 };
 
 /** The `UID` of a calendar that can be stored as one object, or why it cannot. */
-const objectUid = (calendar: Types.VCalendar): Result.Result<string, string> => {
+const objectUid = (calendar: Model.VCalendar): Result.Result<string, string> => {
   if (calendar.method !== undefined) {
     return Result.fail("A stored object cannot have a METHOD");
   }
@@ -629,7 +629,7 @@ const objectUid = (calendar: Types.VCalendar): Result.Result<string, string> => 
 };
 
 /** Fails for a calendar that cannot be stored as one object. */
-const checkObject = (url: string, calendar: Types.VCalendar) =>
+const checkObject = (url: string, calendar: Model.VCalendar) =>
   Effect.fromResult(
     Result.mapError(objectUid(calendar), (message) => new CalDavError({ message, url })),
   );
@@ -647,7 +647,7 @@ const conflict = {
 
 const putObject = (
   url: string,
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   condition: { readonly ifMatch: string } | { readonly ifNoneMatch: "*" },
 ): Effect.Effect<Written, WriteFailure, WebDav.WebDav> =>
   Effect.flatMap(Encoder.encode(calendar), (text) =>
@@ -668,7 +668,7 @@ const putObject = (
  */
 export const createObject = Effect.fn("CalDav.createObject")(function* (
   calendar: string,
-  object: Types.VCalendar,
+  object: Model.VCalendar,
 ): Effect.fn.Return<Written, WriteFailure, WebDav.WebDav> {
   const toError = (message: string) => new CalDavError({ message, url: calendar });
   const uid = yield* Effect.fromResult(Result.mapError(objectUid(object), toError));
@@ -749,7 +749,7 @@ export interface Availability {
   /** A status of iTIP: `2.0;Success`, or why there is no answer. */
   readonly requestStatus: string;
   /** The answer, for `FreeBusy.read`. `None` when the server has none. */
-  readonly freebusy: Option.Option<Types.VFreeBusy>;
+  readonly freebusy: Option.Option<Model.VFreeBusy>;
 }
 
 /**
@@ -766,7 +766,7 @@ export interface AvailabilityOptions {
 }
 
 /** The first `VFREEBUSY` of an answer, or `None` also when it cannot be read. */
-const readAnswer = (text: string): Option.Option<Types.VFreeBusy> =>
+const readAnswer = (text: string): Option.Option<Model.VFreeBusy> =>
   Option.flatMap(Option.getSuccess(Parser.parseResult(text)), ({ freebusys = [] }) =>
     Arr.head(freebusys),
   );
@@ -851,7 +851,7 @@ export interface Delivery {
   readonly statuses: ReadonlyArray<string>;
 }
 
-type Component = Types.VEvent | Types.VTodo | Types.VJournal;
+type Component = Model.VEvent | Model.VTodo | Model.VJournal;
 
 const toAgent = (agent: string): ScheduleAgent =>
   // RFC 6638 §7.1: one that is not known counts as NONE.

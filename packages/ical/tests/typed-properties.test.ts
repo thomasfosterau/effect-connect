@@ -8,9 +8,9 @@ import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { assert, describe, expect, it } from "vite-plus/test";
-import { encodeResult, encodeSync } from "../src/encoder.ts";
-import { parseResult } from "../src/parser.ts";
-import type { VEvent, VFreeBusy } from "../src/types.ts";
+import { encodeResult, encodeSync } from "../src/Encoder.ts";
+import { parseResult } from "../src/Parser.ts";
+import type { VEvent, VFreeBusy } from "../src/Model.ts";
 import * as Value from "../src/Value.ts";
 
 const parsed = (component: string, lines: ReadonlyArray<string>) => {

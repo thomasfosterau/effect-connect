@@ -12,18 +12,8 @@ import type * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
-import {
-  BuildError,
-  Calendar,
-  Event,
-  Todo,
-  createCalendar,
-  createEvent,
-  createTodo,
-  encode,
-  parse,
-} from "../../src/index.ts";
-import type { VCalendar, VEvent, VTodo } from "../../src/index.ts";
+import { Builder, Calendar, Encoder, Event, Parser, Todo } from "../../src/index.ts";
+import type { Model } from "../../src/index.ts";
 
 /** Calendar texts fed to the parser (and to `Calendar.decode`). */
 export const parseInputs: R.ReadonlyRecord<string, string> = {
@@ -320,7 +310,7 @@ export const parseInputs: R.ReadonlyRecord<string, string> = {
 };
 
 /** `calendar` with a required field unset at runtime, as a caller that bypassed the types (plain JS, a JSON payload) could pass it. */
-const erase = (calendar: VCalendar, field: "version" | "prodid"): VCalendar =>
+const erase = (calendar: Model.VCalendar, field: "version" | "prodid"): Model.VCalendar =>
   Object.assign({ ...calendar }, { [field]: undefined });
 
 const longText =
@@ -328,7 +318,7 @@ const longText =
 const multiByteText = "Café ☕ réunion — 東京 meeting with 🎉 emoji and ümlauts ".repeat(4);
 
 /** Calendar values fed to the encoder. */
-export const encodeInputs: R.ReadonlyRecord<string, VCalendar> = {
+export const encodeInputs: R.ReadonlyRecord<string, Model.VCalendar> = {
   minimal: { component: "VCALENDAR", version: "2.0", prodid: "-//Test//EN" },
   // Deliberately invalid input, to exercise the encoder's own required-property
   // checks for callers that bypass the types.
@@ -492,9 +482,9 @@ export type Outcome = { readonly ok: Observed } | { readonly err: Failure };
 export type Observed =
   | string
   | ReadonlyArray<string>
-  | VCalendar
-  | VEvent
-  | VTodo
+  | Model.VCalendar
+  | Model.VEvent
+  | Model.VTodo
   | Calendar.Calendar
   | Event.Event
   | Todo.Todo
@@ -516,7 +506,7 @@ const attempt = (build: () => Observed): Observed =>
     Result.try({
       try: build,
       catch: (error): Thrown => ({
-        thrown: error instanceof BuildError ? error.message : String(error),
+        thrown: error instanceof Builder.BuildError ? error.message : String(error),
       }),
     }),
   );
@@ -524,7 +514,7 @@ const attempt = (build: () => Observed): Observed =>
 /** The fluent builders; each scenario returns built components or encoded text. */
 const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
   calendarWithEverything: () =>
-    createCalendar("-//Test//EN")
+    Builder.createCalendar("-//Test//EN")
       .calscale("GREGORIAN")
       .method("PUBLISH")
       .name("Name")
@@ -576,12 +566,12 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
       .addTodo({ component: "VTODO", uid: "t2" })
       .buildUnsafe(),
   toICalString: () =>
-    createCalendar("-//Test//EN")
+    Builder.createCalendar("-//Test//EN")
       .name("Calendar")
       .event((e) => e.uid("e").dtstart("20240101T120000Z").summary("Meeting"))
       .toICalString(),
   revisionProperties: () =>
-    createCalendar("-//Test//EN")
+    Builder.createCalendar("-//Test//EN")
       .uid("cal")
       .url("https://example.com/")
       .lastModified("20240101T000000Z")
@@ -647,18 +637,18 @@ const builderScenarios: R.ReadonlyRecord<string, () => Observed> = {
       })
       .toICalString(),
   attendeesReplace: () =>
-    createEvent()
+    Builder.createEvent()
       .addAttendee("mailto:a@example.com")
       .attendees(["mailto:b@example.com"])
       .dtstart("1")
       .buildUnsafe(),
-  negativePercent: () => createTodo().percentComplete(-20).build(),
-  emptyTodo: () => createTodo().build(),
-  eventWithoutStart: () => attempt(() => createEvent().summary("No start").buildUnsafe()),
-  calendarWithoutProdid: () => attempt(() => createCalendar("").buildUnsafe()),
+  negativePercent: () => Builder.createTodo().percentComplete(-20).build(),
+  emptyTodo: () => Builder.createTodo().build(),
+  eventWithoutStart: () => attempt(() => Builder.createEvent().summary("No start").buildUnsafe()),
+  calendarWithoutProdid: () => attempt(() => Builder.createCalendar("").buildUnsafe()),
   eventBuilderWithoutStartInCalendar: () =>
     attempt(() =>
-      createCalendar("-//Test//EN")
+      Builder.createCalendar("-//Test//EN")
         .event((e) => e.summary("x"))
         .buildUnsafe(),
     ),
@@ -840,9 +830,9 @@ const moduleScenarios = (run: Run): R.ReadonlyRecord<string, () => Observed> => 
 
 /** Runs the whole corpus, running each Effect with `run`. */
 export const characterise = (run: Run) => ({
-  parse: R.map(parseInputs, (text) => run(parse(text))),
+  parse: R.map(parseInputs, (text) => run(Parser.parse(text))),
   decode: R.map(parseInputs, (text) => run(Calendar.decode(text))),
-  encode: R.map(encodeInputs, (calendar) => run(encode(calendar))),
+  encode: R.map(encodeInputs, (calendar) => run(Encoder.encode(calendar))),
   builder: R.map(builderScenarios, (scenario) => scenario()),
   modules: R.map(moduleScenarios(run), (scenario) => scenario()),
 });

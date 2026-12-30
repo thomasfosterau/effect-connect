@@ -28,7 +28,7 @@ import * as Struct from "effect/Struct";
 import type { Encodable } from "./internal/components.ts";
 import type * as ContentLine from "./ContentLine.ts";
 import { fieldValues } from "./internal/fields.ts";
-import type * as Types from "./types.ts";
+import type * as Model from "./Model.ts";
 import {
   constraint,
   dateFields,
@@ -853,14 +853,14 @@ export type DateValue = typeof DateValue.Type;
  * @since 0.16.0
  */
 export type Component = Encodable<
-  | Types.VCalendar
-  | Types.VEvent
-  | Types.VTodo
-  | Types.VJournal
-  | Types.VFreeBusy
-  | Types.VTimezone
-  | Types.Observance
-  | Types.VAlarm
+  | Model.VCalendar
+  | Model.VEvent
+  | Model.VTodo
+  | Model.VJournal
+  | Model.VFreeBusy
+  | Model.VTimezone
+  | Model.Observance
+  | Model.VAlarm
 >;
 
 /** A property's values as text, each with the parameters of its line. */
@@ -893,9 +893,9 @@ const errorAt =
  *
  * @example
  * ```ts
- * import { Value, type VEvent } from "@thomasfosterau/effect-ical"
+ * import { type Model, Value } from "@thomasfosterau/effect-ical"
  *
- * const event: VEvent = { component: "VEVENT", dtstart: "20240115", rrule: "FREQ=DAILY" }
+ * const event: Model.VEvent = { component: "VEVENT", dtstart: "20240115", rrule: "FREQ=DAILY" }
  * Value.read(event, "RRULE", Value.RecurrenceRuleFromString) // Result.succeed([{ frequency: "DAILY" }])
  * ```
  *
@@ -975,11 +975,11 @@ const withZone = (
  *
  * @example
  * ```ts
- * import { parseResult, Value } from "@thomasfosterau/effect-ical"
+ * import { Parser, Value } from "@thomasfosterau/effect-ical"
  * import * as Result from "effect/Result"
  *
  * const calendar = Result.getOrThrow(
- *   parseResult(
+ *   Parser.parseResult(
  *     "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nBEGIN:VEVENT\r\n" +
  *       "DTSTART;TZID=Europe/Paris:20240115T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
  *   ),

@@ -7,7 +7,7 @@ import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as Calendar from "../src/Calendar.ts";
-import { parseResult } from "../src/parser.ts";
+import { parseResult } from "../src/Parser.ts";
 import { runOutcome, runTest } from "./helpers/effect.ts";
 
 const calendarText = (...lines: ReadonlyArray<string>) =>

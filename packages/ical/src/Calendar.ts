@@ -18,7 +18,7 @@ import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
 import { calendarLines, type EncodeError, formatLines, joinLines } from "./internal/components.ts";
 import { Event } from "./Event.ts";
-import { ParseError, parseResult } from "./parser.ts";
+import { ParseError, parseResult } from "./Parser.ts";
 import { describedFields } from "./internal/schemaFields.ts";
 import { Todo } from "./Todo.ts";
 

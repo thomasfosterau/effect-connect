@@ -7,8 +7,8 @@ import * as Digest from "effect/crypto/Digest";
 import * as HttpRouter from "effect/http/HttpRouter";
 import { describe, expect, it } from "vite-plus/test";
 import * as CalendarFeed from "../src/CalendarFeed.ts";
-import { parse } from "../src/parser.ts";
-import type { VCalendar } from "../src/types.ts";
+import { parse } from "../src/Parser.ts";
+import type { VCalendar } from "../src/Model.ts";
 import { runTest } from "./helpers/effect.ts";
 
 const calendar: VCalendar = {

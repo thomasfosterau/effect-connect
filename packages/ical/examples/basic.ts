@@ -8,15 +8,15 @@
 
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import { encodeSync, parse } from "../src/index.ts";
-import type { VCalendar, VEvent } from "../src/index.ts";
+import { Encoder, Parser } from "../src/index.ts";
+import type { Model } from "../src/index.ts";
 
 /** Runs this example, logging through the `Console` service. */
 export const main = Effect.fn("examples/basic")(function* () {
   yield* Console.log("=== Example 1: Creating a simple event ===\n");
 
   // Create a simple calendar with an event
-  const calendar: VCalendar = {
+  const calendar: Model.VCalendar = {
     component: "VCALENDAR",
     version: "2.0",
     prodid: "-//Example Corp//Example App//EN",
@@ -37,14 +37,14 @@ export const main = Effect.fn("examples/basic")(function* () {
   };
 
   // Encode to iCal format
-  const icalString = encodeSync(calendar);
+  const icalString = Encoder.encodeSync(calendar);
   yield* Console.log("Encoded iCalendar:");
   yield* Console.log(icalString);
 
   yield* Console.log("\n=== Example 2: Parsing an iCalendar string ===\n");
 
   // Parse the iCal string back
-  const parsed = yield* parse(icalString);
+  const parsed = yield* Parser.parse(icalString);
   yield* Console.log("Successfully parsed calendar!");
   yield* Console.log(`Product ID: ${parsed.prodid}`);
   yield* Console.log(`Version: ${parsed.version}`);
@@ -61,7 +61,7 @@ export const main = Effect.fn("examples/basic")(function* () {
 
   yield* Console.log("\n=== Example 3: Creating an event with an alarm ===\n");
 
-  const eventWithAlarm: VEvent = {
+  const eventWithAlarm: Model.VEvent = {
     component: "VEVENT",
     uid: "event-002@example.com",
     dtstamp: "20240101T000000Z",
@@ -87,20 +87,20 @@ export const main = Effect.fn("examples/basic")(function* () {
     ],
   };
 
-  const calendarWithAlarm: VCalendar = {
+  const calendarWithAlarm: Model.VCalendar = {
     component: "VCALENDAR",
     version: "2.0",
     prodid: "-//Example Corp//Example App//EN",
     events: [eventWithAlarm],
   };
 
-  const icalWithAlarm = encodeSync(calendarWithAlarm);
+  const icalWithAlarm = Encoder.encodeSync(calendarWithAlarm);
   yield* Console.log("Event with alarms:");
   yield* Console.log(icalWithAlarm);
 
   yield* Console.log("\n=== Example 4: Creating a todo list ===\n");
 
-  const todoCalendar: VCalendar = {
+  const todoCalendar: Model.VCalendar = {
     component: "VCALENDAR",
     version: "2.0",
     prodid: "-//Example Corp//Example App//EN",
@@ -129,13 +129,13 @@ export const main = Effect.fn("examples/basic")(function* () {
     ],
   };
 
-  const todoIcal = encodeSync(todoCalendar);
+  const todoIcal = Encoder.encodeSync(todoCalendar);
   yield* Console.log("Todo list:");
   yield* Console.log(todoIcal);
 
   yield* Console.log("\n=== Example 5: Round-trip conversion ===\n");
 
-  const originalCal: VCalendar = {
+  const originalCal: Model.VCalendar = {
     component: "VCALENDAR",
     version: "2.0",
     prodid: "-//Example Corp//Example App//EN",
@@ -155,12 +155,12 @@ export const main = Effect.fn("examples/basic")(function* () {
   };
 
   // Encode
-  const encoded = encodeSync(originalCal);
+  const encoded = Encoder.encodeSync(originalCal);
   yield* Console.log("Original calendar encoded to:");
   yield* Console.log(encoded.substring(0, 200) + "...\n");
 
   // Parse back
-  const decoded = yield* parse(encoded);
+  const decoded = yield* Parser.parse(encoded);
   yield* Console.log("Round-trip successful!");
   yield* Console.log("Verification:");
   yield* Console.log(`  Name preserved: ${decoded.name === originalCal.name}`);

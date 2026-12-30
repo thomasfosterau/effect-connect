@@ -5,7 +5,7 @@
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as ContentLine from "../src/ContentLine";
+import * as ContentLine from "../src/ContentLine.ts";
 
 const parsed = (text: string): ContentLine.ContentLine => {
   const result = ContentLine.parse(text);

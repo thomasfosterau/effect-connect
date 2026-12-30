@@ -18,11 +18,11 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
-import { encode, type EncodeError } from "./encoder.ts";
+import { encode, type EncodeError } from "./Encoder.ts";
 import * as Objects from "./internal/scheduled.ts";
 import type { RecurrenceError, Start } from "./internal/starts.ts";
 import type * as TimeZone from "./TimeZone.ts";
-import type * as Types from "./types.ts";
+import type * as Model from "./Model.ts";
 import * as Value from "./Value.ts";
 
 export {
@@ -56,8 +56,8 @@ export type Answer =
  * @since 0.16.0
  */
 export interface Sent {
-  readonly message: Types.VCalendar;
-  readonly calendar: Types.VCalendar;
+  readonly message: Model.VCalendar;
+  readonly calendar: Model.VCalendar;
 }
 
 // ---------------------------------------------------------------------------
@@ -99,11 +99,11 @@ const withoutPrivate = (component: Objects.Scheduled): Objects.Scheduled => {
 /** The message with these components, each stamped with the time it is made. */
 const messageOf = Effect.fn(function* (
   method: string,
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   components: ReadonlyArray<Objects.Scheduled>,
 ) {
   const dtstamp = yield* nowText;
-  const message: Types.VCalendar = {
+  const message: Model.VCalendar = {
     ...Objects.withComponents(
       {
         component: "VCALENDAR",
@@ -135,18 +135,18 @@ const isInvited = ({ attendee }: Objects.Scheduled): boolean =>
  *
  * @example
  * ```ts
- * import { Itip, type VCalendar } from "@thomasfosterau/effect-ical"
+ * import { Itip, type Model } from "@thomasfosterau/effect-ical"
  * import * as Effect from "effect/Effect"
  *
- * const invite = (meeting: VCalendar) =>
+ * const invite = (meeting: Model.VCalendar) =>
  *   Itip.request(meeting).pipe(Effect.flatMap(Itip.toMime))
  * ```
  *
  * @since 0.16.0
  */
 export const request = Effect.fn("Itip.request")(function* (
-  calendar: Types.VCalendar,
-): Effect.fn.Return<Types.VCalendar, Failure> {
+  calendar: Model.VCalendar,
+): Effect.fn.Return<Model.VCalendar, Failure> {
   const components = yield* Objects.objectOf(calendar);
   yield* needOrganizer(components);
   return Arr.some(components, isInvited)
@@ -161,8 +161,8 @@ export const request = Effect.fn("Itip.request")(function* (
  * @since 0.16.0
  */
 export const publish = Effect.fn("Itip.publish")(function* (
-  calendar: Types.VCalendar,
-): Effect.fn.Return<Types.VCalendar, Failure> {
+  calendar: Model.VCalendar,
+): Effect.fn.Return<Model.VCalendar, Failure> {
   const components = yield* Objects.objectOf(calendar);
   yield* needOrganizer(components);
   return yield* messageOf(
@@ -186,8 +186,8 @@ export const publish = Effect.fn("Itip.publish")(function* (
  * @since 0.16.0
  */
 export const add = Effect.fn("Itip.add")(function* (
-  added: Types.VCalendar,
-): Effect.fn.Return<Types.VCalendar, Failure> {
+  added: Model.VCalendar,
+): Effect.fn.Return<Model.VCalendar, Failure> {
   const components = yield* Objects.objectOf(added);
   yield* needOrganizer(components);
   return components.length === 1 && components[0].recurid === undefined
@@ -217,7 +217,7 @@ const reference = (component: Objects.Scheduled): Objects.Scheduled => {
 };
 
 /** The occurrence that is meant, or without an id every component of the object. */
-const chosen = Effect.fn(function* (calendar: Types.VCalendar, recurrenceId?: Start) {
+const chosen = Effect.fn(function* (calendar: Model.VCalendar, recurrenceId?: Start) {
   const components = yield* Objects.objectOf(calendar);
   yield* needOrganizer(components);
   const own = yield* Objects.keyed(calendar, components);
@@ -232,10 +232,10 @@ const chosen = Effect.fn(function* (calendar: Types.VCalendar, recurrenceId?: St
 
 /** The object with these components in the place of those with the same key, or added. */
 const replace = (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   own: ReadonlyArray<Objects.Keyed>,
   changed: ReadonlyArray<Objects.Keyed>,
-): Types.VCalendar =>
+): Model.VCalendar =>
   Objects.withComponents(
     calendar,
     Arr.map(
@@ -269,7 +269,7 @@ interface About {
  * @since 0.16.0
  */
 export const cancel = Effect.fn("Itip.cancel")(function* (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   { recurrenceId }: About = {},
 ): Effect.fn.Return<Sent, Failure> {
   const { own, targets } = yield* chosen(calendar, recurrenceId);
@@ -326,16 +326,16 @@ export interface ReplyOptions extends About {
  *
  * @example
  * ```ts
- * import { Itip, type VCalendar } from "@thomasfosterau/effect-ical"
+ * import { Itip, type Model } from "@thomasfosterau/effect-ical"
  *
- * const accept = (invitation: VCalendar) =>
+ * const accept = (invitation: Model.VCalendar) =>
  *   Itip.reply(invitation, { attendee: "me@example.com", answer: "ACCEPTED" })
  * ```
  *
  * @since 0.16.0
  */
 export const reply = Effect.fn("Itip.reply")(function* (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   { attendee, answer, delegateTo, comment, recurrenceId }: ReplyOptions,
 ): Effect.fn.Return<Sent, Failure> {
   if ((answer === "DELEGATED") !== (delegateTo !== undefined)) {
@@ -398,7 +398,7 @@ export interface AttendeeOptions extends About {
 /** A message that says which object and attendee it is about, and no more. */
 const about = Effect.fn(function* (
   method: string,
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   { attendee, comment, recurrenceId }: AttendeeOptions,
 ) {
   const { targets } = yield* chosen(calendar, recurrenceId);
@@ -432,9 +432,9 @@ const about = Effect.fn(function* (
  * @since 0.16.0
  */
 export const refresh = (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   options: AttendeeOptions,
-): Effect.Effect<Types.VCalendar, Failure> => about("REFRESH", calendar, options);
+): Effect.Effect<Model.VCalendar, Failure> => about("REFRESH", calendar, options);
 
 /**
  * Proposes a change to the organizer (`COUNTER`): `proposal` is the object as
@@ -444,8 +444,8 @@ export const refresh = (
  * @since 0.16.0
  */
 export const counter = Effect.fn("Itip.counter")(function* (
-  proposal: Types.VCalendar,
-): Effect.fn.Return<Types.VCalendar, Failure> {
+  proposal: Model.VCalendar,
+): Effect.fn.Return<Model.VCalendar, Failure> {
   const components = yield* Objects.objectOf(proposal);
   yield* needOrganizer(components);
   return yield* messageOf("COUNTER", proposal, components);
@@ -458,9 +458,9 @@ export const counter = Effect.fn("Itip.counter")(function* (
  * @since 0.16.0
  */
 export const declineCounter = (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   options: AttendeeOptions,
-): Effect.Effect<Types.VCalendar, Failure> => about("DECLINECOUNTER", calendar, options);
+): Effect.Effect<Model.VCalendar, Failure> => about("DECLINECOUNTER", calendar, options);
 
 // ---------------------------------------------------------------------------
 // Applying messages
@@ -482,7 +482,7 @@ export const declineCounter = (
  * @since 0.16.0
  */
 export type Outcome =
-  | { readonly _tag: "Updated"; readonly calendar: Types.VCalendar }
+  | { readonly _tag: "Updated"; readonly calendar: Model.VCalendar }
   | { readonly _tag: "Outdated" }
   | { readonly _tag: "Unknown" }
   | { readonly _tag: "Uninvited"; readonly attendee: string }
@@ -503,7 +503,7 @@ export const Outcome = /*#__PURE__*/ Data.taggedEnum<Outcome>();
  */
 export interface ApplyOptions {
   /** The object with the message's `UID`, if the user has one. */
-  readonly stored?: Types.VCalendar;
+  readonly stored?: Model.VCalendar;
   /** The user's own address. */
   readonly user: string;
   /**
@@ -551,7 +551,7 @@ const keepOwn = (
 const wholeOf = (own: ReadonlyArray<Objects.Keyed>) =>
   Arr.findFirst(own, ({ key }) => key === Objects.wholeObject);
 
-const addTimezones = (calendar: Types.VCalendar, message: Types.VCalendar): Types.VCalendar => {
+const addTimezones = (calendar: Model.VCalendar, message: Model.VCalendar): Model.VCalendar => {
   const received = message.timezones ?? [];
   const kept = Arr.filter(
     calendar.timezones ?? [],
@@ -563,7 +563,7 @@ const addTimezones = (calendar: Types.VCalendar, message: Types.VCalendar): Type
 
 /** An invitation or a published object: the later revision of each component. */
 const applyRequest = (
-  message: Types.VCalendar,
+  message: Model.VCalendar,
   received: ReadonlyArray<Objects.Keyed>,
   own: ReadonlyArray<Objects.Keyed>,
   { stored, user }: ApplyOptions,
@@ -628,10 +628,10 @@ const cancelled = ({ key, component }: Objects.Keyed, by: Objects.Scheduled): Ob
 });
 
 const applyCancel = Effect.fn(function* (
-  message: Types.VCalendar,
+  message: Model.VCalendar,
   received: ReadonlyArray<Objects.Keyed>,
   own: ReadonlyArray<Objects.Keyed>,
-  stored: Types.VCalendar,
+  stored: Model.VCalendar,
 ) {
   const whole = wholeOf(received);
   if (Option.isSome(whole)) {
@@ -677,10 +677,10 @@ const applyCancel = Effect.fn(function* (
 
 /** One answer: the component it changes, or why it changes none. */
 const applyAnswer = Effect.fn(function* (
-  message: Types.VCalendar,
+  message: Model.VCalendar,
   answer: Objects.Scheduled,
   own: ReadonlyArray<Objects.Keyed>,
-  stored: Types.VCalendar,
+  stored: Model.VCalendar,
 ) {
   const [them, ...others] = Objects.attendeesOf(answer);
   const partstat = Option.flatMap(Option.fromUndefinedOr(them), (attendee) =>
@@ -725,10 +725,10 @@ const applyAnswer = Effect.fn(function* (
 });
 
 const applyReply = Effect.fn(function* (
-  message: Types.VCalendar,
+  message: Model.VCalendar,
   received: ReadonlyArray<Objects.Keyed>,
   own: ReadonlyArray<Objects.Keyed>,
-  stored: Types.VCalendar,
+  stored: Model.VCalendar,
 ) {
   const answers = yield* Effect.forEach(
     received,
@@ -806,13 +806,13 @@ const checkAttendee = (
  *
  * @example
  * ```ts
- * import { Itip, type VCalendar } from "@thomasfosterau/effect-ical"
+ * import { Itip, type Model } from "@thomasfosterau/effect-ical"
  * import * as Effect from "effect/Effect"
  *
  * const receive = (
- *   message: VCalendar,
- *   stored: VCalendar,
- *   save: (calendar: VCalendar) => Effect.Effect<void>,
+ *   message: Model.VCalendar,
+ *   stored: Model.VCalendar,
+ *   save: (calendar: Model.VCalendar) => Effect.Effect<void>,
  * ) =>
  *   Itip.apply(message, { stored, user: "me@example.com", sender: "boss@example.com" }).pipe(
  *     Effect.flatMap((outcome) =>
@@ -824,7 +824,7 @@ const checkAttendee = (
  * @since 0.16.0
  */
 export const apply = Effect.fn("Itip.apply")(function* (
-  message: Types.VCalendar,
+  message: Model.VCalendar,
   options: ApplyOptions,
 ): Effect.fn.Return<Outcome, Failure> {
   const { stored } = options;
@@ -877,7 +877,7 @@ export interface MimePart {
  * @since 0.16.0
  */
 export const toMime = Effect.fn("Itip.toMime")(function* (
-  message: Types.VCalendar,
+  message: Model.VCalendar,
 ): Effect.fn.Return<MimePart, Objects.ItipError | EncodeError> {
   const [{ component }] = yield* Objects.objectOf(message);
   const { method = "" } = message;

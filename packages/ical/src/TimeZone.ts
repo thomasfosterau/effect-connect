@@ -21,7 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as RuleDates from "./internal/ruleDates.ts";
 import { describe } from "./internal/timeZoneRules.ts";
-import type * as Types from "./types.ts";
+import type * as Model from "./Model.ts";
 import * as Value from "./Value.ts";
 import { windowsZones } from "./internal/windowsZones.ts";
 
@@ -202,7 +202,7 @@ const ruleChanges = (
 
 /** The changes of one `STANDARD` or `DAYLIGHT`: its start and `RDATE`s, and those of each rule. */
 const observanceChanges = (
-  observance: Types.Observance,
+  observance: Model.Observance,
 ): Result.Result<ReadonlyArray<Changes>, Problem> =>
   Result.gen(function* () {
     const before = yield* first(
@@ -240,9 +240,9 @@ const byInstant = Order.mapInput(Num.Order, ({ at }: { readonly at: number }) =>
  *
  * @example
  * ```ts
- * import { TimeZone, type VTimezone } from "@thomasfosterau/effect-ical"
+ * import { type Model, TimeZone } from "@thomasfosterau/effect-ical"
  *
- * const definition: VTimezone = {
+ * const definition: Model.VTimezone = {
  *   component: "VTIMEZONE",
  *   tzid: "Office",
  *   standard: [{ dtstart: "19700101T000000", tzoffsetfrom: "+0100", tzoffsetto: "+0100" }],
@@ -253,7 +253,7 @@ const byInstant = Order.mapInput(Num.Order, ({ at }: { readonly at: number }) =>
  * @since 0.16.0
  */
 export const fromVTimezone = (
-  definition: Types.VTimezone,
+  definition: Model.VTimezone,
 ): Result.Result<TimeZone, TimeZoneError> => {
   const { tzid, standard = [], daylight = [] } = definition;
   if (tzid === undefined) {
@@ -339,7 +339,7 @@ export interface ToVTimezoneOptions {
 export const toVTimezone = (
   { id, offsetAt }: TimeZone,
   { from, to, tzid = id }: ToVTimezoneOptions,
-): Types.VTimezone =>
+): Model.VTimezone =>
   describe(tzid, offsetAt, DateTime.toEpochSeconds(from), DateTime.toEpochSeconds(to));
 
 // ---------------------------------------------------------------------------
@@ -394,7 +394,7 @@ const zonedIn = (value: Value.DateValue): ReadonlyArray<Value.Zoned> => {
 
 /** Every time of a calendar that has a `TZID`. */
 const zonedTimes = (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
 ): Result.Result<ReadonlyArray<Value.Zoned>, Value.ValueError> => {
   const components: ReadonlyArray<Value.Component> = [
     ...(calendar.events ?? []),
@@ -423,18 +423,18 @@ const zonedTimes = (
  *
  * @example
  * ```ts
- * import { encode, TimeZone, type VCalendar } from "@thomasfosterau/effect-ical"
+ * import { Encoder, type Model, TimeZone } from "@thomasfosterau/effect-ical"
  * import * as Effect from "effect/Effect"
  *
- * const write = (calendar: VCalendar) =>
- *   Effect.flatMap(TimeZone.addVTimezones(calendar), (complete) => encode(complete))
+ * const write = (calendar: Model.VCalendar) =>
+ *   Effect.flatMap(TimeZone.addVTimezones(calendar), (complete) => Encoder.encode(complete))
  * ```
  *
  * @since 0.16.0
  */
 export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
-  calendar: Types.VCalendar,
-): Effect.fn.Return<Types.VCalendar, TimeZoneError | Value.ValueError> {
+  calendar: Model.VCalendar,
+): Effect.fn.Return<Model.VCalendar, TimeZoneError | Value.ValueError> {
   const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid);
   const times = Arr.filter(
     yield* Effect.fromResult(zonedTimes(calendar)),
@@ -467,11 +467,11 @@ export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
  *
  * @example
  * ```ts
- * import { parse, TimeZone, Value } from "@thomasfosterau/effect-ical"
+ * import { Parser, TimeZone, Value } from "@thomasfosterau/effect-ical"
  * import * as Effect from "effect/Effect"
  *
  * const starts = Effect.fn(function* (text: string) {
- *   const calendar = yield* parse(text)
+ *   const calendar = yield* Parser.parse(text)
  *   const dates = yield* Effect.fromResult(
  *     Value.readDates(calendar.events?.[0] ?? { component: "VEVENT" }, "DTSTART"),
  *   )
@@ -486,7 +486,7 @@ export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
  * @since 0.16.0
  */
 export const withCalendar =
-  (calendar: Types.VCalendar) =>
+  (calendar: Model.VCalendar) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
     const own = R.fromEntries(
       Arr.flatMap(calendar.timezones ?? [], (definition) =>

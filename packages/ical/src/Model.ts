@@ -23,11 +23,11 @@ import type * as ContentLine from "./ContentLine.ts";
  *
  * @example
  * ```ts
- * import { parseResult } from "@thomasfosterau/effect-ical"
+ * import { Parser } from "@thomasfosterau/effect-ical"
  * import * as Result from "effect/Result"
  *
  * const text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nBEGIN:VEVENT\r\nDTSTART;TZID=Europe/Paris:20240115T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
- * const result = parseResult(text)
+ * const result = Parser.parseResult(text)
  * if (Result.isSuccess(result)) {
  *   result.success.events?.[0]?.parameters?.["dtstart"]?.[0] // [{ name: "TZID", values: ["Europe/Paris"] }]
  * }

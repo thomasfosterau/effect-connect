@@ -13,25 +13,27 @@ pnpm add @thomasfosterau/effect-ical @thomasfosterau/effect-parse effect
 ## Example
 
 ```ts
-import { encodeSync, parse } from "@thomasfosterau/effect-ical";
+import { Encoder, Parser } from "@thomasfosterau/effect-ical";
 import * as Effect from "effect/Effect";
 
-const text = encodeSync({
+const text = Encoder.encodeSync({
   component: "VCALENDAR",
   version: "2.0",
   prodid: "-//Example Corp//Example App//EN",
   events: [{ component: "VEVENT", dtstart: "20240115T100000Z", summary: "Team standup" }],
 });
 
-const summary = parse(text).pipe(Effect.map((calendar) => calendar.events?.[0]?.summary));
+const summary = Parser.parse(text).pipe(Effect.map((calendar) => calendar.events?.[0]?.summary));
 ```
 
 ## Entry points
 
-The entry point `.` exports the object model, the parser, the encoder and the builders by name, and these namespaces, each also a subpath of its own (`./Event`, …).
+The entry point `.` exports these namespaces, each also a subpath of its own (`./Event`, …).
 
 | Export | Purpose |
 | --- | --- |
+| `Model`, `Parser`, `Encoder` | The plain object model, and text to and from it, all at once or as a stream. |
+| `Builder` | Chainable builders for the object model. |
 | `Calendar`, `Event`, `Todo` | Pipeable constructors and setters. |
 | `VCard` | vCard 4.0, and reading and writing older versions. |
 | `Value`, `Recurrence`, `TimeZone`, `FreeBusy` | Typed dates, durations and rules; when events happen; what a `TZID` means; when someone is busy. |

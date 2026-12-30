@@ -9,10 +9,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
-import { encodeResult } from "../src/encoder.ts";
+import { encodeResult } from "../src/Encoder.ts";
 import * as Itip from "../src/Itip.ts";
-import { parse } from "../src/parser.ts";
-import type { VCalendar } from "../src/types.ts";
+import { parse } from "../src/Parser.ts";
+import type { VCalendar } from "../src/Model.ts";
 import * as Value from "../src/Value.ts";
 import { failureTag, runResult, runTest } from "./helpers/effect.ts";
 

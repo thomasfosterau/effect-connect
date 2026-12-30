@@ -1,11 +1,18 @@
 /**
- * Parse iCalendar (RFC 5545) text from a stream, one component at a time.
+ * Parse iCalendar (RFC 5545) text into the plain {@link Model.VCalendar}
+ * object model, all at once or from a stream, one component at a time.
  *
- * It reads what `parse` reads, with the same leniency, but holds only the
- * component it is in.
+ * The parser is a pure function returning a `Result` (`parseResult`), with an
+ * `Effect` wrapper (`parse`). `parseStream` reads what `parse` reads, with the
+ * same leniency, but holds only the component it is in.
+ *
+ * Property names are lower-cased into field names, TEXT values are unescaped,
+ * and other values are kept verbatim: dates, durations and recurrence rules are
+ * not decoded. Nothing is lost: what a component does not type is in its
+ * `extra` and `components` (see {@link Model.Preserved}).
  *
  * @module
- * @since 0.16.0
+ * @since 0.17.0
  */
 
 import * as Arr from "effect/Array";
@@ -27,13 +34,81 @@ import {
   type NameValue,
   type ParsedComponent,
   parseContentLine,
+  parseFirst,
   ParseError,
   reader,
   Step,
   toCalendar,
   unclosed,
-} from "./parser.ts";
-import type * as Types from "./types.ts";
+} from "./internal/parser.ts";
+import type * as Model from "./Model.ts";
+
+export {
+  /**
+   * The parser's failure: the input is not a well-formed `VCALENDAR` (no
+   * calendar, an unclosed calendar, a line without a `:`, components nested
+   * more than 100 levels deep, or a missing or wrong `VERSION` / `PRODID`).
+   * `message` says which, for people, and `reason` for code:
+   *
+   * - `NoCalendar`: nothing opens a `VCALENDAR`.
+   * - `UnclosedCalendar`: its `END` is missing.
+   * - `InvalidLine`: a line is not a content line.
+   * - `TooDeep`: components are nested too deeply.
+   * - `MissingVersion`, `UnsupportedVersion`, `MissingProdid`: what `VERSION` and
+   *   `PRODID` lack.
+   * - `UnsupportedCalscale`: a `CALSCALE` that `Calendar.decode` does not take.
+   * - `InvalidJson`: the JSON given to `JCal` is not jCal.
+   *
+   * When the failure belongs to one content line, `line` and `column` (both
+   * 1-based) locate where that line starts in the input: the line without a
+   * `:`, or the `BEGIN` line of a component that is never closed. Lines are
+   * counted at each `\n`, as the parser splits them.
+   *
+   * @since 0.1.0
+   */
+  ParseError,
+};
+
+/**
+ * Parse an iCalendar string into a {@link Model.VCalendar}, synchronously.
+ *
+ * Text before the first `BEGIN:VCALENDAR` and after its `END:VCALENDAR` is
+ * ignored. Components of a type the model does not hold where they appear
+ * are kept verbatim in their parent's `components`.
+ *
+ * @example
+ * ```ts
+ * import { Parser } from "@thomasfosterau/effect-ical"
+ * import * as Result from "effect/Result"
+ *
+ * const result = Parser.parseResult("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nEND:VCALENDAR\r\n")
+ * if (Result.isSuccess(result)) {
+ *   console.log(result.success.prodid) // "-//Example//EN"
+ * }
+ * ```
+ *
+ * @since 0.1.0
+ */
+export const parseResult = (icalString: string): Result.Result<Model.VCalendar, ParseError> =>
+  Result.flatMap(parseFirst(icalString), toCalendar);
+
+/**
+ * Parse an iCalendar string into a {@link Model.VCalendar}, failing with a
+ * {@link ParseError}. The parse runs when the Effect runs.
+ *
+ * @example
+ * ```ts
+ * import { Parser } from "@thomasfosterau/effect-ical"
+ * import * as Effect from "effect/Effect"
+ *
+ * const program = Parser.parse("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nEND:VCALENDAR\r\n")
+ * const calendar = await Effect.runPromise(program)
+ * ```
+ *
+ * @since 0.1.0
+ */
+export const parse = (icalString: string): Effect.Effect<Model.VCalendar, ParseError> =>
+  Effect.suspend(() => Effect.fromResult(parseResult(icalString)));
 
 /**
  * One part of a calendar, as {@link parseStream} emits it.
@@ -45,16 +120,16 @@ import type * as Types from "./types.ts";
  * @since 0.16.0
  */
 export type CalendarPart = Data.TaggedEnum<{
-  Calendar: { readonly calendar: Types.VCalendar };
+  Calendar: { readonly calendar: Model.VCalendar };
   Component: {
     readonly component:
-      | Types.VTimezone
-      | Types.VEvent
-      | Types.VTodo
-      | Types.VJournal
-      | Types.VFreeBusy;
+      | Model.VTimezone
+      | Model.VEvent
+      | Model.VTodo
+      | Model.VJournal
+      | Model.VFreeBusy;
   };
-  Unknown: { readonly component: Types.UnknownComponent };
+  Unknown: { readonly component: Model.UnknownComponent };
 }>;
 
 /**
@@ -345,7 +420,7 @@ const readInput = (state: State, input: Option.Option<InputLine>): Next =>
  *
  * @example
  * ```ts
- * import { CalendarPart, parseStream } from "@thomasfosterau/effect-ical"
+ * import { Parser } from "@thomasfosterau/effect-ical"
  * import * as Console from "effect/Console"
  * import * as Stream from "effect/Stream"
  *
@@ -353,8 +428,8 @@ const readInput = (state: State, input: Option.Option<InputLine>): Next =>
  *   "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nBEGIN:VEV",
  *   "ENT\r\nDTSTART:20240115T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
  * ).pipe(
- *   parseStream,
- *   Stream.filter(CalendarPart.$is("Component")),
+ *   Parser.parseStream,
+ *   Stream.filter(Parser.CalendarPart.$is("Component")),
  *   Stream.runForEach(({ component }) => Console.log(component.component)) // "VEVENT"
  * )
  * ```

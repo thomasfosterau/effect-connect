@@ -21,7 +21,7 @@ import * as DavServer from "../src/DavServer.ts";
 import * as DavStorage from "../src/DavStorage.ts";
 import * as DavSync from "../src/DavSync.ts";
 import * as DavXml from "../src/DavXml.ts";
-import type { VCalendar, VEvent } from "../src/types.ts";
+import type { VCalendar, VEvent } from "../src/Model.ts";
 import * as VCard from "../src/VCard.ts";
 import * as WebDav from "../src/WebDav.ts";
 import { runTest } from "./helpers/effect.ts";

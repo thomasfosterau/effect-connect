@@ -1,6 +1,6 @@
 /**
  * The fields the `Event` and `Todo` Schema classes share: those of
- * {@link Types.ActionProperties}, but the alarms. Internal: not re-exported
+ * {@link Model.ActionProperties}, but the alarms. Internal: not re-exported
  * from the package index.
  *
  * @module

@@ -1,5 +1,5 @@
 /**
- * Fluent, mutable builders for the plain {@link Types.VCalendar} object
+ * Fluent, mutable builders for the plain {@link Model.VCalendar} object
  * model: `createCalendar(prodid)`, `createEvent()` and `createTodo()`.
  *
  * Each setter mutates the builder and returns it, so calls chain; `build()`
@@ -14,8 +14,8 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import type * as Types from "./types.ts";
-import { encode, encodeSync, type EncodeError } from "./encoder.ts";
+import type * as Model from "./Model.ts";
+import { encode, encodeSync, type EncodeError } from "./Encoder.ts";
 
 /**
  * A builder's `build()` fails with this when a required property is missing: an
@@ -36,14 +36,14 @@ export class BuildError extends Schema.TaggedError<BuildError, { readonly brand:
  *
  * @since 0.16.0
  */
-export type BuiltEvent = Types.VEvent & { dtstart: string };
+export type BuiltEvent = Model.VEvent & { dtstart: string };
 
 /** An event under construction is complete once it has a non-empty `dtstart`. */
-const isCompleteEvent = (event: Partial<Types.VEvent>): event is BuiltEvent =>
+const isCompleteEvent = (event: Partial<Model.VEvent>): event is BuiltEvent =>
   P.isTruthy(event.dtstart);
 
 /** A calendar under construction is complete once it has a non-empty `prodid`. */
-const isCompleteCalendar = (calendar: Partial<Types.VCalendar>): calendar is Types.VCalendar =>
+const isCompleteCalendar = (calendar: Partial<Model.VCalendar>): calendar is Model.VCalendar =>
   P.isTruthy(calendar.prodid);
 
 /** The value, or its error as an exception. */
@@ -56,7 +56,7 @@ const orThrow = <A>(result: Result.Result<A, BuildError>): A =>
   });
 
 /** What the event and to-do builders both set. */
-type SharedFields = Partial<Types.ActionProperties>;
+type SharedFields = Partial<Model.ActionProperties>;
 
 /**
  * The setters an event and a to-do share. `fields` is the component being
@@ -319,7 +319,7 @@ abstract class ComponentBuilder {
   /**
    * Add an alarm
    */
-  addAlarm(alarm: Types.VAlarm): this {
+  addAlarm(alarm: Model.VAlarm): this {
     if (!this.fields.alarms) {
       this.fields.alarms = [];
     }
@@ -331,7 +331,7 @@ abstract class ComponentBuilder {
    * Add a `DISPLAY` alarm firing at `trigger` (e.g. `-PT15M`), with an optional description.
    */
   addDisplayAlarm(trigger: string, description?: string): this {
-    const alarm: Types.VAlarm = { component: "VALARM", action: "DISPLAY", trigger };
+    const alarm: Model.VAlarm = { component: "VALARM", action: "DISPLAY", trigger };
     return this.addAlarm(description === undefined ? alarm : { ...alarm, description });
   }
 }
@@ -342,7 +342,7 @@ abstract class ComponentBuilder {
  * @since 0.1.0
  */
 export class EventBuilder extends ComponentBuilder {
-  protected readonly fields: Partial<Types.VEvent> = {
+  protected readonly fields: Partial<Model.VEvent> = {
     component: "VEVENT",
   };
 
@@ -396,7 +396,7 @@ export class EventBuilder extends ComponentBuilder {
  * @since 0.1.0
  */
 export class TodoBuilder extends ComponentBuilder {
-  protected readonly fields: Types.VTodo = {
+  protected readonly fields: Model.VTodo = {
     component: "VTODO",
   };
 
@@ -435,7 +435,7 @@ export class TodoBuilder extends ComponentBuilder {
   /**
    * The to-do. Nothing in it is required, so this cannot fail.
    */
-  build(): Types.VTodo {
+  build(): Model.VTodo {
     return this.fields;
   }
 }
@@ -446,7 +446,7 @@ export class TodoBuilder extends ComponentBuilder {
  * @since 0.1.0
  */
 export class CalendarBuilder {
-  private calendar: Partial<Types.VCalendar> = {
+  private calendar: Partial<Model.VCalendar> = {
     component: "VCALENDAR",
     version: "2.0",
   };
@@ -560,7 +560,7 @@ export class CalendarBuilder {
   /**
    * Add an event to the calendar
    */
-  addEvent(event: Types.VEvent): this {
+  addEvent(event: Model.VEvent): this {
     if (!this.calendar.events) {
       this.calendar.events = [];
     }
@@ -585,7 +585,7 @@ export class CalendarBuilder {
   /**
    * Add a todo to the calendar
    */
-  addTodo(todo: Types.VTodo): this {
+  addTodo(todo: Model.VTodo): this {
     if (!this.calendar.todos) {
       this.calendar.todos = [];
     }
@@ -605,7 +605,7 @@ export class CalendarBuilder {
   /**
    * Add a journal entry to the calendar
    */
-  addJournal(journal: Types.VJournal): this {
+  addJournal(journal: Model.VJournal): this {
     if (!this.calendar.journals) {
       this.calendar.journals = [];
     }
@@ -616,7 +616,7 @@ export class CalendarBuilder {
   /**
    * Add free/busy information to the calendar
    */
-  addFreeBusy(freebusy: Types.VFreeBusy): this {
+  addFreeBusy(freebusy: Model.VFreeBusy): this {
     this.calendar.freebusys = [...(this.calendar.freebusys ?? []), freebusy];
     return this;
   }
@@ -624,7 +624,7 @@ export class CalendarBuilder {
   /**
    * Add a timezone to the calendar
    */
-  addTimezone(timezone: Types.VTimezone): this {
+  addTimezone(timezone: Model.VTimezone): this {
     if (!this.calendar.timezones) {
       this.calendar.timezones = [];
     }
@@ -636,7 +636,7 @@ export class CalendarBuilder {
    * The calendar, or a {@link BuildError} if `prodid` is missing or empty, or
    * an event given to `event()` was incomplete.
    */
-  build(): Result.Result<Types.VCalendar, BuildError> {
+  build(): Result.Result<Model.VCalendar, BuildError> {
     return Option.match(this.incomplete, {
       onSome: Result.fail,
       onNone: () =>
@@ -652,7 +652,7 @@ export class CalendarBuilder {
    * The calendar. Throws the {@link BuildError} of `build()`, so use it only
    * where `prodid` and the start of every event are certain.
    */
-  buildUnsafe(): Types.VCalendar {
+  buildUnsafe(): Model.VCalendar {
     return orThrow(this.build());
   }
 

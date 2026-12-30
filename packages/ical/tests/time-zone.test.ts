@@ -4,14 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
-import {
-  parseResult,
-  TimeZone,
-  type Observance,
-  type Value,
-  type VCalendar,
-  type VTimezone,
-} from "../src/index.ts";
+import { type Model, Parser, TimeZone, type Value } from "../src/index.ts";
 import { runResult } from "./helpers/effect.ts";
 
 const minute = 60_000;
@@ -25,8 +18,8 @@ const zoneOf = (name: string): TimeZone.TimeZone => {
   return zone.value;
 };
 
-const definitionOf = (tzid: string, observances: string): VTimezone => {
-  const calendar = parseResult(
+const definitionOf = (tzid: string, observances: string): Model.VTimezone => {
+  const calendar = Parser.parseResult(
     `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\nBEGIN:VTIMEZONE\nTZID:${tzid}\n${observances}\nEND:VTIMEZONE\nEND:VCALENDAR\n`,
   );
   assert(Result.isSuccess(calendar));
@@ -35,7 +28,7 @@ const definitionOf = (tzid: string, observances: string): VTimezone => {
   return definition;
 };
 
-const definedBy = (definition: VTimezone): TimeZone.TimeZone => {
+const definedBy = (definition: Model.VTimezone): TimeZone.TimeZone => {
   const zone = TimeZone.fromVTimezone(definition);
   assert(Result.isSuccess(zone));
   return zone.success;
@@ -169,14 +162,14 @@ describe("fromVTimezone", () => {
     expect(own.offsetAt(instant("2050-01-01T00:00:00Z"))).toBe(hour);
   });
 
-  it.each<[string, string, Partial<Observance>]>([
+  it.each<[string, string, Partial<Model.Observance>]>([
     ["an offset that is none", "TZOFFSETTO", { tzoffsetto: "one hour" }],
     ["a start in UTC", "not a local time", { dtstart: "20240101T000000Z" }],
     ["a rule for every second", "more than once a day", { rrule: "FREQ=SECONDLY" }],
     ["a rule for many times a day", "more than once a day", { rrule: "FREQ=YEARLY;BYHOUR=1,2" }],
     ["a rule without a meaning", "BYWEEKNO", { rrule: "FREQ=MONTHLY;BYWEEKNO=2" }],
   ])("refuses %s", (_, message, change) => {
-    const definition: VTimezone = {
+    const definition: Model.VTimezone = {
       component: "VTIMEZONE",
       tzid: "Office",
       standard: [
@@ -272,8 +265,8 @@ describe("toUtc", () => {
 });
 
 describe("withCalendar", () => {
-  const broken: VTimezone = { component: "VTIMEZONE", tzid: "Europe/Paris" };
-  const calendar: VCalendar = {
+  const broken: Model.VTimezone = { component: "VTIMEZONE", tzid: "Europe/Paris" };
+  const calendar: Model.VCalendar = {
     component: "VCALENDAR",
     version: "2.0",
     prodid: "x",
@@ -319,7 +312,7 @@ it("gives the wall-clock time of an instant", () => {
 });
 
 /** The changes a definition has, as `from to start rule`. */
-const changesOf = ({ standard = [], daylight = [] }: VTimezone) =>
+const changesOf = ({ standard = [], daylight = [] }: Model.VTimezone) =>
   Arr.map([...standard, ...daylight], ({ dtstart, tzoffsetfrom, tzoffsetto, rrule }) =>
     Arr.join(
       [tzoffsetfrom, tzoffsetto, dtstart, rrule].map((part) => part ?? ""),
@@ -384,7 +377,7 @@ describe("toVTimezone", () => {
 });
 
 describe("addVTimezones", () => {
-  const calendar: VCalendar = {
+  const calendar: Model.VCalendar = {
     component: "VCALENDAR",
     version: "2.0",
     prodid: "x",

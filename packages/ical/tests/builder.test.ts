@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { createCalendar, createEvent, createTodo, CalendarBuilder } from "../src/builder";
-import { parseResult } from "../src/parser";
+import { createCalendar, createEvent, createTodo, CalendarBuilder } from "../src/Builder.ts";
+import { parseResult } from "../src/Parser.ts";
 import { failureTag } from "./helpers/effect.ts";
 
 /** The message of the error, or nothing for a success. */

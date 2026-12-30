@@ -2,9 +2,9 @@ import { describe, it, expect } from "vite-plus/test";
 import { pipe } from "effect/Function";
 import * as Schema from "effect/Schema";
 import { runTest } from "./helpers/effect.ts";
-import * as Calendar from "../src/Calendar";
-import * as Event from "../src/Event";
-import * as Todo from "../src/Todo";
+import * as Calendar from "../src/Calendar.ts";
+import * as Event from "../src/Event.ts";
+import * as Todo from "../src/Todo.ts";
 
 describe("Effect-style API", () => {
   describe("Calendar", () => {

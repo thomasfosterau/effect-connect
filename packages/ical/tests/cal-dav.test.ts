@@ -9,8 +9,8 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 import * as CalDav from "../src/CalDav.ts";
-import { encodeSync } from "../src/encoder.ts";
-import type { VCalendar, VEvent } from "../src/types.ts";
+import { encodeSync } from "../src/Encoder.ts";
+import type { VCalendar, VEvent } from "../src/Model.ts";
 import { fail, found, multistatus, origin, refused, succeed } from "./helpers/dav.ts";
 
 const work = `${origin}/cal/work/`;

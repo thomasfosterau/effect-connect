@@ -14,14 +14,14 @@ import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import type * as ContentLine from "../ContentLine.ts";
-import type * as Types from "../types.ts";
+import type * as Model from "../Model.ts";
 import { float } from "./valueText.ts";
 
 const geo = /*#__PURE__*/ Compiler.jit(
   /*#__PURE__*/ Parser.allConsuming(
     /*#__PURE__*/ Parser.seqWith(
       [float, /*#__PURE__*/ Token.literal(";"), float],
-      (lat, _, lon): Types.Geo => ({ lat, lon }),
+      (lat, _, lon): Model.Geo => ({ lat, lon }),
     ),
   ),
 );
@@ -69,7 +69,7 @@ export const readStructure = ({
   name,
   value,
   parameters,
-}: Line): Option.Option<Types.Geo | Types.FreeBusyPeriods> =>
+}: Line): Option.Option<Model.Geo | Model.FreeBusyPeriods> =>
   name === "GEO"
     ? Result.getSuccess(Parser.parse(geo, value))
     : name === "FREEBUSY"
@@ -82,22 +82,22 @@ export const readStructure = ({
         }))
       : Option.none();
 
-export const geoText = ({ lat, lon }: Types.Geo): string => `${coordinate(lat)};${coordinate(lon)}`;
+export const geoText = ({ lat, lon }: Model.Geo): string => `${coordinate(lat)};${coordinate(lon)}`;
 
-export const periodsText = (entry: Types.FreeBusyPeriods): string =>
+export const periodsText = (entry: Model.FreeBusyPeriods): string =>
   Arr.join(
     Arr.map(entry.periods, ({ start, end }) => `${start}/${end}`),
     ",",
   );
 
-export const isFreeBusyPeriods = (value: unknown): value is Types.FreeBusyPeriods =>
+export const isFreeBusyPeriods = (value: unknown): value is Model.FreeBusyPeriods =>
   P.hasProperty(value, "periods");
 
-export const isGeo = (value: unknown): value is Types.Geo => P.hasProperty(value, "lat");
+export const isGeo = (value: unknown): value is Model.Geo => P.hasProperty(value, "lat");
 
 /** The parameters of a `FREEBUSY` line: those kept from the line it was read from, and its type. */
 export const periodsParameters = (
-  { type }: Types.FreeBusyPeriods,
+  { type }: Model.FreeBusyPeriods,
   kept: ReadonlyArray<ContentLine.Parameter>,
 ): ReadonlyArray<ContentLine.Parameter> =>
   type === undefined

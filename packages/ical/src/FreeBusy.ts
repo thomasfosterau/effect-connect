@@ -17,7 +17,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Occurrences from "./internal/occurrences.ts";
 import * as TimeZone from "./TimeZone.ts";
-import type * as Types from "./types.ts";
+import type * as Model from "./Model.ts";
 import * as Value from "./Value.ts";
 
 /** Weakest first: where periods overlap, the last of these is what counts. */
@@ -153,7 +153,7 @@ const endOf = (
  * @since 0.16.0
  */
 export const read = Effect.fn("FreeBusy.read")(function* (
-  component: Types.VFreeBusy,
+  component: Model.VFreeBusy,
   options?: TimeZone.ToUtcOptions,
 ) {
   const { freebusy: entries = [], ...others } = component;
@@ -204,10 +204,10 @@ const clip =
  *
  * @example
  * ```ts
- * import { FreeBusy, TimeZone, type VCalendar } from "@thomasfosterau/effect-ical"
+ * import { FreeBusy, type Model, TimeZone } from "@thomasfosterau/effect-ical"
  * import * as DateTime from "effect/DateTime"
  *
- * const thisWeek = (calendar: VCalendar) =>
+ * const thisWeek = (calendar: Model.VCalendar) =>
  *   FreeBusy.fromCalendar(calendar, {
  *     from: DateTime.makeUnsafe("2024-01-15T00:00:00Z"),
  *     to: DateTime.makeUnsafe("2024-01-22T00:00:00Z"),
@@ -218,7 +218,7 @@ const clip =
  * @since 0.16.0
  */
 export const fromCalendar = Effect.fn("FreeBusy.fromCalendar")(function* (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   options: Options,
 ) {
   const { todos: _todos, journals: _journals, ...events } = calendar;
@@ -247,7 +247,7 @@ export const fromCalendar = Effect.fn("FreeBusy.fromCalendar")(function* (
  * @since 0.16.0
  */
 export interface MakeOptions extends Pick<
-  Types.VFreeBusy,
+  Model.VFreeBusy,
   "organizer" | "attendee" | "url" | "parameters"
 > {
   readonly uid: string;
@@ -269,11 +269,11 @@ const textOf = (property: string, instant: DateTime.DateTime) =>
  *
  * @example
  * ```ts
- * import { FreeBusy, TimeZone, type VCalendar } from "@thomasfosterau/effect-ical"
+ * import { FreeBusy, type Model, TimeZone } from "@thomasfosterau/effect-ical"
  * import * as DateTime from "effect/DateTime"
  * import * as Effect from "effect/Effect"
  *
- * const answer = Effect.fn(function* (calendar: VCalendar, from: DateTime.Utc, to: DateTime.Utc) {
+ * const answer = Effect.fn(function* (calendar: Model.VCalendar, from: DateTime.Utc, to: DateTime.Utc) {
  *   const local = TimeZone.fromZone(DateTime.zoneMakeLocal())
  *   const busy = yield* FreeBusy.fromCalendar(calendar, { from, to, local })
  *   return yield* FreeBusy.make(busy, { uid: "1@example.com", from, to })
@@ -290,7 +290,7 @@ export const make = Effect.fn("FreeBusy.make")(function* (
   const freebusy = yield* Effect.forEach(
     Arr.filter(types, (type) => Arr.some(busy, (period) => period.type === type)),
     Effect.fn(function* (type) {
-      const entry: Types.FreeBusyPeriods = {
+      const entry: Model.FreeBusyPeriods = {
         type,
         periods: yield* Effect.forEach(
           Arr.filter(busy, (period) => period.type === type),
@@ -306,7 +306,7 @@ export const make = Effect.fn("FreeBusy.make")(function* (
     }),
     { concurrency: 1 },
   );
-  const component: Types.VFreeBusy = {
+  const component: Model.VFreeBusy = {
     ...others,
     component: "VFREEBUSY",
     uid,

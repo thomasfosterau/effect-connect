@@ -29,7 +29,7 @@ import * as DavSync from "../../src/DavSync.ts";
 import * as FreeBusy from "../../src/FreeBusy.ts";
 import * as Itip from "../../src/Itip.ts";
 import * as TimeZone from "../../src/TimeZone.ts";
-import type { VCalendar, VEvent } from "../../src/types.ts";
+import type { VCalendar, VEvent } from "../../src/Model.ts";
 import * as VCard from "../../src/VCard.ts";
 import * as WebDav from "../../src/WebDav.ts";
 import { runTest } from "../helpers/effect.ts";
