@@ -105,6 +105,26 @@ describe("calendars", () => {
     expect(sent[1]?.body).toContain('<C:comp name="VTODO"/>');
   });
 
+  it("makes one with MKCOL where fetch refuses MKCALENDAR, as Cloudflare Workers' does", async () => {
+    const { sent } = await succeed(
+      [
+        new TypeError("Invalid HTTP method string: MKCALENDAR"),
+        new Response(null, { status: 201 }),
+      ],
+      CalDav.makeCalendar("/cal/new/"),
+    );
+    expect(Arr.map(sent, ({ method }) => method)).toEqual(["MKCALENDAR", "MKCOL"]);
+  });
+
+  it("does not try MKCOL when the network fails", async () => {
+    const { error, sent } = await fail(
+      new TypeError("fetch failed"),
+      CalDav.makeCalendar("/cal/new/"),
+    );
+    expect(error).toMatchObject({ _tag: "HttpClientError" });
+    expect(sent).toHaveLength(1);
+  });
+
   it("does not try MKCOL after another refusal", async () => {
     const { error, sent } = await fail(
       new Response(null, { status: 403 }),

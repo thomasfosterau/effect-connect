@@ -17,6 +17,7 @@
     "@thomasfosterau/effect-connect-resend": "workspace:*",
     "@thomasfosterau/effect-connect-twilio": "workspace:*",
     "@thomasfosterau/effect-connect-webpush": "workspace:*",
+    "@thomasfosterau/effect-ical": "workspace:*",
     "@types/react": "catalog:",
     "effect": "catalog:",
     "react": "catalog:",

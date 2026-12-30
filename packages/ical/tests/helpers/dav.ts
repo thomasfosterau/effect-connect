@@ -5,6 +5,7 @@
 
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
@@ -14,9 +15,12 @@ import { runTest } from "./effect.ts";
 
 export const origin = "https://dav.example.com";
 
+/** What a request gets: a response, or the error that `fetch` rejects with. */
+type Answer = Response | Error;
+
 /** Runs an operation against a server that answers with these in turn, and gives what was sent. */
 const run = async <A, E>(
-  responses: Response | ReadonlyArray<Response>,
+  responses: Answer | ReadonlyArray<Answer>,
   operation: Effect.Effect<A, E, WebDav.WebDav>,
 ) => {
   const sent: Array<{
@@ -26,15 +30,21 @@ const run = async <A, E>(
     readonly body: string;
   }> = [];
   const client = HttpClient.make((request) =>
-    Effect.sync(() => {
-      const response = [responses].flat()[sent.length] ?? new Response("", { status: 500 });
+    Effect.suspend(() => {
+      const answer = [responses].flat()[sent.length] ?? new Response("", { status: 500 });
       sent.push({
         method: request.method,
         url: request.url,
         headers: { ...request.headers },
         body: P.isTagged(request.body, "Raw") ? String(request.body.body) : "",
       });
-      return HttpClientResponse.fromWeb(request, response);
+      return P.isError(answer)
+        ? Effect.fail(
+            new HttpClientError.HttpClientError({
+              reason: new HttpClientError.TransportError({ request, cause: answer }),
+            }),
+          )
+        : Effect.succeed(HttpClientResponse.fromWeb(request, answer));
     }),
   );
   const result = await runTest(
@@ -48,7 +58,7 @@ const run = async <A, E>(
 };
 
 export const succeed = async <A, E>(
-  responses: Response | ReadonlyArray<Response>,
+  responses: Answer | ReadonlyArray<Answer>,
   operation: Effect.Effect<A, E, WebDav.WebDav>,
 ) => {
   const { result, sent } = await run(responses, operation);
@@ -57,7 +67,7 @@ export const succeed = async <A, E>(
 };
 
 export const fail = async <A, E>(
-  responses: Response | ReadonlyArray<Response>,
+  responses: Answer | ReadonlyArray<Answer>,
   operation: Effect.Effect<A, E, WebDav.WebDav>,
 ) => {
   const { result, sent } = await run(responses, operation);

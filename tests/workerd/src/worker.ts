@@ -40,6 +40,9 @@ import { ReactEmail } from "@thomasfosterau/effect-connect-react-email";
 import * as DavStore from "@thomasfosterau/effect-connect/DavStore";
 import * as WebDavClient from "@thomasfosterau/effect-connect/WebDavClient";
 import * as CalDav from "@thomasfosterau/effect-connect/CalDav";
+import * as IcalCalDav from "@thomasfosterau/effect-ical/CalDav";
+import type { DavXmlError } from "@thomasfosterau/effect-ical/DavXml";
+import * as IcalWebDav from "@thomasfosterau/effect-ical/WebDav";
 import * as Jmap from "@thomasfosterau/effect-connect/Jmap";
 import * as JmapMail from "@thomasfosterau/effect-connect/JmapMail";
 import * as CardDav from "@thomasfosterau/effect-connect/CardDav";
@@ -504,6 +507,20 @@ const queriesCalDav = (env: Env) =>
     );
   }).pipe(Effect.provide(FetchHttpClient.layer));
 
+/** effect-ical's client, which asks with MKCALENDAR first: workerd refuses to send it, so the calendar is made by extended MKCOL. */
+const makesIcalCalendar = (env: Env) =>
+  Effect.gen(function* () {
+    yield* IcalCalDav.makeCalendar("ical/garden/", { displayName: "Garden" });
+    const made = yield* requestsSeenKey(env, "dav-ical-MKCOL");
+    yield* expectThat(made === "1", "one MKCOL should reach the origin");
+  }).pipe(
+    Effect.provide(
+      IcalWebDav.layer({ baseUrl: "https://dav.example.test/dav/" }).pipe(
+        Layer.provide(FetchHttpClient.layer),
+      ),
+    ),
+  );
+
 /** An address book made by extended MKCOL and an addressbook-query REPORT through workerd's `fetch`, the contact parsed as vCard. */
 const queriesCardDav = (env: Env) =>
   Effect.gen(function* () {
@@ -629,6 +646,8 @@ const scenario = (
     | Errors.PushSendError
     | Errors.EmailTemplateError
     | WebDavClient.WebDavError
+    | IcalWebDav.DavError
+    | DavXmlError
     | Jmap.JmapError
   >,
 ) => ({
@@ -674,4 +693,5 @@ export const webDavServer = scenario(servesWebDav);
 export const calDav = scenario(queriesCalDav);
 export const jmap = scenario(sendsJmap);
 export const jmapPush = scenario(hearsJmapPush);
+export const icalCalendar = scenario(makesIcalCalendar);
 export const cardDav = scenario(queriesCardDav);

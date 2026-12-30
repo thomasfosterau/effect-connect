@@ -744,6 +744,9 @@ importers:
       '@thomasfosterau/effect-connect-webpush':
         specifier: workspace:*
         version: link:../../packages/webpush
+      '@thomasfosterau/effect-ical':
+        specifier: workspace:*
+        version: link:../../packages/ical
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3

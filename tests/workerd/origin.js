@@ -108,9 +108,11 @@ const area = (url) =>
     ? "cal-"
     : url.pathname.startsWith("/dav/card/")
       ? "card-"
-      : "";
+      : url.pathname.startsWith("/dav/ical/")
+        ? "ical-"
+        : "";
 
-/** A WebDAV collection at `/dav/`: counts each method under `dav-<METHOD>` (`dav-cal-` under `/dav/cal/`, `dav-card-` under `/dav/card/`), makes a collection, lists one file in it, and answers a report with one event or one card. */
+/** A WebDAV collection at `/dav/`: counts each method under `dav-<METHOD>` (`dav-cal-` under `/dav/cal/`, `dav-card-` under `/dav/card/`, `dav-ical-` under `/dav/ical/`), makes a collection, lists one file in it, and answers a report with one event or one card. */
 const dav = (request, url) => {
   const key = `dav-${area(url)}${request.method}`;
   seen[key] = (seen[key] ?? 0) + 1;
