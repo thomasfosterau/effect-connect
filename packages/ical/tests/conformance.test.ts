@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as Conformance from "../src/Conformance.ts";
-import { parseResult } from "../src/parser.ts";
+import { parseResult } from "../src/Parser.ts";
 import * as VCard from "../src/VCard.ts";
 import { runOutcome, runTest } from "./helpers/effect.ts";
 

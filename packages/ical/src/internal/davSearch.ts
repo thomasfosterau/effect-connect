@@ -18,11 +18,12 @@ import * as Str from "effect/String";
 import * as ContentLine from "../ContentLine.ts";
 import type * as DavXml from "../DavXml.ts";
 import * as Occurrences from "./occurrences.ts";
-import * as Parser from "../parser.ts";
+import * as Parser from "../Parser.ts";
+import { parseTree } from "./parser.ts";
 import * as Scheduled from "./scheduled.ts";
 import { isDate, type RecurrenceError, type Start } from "./starts.ts";
 import * as TimeZone from "../TimeZone.ts";
-import type * as Types from "../types.ts";
+import type * as Model from "../Model.ts";
 import * as Value from "../Value.ts";
 
 /** A filter that cannot be used: it is wrong, or needs a collation that is not here. */
@@ -133,8 +134,8 @@ type Failure = RecurrenceError | TimeZone.TimeZoneError | Value.ValueError;
 
 /** An object to look at, and the zone of its times without one. */
 export interface CalendarObject {
-  readonly calendar: Types.VCalendar;
-  readonly tree: Types.UnknownComponent;
+  readonly calendar: Model.VCalendar;
+  readonly tree: Model.UnknownComponent;
   readonly local: TimeZone.TimeZone;
 }
 
@@ -143,15 +144,15 @@ export const parseObject = (
   local: TimeZone.TimeZone,
 ): Result.Result<CalendarObject, Parser.ParseError> =>
   Result.map(
-    Result.all({ calendar: Parser.parseResult(text), tree: Parser.parseTree(text) }),
+    Result.all({ calendar: Parser.parseResult(text), tree: parseTree(text) }),
     (parsed) => ({ ...parsed, local }),
   );
 
-type Timed = Scheduled.Scheduled | Types.VFreeBusy;
+type Timed = Scheduled.Scheduled | Model.VFreeBusy;
 
 /** A component as its lines, and as the model has it where that has times. */
 interface Subject {
-  readonly lines: Types.UnknownComponent;
+  readonly lines: Model.UnknownComponent;
   readonly timed: Option.Option<Timed>;
   /** The component that an alarm is in. */
   readonly parent: Option.Option<Subject>;
@@ -162,7 +163,7 @@ const readOptions = ({ local }: CalendarObject) => ({ local, unknownAsFloating: 
 const occurrencesOf = (object: CalendarObject, { from, to }: Span) =>
   Occurrences.occurrences(object.calendar, { from, to, ...readOptions(object) });
 
-const typedOf = (calendar: Types.VCalendar): ReadonlyArray<Timed> => [
+const typedOf = (calendar: Model.VCalendar): ReadonlyArray<Timed> => [
   ...Scheduled.componentsOf(calendar),
   ...(calendar.freebusys ?? []),
 ];
@@ -208,7 +209,7 @@ const isBetween = ({ from, to }: Span, start: DateTime.Utc, end: DateTime.Utc): 
   DateTime.isLessThanOrEqualTo(from, end) && DateTime.isGreaterThan(to, start);
 
 /** A to-do without a start (RFC 4791 §9.9). */
-const isTodoIn = Effect.fn(function* (object: CalendarObject, todo: Types.VTodo, span: Span) {
+const isTodoIn = Effect.fn(function* (object: CalendarObject, todo: Model.VTodo, span: Span) {
   const first = (property: string) => Effect.map(instantsOf(object, todo, property), Arr.head);
   const due = yield* first("DUE");
   if (Option.isSome(due)) {
@@ -227,7 +228,7 @@ const isTodoIn = Effect.fn(function* (object: CalendarObject, todo: Types.VTodo,
 
 const isFreeBusyIn = Effect.fn(function* (
   object: CalendarObject,
-  component: Types.VFreeBusy,
+  component: Model.VFreeBusy,
   span: Span,
 ) {
   const [start] = yield* instantsOf(object, component, "DTSTART");
@@ -271,7 +272,7 @@ const millisOf = (duration: Value.IsoDuration): number =>
 
 const decodeDuration = /*#__PURE__*/ Schema.decodeResult(Value.IsoDurationFromString);
 
-const lineOf = ({ properties }: Types.UnknownComponent, name: string) =>
+const lineOf = ({ properties }: Model.UnknownComponent, name: string) =>
   Arr.findFirst(properties, (line) => line.name === name);
 
 const durationIn = (text: string): Option.Option<number> =>

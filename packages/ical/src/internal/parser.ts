@@ -1,9 +1,8 @@
 /**
- * Parse iCalendar (RFC 5545) text into the plain {@link Types.VCalendar}
+ * Parse iCalendar (RFC 5545) text into the plain {@link Model.VCalendar}
  * object model.
  *
- * The parser is a pure function returning a `Result` (`parseResult`), with an
- * `Effect` wrapper (`parse`) for use inside Effect programs. Content lines are
+ * `Parser` and its streaming parser share this. Content lines are
  * unfolded (RFC 5545 §3.1), component names are matched whatever their case,
  * property names are lower-cased into field names,
  * and the properties that may repeat (`ATTENDEE`, `CATEGORIES`, `EXDATE`, …)
@@ -13,14 +12,11 @@
  * `FREEBUSY` are read into structures. Other values are kept
  * verbatim: dates, durations and recurrence rules are not decoded. Parameters
  * of the typed fields (`DTSTART;TZID=…`, `ATTENDEE;CN=…`) are kept in each
- * component's `parameters` (see {@link Types.FieldParameters}). Properties a
+ * component's `parameters` (see {@link Model.FieldParameters}). Properties a
  * component does not type are kept, as read, in its `extra`, and
  * sub-components of a type the model does not hold there in its
- * `components` (see {@link Types.Preserved}), so `encode(parse(text))` loses
+ * `components` (see {@link Model.Preserved}), so `encode(parse(text))` loses
  * nothing.
- *
- * What `parser.ts` exports beyond `ParseError`, `parse` and `parseResult` is
- * internal: the streaming parser shares it.
  *
  * @module
  * @since 0.1.0
@@ -32,7 +28,6 @@ import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as Arr from "effect/Array";
 import * as Data from "effect/Data";
-import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -40,7 +35,7 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import * as ContentLine from "./ContentLine.ts";
+import * as ContentLine from "../ContentLine.ts";
 import {
   fieldName,
   isArrayProperty,
@@ -51,9 +46,9 @@ import {
   isTextProperty,
   isTypedProperty,
   subComponents,
-} from "./internal/properties.ts";
-import { readStructure } from "./internal/structures.ts";
-import type * as Types from "./types.ts";
+} from "./properties.ts";
+import { readStructure } from "./structures.ts";
+import type * as Model from "../Model.ts";
 
 /**
  * The parser's failure: the input is not a well-formed `VCALENDAR` (no
@@ -74,8 +69,6 @@ import type * as Types from "./types.ts";
  * 1-based) locate where that line starts in the input: the line without a
  * `:`, or the `BEGIN` line of a component that is never closed. Lines are
  * counted at each `\n`, as the parser splits them.
- *
- * @since 0.1.0
  */
 export class ParseError extends Schema.TaggedError<ParseError, { readonly brand: unique symbol }>()(
   "ParseError",
@@ -103,8 +96,6 @@ type Position = ContentLine.Position;
 /**
  * One content line: `NAME[;PARAM=VALUE]*:VALUE`, with the name upper-cased
  * (and prefixed by its group, if it has one) and its parameters in order.
- *
- * @since 0.16.0
  */
 export interface NameValue {
   readonly name: string;
@@ -118,22 +109,22 @@ export interface NameValue {
 type PropertyValue = Item | ReadonlyArray<Item>;
 
 /** One value of a property. */
-type Item = string | number | Types.Geo | Types.FreeBusyPeriods;
+type Item = string | number | Model.Geo | Model.FreeBusyPeriods;
 
 /**
  * One field of a parsed component: a property, a sub-component list, or one
- * of the {@link Types.Preserved} fields.
+ * of the {@link Model.Preserved} fields.
  */
 type FieldValue =
   | PropertyValue
   | ReadonlyArray<RawComponent>
-  | Types.FieldParameters
+  | Model.FieldParameters
   | ReadonlyArray<ContentLine.ContentLine>
-  | ReadonlyArray<Types.UnknownComponent>;
+  | ReadonlyArray<Model.UnknownComponent>;
 
 /**
  * A parsed component: its properties by field name, plus sub-component fields
- * and the {@link Types.Preserved} fields.
+ * and the {@link Model.Preserved} fields.
  */
 interface RawComponent {
   readonly [field: string]: FieldValue;
@@ -142,27 +133,22 @@ interface RawComponent {
 /**
  * A parsed component (as the model's fields, and verbatim), its direct
  * children and the index of its `END` line.
- *
- * @since 0.16.0
  */
 export interface ParsedComponent {
   readonly component: RawComponent;
-  readonly raw: Types.UnknownComponent;
+  readonly raw: Model.UnknownComponent;
   readonly componentType: string;
   readonly children: ReadonlyArray<ParsedComponent>;
 }
 
 /**
  * One step along a component's own lines: a property, or a whole child.
- *
- * @since 0.16.0
  */
 export type Step = Data.TaggedEnum<{
   Property: { readonly line: NameValue };
   Child: { readonly parsed: ParsedComponent };
 }>;
 
-/** @since 0.16.0 */
 export const Step = /*#__PURE__*/ Data.taggedEnum<Step>();
 
 /**
@@ -203,8 +189,6 @@ const parseLegacyLine = (line: string): Result.Result<NameValue, ParseError> =>
  * Parse a content line into its upper-cased name, its parameters and its
  * value: with `ContentLine.parse` (so a quoted `:` in a parameter value stays
  * in the parameter), falling back to {@link parseLegacyLine}.
- *
- * @since 0.16.0
  */
 export const parseContentLine = (line: string): Result.Result<NameValue, ParseError> =>
   Result.match(ContentLine.parse(line), {
@@ -257,14 +241,14 @@ const isTypedLine = (componentType: string): ((line: NameValue) => boolean) => {
 
 /**
  * The parameters of a component's typed property lines, by field (see
- * {@link Types.FieldParameters}): the held line's for a single-valued
+ * {@link Model.FieldParameters}): the held line's for a single-valued
  * property, every line's for a repeatable one, and only the fields where some
  * line carried parameters.
  */
 const fieldParameters = (
   componentType: string,
   lines: ReadonlyArray<NameValue>,
-): Types.FieldParameters => {
+): Model.FieldParameters => {
   const isArray = isArrayProperty(componentType);
   return R.filter(
     R.map(
@@ -336,7 +320,7 @@ const isRepeat = (
 };
 
 /**
- * The {@link Types.Preserved} fields of a component, each set only when
+ * The {@link Model.Preserved} fields of a component, each set only when
  * non-empty: its typed fields' `parameters`, the property lines that no field
  * holds, as read (`extra`), and its children of a type it does not hold in a
  * field, verbatim (`components`).
@@ -346,7 +330,7 @@ const preserved = (
   held: ReadonlyArray<NameValue>,
   extra: ReadonlyArray<NameValue>,
   children: ReadonlyArray<ParsedComponent>,
-): Types.Preserved => {
+): Model.Preserved => {
   const parameters = fieldParameters(componentType, held);
   // One `getSomes` per field: each record is homogeneous in its value type.
   return {
@@ -371,7 +355,7 @@ const verbatim = (
   componentType: string,
   lines: ReadonlyArray<NameValue>,
   children: ReadonlyArray<ParsedComponent>,
-): Types.UnknownComponent => ({
+): Model.UnknownComponent => ({
   component: componentType,
   properties: Arr.map(lines, ({ content }) => content),
   ...R.getSomes({ components: nonEmpty(Arr.map(children, ({ raw }) => raw)) }),
@@ -414,16 +398,12 @@ const propertiesOf = (steps: ReadonlyArray<Step>): ReadonlyArray<NameValue> =>
 
 /**
  * The input's lines, each parsed once.
- *
- * @since 0.16.0
  */
 export type Contents = ReadonlyArray<ReturnType<typeof parseContentLine>>;
 
 /**
  * The component type a `BEGIN` or `END` line names, upper-cased: names are
  * case-insensitive (RFC 5545 §2).
- *
- * @since 0.16.0
  */
 export const componentName = ({ value }: NameValue): string => Str.toUpperCase(value.trim());
 
@@ -482,15 +462,11 @@ const MAX_DEPTH = 100;
 
 /**
  * The {@link ParseError} fields that locate the line at an index.
- *
- * @since 0.16.0
  */
 export type Locate = (index: number) => Partial<Position>;
 
 /**
  * A component of these lines and children.
- *
- * @since 0.16.0
  */
 export const assemble = (
   componentType: string,
@@ -522,8 +498,6 @@ export const assemble = (
  * its lines are read as its parent's own. A line without a `:` fails the
  * component; reaching the end of the input fails it as unclosed, and nesting
  * deeper than {@link MAX_DEPTH} fails the calendar.
- *
- * @since 0.16.0
  */
 export const reader = (contents: Contents, locate: Locate) => {
   const ends = scanEnds(contents);
@@ -603,8 +577,6 @@ export const reader = (contents: Contents, locate: Locate) => {
  * Why a calendar never closes: the line its scan stopped at, or else its
  * `BEGIN` line, which `begin` locates. `offset` is the index in the input of
  * the first line that `locate` knows.
- *
- * @since 0.16.0
  */
 export const unclosed = (
   broken: Option.Option<readonly [index: number, error: ParseError]>,
@@ -642,8 +614,6 @@ const parseCalendar = (
 
 /**
  * Whether a line opens a calendar.
- *
- * @since 0.16.0
  */
 export const isCalendarBegin = (content: Contents[number]): boolean =>
   Result.match(content, {
@@ -660,13 +630,11 @@ const describeField = (value: FieldValue): string =>
   P.isString(value) || P.isNumber(value) ? String(value) : "[component]";
 
 /**
- * The {@link Types.VCalendar} lists that hold a calendar's children, those not empty.
- *
- * @since 0.16.0
+ * The {@link Model.VCalendar} lists that hold a calendar's children, those not empty.
  */
 export const componentLists = (
   children: ReadonlyArray<ParsedComponent>,
-): Pick<Types.VCalendar, "timezones" | "events" | "todos" | "journals" | "freebusys"> => {
+): Pick<Model.VCalendar, "timezones" | "events" | "todos" | "journals" | "freebusys"> => {
   const of = ofType(children);
   return {
     ...R.filter(
@@ -684,9 +652,7 @@ export const componentLists = (
 
 /**
  * Validate the parsed `VCALENDAR` and sort its children into the
- * {@link Types.VCalendar} component lists.
- *
- * @since 0.16.0
+ * {@link Model.VCalendar} component lists.
  */
 export const toCalendar = ({ component: calendar, children }: ParsedComponent) => {
   const version = calendar["version"];
@@ -732,7 +698,7 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
   // The parser does not validate component contents; it keeps every property
   // value verbatim (a CALSCALE other than GREGORIAN, an event without DTSTART)
   // and sorts components by their `BEGIN` type, as it always has.
-  return Result.succeed<Types.VCalendar>({
+  return Result.succeed<Model.VCalendar>({
     component: "VCALENDAR",
     prodid,
     version,
@@ -742,7 +708,7 @@ export const toCalendar = ({ component: calendar, children }: ParsedComponent) =
 };
 
 /** Parse the first calendar of an iCalendar string, before it is sorted into the model. */
-const parseFirst = (icalString: string): Result.Result<ParsedComponent, ParseError> => {
+export const parseFirst = (icalString: string): Result.Result<ParsedComponent, ParseError> => {
   const lines = ContentLine.unfold(icalString);
   const contents = Arr.map(lines, ({ text }) => parseContentLine(text));
   const locate: Locate = (index) =>
@@ -761,49 +727,6 @@ const parseFirst = (icalString: string): Result.Result<ParsedComponent, ParseErr
 
 /**
  * Parse an iCalendar string into its lines and components, as they are.
- *
- * @since 0.16.0
  */
-export const parseTree = (icalString: string): Result.Result<Types.UnknownComponent, ParseError> =>
+export const parseTree = (icalString: string): Result.Result<Model.UnknownComponent, ParseError> =>
   Result.map(parseFirst(icalString), ({ raw }) => raw);
-
-/**
- * Parse an iCalendar string into a {@link Types.VCalendar}, synchronously.
- *
- * Text before the first `BEGIN:VCALENDAR` and after its `END:VCALENDAR` is
- * ignored. Components of a type the model does not hold where they appear
- * are kept verbatim in their parent's `components`.
- *
- * @example
- * ```ts
- * import { parseResult } from "@thomasfosterau/effect-ical"
- * import * as Result from "effect/Result"
- *
- * const result = parseResult("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nEND:VCALENDAR\r\n")
- * if (Result.isSuccess(result)) {
- *   console.log(result.success.prodid) // "-//Example//EN"
- * }
- * ```
- *
- * @since 0.1.0
- */
-export const parseResult = (icalString: string): Result.Result<Types.VCalendar, ParseError> =>
-  Result.flatMap(parseFirst(icalString), toCalendar);
-
-/**
- * Parse an iCalendar string into a {@link Types.VCalendar}, failing with a
- * {@link ParseError}. The parse runs when the Effect runs.
- *
- * @example
- * ```ts
- * import { parse } from "@thomasfosterau/effect-ical"
- * import * as Effect from "effect/Effect"
- *
- * const program = parse("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nEND:VCALENDAR\r\n")
- * const calendar = await Effect.runPromise(program)
- * ```
- *
- * @since 0.1.0
- */
-export const parse = (icalString: string): Effect.Effect<Types.VCalendar, ParseError> =>
-  Effect.suspend(() => Effect.fromResult(parseResult(icalString)));

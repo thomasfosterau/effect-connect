@@ -382,10 +382,11 @@ export type Checks = [
 
 // ── ical ──────────────────────────────────────────────────────────────────
 
-export const calendar: Effect.Effect<Ical.VCalendar, Ical.ParseError> = Ical.parse("");
-export const calendarText: Effect.Effect<string, Ical.EncodeError> = Effect.flatMap(
+export const calendar: Effect.Effect<Ical.Model.VCalendar, Ical.Parser.ParseError> =
+  Ical.Parser.parse("");
+export const calendarText: Effect.Effect<string, Ical.Encoder.EncodeError> = Effect.flatMap(
   calendar.pipe(Effect.orDie),
-  Ical.encode,
+  Ical.Encoder.encode,
 );
 export type DtstartIsText = Assert<Equals<Ical.Event.Event["dtstart"], string>>;
 export type CalendarsNeedWebDav = Assert<

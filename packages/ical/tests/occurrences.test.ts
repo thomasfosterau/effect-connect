@@ -6,7 +6,7 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import { assert, describe, expect, it } from "vite-plus/test";
-import { parseResult, Recurrence, TimeZone, Value } from "../src/index.ts";
+import { Parser, Recurrence, TimeZone, Value } from "../src/index.ts";
 import { runResult } from "./helpers/effect.ts";
 
 const textOf = (value: Value.DateValue): string =>
@@ -18,7 +18,7 @@ const textOf = (value: Value.DateValue): string =>
 const berlin = TimeZone.fromZone(DateTime.zoneMakeNamedUnsafe("Europe/Berlin"));
 
 const calendarOf = (components: string) => {
-  const calendar = parseResult(
+  const calendar = Parser.parseResult(
     `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n${components}\nEND:VCALENDAR\n`,
   );
   assert(Result.isSuccess(calendar));

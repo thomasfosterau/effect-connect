@@ -1,6 +1,6 @@
 /**
  * The content lines each component encodes to, before they are formatted:
- * what the root encoder and the pipeable `Calendar`, `Event` and `Todo`
+ * what `Encoder` and the pipeable `Calendar`, `Event` and `Todo`
  * encoders share. Internal: not re-exported from the package index.
  *
  * @module
@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 import * as ContentLine from "../ContentLine.ts";
 import { fieldName, isTextProperty } from "./properties.ts";
 import { geoText, periodsParameters, periodsText } from "./structures.ts";
-import type * as Types from "../types.ts";
+import type * as Model from "../Model.ts";
 
 /** Content lines still to be formatted. */
 type Lines = ReadonlyArray<ContentLine.ContentLine>;
@@ -31,7 +31,7 @@ export type Encodable<T> = { readonly [K in keyof T]?: EncodableField<T[K]> | Un
 
 type EncodableField<V> =
   V extends ReadonlyArray<infer A>
-    ? ReadonlyArray<A extends Types.Component | Types.VAlarm ? Encodable<A> : A>
+    ? ReadonlyArray<A extends Model.Component | Model.VAlarm ? Encodable<A> : A>
     : V;
 
 /** A component's parameter list for one content line. */
@@ -69,9 +69,9 @@ const withValueType = (name: string, parameters: Parameters): Parameters =>
 /**
  * The property-line writers for one component, each escaping a TEXT value and
  * writing the parameters `parameters` keeps for its field (see
- * {@link Types.FieldParameters}).
+ * {@link Model.FieldParameters}).
  */
-const writers = (parameters: Types.FieldParameters = {}) => {
+const writers = (parameters: Model.FieldParameters = {}) => {
   const parametersOf = (name: string, index = 0): Parameters =>
     parameters[fieldName(name)]?.[index] ?? [];
   const line = (name: string, value: string, index = 0): ContentLine.ContentLine =>
@@ -105,10 +105,10 @@ const writers = (parameters: Types.FieldParameters = {}) => {
             ),
           ]
         : [],
-    geo: (value?: Types.Geo): Lines =>
+    geo: (value?: Model.Geo): Lines =>
       value === undefined ? [] : [contentLine("GEO", geoText(value), parametersOf("GEO"))],
     /** One `FREEBUSY` line per entry. */
-    freeBusy: (entries: ReadonlyArray<Types.FreeBusyPeriods> = []): Lines =>
+    freeBusy: (entries: ReadonlyArray<Model.FreeBusyPeriods> = []): Lines =>
       Arr.map(entries, (entry, index) =>
         contentLine(
           "FREEBUSY",
@@ -129,14 +129,14 @@ const block = (name: string, body: ReadonlyArray<Lines>): Lines => [
 ];
 
 /** A component's untyped property lines, verbatim. */
-const extraLines = (preserved: Encodable<Types.Preserved>): Lines => preserved.extra ?? [];
+const extraLines = (preserved: Encodable<Model.Preserved>): Lines => preserved.extra ?? [];
 
 /** A component kept verbatim, its own sub-components included. */
-const unknownLines = (component: Types.UnknownComponent): Lines =>
+const unknownLines = (component: Model.UnknownComponent): Lines =>
   block(component.component, [component.properties, unknownsLines(component)]);
 
 /** A component's unknown sub-components, verbatim, in order. */
-const unknownsLines = (preserved: Encodable<Types.Preserved>): Lines =>
+const unknownsLines = (preserved: Encodable<Model.Preserved>): Lines =>
   Arr.flatMap(preserved.components ?? [], unknownLines);
 
 /**
@@ -144,7 +144,7 @@ const unknownsLines = (preserved: Encodable<Types.Preserved>): Lines =>
  * typed sub-components and its unknown ones.
  */
 const body = (
-  preserved: Encodable<Types.Preserved>,
+  preserved: Encodable<Model.Preserved>,
   properties: ReadonlyArray<Lines>,
   subComponents: ReadonlyArray<Lines> = [],
 ): ReadonlyArray<Lines> => [
@@ -154,7 +154,7 @@ const body = (
   unknownsLines(preserved),
 ];
 
-const alarmLines = (alarm: Encodable<Types.VAlarm>): Lines => {
+const alarmLines = (alarm: Encodable<Model.VAlarm>): Lines => {
   const write = writers(alarm.parameters);
   return block(
     "VALARM",
@@ -174,13 +174,13 @@ const alarmLines = (alarm: Encodable<Types.VAlarm>): Lines => {
   );
 };
 
-const alarmsLines = (alarms: ReadonlyArray<Encodable<Types.VAlarm>> = []): Lines =>
+const alarmsLines = (alarms: ReadonlyArray<Encodable<Model.VAlarm>> = []): Lines =>
   Arr.flatMap(alarms, alarmLines);
 
 /** The lines of an event, a to-do or a journal entry that follow those of its own kind. */
 const revisionLines = (
   write: Writers,
-  component: Encodable<Types.SchedulingProperties>,
+  component: Encodable<Model.SchedulingProperties>,
 ): ReadonlyArray<Lines> => [
   write.optionalNumber("SEQUENCE", component.sequence),
   write.optional("CREATED", component.created),
@@ -198,7 +198,7 @@ const revisionLines = (
 /** Who a to-do or a journal entry involves, and the dates it repeats on. */
 const groupLines = (
   write: Writers,
-  component: Encodable<Types.SchedulingProperties>,
+  component: Encodable<Model.SchedulingProperties>,
 ): ReadonlyArray<Lines> => [
   write.optional("ORGANIZER", component.organizer),
   write.each("ATTENDEE", component.attendee),
@@ -209,7 +209,7 @@ const groupLines = (
 ];
 
 /** An event's lines, from `BEGIN:VEVENT` to `END:VEVENT`. */
-export const eventLines = (event: Encodable<Types.VEvent>): Lines => {
+export const eventLines = (event: Encodable<Model.VEvent>): Lines => {
   const write = writers(event.parameters);
   return block(
     "VEVENT",
@@ -246,7 +246,7 @@ export const eventLines = (event: Encodable<Types.VEvent>): Lines => {
 };
 
 /** A to-do's lines, from `BEGIN:VTODO` to `END:VTODO`. */
-export const todoLines = (todo: Encodable<Types.VTodo>): Lines => {
+export const todoLines = (todo: Encodable<Model.VTodo>): Lines => {
   const write = writers(todo.parameters);
   return block(
     "VTODO",
@@ -278,7 +278,7 @@ export const todoLines = (todo: Encodable<Types.VTodo>): Lines => {
   );
 };
 
-const journalLines = (journal: Encodable<Types.VJournal>): Lines => {
+const journalLines = (journal: Encodable<Model.VJournal>): Lines => {
   const write = writers(journal.parameters);
   return block(
     "VJOURNAL",
@@ -297,7 +297,7 @@ const journalLines = (journal: Encodable<Types.VJournal>): Lines => {
   );
 };
 
-const freeBusyLines = (freebusy: Encodable<Types.VFreeBusy>): Lines => {
+const freeBusyLines = (freebusy: Encodable<Model.VFreeBusy>): Lines => {
   const write = writers(freebusy.parameters);
   return block(
     "VFREEBUSY",
@@ -319,7 +319,7 @@ const freeBusyLines = (freebusy: Encodable<Types.VFreeBusy>): Lines => {
 
 const observanceLines =
   (name: "STANDARD" | "DAYLIGHT") =>
-  (observance: Encodable<Types.Observance>): Lines => {
+  (observance: Encodable<Model.Observance>): Lines => {
     const write = writers(observance.parameters);
     return block(
       name,
@@ -335,7 +335,7 @@ const observanceLines =
     );
   };
 
-const timezoneLines = (timezone: Encodable<Types.VTimezone>): Lines => {
+const timezoneLines = (timezone: Encodable<Model.VTimezone>): Lines => {
   const write = writers(timezone.parameters);
   return block(
     "VTIMEZONE",
@@ -358,7 +358,7 @@ const timezoneLines = (timezone: Encodable<Types.VTimezone>): Lines => {
  * A calendar's lines, from `BEGIN:VCALENDAR` to `END:VCALENDAR`: its
  * properties, then its timezones, events, to-dos, journals and free/busy.
  */
-export const calendarLines = (calendar: Encodable<Types.VCalendar>): Lines => {
+export const calendarLines = (calendar: Encodable<Model.VCalendar>): Lines => {
   const write = writers(calendar.parameters);
   return block(
     "VCALENDAR",

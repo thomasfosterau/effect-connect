@@ -9,10 +9,10 @@ import * as Result from "effect/Result";
 import { pipe } from "effect/Function";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as Calendar from "../src/Calendar.ts";
-import { encodeResult } from "../src/encoder.ts";
+import { encodeResult } from "../src/Encoder.ts";
 import * as Event from "../src/Event.ts";
 import * as Todo from "../src/Todo.ts";
-import type * as Types from "../src/types.ts";
+import type * as Model from "../src/Model.ts";
 import * as VCard from "../src/VCard.ts";
 import { failureTag, runTest } from "./helpers/effect.ts";
 
@@ -24,20 +24,20 @@ const breaks = [
   ["CR", "\r"],
 ] as const;
 
-const calendar = (fields: Partial<Types.VCalendar>): Types.VCalendar => ({
+const calendar = (fields: Partial<Model.VCalendar>): Model.VCalendar => ({
   component: "VCALENDAR",
   version: "2.0",
   prodid: "-//Test//EN",
   ...fields,
 });
 
-const withEvent = (fields: Partial<Types.VEvent>) =>
+const withEvent = (fields: Partial<Model.VEvent>) =>
   calendar({ events: [{ component: "VEVENT", dtstart: "20240101", ...fields }] });
 
 describe.each(breaks)("a %s in a value", (_, eol) => {
   const attack = `x${eol}ATTENDEE:mailto:mallory@example.com`;
 
-  it.each<[string, Types.VCalendar]>([
+  it.each<[string, Model.VCalendar]>([
     ["url", withEvent({ url: attack })],
     ["organizer", withEvent({ organizer: attack })],
     ["attendee", withEvent({ attendee: ["mailto:a@example.com", attack] })],

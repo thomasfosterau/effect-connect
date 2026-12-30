@@ -11,8 +11,8 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect, it } from "vite-plus/test";
-import { parseResult } from "../src/parser.ts";
-import type { VEvent } from "../src/types.ts";
+import { parseResult } from "../src/Parser.ts";
+import type { VEvent } from "../src/Model.ts";
 import * as Value from "../src/Value.ts";
 
 const eventWith = (...lines: ReadonlyArray<string>): VEvent => {

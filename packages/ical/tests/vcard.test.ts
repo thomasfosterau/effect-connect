@@ -5,7 +5,7 @@
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as VCard from "../src/VCard";
+import * as VCard from "../src/VCard.ts";
 import { runTest } from "./helpers/effect";
 
 const parseCards = (text: string): ReadonlyArray<VCard.VCard> => {

@@ -14,7 +14,7 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as RuleDates from "./ruleDates.ts";
-import type * as Types from "../types.ts";
+import type * as Model from "../Model.ts";
 import * as Value from "../Value.ts";
 import { daysIn } from "./valueText.ts";
 
@@ -142,7 +142,7 @@ const timeText = Schema.encodeSync(Value.DateTimeFromString);
 const wallText = ({ wall }: Change): string =>
   timeText({ _tag: "Floating", ...RuleDates.fromSeconds(wall) });
 
-const observanceOf = (changes: Arr.NonEmptyReadonlyArray<Change>): Types.Observance => ({
+const observanceOf = (changes: Arr.NonEmptyReadonlyArray<Change>): Model.Observance => ({
   dtstart: wallText(changes[0]),
   tzoffsetfrom: offsetText(changes[0].before),
   tzoffsetto: offsetText(changes[0].after),
@@ -165,7 +165,7 @@ const inOrder = Order.mapInput(Num.Order, ({ at }: Change) => at);
 /** An observance and its first change. */
 interface Described {
   readonly first: Change;
-  readonly observance: Types.Observance;
+  readonly observance: Model.Observance;
 }
 
 /**
@@ -177,7 +177,7 @@ export const describe = (
   offsetAt: OffsetAt,
   start: number,
   end: number,
-): Types.VTimezone => {
+): Model.VTimezone => {
   const { year } = RuleDates.fromSeconds(end);
   // The change before `start` says which offset it has.
   const all = changesBetween(

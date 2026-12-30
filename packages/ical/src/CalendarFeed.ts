@@ -19,9 +19,9 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { encode, type EncodeError } from "./encoder.ts";
+import { encode, type EncodeError } from "./Encoder.ts";
 import * as TimeZone from "./TimeZone.ts";
-import type { VCalendar } from "./types.ts";
+import type { VCalendar } from "./Model.ts";
 import type { ValueError } from "./Value.ts";
 
 /**
@@ -75,13 +75,13 @@ const disposition = (filename: string): string =>
  *
  * @example
  * ```ts
- * import type { VCalendar } from "@thomasfosterau/effect-ical"
+ * import type { Model } from "@thomasfosterau/effect-ical"
  * import * as CalendarFeed from "@thomasfosterau/effect-ical/CalendarFeed"
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
  * import * as HttpRouter from "effect/http/HttpRouter"
  *
- * const feed = (load: Effect.Effect<VCalendar>) =>
+ * const feed = (load: Effect.Effect<Model.VCalendar>) =>
  *   HttpRouter.add(
  *     "GET",
  *     "/team.ics",

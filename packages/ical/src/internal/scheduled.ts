@@ -18,7 +18,7 @@ import type * as ContentLine from "../ContentLine.ts";
 import * as Occurrences from "./occurrences.ts";
 import { isDate, type Start, wallOf } from "./starts.ts";
 import * as TimeZone from "../TimeZone.ts";
-import type * as Types from "../types.ts";
+import type * as Model from "../Model.ts";
 import * as Value from "../Value.ts";
 
 /**
@@ -36,23 +36,23 @@ export class ItipError extends Schema.TaggedError<ItipError, { readonly brand: u
 
 export type Scheduled = Occurrences.Recurring;
 
-export const componentsOf = (calendar: Types.VCalendar): ReadonlyArray<Scheduled> => [
+export const componentsOf = (calendar: Model.VCalendar): ReadonlyArray<Scheduled> => [
   ...(calendar.events ?? []),
   ...(calendar.todos ?? []),
   ...(calendar.journals ?? []),
 ];
 
-const isEvent = (component: Scheduled): component is Types.VEvent =>
+const isEvent = (component: Scheduled): component is Model.VEvent =>
   component.component === "VEVENT";
-const isTodo = (component: Scheduled): component is Types.VTodo => component.component === "VTODO";
-const isJournal = (component: Scheduled): component is Types.VJournal =>
+const isTodo = (component: Scheduled): component is Model.VTodo => component.component === "VTODO";
+const isJournal = (component: Scheduled): component is Model.VJournal =>
   component.component === "VJOURNAL";
 
 /** The calendar with these components in the place of its own. */
 export const withComponents = (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   components: ReadonlyArray<Scheduled>,
-): Types.VCalendar => {
+): Model.VCalendar => {
   const { events: _events, todos: _todos, journals: _journals, ...others } = calendar;
   const events = Arr.filter(components, isEvent);
   const todos = Arr.filter(components, isTodo);
@@ -67,7 +67,7 @@ export const withComponents = (
 
 /** The components of the one object that a calendar holds. */
 export const objectOf = (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
 ): Effect.Effect<Arr.NonEmptyReadonlyArray<Scheduled>, ItipError> => {
   const components = componentsOf(calendar);
   return Arr.isReadonlyArrayNonEmpty(components) &&
@@ -121,7 +121,7 @@ export const wholeObject = "";
 
 /** The key of each component of a calendar. */
 export const keyed = (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   components: ReadonlyArray<Scheduled>,
 ): Effect.Effect<ReadonlyArray<Keyed>, ItipError> =>
   Effect.forEach(
@@ -143,7 +143,7 @@ export const keyed = (
 
 /** Finds the component of an occurrence, or makes it from the rule. `None` if it does not happen. */
 export const occurrenceAt = Effect.fn(function* (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   own: ReadonlyArray<Keyed>,
   id: Start,
 ) {
@@ -182,7 +182,7 @@ export const occurrenceAt = Effect.fn(function* (
 
 /** The occurrence that a component of a message is about, in UTC if it has a zone. */
 const idOf = (
-  message: Types.VCalendar,
+  message: Model.VCalendar,
   component: Scheduled,
 ): Effect.Effect<Option.Option<Start>, TimeZone.TimeZoneError> =>
   Option.match(dateOf(component, "RECURRENCE-ID"), {
@@ -201,8 +201,8 @@ const rangeOf = ({ parameters }: Scheduled): ReadonlyArray<ContentLine.Parameter
 
 /** The stored component that one of a message is about, with the `RANGE` that the message gives it. */
 export const targetOf = Effect.fn(function* (
-  message: Types.VCalendar,
-  stored: Types.VCalendar,
+  message: Model.VCalendar,
+  stored: Model.VCalendar,
   own: ReadonlyArray<Keyed>,
   about: Scheduled,
 ) {

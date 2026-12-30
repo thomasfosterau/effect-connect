@@ -5,7 +5,7 @@
  * or decoding. Type-checked by `vp run check` (`tsconfig.test.json`), never run.
  */
 
-import type { BuildError, Calendar, EncodeError, Event, ParseError, Todo } from "../src/index";
+import type { Builder, Calendar, Encoder, Event, Parser, Todo } from "../src/index.ts";
 
 /** Compiles only when `T` is `true`. */
 type Assert<T extends true> = T;
@@ -42,11 +42,14 @@ export type PlainCalendar = Assert<
 
 // An error's own fields alone do not make one of the package's errors.
 export type PlainParseError = Assert<
-  NotAssignable<Omit<ParseError, "brand"> & { readonly brand?: never }, ParseError>
+  NotAssignable<Omit<Parser.ParseError, "brand"> & { readonly brand?: never }, Parser.ParseError>
 >;
 export type PlainEncodeError = Assert<
-  NotAssignable<Omit<EncodeError, "brand"> & { readonly brand?: never }, EncodeError>
+  NotAssignable<
+    Omit<Encoder.EncodeError, "brand"> & { readonly brand?: never },
+    Encoder.EncodeError
+  >
 >;
 export type PlainBuildError = Assert<
-  NotAssignable<Omit<BuildError, "brand"> & { readonly brand?: never }, BuildError>
+  NotAssignable<Omit<Builder.BuildError, "brand"> & { readonly brand?: never }, Builder.BuildError>
 >;

@@ -7,7 +7,7 @@
 
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
-import { createCalendar, createEvent, createTodo } from "../src/index.ts";
+import { Builder } from "../src/index.ts";
 
 /** Runs this example, logging through the `Console` service. */
 export const main = Effect.fn("examples/builder")(function* () {
@@ -16,7 +16,7 @@ export const main = Effect.fn("examples/builder")(function* () {
   // `build()` gives a `Result`: an event without a `dtstart`, or a calendar
   // without a `prodid`, is a `BuildError`.
   const calendar1 = yield* Effect.fromResult(
-    createCalendar("-//My Company//My App//EN")
+    Builder.createCalendar("-//My Company//My App//EN")
       .name("Work Calendar")
       .description("My work schedule")
       .calscale("GREGORIAN")
@@ -59,7 +59,7 @@ export const main = Effect.fn("examples/builder")(function* () {
   yield* Console.log("\n=== Example 2: Creating a calendar with todos ===\n");
 
   // `buildUnsafe()` throws instead, for values that are certain to be complete.
-  const calendar2 = createCalendar("-//My Company//My App//EN")
+  const calendar2 = Builder.createCalendar("-//My Company//My App//EN")
     .name("Task List")
     .todo((t) =>
       t
@@ -92,7 +92,7 @@ export const main = Effect.fn("examples/builder")(function* () {
 
   yield* Console.log("\n=== Example 3: Creating and encoding to iCal format ===\n");
 
-  const icalString = createCalendar("-//My Company//My App//EN")
+  const icalString = Builder.createCalendar("-//My Company//My App//EN")
     .name("My Calendar")
     .event((e) =>
       e
@@ -111,7 +111,7 @@ export const main = Effect.fn("examples/builder")(function* () {
 
   yield* Console.log("\n=== Example 4: Complex calendar with multiple components ===\n");
 
-  const complexCalendar = createCalendar("-//Organization//Calendar System//EN")
+  const complexCalendar = Builder.createCalendar("-//Organization//Calendar System//EN")
     .name("Complete Calendar")
     .description("Calendar with events, tasks, and reminders")
     .method("PUBLISH")
@@ -167,7 +167,7 @@ export const main = Effect.fn("examples/builder")(function* () {
   yield* Console.log("\n=== Example 5: Using standalone builders ===\n");
 
   // Create an event independently
-  const standaloneEvent = createEvent()
+  const standaloneEvent = Builder.createEvent()
     .uid("standalone-event")
     .dtstart("20240301T140000Z")
     .dtend("20240301T150000Z")
@@ -184,7 +184,7 @@ export const main = Effect.fn("examples/builder")(function* () {
     .buildUnsafe();
 
   // Create a todo independently
-  const standaloneTodo = createTodo()
+  const standaloneTodo = Builder.createTodo()
     .uid("standalone-todo")
     .summary("Prepare presentation slides")
     .due("20240228T170000Z")
@@ -193,7 +193,7 @@ export const main = Effect.fn("examples/builder")(function* () {
     .build();
 
   // Add them to a calendar
-  const calendar5 = createCalendar("-//My Company//My App//EN")
+  const calendar5 = Builder.createCalendar("-//My Company//My App//EN")
     .name("Client Meeting Calendar")
     .addEvent(standaloneEvent)
     .addTodo(standaloneTodo)
@@ -205,7 +205,7 @@ export const main = Effect.fn("examples/builder")(function* () {
 
   yield* Console.log("\n=== Example 6: Method chaining for clean code ===\n");
 
-  const chainedCalendar = createCalendar("-//My App//EN")
+  const chainedCalendar = Builder.createCalendar("-//My App//EN")
     .name("My Schedule")
     .event((e) => e.dtstart("20240115T090000Z").summary("Morning Meeting"))
     .event((e) => e.dtstart("20240115T140000Z").summary("Afternoon Session"))

@@ -2,6 +2,7 @@ import { packageConfig } from "../../vite.package.ts";
 
 export default packageConfig(
   [
+    "Builder",
     "CalDav",
     "Calendar",
     "CalendarFeed",
@@ -15,11 +16,14 @@ export default packageConfig(
     "DavStorage",
     "DavSync",
     "DavXml",
+    "Encoder",
     "Event",
     "FreeBusy",
     "Itip",
     "JCal",
     "JCard",
+    "Model",
+    "Parser",
     "Recurrence",
     "TimeZone",
     "Todo",

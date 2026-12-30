@@ -8,7 +8,7 @@
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import { pipe } from "effect/Function";
-import { Calendar, Event, Todo, parse } from "../src/index.ts";
+import { Calendar, Event, Parser, Todo } from "../src/index.ts";
 
 /** Runs this example, logging through the `Console` service. */
 export const main = Effect.fn("examples/effect-api")(function* () {
@@ -130,7 +130,7 @@ export const main = Effect.fn("examples/effect-api")(function* () {
 
   // `parse` fails with a tagged `ParseError`, which `Effect.catchTag` handles.
   const result = yield* pipe(
-    parse("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"),
+    Parser.parse("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"),
     Effect.map((parsed) => `Parsed ${parsed.prodid}`),
     Effect.catchTag("ParseError", (error) => Effect.succeed(`Could not parse: ${error.message}`)),
   );

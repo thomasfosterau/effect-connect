@@ -5,9 +5,9 @@
 
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
-import { encodeSync } from "../src/encoder.ts";
-import { parseResult } from "../src/parser.ts";
-import type { VCalendar } from "../src/types.ts";
+import { encodeSync } from "../src/Encoder.ts";
+import { parseResult } from "../src/Parser.ts";
+import type { VCalendar } from "../src/Model.ts";
 
 const calendar = (...lines: ReadonlyArray<string>): string =>
   ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", ...lines, "END:VCALENDAR", ""].join(

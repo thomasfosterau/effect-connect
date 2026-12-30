@@ -38,6 +38,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./Builder": "./src/Builder.ts",
     "./CalDav": "./src/CalDav.ts",
     "./Calendar": "./src/Calendar.ts",
     "./CalendarFeed": "./src/CalendarFeed.ts",
@@ -51,11 +52,14 @@
     "./DavStorage": "./src/DavStorage.ts",
     "./DavSync": "./src/DavSync.ts",
     "./DavXml": "./src/DavXml.ts",
+    "./Encoder": "./src/Encoder.ts",
     "./Event": "./src/Event.ts",
     "./FreeBusy": "./src/FreeBusy.ts",
     "./Itip": "./src/Itip.ts",
     "./JCal": "./src/JCal.ts",
     "./JCard": "./src/JCard.ts",
+    "./Model": "./src/Model.ts",
+    "./Parser": "./src/Parser.ts",
     "./Recurrence": "./src/Recurrence.ts",
     "./TimeZone": "./src/TimeZone.ts",
     "./Todo": "./src/Todo.ts",
@@ -68,6 +72,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./Builder": {
+        "types": "./dist/Builder.d.ts",
+        "default": "./dist/Builder.js"
       },
       "./CalDav": {
         "types": "./dist/CalDav.d.ts",
@@ -121,6 +129,10 @@
         "types": "./dist/DavXml.d.ts",
         "default": "./dist/DavXml.js"
       },
+      "./Encoder": {
+        "types": "./dist/Encoder.d.ts",
+        "default": "./dist/Encoder.js"
+      },
       "./Event": {
         "types": "./dist/Event.d.ts",
         "default": "./dist/Event.js"
@@ -140,6 +152,14 @@
       "./JCard": {
         "types": "./dist/JCard.d.ts",
         "default": "./dist/JCard.js"
+      },
+      "./Model": {
+        "types": "./dist/Model.d.ts",
+        "default": "./dist/Model.js"
+      },
+      "./Parser": {
+        "types": "./dist/Parser.d.ts",
+        "default": "./dist/Parser.js"
       },
       "./Recurrence": {
         "types": "./dist/Recurrence.d.ts",

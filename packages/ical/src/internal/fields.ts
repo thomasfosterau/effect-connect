@@ -11,12 +11,12 @@ import * as P from "effect/Predicate";
 import type * as ContentLine from "../ContentLine.ts";
 import { fieldName, isTypedProperty } from "./properties.ts";
 import { geoText, isFreeBusyPeriods, isGeo, periodsText } from "./structures.ts";
-import type * as Types from "../types.ts";
+import type * as Model from "../Model.ts";
 
 /** What a component keeps besides its typed fields. A Schema class may hold `undefined` there. */
 interface Holder {
-  readonly parameters?: Types.Preserved["parameters"] | Unset;
-  readonly extra?: Types.Preserved["extra"] | Unset;
+  readonly parameters?: Model.Preserved["parameters"] | Unset;
+  readonly extra?: Model.Preserved["extra"] | Unset;
 }
 
 type Unset = undefined;

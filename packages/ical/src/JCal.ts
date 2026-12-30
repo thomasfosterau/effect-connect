@@ -12,10 +12,11 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import type * as ContentLine from "./ContentLine.ts";
 import * as Lines from "./ContentLine.ts";
-import { EncodeError, encodeResult as encodeText } from "./encoder.ts";
+import { EncodeError, encodeResult as encodeText } from "./Encoder.ts";
 import * as JsonLines from "./internal/jsonLines.ts";
-import { ParseError, parseResult as parseText, parseTree } from "./parser.ts";
-import type * as Types from "./types.ts";
+import { parseTree } from "./internal/parser.ts";
+import { ParseError, parseResult as parseText } from "./Parser.ts";
+import type * as Model from "./Model.ts";
 
 /**
  * A property in jCal: its name, its parameters, the type of its values, and
@@ -128,7 +129,7 @@ const toComponent = ({
   component,
   properties,
   components = [],
-}: Types.UnknownComponent): Component => [
+}: Model.UnknownComponent): Component => [
   Str.toLowerCase(component),
   Arr.map(properties, (line) => JsonLines.toProperty(format, line)),
   Arr.map(components, toComponent),
@@ -152,7 +153,7 @@ const toComponent = ({
  *
  * @since 0.16.0
  */
-export const encodeResult = (calendar: Types.VCalendar): Result.Result<Component, EncodeError> =>
+export const encodeResult = (calendar: Model.VCalendar): Result.Result<Component, EncodeError> =>
   Result.flatMap(encodeText(calendar), (text) =>
     Result.mapBoth(parseTree(text), {
       onSuccess: toComponent,
@@ -165,16 +166,16 @@ export const encodeResult = (calendar: Types.VCalendar): Result.Result<Component
  *
  * @example
  * ```ts
- * import { JCal, parse } from "@thomasfosterau/effect-ical"
+ * import { JCal, Parser } from "@thomasfosterau/effect-ical"
  * import * as Effect from "effect/Effect"
  *
  * const toJson = (text: string) =>
- *   parse(text).pipe(Effect.flatMap(JCal.encode), Effect.map((jcal) => JSON.stringify(jcal)))
+ *   Parser.parse(text).pipe(Effect.flatMap(JCal.encode), Effect.map((jcal) => JSON.stringify(jcal)))
  * ```
  *
  * @since 0.16.0
  */
-export const encode = (calendar: Types.VCalendar): Effect.Effect<Component, EncodeError> =>
+export const encode = (calendar: Model.VCalendar): Effect.Effect<Component, EncodeError> =>
   Effect.suspend(() => Effect.fromResult(encodeResult(calendar)));
 
 const decode = Schema.decodeUnknownResult(Component);
@@ -217,7 +218,7 @@ const linesOf = ([name, properties, components]: Component): Result.Result<
  *
  * @since 0.16.0
  */
-export const parseResult = (json: Schema.Json): Result.Result<Types.VCalendar, ParseError> => {
+export const parseResult = (json: Schema.Json): Result.Result<Model.VCalendar, ParseError> => {
   if (!JsonLines.isShallow(json)) {
     return Result.fail(
       new ParseError({ reason: "TooDeep", message: "The JSON is nested too deeply" }),
@@ -259,5 +260,5 @@ export const parseResult = (json: Schema.Json): Result.Result<Types.VCalendar, P
  *
  * @since 0.16.0
  */
-export const parse = (json: Schema.Json): Effect.Effect<Types.VCalendar, ParseError> =>
+export const parse = (json: Schema.Json): Effect.Effect<Model.VCalendar, ParseError> =>
   Effect.suspend(() => Effect.fromResult(parseResult(json)));

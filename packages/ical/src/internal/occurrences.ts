@@ -24,13 +24,13 @@ import * as RuleDates from "./ruleDates.ts";
 import * as SortedLists from "./sortedLists.ts";
 import { atWall, isDate, lastTime, RecurrenceError, type Start, wallOf } from "./starts.ts";
 import * as TimeZone from "../TimeZone.ts";
-import type * as Types from "../types.ts";
+import type * as Model from "../Model.ts";
 import * as Value from "../Value.ts";
 
 /**
  * A component that can recur.
  */
-export type Recurring = Types.VEvent | Types.VTodo | Types.VJournal;
+export type Recurring = Model.VEvent | Model.VTodo | Model.VJournal;
 
 /**
  * One time that an event, to-do or journal entry happens.
@@ -424,11 +424,11 @@ const groupOf = Effect.fn(function* (
  *
  * @example
  * ```ts
- * import { Recurrence, TimeZone, type VCalendar } from "@thomasfosterau/effect-ical"
+ * import { type Model, Recurrence, TimeZone } from "@thomasfosterau/effect-ical"
  * import * as DateTime from "effect/DateTime"
  * import * as Stream from "effect/Stream"
  *
- * const thisWeek = (calendar: VCalendar) =>
+ * const thisWeek = (calendar: Model.VCalendar) =>
  *   Recurrence.occurrences(calendar, {
  *     from: DateTime.makeUnsafe("2024-01-15T00:00:00Z"),
  *     to: DateTime.makeUnsafe("2024-01-22T00:00:00Z"),
@@ -437,7 +437,7 @@ const groupOf = Effect.fn(function* (
  * ```
  */
 export const occurrences = (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   options: OccurrencesOptions,
 ): Stream.Stream<Occurrence, Failure> => {
   const from = DateTime.toEpochMillis(options.from);

@@ -1,8 +1,8 @@
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as Result from "effect/Result";
-import { parseResult } from "../src/parser";
-import { encodeSync } from "../src/encoder";
-import type { VCalendar, VEvent } from "../src/types";
+import { parseResult } from "../src/Parser.ts";
+import { encodeSync } from "../src/Encoder.ts";
+import type { VCalendar, VEvent } from "../src/Model.ts";
 
 /** The only item of a list the parser may have left out. */
 const only = <A>(items: ReadonlyArray<A> = []): A => {

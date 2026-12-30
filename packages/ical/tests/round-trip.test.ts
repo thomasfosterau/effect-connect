@@ -10,9 +10,9 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as ContentLine from "../src/ContentLine.ts";
-import { encodeSync } from "../src/encoder.ts";
-import { parseResult } from "../src/parser.ts";
-import type { VCalendar } from "../src/types.ts";
+import { encodeSync } from "../src/Encoder.ts";
+import { parseResult } from "../src/Parser.ts";
+import type { VCalendar } from "../src/Model.ts";
 import { parseInputs } from "./fixtures/corpus.ts";
 
 const parsed = (text: string): VCalendar => {

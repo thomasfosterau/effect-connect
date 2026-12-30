@@ -21,7 +21,7 @@ import * as Str from "effect/String";
 import * as ContentLine from "./ContentLine.ts";
 import { extraLines, type Typed, typedValues } from "./internal/fields.ts";
 import { fieldName } from "./internal/properties.ts";
-import type * as Types from "./types.ts";
+import type * as Model from "./Model.ts";
 import * as Value from "./Value.ts";
 import type * as VCard from "./VCard.ts";
 
@@ -71,7 +71,7 @@ type Issues = ReadonlyArray<Issue>;
 
 /** One component to check, and where it is. */
 interface Subject extends Typed {
-  readonly component: Types.Preserved;
+  readonly component: Model.Preserved;
   readonly path: Path;
 }
 
@@ -208,7 +208,7 @@ const propertyTables: R.ReadonlyRecord<string, PropertyTable> = {
 const occurrences = (subject: Subject, name: string): number =>
   typedValues(subject, name).length + extraLines(subject.component, name).length;
 
-const hasMethod = (calendar: Types.VCalendar): boolean =>
+const hasMethod = (calendar: Model.VCalendar): boolean =>
   occurrences({ type: "VCALENDAR", path: [], component: calendar }, "METHOD") > 0;
 
 const checkTable = (subject: Subject, table: PropertyTable): Issues => {
@@ -258,7 +258,7 @@ interface DateValue {
   readonly zone: string;
 }
 
-const parameterOf = (component: Types.Preserved, name: string, parameter: string): string =>
+const parameterOf = (component: Model.Preserved, name: string, parameter: string): string =>
   Option.getOrElse(
     Option.flatMap(
       Arr.findFirst(
@@ -366,7 +366,7 @@ const checkAlarm = (subject: Subject, action: string): Issues => {
 };
 
 /** The components of one list field, each with the path to it. */
-const subjects = <A extends Types.Preserved>(
+const subjects = <A extends Model.Preserved>(
   type: string,
   parent: Path,
   field: string,
@@ -384,13 +384,13 @@ const check = (subject: Subject): Issues =>
     onSome: (table) => checkTable(subject, table),
   });
 
-const checkAlarms = (parent: Path, alarms?: ReadonlyArray<Types.VAlarm>): Issues =>
+const checkAlarms = (parent: Path, alarms?: ReadonlyArray<Model.VAlarm>): Issues =>
   Arr.flatMap(subjects("VALARM", parent, "alarms", alarms), (subject) => [
     ...check(subject),
     ...checkAlarm(subject, Str.toUpperCase(subject.component.action ?? "")),
   ]);
 
-const checkTimezone = (subject: Subject & { readonly component: Types.VTimezone }): Issues => {
+const checkTimezone = (subject: Subject & { readonly component: Model.VTimezone }): Issues => {
   const { standard = [], daylight = [] } = subject.component;
   return [
     ...check(subject),
@@ -412,7 +412,7 @@ const checkTimezone = (subject: Subject & { readonly component: Types.VTimezone 
 };
 
 /** The components a calendar holds that describe something, by the field that holds them. */
-const entries = (calendar: Types.VCalendar): ReadonlyArray<Subject> => [
+const entries = (calendar: Model.VCalendar): ReadonlyArray<Subject> => [
   ...subjects("VEVENT", [], "events", calendar.events),
   ...subjects("VTODO", [], "todos", calendar.todos),
   ...subjects("VJOURNAL", [], "journals", calendar.journals),
@@ -426,7 +426,7 @@ const entries = (calendar: Types.VCalendar): ReadonlyArray<Subject> => [
 const caldav = "RFC 4791 §4.1";
 
 /** Every parameter in a component, its sub-components included. */
-const parametersIn = (component: Types.Preserved): ReadonlyArray<ContentLine.Parameter> => [
+const parametersIn = (component: Model.Preserved): ReadonlyArray<ContentLine.Parameter> => [
   ...Arr.flatten(Arr.flatten(R.values(component.parameters ?? {}))),
   ...Arr.flatMap(component.extra ?? [], ({ parameters }) => parameters),
   ...Arr.flatMap(component.components ?? [], unknownParameters),
@@ -435,12 +435,12 @@ const parametersIn = (component: Types.Preserved): ReadonlyArray<ContentLine.Par
 const unknownParameters = ({
   properties,
   components = [],
-}: Types.UnknownComponent): ReadonlyArray<ContentLine.Parameter> => [
+}: Model.UnknownComponent): ReadonlyArray<ContentLine.Parameter> => [
   ...Arr.flatMap(properties, ({ parameters }) => parameters),
   ...Arr.flatMap(components, unknownParameters),
 ];
 
-const checkTimezonesDefined = (calendar: Types.VCalendar): Issues => {
+const checkTimezonesDefined = (calendar: Model.VCalendar): Issues => {
   const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid);
   const alarms = Arr.flatMap(
     [...(calendar.events ?? []), ...(calendar.todos ?? [])],
@@ -456,7 +456,7 @@ const checkTimezonesDefined = (calendar: Types.VCalendar): Issues => {
   );
 };
 
-const checkCalDav = (calendar: Types.VCalendar): Issues => {
+const checkCalDav = (calendar: Model.VCalendar): Issues => {
   const issue = issueAt([], caldav);
   const all = entries(calendar);
   const uids = Arr.dedupe(Arr.flatMap(all, (subject) => typedValues(subject, "UID")));
@@ -509,11 +509,11 @@ export interface Options {
  *
  * @example
  * ```ts
- * import { Conformance, parse } from "@thomasfosterau/effect-ical"
+ * import { Conformance, Parser } from "@thomasfosterau/effect-ical"
  * import * as Effect from "effect/Effect"
  *
  * const text = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20240115T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
- * const messages = parse(text).pipe(
+ * const messages = Parser.parse(text).pipe(
  *   Effect.map((calendar) => Conformance.validate(calendar).map((issue) => issue.message)),
  * ) // ["VEVENT requires DTSTAMP"]
  * ```
@@ -521,7 +521,7 @@ export interface Options {
  * @since 0.16.0
  */
 export const validate = (
-  calendar: Types.VCalendar,
+  calendar: Model.VCalendar,
   options: Options = {},
 ): ReadonlyArray<Issue> => {
   const root: Subject = { type: "VCALENDAR", path: [], component: calendar };
@@ -659,15 +659,15 @@ export const validateCard = (card: VCard.VCard): ReadonlyArray<Issue> => [
  *
  * @example
  * ```ts
- * import { Conformance, encode, parse } from "@thomasfosterau/effect-ical"
+ * import { Conformance, Encoder, Parser } from "@thomasfosterau/effect-ical"
  * import * as Effect from "effect/Effect"
  *
  * const forServer = (text: string) =>
- *   parse(text).pipe(
+ *   Parser.parse(text).pipe(
  *     Effect.tap((calendar) =>
  *       Conformance.orFail(Conformance.validate(calendar, { caldav: true })),
  *     ),
- *     Effect.flatMap(encode),
+ *     Effect.flatMap(Encoder.encode),
  *   )
  * ```
  *

@@ -2,29 +2,29 @@
 
 Detail for the [package README](../packages/ical/README.md): iCalendar and vCard, and the servers that keep them.
 
-Everything is exported from the package root, except [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavLock`](#locks-on-a-server-davlock), [`DavAuth`](#webdav-sign-in-davauth), [`CalendarFeed`](#a-feed-to-subscribe-to-calendarfeed), [`DavDiscovery`](#server-discovery-davdiscovery), and [`DavServer` and `DavStorage`](#a-server-davserver-and-davstorage).
+The package root exports each module as a namespace, and each is also a subpath of its own (`@thomasfosterau/effect-ical/Parser`). These are only subpaths: [`DavXml`](#webdav-xml-davxml), [`WebDav`](#webdav-client-webdav), [`CalDav`](#calendars-on-a-server-caldav), [`CardDav`](#address-books-carddav), [`DavSync`](#keeping-a-copy-davsync), [`DavLock`](#locks-on-a-server-davlock), [`DavAuth`](#webdav-sign-in-davauth), [`CalendarFeed`](#a-feed-to-subscribe-to-calendarfeed), [`DavDiscovery`](#server-discovery-davdiscovery), and [`DavServer` and `DavStorage`](#a-server-davserver-and-davstorage).
 
 - Components: `VEVENT`, `VTODO`, `VJOURNAL`, `VFREEBUSY`, `VTIMEZONE` (with `STANDARD` / `DAYLIGHT`) and `VALARM`.
 - The encoder escapes TEXT values, folds lines at 75 octets (UTF-8, never splitting a character) and writes CRLF; the parser unfolds lines and collects repeatable properties (`ATTENDEE`, `CATEGORIES`, `RDATE`, `EXDATE`) into arrays.
-- TEXT values round-trip through `parse(encode(calendar))`. Other values stay verbatim strings: dates, durations and recurrence rules are decoded only by [`Value`](#typed-values-value).
-- Only what `parse` checks is required in the types: `VERSION` and `PRODID`. Any other property may be missing from a file, also the `DTSTART` of an event, which a message such as a `CANCEL` need not have. [`Conformance`](#conformance-checks-conformance) says what is missing. `status`, `class`, `transp` and the `action` of an alarm may be a value that RFC 5545 does not name.
-- Failures are tagged errors (`ParseError`, `EncodeError`, `BuildError`).
+- TEXT values round-trip through `Encoder` and `Parser`. Other values stay verbatim strings: dates, durations and recurrence rules are decoded only by [`Value`](#typed-values-value).
+- Only what `Parser` checks is required in the types: `VERSION` and `PRODID`. Any other property may be missing from a file, also the `DTSTART` of an event, which a message such as a `CANCEL` need not have. [`Conformance`](#conformance-checks-conformance) says what is missing. `status`, `class`, `transp` and the `action` of an alarm may be a value that RFC 5545 does not name.
+- Failures are tagged errors (`Parser.ParseError`, `Encoder.EncodeError`, `Builder.BuildError`).
 
 ## Parsing
 
 | Export | Signature | Notes |
 | --- | --- | --- |
-| `parse` | `(text: string) => Effect<VCalendar, ParseError>` | Runs when the Effect runs. |
-| `parseResult` | `(text: string) => Result<VCalendar, ParseError>` | The same parse, synchronously. |
-| `ParseError` | tagged error, `_tag: "ParseError"`, `reason`, `message`, optional `line` / `column` | No `VCALENDAR`, an unclosed calendar, a line without `:`, a missing or non-`2.0` `VERSION`, or a missing `PRODID`. For a line without `:` or an unclosed component, `line` and `column` (1-based) locate the offending line or the component's `BEGIN` line. `reason` says which it is for code: `NoCalendar`, `UnclosedCalendar`, `InvalidLine`, `TooDeep`, `MissingVersion`, `UnsupportedVersion`, `MissingProdid`, `UnsupportedCalscale` (`Calendar.decode`) or `InvalidJson` (`JCal`). |
+| `Parser.parse` | `(text: string) => Effect<VCalendar, ParseError>` | Runs when the Effect runs. |
+| `Parser.parseResult` | `(text: string) => Result<VCalendar, ParseError>` | The same parse, synchronously. |
+| `Parser.ParseError` | tagged error, `_tag: "ParseError"`, `reason`, `message`, optional `line` / `column` | No `VCALENDAR`, an unclosed calendar, a line without `:`, a missing or non-`2.0` `VERSION`, or a missing `PRODID`. For a line without `:` or an unclosed component, `line` and `column` (1-based) locate the offending line or the component's `BEGIN` line. `reason` says which it is for code: `NoCalendar`, `UnclosedCalendar`, `InvalidLine`, `TooDeep`, `MissingVersion`, `UnsupportedVersion`, `MissingProdid`, `UnsupportedCalscale` (`Calendar.decode`) or `InvalidJson` (`JCal`). |
 
 Text before the first `BEGIN:VCALENDAR` and after its `END:VCALENDAR` is ignored. Nothing inside it is lost: every component keeps the properties it does not type (`X-` and other IANA properties) in `extra`, as `ContentLine` values in their original order with raw values and parameters, and the sub-components of a type it does not hold (`VAVAILABILITY`, an `X-` component, a `VALARM` in a `VJOURNAL`) in `components`, verbatim as `UnknownComponent`s. Component names match whatever their case (`BEGIN:vevent`), and an unknown component's name is upper-cased. Property names become lower-cased fields (`PERCENT-COMPLETE` → `percent`, `LAST-MODIFIED` → `lastmod`, `RECURRENCE-ID` → `recurid`, `RELATED-TO` → `related`, `REQUEST-STATUS` → `rstatus`, `REFRESH-INTERVAL` → `refresh`, `X-WR-CALNAME` → `"x-wr-calname"` on a component, kept as before alongside `extra`, which is the documented way to read them; an untyped property whose name is that of a field of the model, such as `ALARMS`, is in `extra` only); `PRIORITY`, `PERCENT-COMPLETE`, `REPEAT` and `SEQUENCE` become numbers when they are integers. `GEO` becomes `{ lat, lon }`, and each `FREEBUSY` line `{ type, periods }`; one that is malformed stays in `extra`. TEXT values (`UID`, `SUMMARY`, `DESCRIPTION`, `LOCATION`, `STATUS`, `CLASS`, `ACTION`, `COMMENT`, `CONTACT`, `RELATED-TO`, `TRANSP`, `COLOR`, `TZID`, `TZNAME`, `PRODID`, `VERSION`, `CALSCALE`, `METHOD`, `NAME`, `X-WR-CALNAME`, `X-WR-CALDESC`) are unescaped (`\\`, `\;`, `\,`, `\n` / `\N`; other backslash sequences are kept), and each `CATEGORIES` or `RESOURCES` line splits at its unescaped commas. When a component repeats a property that the model holds once (a second `DESCRIPTION` in a `VJOURNAL`, `TZNAME` or `ATTACH`), the field holds the first line with a value, and the others are in `extra`. The parameters of the typed fields (`DTSTART;TZID=…`, `ATTENDEE;CN=…`) are kept in the component's `parameters`, keyed by field name, with one parameter list per content line: `event.parameters?.dtstart?.[0]` is `DTSTART`'s, and `event.parameters?.attendee?.[i]` is the `i`-th attendee's. A field is present only when one of its lines carried parameters. Lines are read with `ContentLine.parse`, so a quoted `:` in a parameter value stays in the parameter; a line it rejects (an unterminated quote) is still read, without parameters.
 
 ```ts
-import { parseResult } from "@thomasfosterau/effect-ical";
+import { Parser } from "@thomasfosterau/effect-ical";
 import * as Result from "effect/Result";
 
-const result = parseResult(
+const result = Parser.parseResult(
   "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Example//EN\r\nEND:VCALENDAR\r\n",
 );
 if (Result.isSuccess(result)) {
@@ -38,27 +38,27 @@ if (Result.isSuccess(result)) {
 
 | Export | Signature | Notes |
 | --- | --- | --- |
-| `parseStream` | `(text: Stream<string, E, R>) => Stream<CalendarPart, ParseError \| E, R>` | Emits each component as soon as its `END` line arrives. Chunks may split the text anywhere. |
-| `CalendarPart` | `Calendar { calendar }`, `Component { component }` or `Unknown { component }` | A tagged union, with `$is` and `$match`. |
+| `Parser.parseStream` | `(text: Stream<string, E, R>) => Stream<CalendarPart, ParseError \| E, R>` | Emits each component as soon as its `END` line arrives. Chunks may split the text anywhere. |
+| `Parser.CalendarPart` | `Calendar { calendar }`, `Component { component }` or `Unknown { component }` | A tagged union, with `$is` and `$match`. |
 
-Use `parseStream` for a feed too large to hold in memory. It holds only the component it is reading.
+Use `Parser.parseStream` for a feed too large to hold in memory. It holds only the component it is reading.
 
 - The first part is always `Calendar`: the calendar's own properties, without its components. If any property comes after a component, a last `Calendar` part has them all.
-- `Component` holds a `VTIMEZONE`, `VEVENT`, `VTODO`, `VJOURNAL` or `VFREEBUSY`, as `parse` would return it, and `Unknown` any other component, verbatim.
-- `VERSION` and `PRODID` must come before the first component, as RFC 5545 says; `parse` accepts them anywhere.
+- `Component` holds a `VTIMEZONE`, `VEVENT`, `VTODO`, `VJOURNAL` or `VFREEBUSY`, as `Parser.parse` would return it, and `Unknown` any other component, verbatim.
+- `VERSION` and `PRODID` must come before the first component, as RFC 5545 says; `Parser.parse` accepts them anywhere.
 - An error comes after the parts that were read before it.
 - A component that is never closed is held to the end of the input, because only then is it known that its lines belong to the calendar.
 
 ```ts
-import { CalendarPart, parseStream } from "@thomasfosterau/effect-ical";
+import { Parser } from "@thomasfosterau/effect-ical";
 import * as Console from "effect/Console";
 import * as Stream from "effect/Stream";
 
 const printSummaries = (bytes: Stream.Stream<Uint8Array>) =>
   bytes.pipe(
     Stream.decodeText,
-    parseStream,
-    Stream.filter(CalendarPart.$is("Component")),
+    Parser.parseStream,
+    Stream.filter(Parser.CalendarPart.$is("Component")),
     Stream.runForEach(({ component }) =>
       component.component === "VEVENT" ? Console.log(component.summary) : Console.log("other"),
     ),
@@ -69,16 +69,16 @@ const printSummaries = (bytes: Stream.Stream<Uint8Array>) =>
 
 | Export | Signature | Notes |
 | --- | --- | --- |
-| `encode` | `(calendar: VCalendar) => Effect<string, EncodeError>` | Runs when the Effect runs. |
-| `encodeResult` | `(calendar: VCalendar) => Result<string, EncodeError>` | Synchronous. |
-| `encodeSync` | `(calendar: VCalendar) => string` | Throws the `EncodeError`. |
-| `EncodeError` | tagged error, `_tag: "EncodeError"`, `message` | `version` or `prodid` missing or empty (only possible for a value that bypassed the types), or a line that is not safe to write: a line break in a value that is not TEXT, or a delimiter in a name. |
+| `Encoder.encode` | `(calendar: VCalendar) => Effect<string, EncodeError>` | Runs when the Effect runs. |
+| `Encoder.encodeResult` | `(calendar: VCalendar) => Result<string, EncodeError>` | Synchronous. |
+| `Encoder.encodeSync` | `(calendar: VCalendar) => string` | Throws the `EncodeError`. |
+| `Encoder.EncodeError` | tagged error, `_tag: "EncodeError"`, `message` | `version` or `prodid` missing or empty (only possible for a value that bypassed the types), or a line that is not safe to write: a line break in a value that is not TEXT, or a delimiter in a name. |
 
 Components are written in a fixed order: timezones, events, to-dos, journals, free/busy. Optional string properties that are empty are omitted; numeric ones (`priority`, `percent`, `repeat`, `sequence`) are written whenever set, `0` included. The same TEXT values, and each `CATEGORIES` or `RESOURCES` item, are escaped (`\`, `;`, `,`, and a line break as `\n`); every other value is written as given, and one that contains a line break fails with an `EncodeError`, because it would add content lines of its own (an attendee or a whole event, say, from a pasted URL). Each typed field's line carries the parameters its component's `parameters` keeps for it, so `encode(parse(text))` keeps `TZID`, `VALUE=DATE`, `CN`, `PARTSTAT` and the rest. A component's `extra` lines follow its typed fields, and its unknown `components` follow its typed sub-components, so `encode(parse(text))` writes back every line `text` held, possibly in another order. `IMAGE`, `CONFERENCE`, `SOURCE` and `REFRESH-INTERVAL` lines get the `VALUE` parameter RFC 7986 requires (`URI`, or `DURATION` for the last) when `parameters` has no `VALUE` or `ENCODING` for them; for a base64 image, set those.
 
 ## The object model
 
-`VCalendar`, `VEvent`, `VTodo`, `VJournal`, `VFreeBusy`, `VTimezone` and `VAlarm` are plain TypeScript interfaces, one per component, each with a `component` discriminant (`"VEVENT"`, …). `VCalendar` holds the components in `timezones`, `events`, `todos`, `journals` and `freebusys`; events and to-dos hold their alarms in `alarms`. Every component (and each `STANDARD` / `DAYLIGHT` `Observance`) may also carry `parameters` (`FieldParameters`), the parameters of its typed fields, `extra`, its untyped property lines, and `components`, its unknown sub-components (`Preserved`).
+`Model` has `VCalendar`, `VEvent`, `VTodo`, `VJournal`, `VFreeBusy`, `VTimezone` and `VAlarm`: plain TypeScript interfaces, one per component, each with a `component` discriminant (`"VEVENT"`, …). `VCalendar` holds the components in `timezones`, `events`, `todos`, `journals` and `freebusys`; events and to-dos hold their alarms in `alarms`. Every component (and each `STANDARD` / `DAYLIGHT` `Observance`) may also carry `parameters` (`FieldParameters`), the parameters of its typed fields, `extra`, its untyped property lines, and `components`, its unknown sub-components (`Preserved`).
 
 | Component | Typed properties, by field |
 | --- | --- |
@@ -95,10 +95,9 @@ Components are written in a fixed order: timezones, events, to-dos, journals, fr
 A list holds one value per line, except `categories` and `resources`, which hold every item. The parameters that give a value its meaning are in `parameters`: `event.parameters?.related?.[i]` has the `RELTYPE` of `event.related[i]`.
 
 ```ts
-import { encodeSync } from "@thomasfosterau/effect-ical";
-import type { VCalendar } from "@thomasfosterau/effect-ical";
+import { Encoder, type Model } from "@thomasfosterau/effect-ical";
 
-const calendar: VCalendar = {
+const calendar: Model.VCalendar = {
   component: "VCALENDAR",
   version: "2.0",
   prodid: "-//Example Corp//Example App//EN",
@@ -117,19 +116,19 @@ const calendar: VCalendar = {
   ],
 };
 
-const text = encodeSync(calendar);
+const text = Encoder.encodeSync(calendar);
 ```
 
 ## Fluent builders
 
-`createCalendar(prodid)`, `createEvent()` and `createTodo()` return mutable builders (`CalendarBuilder`, `EventBuilder`, `TodoBuilder`) whose setters return the builder, so calls chain. `build()` returns a `Result` with the object model value, or with a `BuildError` when an event has no `dtstart` or a calendar no `prodid`. `buildUnsafe()` returns the value itself and throws that error, for when you know the value is complete. A built event has the type `BuiltEvent`: a `VEvent` whose `dtstart` is not optional. A to-do has no required property, so its `build()` returns the value and cannot fail.
+`Builder.createCalendar(prodid)`, `Builder.createEvent()` and `Builder.createTodo()` return mutable builders (`CalendarBuilder`, `EventBuilder`, `TodoBuilder`) whose setters return the builder, so calls chain. `build()` returns a `Result` with the object model value, or with a `BuildError` when an event has no `dtstart` or a calendar no `prodid`. `buildUnsafe()` returns the value itself and throws that error, for when you know the value is complete. A built event has the type `BuiltEvent`: a `VEvent` whose `dtstart` is not optional. A to-do has no required property, so its `build()` returns the value and cannot fail.
 
 `event(fn)` with an incomplete event keeps the chain going, and the calendar's `build()` then fails with the error of the first one. `CalendarBuilder` also has `toICalString()`, which throws, and `toICalEffect()`, which fails with a `BuildError` or an `EncodeError`.
 
 ```ts
-import { createCalendar, createEvent } from "@thomasfosterau/effect-ical";
+import { Builder } from "@thomasfosterau/effect-ical";
 
-const text = createCalendar("-//Example Corp//Example App//EN")
+const text = Builder.createCalendar("-//Example Corp//Example App//EN")
   .name("Work")
   .event((e) =>
     e
@@ -143,7 +142,7 @@ const text = createCalendar("-//Example Corp//Example App//EN")
   .todo((t) => t.uid("notes@example.com").summary("Send notes").priority(1))
   .toICalString();
 
-const event = createEvent()
+const event = Builder.createEvent()
   .uid("solo@example.com")
   .dtstart("20240301T090000Z")
   .summary("Focus time")
@@ -182,12 +181,12 @@ const calendar = pipe(
 const text = await Effect.runPromise(Calendar.encode(calendar));
 ```
 
-- `Event`: `make(dtstart)`, `withUid`, `withDtend`, `withDuration`, `withSummary`, `withDescription`, `withLocation`, `withOrganizer`, `withAttendee`, `withCategories`, `withStatus`, `withRrule`, `withUrl`, `withPriority`, `withClassification`, `withTransparency`, and `encode(event): Effect<Array<string>, EncodeError>` (the event's content lines, escaped and folded as the root `encode` writes them; a folded line is one element).
+- `Event`: `make(dtstart)`, `withUid`, `withDtend`, `withDuration`, `withSummary`, `withDescription`, `withLocation`, `withOrganizer`, `withAttendee`, `withCategories`, `withStatus`, `withRrule`, `withUrl`, `withPriority`, `withClassification`, `withTransparency`, and `encode(event): Effect<Array<string>, EncodeError>` (the event's content lines, escaped and folded as `Encoder.encode` writes them; a folded line is one element).
 - `Todo`: `make()`, `withUid`, `withDtstart`, `withDue`, `withDuration`, `withOrganizer`, `withAttendee`, `withCategories`, `withUrl`, `withClassification`, `withSummary`, `withDescription`, `withLocation`, `withStatus`, `withPercent` (clamped to 0–100), `withCompleted`, `withPriority`, `withRrule`, and `encode(todo): Effect<Array<string>, EncodeError>`.
 - `Event` and `Todo` also both have `withDtstamp`, `withRdate`, `withExdate`, `withGeo(lat, lon)`, `withResources`, `withSequence`, `withCreated`, `withLastModified`, `withRecurrenceId`, `withColor`, and `withRelatedTo`, `withAttachment`, `withComment`, `withContact`, `withRequestStatus`, `withConference` and `withImage`, which each append one.
 - `Calendar`: `make(prodid)`, `builder()`, `withProdid`, `withName`, `withDescription`, `withCalscale`, `withMethod`, `withUid`, `withUrl`, `withLastModified`, `withCategories`, `withRefreshInterval`, `withSource`, `withColor`, `withImage`, `withEvent`, `withTodo`, `build`, and:
-  - `encode(calendar): Effect<string, EncodeError>`: the calendar's properties, events and to-dos, written as the root `encode` writes them. Its `journals`, `freebusys` and `timezones` are untyped and are not written; use the root `encode` on a `VCalendar` for those.
-  - `decode(text): Effect<Calendar, ParseError>`: the calendar's own properties (`PRODID`, `NAME`, `COLOR`, …), read as the root `parse` reads them. It fails where `parse` fails, and on a `CALSCALE` other than `GREGORIAN` (in any case). It leaves out events, to-dos and other components: use the root `parse` for those.
+  - `encode(calendar): Effect<string, EncodeError>`: the calendar's properties, events and to-dos, written as `Encoder.encode` writes them. Its `journals`, `freebusys` and `timezones` are untyped and are not written; use `Encoder.encode` on a `VCalendar` for those.
+  - `decode(text): Effect<Calendar, ParseError>`: the calendar's own properties (`PRODID`, `NAME`, `COLOR`, …), read as `Parser.parse` reads them. It fails where that fails, and on a `CALSCALE` other than `GREGORIAN` (in any case). It leaves out events, to-dos and other components: use the root `parse` for those.
 
 The three `encode` functions fail with an `EncodeError` when a value that is not TEXT contains a line break.
 
@@ -219,7 +218,7 @@ line.value; // "mailto:jane@example.com"
 Result.getOrThrow(ContentLine.format(line)); // 'ATTENDEE;CN="Doe, Jane";PARTSTAT=ACCEPTED:mailto:jane@example.com'
 ```
 
-The root `parse` reads every line with `ContentLine.parse`, falling back to its earlier split at the first `:` (without parameters) for a line `ContentLine.parse` rejects.
+`Parser` reads every line with `ContentLine.parse`, falling back to its earlier split at the first `:` (without parameters) for a line `ContentLine.parse` rejects.
 
 ## vCard 4.0: `VCard`
 
@@ -305,11 +304,11 @@ The parsers accept what real files contain, so a value they return may break the
 Two times in different zones are not compared.
 
 ```ts
-import { Conformance, parse } from "@thomasfosterau/effect-ical";
+import { Conformance, Parser } from "@thomasfosterau/effect-ical";
 import * as Effect from "effect/Effect";
 
 const readForServer = (text: string) =>
-  parse(text).pipe(
+  Parser.parse(text).pipe(
     Effect.tap((calendar) => Conformance.orFail(Conformance.validate(calendar, { caldav: true }))),
   );
 ```
@@ -352,12 +351,12 @@ A date's time zone is in the `TZID` parameter, not in its text, so these read a 
 Both readers find properties the model does not type too (`RECURRENCE-ID`, `CREATED`), and return an empty array when the component lacks the property.
 
 ```ts
-import { parse, Value } from "@thomasfosterau/effect-ical";
+import { Parser, Value } from "@thomasfosterau/effect-ical";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 const starts = (text: string) =>
-  parse(text).pipe(
+  Parser.parse(text).pipe(
     Effect.flatMap((calendar) =>
       Effect.forEach(calendar.events ?? [], (event) =>
         Effect.fromResult(Value.readDates(event, "DTSTART")),
@@ -374,11 +373,11 @@ const Trigger = Schema.Union([Value.IsoDurationFromString, Value.DateTimeFromStr
 `Recurrence.occurrences(calendar, { from, to, local })` answers "what is on the calendar this week?". It is a stream of the occurrences of the calendar's events, to-dos and journal entries, in the order they start:
 
 ```ts
-import { Recurrence, TimeZone, type VCalendar } from "@thomasfosterau/effect-ical";
+import { type Model, Recurrence, TimeZone } from "@thomasfosterau/effect-ical";
 import * as DateTime from "effect/DateTime";
 import * as Stream from "effect/Stream";
 
-const thisWeek = (calendar: VCalendar) =>
+const thisWeek = (calendar: Model.VCalendar) =>
   Recurrence.occurrences(calendar, {
     from: DateTime.makeUnsafe("2024-01-15T00:00:00Z"),
     to: DateTime.makeUnsafe("2024-01-22T00:00:00Z"),
@@ -424,9 +423,9 @@ const paydays = Effect.gen(function* () {
 A `DTSTART;TZID=X:20240115T100000` is an instant only once you know what `X` means. `TimeZone.toUtc` finds out, and gives the instant of a `Value.DateTime`:
 
 ```ts
-import { TimeZone, type Value, type VCalendar } from "@thomasfosterau/effect-ical";
+import { type Model, TimeZone, type Value } from "@thomasfosterau/effect-ical";
 
-const startOf = (calendar: VCalendar, start: Value.DateTime) =>
+const startOf = (calendar: Model.VCalendar, start: Value.DateTime) =>
   TimeZone.toUtc(start).pipe(TimeZone.withCalendar(calendar));
 ```
 
@@ -448,10 +447,10 @@ Otherwise the effect fails with a `TimeZoneError`. With `{ local, unknownAsFloat
 When someone is busy, from their calendars, for example to find a time to meet:
 
 ```ts
-import { FreeBusy, TimeZone, type VCalendar } from "@thomasfosterau/effect-ical";
+import { FreeBusy, type Model, TimeZone } from "@thomasfosterau/effect-ical";
 import * as DateTime from "effect/DateTime";
 
-const thisWeek = (calendar: VCalendar) =>
+const thisWeek = (calendar: Model.VCalendar) =>
   FreeBusy.fromCalendar(calendar, {
     from: DateTime.makeUnsafe("2024-01-15T00:00:00Z"),
     to: DateTime.makeUnsafe("2024-01-22T00:00:00Z"),
@@ -475,17 +474,18 @@ const thisWeek = (calendar: VCalendar) =>
 `Itip` makes and applies scheduling messages (iTIP, [RFC 5546](https://datatracker.ietf.org/doc/html/rfc5546)). A message is a `VCalendar` with a `METHOD`, and it is about one object: the event, to-do or journal entry with one `UID`, and the occurrences of it that are different.
 
 ```ts
-import { Itip, type VCalendar } from "@thomasfosterau/effect-ical";
+import { Itip, type Model } from "@thomasfosterau/effect-ical";
 import * as Effect from "effect/Effect";
 
 // The organizer invites, and an attendee accepts.
-const invite = (meeting: VCalendar) => Itip.request(meeting).pipe(Effect.flatMap(Itip.toMime));
+const invite = (meeting: Model.VCalendar) =>
+  Itip.request(meeting).pipe(Effect.flatMap(Itip.toMime));
 
-const accept = (invitation: VCalendar) =>
+const accept = (invitation: Model.VCalendar) =>
   Itip.reply(invitation, { attendee: "me@example.com", answer: "ACCEPTED" });
 
 // Either of them receives something.
-const receive = (message: VCalendar, stored: VCalendar, sender: string) =>
+const receive = (message: Model.VCalendar, stored: Model.VCalendar, sender: string) =>
   Itip.apply(message, { stored, user: "me@example.com", sender });
 ```
 
@@ -527,17 +527,17 @@ const receive = (message: VCalendar, stored: VCalendar, sender: string) =>
 `JCal` writes and reads a calendar as jCal ([RFC 7265](https://datatracker.ietf.org/doc/html/rfc7265)), and `JCard` a card as jCard ([RFC 7095](https://datatracker.ietf.org/doc/html/rfc7095)):
 
 ```ts
-import { JCal, parse } from "@thomasfosterau/effect-ical";
+import { JCal, Parser } from "@thomasfosterau/effect-ical";
 import * as Effect from "effect/Effect";
 
-const toJson = (text: string) => parse(text).pipe(Effect.flatMap(JCal.encode));
+const toJson = (text: string) => Parser.parse(text).pipe(Effect.flatMap(JCal.encode));
 // ["vcalendar", [["version", {}, "text", "2.0"], …], [["vevent", [["dtstart", {}, "date", "2024-01-15"], …], []]]]
 ```
 
 | Export | Signature | Notes |
 | --- | --- | --- |
-| `JCal.encode` / `encodeResult` | `(calendar) => Effect<Component, EncodeError>` / `Result<…>` | Fails when `encode` would. The result goes to `JSON.stringify` as it is. |
-| `JCal.parse` / `parseResult` | `(json) => Effect<VCalendar, ParseError>` / `Result<…>` | Takes what `JSON.parse` gives. Fails on JSON that is not jCal, and when `parse` would fail on the same calendar as text. |
+| `JCal.encode` / `encodeResult` | `(calendar) => Effect<Component, EncodeError>` / `Result<…>` | Fails when `Encoder.encode` would. The result goes to `JSON.stringify` as it is. |
+| `JCal.parse` / `parseResult` | `(json) => Effect<VCalendar, ParseError>` / `Result<…>` | Takes what `JSON.parse` gives. Fails on JSON that is not jCal, and when `Parser.parse` would fail on the same calendar as text. |
 | `JCard.encode` / `encodeResult` | `(card) => Effect<Card, VCardEncodeError>` / `Result<…>` | One card, as vCard 4.0. |
 | `JCard.parse` / `parseResult` | `(json) => Effect<VCard, VCardParseError>` / `Result<…>` |  |
 | `JCal.Component`, `JCard.Card`, `Property` | `Schema` | The JSON itself. |
@@ -847,13 +847,13 @@ After a 401, a request is sent again, so its body must not be a stream. `effect/
 `CalendarFeed.respond(calendar, options?)` answers a request of an `effect/http` server with a calendar, for programs that subscribe to a URL. Import it from its own path:
 
 ```ts
-import type { VCalendar } from "@thomasfosterau/effect-ical";
+import type { Model } from "@thomasfosterau/effect-ical";
 import * as CalendarFeed from "@thomasfosterau/effect-ical/CalendarFeed";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 
-const feed = (load: Effect.Effect<VCalendar>) =>
+const feed = (load: Effect.Effect<Model.VCalendar>) =>
   HttpRouter.add(
     "GET",
     "/team.ics",
