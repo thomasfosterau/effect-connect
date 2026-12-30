@@ -41,7 +41,7 @@ catalog:
   effect: 4.1.6
   # The core's ./Message and ./Dispatch kernel (an optional peer). Exact while it is pre-0.1.
   "@thomasfosterau/effect-domain": 0.0.0
-  fallow: 3.48.0
+  fallow: 4.1.0
   # The core's ./WebDav and ./WebDavClient parse DAV XML with effect-xml (an
   # optional peer); effect-parse is its own peer, in the range it accepts.
   "@thomasfosterau/effect-xml": ^0.6.0
