@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-connect-mjml
 
+## 0.17.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @thomasfosterau/effect-connect@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes

@@ -1,5 +1,24 @@
 # @thomasfosterau/effect-ical
 
+## 0.17.0
+
+### Minor Changes
+
+- [#348](https://github.com/thomasfosterau/effect-connect/pull/348) [`a297c12`](https://github.com/thomasfosterau/effect-connect/commit/a297c12e357e8a8e2c1a9315aafcabc323cb0440) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - **Breaking:** effect-ical's root entry exports only namespaces, as Effect itself does. The object model, parser, encoder and builders, which it exported by name, are now four modules, each also a subpath of its own:
+  
+  - `Parser`: `parse`, `parseResult`, `ParseError`, `parseStream`, `CalendarPart`
+  - `Encoder`: `encode`, `encodeResult`, `encodeSync`, `EncodeError`
+  - `Builder`: `createCalendar`, `createEvent`, `createTodo`, `CalendarBuilder`, `EventBuilder`, `TodoBuilder`, `BuildError`, `BuiltEvent`
+  - `Model`: the types, such as `VCalendar` and `VEvent`
+  
+  To migrate, replace `import { parse, type VCalendar } from "@thomasfosterau/effect-ical"` with `import { Parser, type Model } from "@thomasfosterau/effect-ical"`, and write `Parser.parse` and `Model.VCalendar`.
+
+### Patch Changes
+
+- [#337](https://github.com/thomasfosterau/effect-connect/pull/337) [`2aaab63`](https://github.com/thomasfosterau/effect-connect/commit/2aaab632633871abc1a69fc68360e74ea0886796) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - First release of effect-ical from the effect-connect repository. 0.16.0 was versioned but never published.
+
+- [#351](https://github.com/thomasfosterau/effect-connect/pull/351) [`78ae85b`](https://github.com/thomasfosterau/effect-connect/commit/78ae85b6a7de3497a40fa90d1c90392c0b6dc405) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `CalDav.makeCalendar` works from Cloudflare Workers. Their `fetch` refuses the `MKCALENDAR` method, so the request failed before any server saw it; it is now made again with an extended `MKCOL`, as for a server without `MKCALENDAR`.
+
 ## 0.16.0
 
 ### Minor Changes
