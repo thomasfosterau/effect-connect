@@ -4,7 +4,7 @@
  * model, and {@link toProperty} makes that property again.
  *
  * @module
- * @since 0.17.0
+ * @since 0.18.0
  */
 
 import * as Arr from "effect/Array";
@@ -19,7 +19,7 @@ import type * as Model from "./Model.ts";
  * say. A field is missing when its parameter is: RFC 5545 §3.2 says what that
  * means, such as `REQ-PARTICIPANT` for the `role`.
  *
- * @since 0.17.0
+ * @since 0.18.0
  */
 export interface Attendee {
   /** Their address, a URI: `mailto:ann@example.com` */
@@ -104,7 +104,7 @@ const readers = {
  *     .map(({ address, cn }) => cn ?? address)
  * ```
  *
- * @since 0.17.0
+ * @since 0.18.0
  */
 export const fromProperty = ({ value, parameters = [] }: Model.Property): Attendee => {
   const first = (name: string) => Arr.findFirst(parameters, (parameter) => parameter.name === name);
@@ -167,7 +167,7 @@ const many = (name: string, values: Values = []): ReadonlyArray<ContentLine.Para
  *   )
  * ```
  *
- * @since 0.17.0
+ * @since 0.18.0
  */
 export const toProperty = (attendee: Attendee): Model.Property => {
   const parameters = [

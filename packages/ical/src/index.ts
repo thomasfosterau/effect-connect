@@ -13,7 +13,7 @@
  * @since 0.1.0
  */
 
-/** @since 0.17.0 */
+/** @since 0.18.0 */
 export * as Attendee from "./Attendee.ts";
 /** @since 0.1.0 */
 export * as Calendar from "./Calendar.ts";
