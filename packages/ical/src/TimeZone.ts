@@ -6,19 +6,19 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Iterable from "effect/Iterable";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as RuleDates from "./internal/ruleDates.ts";
 import { describe } from "./internal/timeZoneRules.ts";
 import type * as Model from "./Model.ts";
@@ -73,11 +73,11 @@ export const fromZone = (zone: DateTime.TimeZone): TimeZone => ({
 
 /** The last three, two and one parts of a `TZID` with a prefix (`/example.org/Europe/Berlin`). */
 const withoutPrefix = (tzid: string): ReadonlyArray<string> => {
-  if (!Str.startsWith("/")(tzid)) {
+  if (!String.startsWith("/")(tzid)) {
     return [];
   }
-  const parts = Arr.filter(Str.split(tzid, "/"), Str.isNonEmpty);
-  return Arr.map([3, 2, 1], (length) => Arr.join(Arr.takeRight(parts, length), "/"));
+  const parts = Array.filter(String.split(tzid, "/"), String.isNonEmpty);
+  return Array.map([3, 2, 1], (length) => Array.join(Array.takeRight(parts, length), "/"));
 };
 
 /**
@@ -96,8 +96,8 @@ const withoutPrefix = (tzid: string): ReadonlyArray<string> => {
  */
 export const named = (tzid: string): Option.Option<TimeZone> =>
   Option.map(
-    Arr.findFirst([tzid, ...withoutPrefix(tzid)], (name) =>
-      DateTime.zoneMakeNamed(Option.getOrElse(R.get(windowsZones, name), () => name)),
+    Array.findFirst([tzid, ...withoutPrefix(tzid)], (name) =>
+      DateTime.zoneMakeNamed(Option.getOrElse(Record.get(windowsZones, name), () => name)),
     ),
     fromZone,
   );
@@ -135,15 +135,15 @@ const decade = 10 * 366 * RuleDates.dayLength;
  */
 const lastOf = (times: Iterable<number>): LastUpTo => {
   let known: Known = {
-    end: Number.NEGATIVE_INFINITY,
+    end: globalThis.Number.NEGATIVE_INFINITY,
     times: [],
   };
   return (time) => {
     if (time > known.end) {
       const end = time + decade;
-      known = { end, times: Arr.fromIterable(Iterable.takeWhile(times, (at) => at <= end)) };
+      known = { end, times: Array.fromIterable(Iterable.takeWhile(times, (at) => at <= end)) };
     }
-    return Arr.findLast(known.times, (at) => at <= time);
+    return Array.findLast(known.times, (at) => at <= time);
   };
 };
 
@@ -152,12 +152,12 @@ const first = <A>(
   property: string,
 ): Result.Result<A, Problem> =>
   Result.flatMap(values, (all) =>
-    Result.fromOption(Arr.head(all), () => ({ message: `It has no ${property}` })),
+    Result.fromOption(Array.head(all), () => ({ message: `It has no ${property}` })),
   );
 
 /** A wall-clock time of an observance, which is one without a zone. */
 const wallSeconds = (value: Value.DateValue): Result.Result<number, Problem> =>
-  P.isTagged(value, "Floating")
+  Predicate.isTagged(value, "Floating")
     ? Result.succeed(RuleDates.toSeconds(value))
     : Result.fail({ message: "A date of an observance is not a local time" });
 
@@ -171,7 +171,7 @@ const ruleChanges = (
   before: number,
 ): Result.Result<Iterable<number>, Problem> => {
   const { frequency, until } = rule;
-  const isOften = Arr.some(
+  const isOften = Array.some(
     [rule.byHour, rule.byMinute, rule.bySecond],
     (part) => part !== undefined && part.length > 1,
   );
@@ -185,9 +185,9 @@ const ruleChanges = (
         Option.fromUndefinedOr(until),
         // An observance's UNTIL is in UTC, and its times have the offset from before the change.
         (value) =>
-          P.isTagged(value, "CalendarDate")
+          Predicate.isTagged(value, "CalendarDate")
             ? RuleDates.toSeconds({ ...value, hour: 23, minute: 59, second: 59 })
-            : RuleDates.toSeconds(value) + (P.isTagged(value, "Utc") ? before : 0),
+            : RuleDates.toSeconds(value) + (Predicate.isTagged(value, "Utc") ? before : 0),
       );
       const times = RuleDates.ruleTimes(
         rule,
@@ -218,10 +218,11 @@ const observanceChanges = (
       wallSeconds,
     );
     const rules = yield* Value.read(observance, "RRULE", Value.RecurrenceRuleFromString);
-    const byRule = yield* Result.all(Arr.map(rules, (rule) => ruleChanges(rule, start, before)));
+    const byRule = yield* Result.all(Array.map(rules, (rule) => ruleChanges(rule, start, before)));
     const dates = yield* Value.readDates(observance, "RDATE");
-    const byDate = yield* Result.all(Arr.map(dates, wallSeconds));
-    return Arr.map([Arr.sort([start, ...byDate], Num.Order), ...byRule], (times) => ({
+    const byDate = yield* Result.all(Array.map(dates, wallSeconds));
+
+    return Array.map([Array.sort([start, ...byDate], Number.Order), ...byRule], (times) => ({
       start,
       before,
       after,
@@ -229,7 +230,7 @@ const observanceChanges = (
     }));
   });
 
-const byInstant = Order.mapInput(Num.Order, ({ at }: { readonly at: number }) => at);
+const byInstant = Order.mapInput(Number.Order, ({ at }: { readonly at: number }) => at);
 
 /**
  * The zone that a `VTIMEZONE` defines. Before its first observance starts, the
@@ -267,24 +268,24 @@ export const fromVTimezone = (
     return Result.fail(new TimeZoneError({ message: "The VTIMEZONE has no TZID", tzid: "" }));
   }
   const all = Result.map(
-    Result.all(Arr.map([...standard, ...daylight], observanceChanges)),
-    Arr.flatten,
+    Result.all(Array.map([...standard, ...daylight], observanceChanges)),
+    Array.flatten,
   );
   return Result.flatMap(all, (changes) =>
-    Arr.match(changes, {
+    Array.match(changes, {
       onEmpty: () => Result.fail<Problem>({ message: "It has no STANDARD or DAYLIGHT" }),
       onNonEmpty: (some) => {
-        const earliest = Arr.min(
-          Arr.map(some, ({ start, before }) => ({ at: start - before, offset: before })),
+        const earliest = Array.min(
+          Array.map(some, ({ start, before }) => ({ at: start - before, offset: before })),
           byInstant,
         );
         return Result.succeed<TimeZone>({
           id: tzid,
           offsetAt: (epochMillis) => {
             const seconds = Math.floor(epochMillis / 1000);
-            const latest = Arr.reduce(
+            const latest = Array.reduce(
               some,
-              { at: Number.NEGATIVE_INFINITY, offset: earliest.offset },
+              { at: globalThis.Number.NEGATIVE_INFINITY, offset: earliest.offset },
               (last, { before, after, lastUpTo }) =>
                 Option.match(lastUpTo(seconds + before), {
                   onNone: () => last,
@@ -393,10 +394,13 @@ export const resolve = (tzid: string): Effect.Effect<TimeZone, TimeZoneError> =>
 const zonedProperties = ["DTSTART", "DTEND", "DUE", "RECURRENCE-ID", "RDATE", "EXDATE"];
 
 const zonedIn = (value: Value.DateValue): ReadonlyArray<Value.Zoned> => {
-  const times: ReadonlyArray<Value.DateValue | Value.IsoDuration> = P.isTagged(value, "Period")
+  const times: ReadonlyArray<Value.DateValue | Value.IsoDuration> = Predicate.isTagged(
+    value,
+    "Period",
+  )
     ? [value.start, value.end]
     : [value];
-  return Arr.filter(times, (time) => P.isTagged(time, "Zoned"));
+  return Array.filter(times, (time) => Predicate.isTagged(time, "Zoned"));
 };
 
 /** Every time of a calendar that has a `TZID`. */
@@ -411,11 +415,11 @@ const zonedTimes = (
   ];
   return Result.map(
     Result.all(
-      Arr.flatMap(components, (component) =>
-        Arr.map(zonedProperties, (property) => Value.readDates(component, property)),
+      Array.flatMap(components, (component) =>
+        Array.map(zonedProperties, (property) => Value.readDates(component, property)),
       ),
     ),
-    (all) => Arr.flatMap(Arr.flatten(all), zonedIn),
+    (all) => Array.flatMap(Array.flatten(all), zonedIn),
   );
 };
 
@@ -442,26 +446,28 @@ const zonedTimes = (
 export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
   calendar: Model.VCalendar,
 ): Effect.fn.Return<Model.VCalendar, TimeZoneError | Value.ValueError> {
-  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid?.value);
-  const times = Arr.filter(
+  const defined = Array.map(calendar.timezones ?? [], ({ tzid }) => tzid?.value);
+  const times = Array.filter(
     yield* Effect.fromResult(zonedTimes(calendar)),
-    ({ tzid }) => !Arr.contains(defined, tzid),
+    ({ tzid }) => !Array.contains(defined, tzid),
   );
   const added = yield* Effect.forEach(
-    R.values(Arr.groupBy(times, ({ tzid }) => tzid)),
+    Record.values(Array.groupBy(times, ({ tzid }) => tzid)),
     Effect.fn(function* (used) {
       const { tzid } = used[0];
       const zone = yield* resolve(tzid);
       const instants = yield* Effect.forEach(used, (time) => toUtc(time), { concurrency: 1 });
+
       return toVTimezone(zone, {
-        from: Arr.min(instants, DateTime.Order),
-        to: Arr.max(instants, DateTime.Order),
+        from: Array.min(instants, DateTime.Order),
+        to: Array.max(instants, DateTime.Order),
         tzid,
       });
     }),
     { concurrency: 1 },
   );
-  return Arr.isReadonlyArrayEmpty(added)
+
+  return Array.isReadonlyArrayEmpty(added)
     ? calendar
     : { ...calendar, timezones: [...(calendar.timezones ?? []), ...added] };
 });
@@ -495,8 +501,8 @@ export const addVTimezones = Effect.fn("TimeZone.addVTimezones")(function* (
 export const withCalendar =
   (calendar: Model.VCalendar) =>
   <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
-    const own = R.fromEntries(
-      Arr.flatMap(calendar.timezones ?? [], (definition) =>
+    const own = Record.fromEntries(
+      Array.flatMap(calendar.timezones ?? [], (definition) =>
         definition.tzid === undefined
           ? []
           : [[definition.tzid.value, fromVTimezone(definition)] as const],
@@ -505,7 +511,7 @@ export const withCalendar =
     return Effect.flatMap(Resolver, (parent) =>
       Effect.provideService(self, Resolver, {
         resolve: (tzid) =>
-          Option.match(R.get(own, tzid), {
+          Option.match(Record.get(own, tzid), {
             onNone: () => parent.resolve(tzid),
             onSome: (zone) =>
               Effect.fromResult(zone).pipe(
@@ -543,7 +549,7 @@ export const zoneOf = (
   value: Value.DateTime,
   { local, unknownAsFloating = false }: ToUtcOptions = {},
 ): Effect.Effect<TimeZone, TimeZoneError> => {
-  if (P.isTagged(value, "Utc")) {
+  if (Predicate.isTagged(value, "Utc")) {
     return Effect.succeed(utc);
   }
   const floating = Effect.mapError(
@@ -551,7 +557,7 @@ export const zoneOf = (
     () =>
       new TimeZoneError({ message: "The time has no zone, and no `local` was given", tzid: "" }),
   );
-  return P.isTagged(value, "Floating")
+  return Predicate.isTagged(value, "Floating")
     ? floating
     : unknownAsFloating
       ? resolve(value.tzid).pipe(Effect.catch(() => floating))

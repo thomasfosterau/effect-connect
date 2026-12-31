@@ -18,9 +18,9 @@ const Greeting = EmailTemplate.make({
     "en-AU": { subject: "G'day", hello: (name: string) => `G'day, ${name}` },
     ar: { subject: "مرحبا", hello: (name: string) => `مرحبا ${name}` },
   },
-  subject: (_, { t }) => t.subject,
+  subject: (_, { t: target }) => target.subject,
   preheader: ({ name }) => `For ${name}`,
-  html: ({ name }, { t }) => html`<p>${t.hello(name)}</p>`,
+  html: ({ name }, { t: target }) => html`<p>${target.hello(name)}</p>`,
 });
 
 describe("EmailTemplate.lookup", () => {

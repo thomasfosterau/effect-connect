@@ -7,7 +7,7 @@
  * @since 0.14.0
  */
 
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import type * as Schema from "effect/Schema";
 import * as Rich from "@thomasfosterau/effect-l10n/adapter/Rich";
 import type * as Runtime from "@thomasfosterau/effect-l10n/adapter/Runtime";
@@ -125,7 +125,7 @@ export const translator = (locale: string): Translator => ({
  * @since 0.14.0
  */
 export const messages = (runtime: RuntimeLocales): { readonly [locale: string]: Translator } =>
-  R.fromIterableWith(runtime.locales, (locale) => [locale, translator(locale)]);
+  Record.fromIterableWith(runtime.locales, (locale) => [locale, translator(locale)]);
 
 /**
  * `EmailTemplate.make` over an effect-l10n runtime: `messages` from

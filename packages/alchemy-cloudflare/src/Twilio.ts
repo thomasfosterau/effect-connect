@@ -10,7 +10,7 @@
 import * as Config from "effect/Config";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 /**
  * What {@link twilioBindings} takes.
@@ -43,7 +43,7 @@ export interface TwilioBindings {
 }
 
 const nonBlank = (value: Option.Option<string>): Option.Option<string> =>
-  Option.filter(value, (raw) => Str.isNonEmpty(raw.trim()));
+  Option.filter(value, (raw) => String.isNonEmpty(raw.trim()));
 
 const bindings = (
   accountSid: string,

@@ -1,4 +1,4 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
@@ -27,7 +27,7 @@ const datesOf = (rule: string, start: string, length: number) =>
 
 const messageOf = (rule: string, start: string, length = 5): string =>
   Result.match(runResult(datesOf(rule, start, length)), {
-    onSuccess: Arr.join(" "),
+    onSuccess: Array.join(" "),
     onFailure: ({ message }) => message,
   });
 
@@ -335,8 +335,8 @@ describe("dates", () => {
   });
 
   it("reads one time of a rule that has every second of the year", () => {
-    const sixty = Arr.makeBy(60, String).join(",");
-    const hours = Arr.makeBy(24, String).join(",");
+    const sixty = Array.makeBy(60, String).join(",");
+    const hours = Array.makeBy(24, String).join(",");
     const every = `FREQ=YEARLY;BYDAY=SU,MO,TU,WE,TH,FR,SA;BYHOUR=${hours};BYMINUTE=${sixty};BYSECOND=${sixty}`;
     expect(messageOf(every, "20240101T000000", 2)).toBe("20240101T000000 20240101T000001");
     expect(messageOf(`${every};BYSETPOS=-1`, "20240101T000000", 2)).toBe(
@@ -363,8 +363,8 @@ describe("dates", () => {
 });
 
 it("numbers every day of 800 years like the platform's own calendar", () => {
-  const wrong = Arr.filter(
-    Arr.makeBy(292_194, (index) => index - 146_097),
+  const wrong = Array.filter(
+    Array.makeBy(292_194, (index) => index - 146_097),
     (day) => {
       const date = fromDay(day);
       return (

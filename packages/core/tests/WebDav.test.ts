@@ -1,7 +1,7 @@
 // WebDAV on the wire: request bodies a server can read back, and total parsing of what servers answer.
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -42,8 +42,9 @@ const listing = `<?xml version="1.0" encoding="utf-8"?>
 </d:multistatus>`;
 
 const reparse = (body: string) => Effect.map(Xml.parse(body), (doc) => doc.root);
-const names = (element: Xml.XmlElement) => Arr.map(element.elements, (child) => child.name.clark);
-const texts = (element: Xml.XmlElement) => Arr.map(element.elements, (child) => child.textContent);
+const names = (element: Xml.XmlElement) => Array.map(element.elements, (child) => child.name.clark);
+const texts = (element: Xml.XmlElement) =>
+  Array.map(element.elements, (child) => child.textContent);
 
 const reject = <A>(effect: Effect.Effect<A, WebDav.DavProtocolError>) =>
   Effect.match(effect, { onFailure: (error) => error._tag, onSuccess: () => "succeeded" });
@@ -53,7 +54,7 @@ describe("parseMultistatus", () => {
     Effect.gen(function* () {
       const status = yield* WebDav.parseMultistatus(listing);
       expect(status.syncToken).toEqual(Option.some("http://example.com/sync/3"));
-      const resources = Arr.map(status.responses, WebDav.resourceOf);
+      const resources = Array.map(status.responses, WebDav.resourceOf);
       expect(resources).toMatchObject([
         { href: "/files/", collection: true, displayName: Option.some("Files") },
         {
@@ -66,7 +67,9 @@ describe("parseMultistatus", () => {
         },
       ]);
       expect(
-        Arr.map(resources, (resource) => Option.map(resource.lastModified, DateTime.toEpochMillis)),
+        Array.map(resources, (resource) =>
+          Option.map(resource.lastModified, DateTime.toEpochMillis),
+        ),
       ).toEqual([
         Option.none(),
         Option.some(DateTime.toEpochMillis(DateTime.makeUnsafe("1998-01-12T09:25:56Z"))),
@@ -78,10 +81,12 @@ describe("parseMultistatus", () => {
     Effect.gen(function* () {
       const status = yield* WebDav.parseMultistatus(listing);
       expect(
-        Arr.map(status.responses, (response) => Arr.map(response.propstats, (p) => p.status)),
+        Array.map(status.responses, (response) =>
+          Array.map(response.propstats, (propstat) => propstat.status),
+        ),
       ).toEqual([[200], [200, 404]]);
       expect(
-        Arr.map(status.responses, (response) =>
+        Array.map(status.responses, (response) =>
           WebDav.property(response, WebDav.propertyName("colour", "urn:example")),
         ),
       ).toEqual([Option.none(), Option.none()]);
@@ -97,7 +102,7 @@ describe("parseMultistatus", () => {
           <responsedescription>locked</responsedescription></response>
       </multistatus>`);
       expect(
-        Arr.map(status.responses, (response) => ({
+        Array.map(status.responses, (response) => ({
           status: response.status,
           locked: WebDav.hasCondition(response.conditions, "lock-token-submitted"),
           description: response.description,
@@ -116,7 +121,7 @@ describe("parseMultistatus", () => {
         <D:href>/x</D:href><D:propstat><D:prop>
           <D:getcontentlength>-3</D:getcontentlength><D:getlastmodified>soon</D:getlastmodified><D:getetag> </D:getetag>
         </D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`);
-      expect(Arr.map(status.responses, WebDav.resourceOf)).toMatchObject([
+      expect(Array.map(status.responses, WebDav.resourceOf)).toMatchObject([
         { contentLength: Option.none(), lastModified: Option.none(), etag: Option.none() },
       ]);
     }),
@@ -156,7 +161,7 @@ describe("request bodies", () => {
         ]),
       );
       expect(root.name.clark).toBe("{DAV:}propfind");
-      expect(Arr.flatMap(root.elements, names)).toEqual([
+      expect(Array.flatMap(root.elements, names)).toEqual([
         "{DAV:}getetag",
         "{http://apple.com/ns/ical/}calendar-color",
       ]);
@@ -202,7 +207,7 @@ describe("request bodies", () => {
     Effect.gen(function* () {
       const root = yield* reparse(WebDav.lockInfoBody({ scope: "shared", owner: "Ada & co" }));
       expect(names(root)).toEqual(["{DAV:}lockscope", "{DAV:}locktype", "{DAV:}owner"]);
-      expect(Arr.flatMap(root.elements, names)).toEqual(["{DAV:}shared", "{DAV:}write"]);
+      expect(Array.flatMap(root.elements, names)).toEqual(["{DAV:}shared", "{DAV:}write"]);
       expect(texts(root)).toEqual(["", "", "Ada & co"]);
     }),
   );
@@ -332,7 +337,7 @@ describe("what a server reads and writes", () => {
           remove: [WebDav.properties.displayName],
         }),
       );
-      expect(Arr.map(update.set, (e) => e.textContent)).toEqual(["red"]);
+      expect(Array.map(update.set, (xmlElement) => xmlElement.textContent)).toEqual(["red"]);
       expect(update.remove).toEqual([WebDav.properties.displayName]);
     }),
   );
@@ -380,7 +385,13 @@ describe("what a server reads and writes", () => {
       };
       const parsed = yield* WebDav.parseMultistatus(WebDav.multistatusBody(multistatus));
       expect(parsed.syncToken).toEqual(Option.some("t2"));
-      expect(Arr.map(parsed.responses, (r) => [r.href, r.status, r.description])).toEqual([
+      expect(
+        Array.map(parsed.responses, (response) => [
+          response.href,
+          response.status,
+          response.description,
+        ]),
+      ).toEqual([
         ["/dav/a.txt", Option.none(), Option.none()],
         ["/dav/gone.txt", Option.some(404), Option.some("gone")],
       ]);

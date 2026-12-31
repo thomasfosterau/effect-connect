@@ -1,8 +1,8 @@
 /** The standard JMAP methods (RFC 8620 §5) as `JmapMail` and `JmapContacts` call them, whatever the type. */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Jmap from "../Jmap.ts";
 
@@ -57,7 +57,7 @@ export const queryPage = <A extends { readonly id: string }, I>(
   Effect.gen(function* () {
     const { accountId, properties, type, using } = options;
     const responses = yield* client.call(using, [
-      Jmap.invocation(`${type}/query`, { accountId, ...R.getSomes(options.query) }, "q"),
+      Jmap.invocation(`${type}/query`, { accountId, ...Record.getSomes(options.query) }, "q"),
       Jmap.invocation(
         `${type}/get`,
         { accountId, "#ids": Jmap.ref("q", `${type}/query`, "/ids"), properties },
@@ -71,9 +71,10 @@ export const queryPage = <A extends { readonly id: string }, I>(
       `${type}/get`,
       statedListOf(options.item),
     );
-    const byId = R.fromEntries(Arr.map(list, (item) => [item.id, item] as const));
+
+    const byId = Record.fromEntries(Array.map(list, (item) => [item.id, item] as const));
     return {
-      items: Arr.getSomes(Arr.map(found.ids, (id) => R.get(byId, id))),
+      items: Array.getSomes(Array.map(found.ids, (id) => Record.get(byId, id))),
       queryState: found.queryState,
       state,
       position: found.position,
@@ -94,7 +95,7 @@ export const changesSince = (
     const responses = yield* client.call(using, [
       Jmap.invocation(
         `${type}/changes`,
-        { accountId, sinceState, ...R.getSomes({ maxChanges }) },
+        { accountId, sinceState, ...Record.getSomes({ maxChanges }) },
         "c",
       ),
     ]);

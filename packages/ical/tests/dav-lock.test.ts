@@ -3,7 +3,7 @@
  * it is always given back. Integration tests with a stub `HttpClient`.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
 import * as DavLock from "../src/DavLock.ts";
@@ -41,7 +41,7 @@ describe("withLock", () => {
         }),
       ).pipe(DavLock.withLock("/files/a.txt", { owner: "me", isDeep: false, timeout: "1 minute" })),
     );
-    expect(Arr.map(sent, ({ method, headers }) => [method, headers["if"]])).toEqual([
+    expect(Array.map(sent, ({ method, headers }) => [method, headers["if"]])).toEqual([
       ["LOCK", undefined],
       ["GET", undefined],
       ["PUT", `<${url}> (<urn:uuid:1>)`],
@@ -68,8 +68,8 @@ describe("withLock", () => {
     expect(sent[1]?.body).toContain("shared");
     expect(sent[1]?.headers).toMatchObject({ depth: "infinity", timeout: "Second-300" });
     expect(
-      Arr.map(
-        Arr.filter(sent, ({ method }) => method === "PUT"),
+      Array.map(
+        Array.filter(sent, ({ method }) => method === "PUT"),
         ({ headers }) => headers["if"],
       ),
     ).toEqual([`<${url}> (<urn:uuid:1>) <${origin}/b/> (<urn:uuid:2>)`, undefined]);
@@ -80,7 +80,7 @@ describe("withLock", () => {
       [granted("Second-1"), new Response(null, { status: 500 }), granted("Second-1"), done()],
       Effect.sleep("800 millis").pipe(DavLock.withLock(url)),
     );
-    expect(Arr.map(sent, ({ method }) => method)).toEqual(["LOCK", "LOCK", "LOCK", "UNLOCK"]);
+    expect(Array.map(sent, ({ method }) => method)).toEqual(["LOCK", "LOCK", "LOCK", "UNLOCK"]);
     expect(sent[1]).toMatchObject({ body: "", headers: { if: "(<urn:uuid:1>)" } });
   });
 

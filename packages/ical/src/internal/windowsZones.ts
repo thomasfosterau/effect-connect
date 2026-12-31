@@ -8,10 +8,10 @@
  * @module
  */
 
-import type * as R from "effect/Record";
+import type * as Record from "effect/Record";
 
 /** IANA names by Windows name. */
-type WindowsZones = R.ReadonlyRecord<string, string>;
+type WindowsZones = Record.ReadonlyRecord<string, string>;
 
 export const windowsZones: WindowsZones = {
   "AUS Central Standard Time": "Australia/Darwin",

@@ -1,17 +1,17 @@
 // The WebDAV client against a small in-memory server at the `fetch` seam: listings, guarded writes, locks, sync paging and the failures each maps to.
 
 import { describe, expect, layer, type Vitest } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as MutableHashMap from "effect/MutableHashMap";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as WebDavClient from "../src/WebDavClient.ts";
 
@@ -31,7 +31,7 @@ interface Seen {
 
 const parentOf = (path: string) => path.replace(/[^/]+\/?$/, "");
 const hrefOf = (path: string) =>
-  `/files${Arr.join(Arr.map(Str.split(path, "/"), encodeURIComponent), "/")}`;
+  `/files${Array.join(Array.map(String.split(path, "/"), encodeURIComponent), "/")}`;
 const multistatus = (inner: string) =>
   new Response(`<D:multistatus xmlns:D="DAV:">${inner}</D:multistatus>`, { status: 207 });
 const davError = (status: number, condition: string) =>
@@ -47,7 +47,7 @@ const propstat = (path: string, node: DavNode) =>
 const removedResponse = (path: string) =>
   `<D:response><D:href>${hrefOf(path)}</D:href><D:status>HTTP/1.1 404 Not Found</D:status></D:response>`;
 const match = (pattern: RegExp, text: string): Option.Option<string> =>
-  Option.flatMap(Option.fromNullishOr(pattern.exec(text)), (groups) => Arr.get(groups, 1));
+  Option.flatMap(Option.fromNullishOr(pattern.exec(text)), (groups) => Array.get(groups, 1));
 
 const header = (request: Request, name: string) => Option.fromNullishOr(request.headers.get(name));
 
@@ -62,14 +62,14 @@ const server = () => {
   const state = {
     nodes,
     overrides,
-    seen: Arr.empty<Seen>(),
-    log: Arr.empty<{ readonly path: string; readonly removed: boolean }>(),
+    seen: Array.empty<Seen>(),
+    log: Array.empty<{ readonly path: string; readonly removed: boolean }>(),
     lock: Option.none<string>(),
   };
   const nodeAt = (path: string) => MutableHashMap.get(nodes, path);
   const hasParent = (path: string) => Option.contains(nodeAt(parentOf(path)), "collection");
   const change = (path: string, removed: boolean) => {
-    state.log = Arr.append(state.log, { path, removed });
+    state.log = Array.append(state.log, { path, removed });
   };
 
   const propfind = (request: Request, path: string) =>
@@ -77,12 +77,12 @@ const server = () => {
       onNone: () => empty(404),
       onSome: (node) =>
         multistatus(
-          Arr.join(
-            Arr.map(
-              Arr.prepend(
+          Array.join(
+            Array.map(
+              Array.prepend(
                 Option.contains(header(request, "depth"), "1") && node === "collection"
-                  ? Arr.filter(
-                      Arr.fromIterable(nodes),
+                  ? Array.filter(
+                      Array.fromIterable(nodes),
                       ([member]) => member !== path && parentOf(member) === path,
                     )
                   : [],
@@ -102,7 +102,8 @@ const server = () => {
       !Option.contains(header(request, "if"), `(<${Option.getOrElse(state.lock, () => "")}>)`);
     const stale = Option.exists(
       header(request, "if-match"),
-      (etag) => !Option.exists(node, (n) => n !== "collection" && n.etag === etag),
+      (etag) =>
+        !Option.exists(node, (davNode) => davNode !== "collection" && davNode.etag === etag),
     );
     if (locked) return empty(423);
     if (!hasParent(path)) return empty(409);
@@ -140,17 +141,20 @@ const server = () => {
   const report = async (request: Request, path: string) => {
     const body = await request.text();
     const token = Option.getOrElse(match(/<D:sync-token>([^<]*)</, body), () => "");
-    const limit = Option.flatMap(match(/<D:nresults>(\d+)</, body), Num.parse);
-    const from = token === "" ? Option.some(0) : Num.parse(token.replace("urn:v:", ""));
-    if (!Option.exists(from, (n) => n <= state.log.length))
+    const limit = Option.flatMap(match(/<D:nresults>(\d+)</, body), Number.parse);
+    const from = token === "" ? Option.some(0) : Number.parse(token.replace("urn:v:", ""));
+    if (!Option.exists(from, (count) => count <= state.log.length))
       return davError(403, "valid-sync-token");
     const start = Option.getOrElse(from, () => 0);
     const since = state.log.slice(start);
-    const page = Option.match(limit, { onNone: () => since, onSome: (n) => since.slice(0, n) });
-    const latest = Arr.dedupeWith(Arr.reverse(page), (a, b) => a.path === b.path);
+    const page = Option.match(limit, {
+      onNone: () => since,
+      onSome: (count) => since.slice(0, count),
+    });
+    const latest = Array.dedupeWith(Array.reverse(page), (left, right) => left.path === right.path);
     return multistatus(
-      Arr.join(
-        Arr.map(Arr.reverse(latest), (entry) =>
+      Array.join(
+        Array.map(Array.reverse(latest), (entry) =>
           Option.match(entry.removed ? Option.none() : nodeAt(entry.path), {
             onNone: () => removedResponse(entry.path),
             onSome: (node) => propstat(entry.path, node),
@@ -167,7 +171,11 @@ const server = () => {
 
   const handle = (request: Request): Promise<Response> | Response => {
     const path = decodeURIComponent(new URL(request.url).pathname.slice("/files".length)) || "/";
-    state.seen = Arr.append(state.seen, { method: request.method, path, headers: request.headers });
+    state.seen = Array.append(state.seen, {
+      method: request.method,
+      path,
+      headers: request.headers,
+    });
     return Option.match(MutableHashMap.get(overrides, `${request.method} ${path}`), {
       onSome: (override) => override(),
       onNone: () =>
@@ -281,7 +289,7 @@ describe("WebDavClient", () => {
         expect(file.contentType).toEqual(Option.some("text/plain"));
         yield* webdav.delete("notes/a b.txt");
         expect(yield* webdav.list("notes/")).toEqual([]);
-        expect(Arr.map(dav.state.seen, (s) => s.method)).toContain("MKCOL");
+        expect(Array.map(dav.state.seen, (seen) => seen.method)).toContain("MKCOL");
       }),
     ),
   );
@@ -310,7 +318,7 @@ describe("WebDavClient", () => {
         expect(yield* reasonOf(webdav.put("no/parent.txt", "x"))).toBe("Conflict");
         expect(yield* reasonOf(webdav.mkcol("/"))).toBe("Rejected");
         expect(yield* reasonOf(webdav.get("../etc/passwd"))).toBe("InvalidPath");
-        expect(Arr.map(dav.state.seen, (s) => s.path)).not.toContain("/etc/passwd");
+        expect(Array.map(dav.state.seen, (seen) => seen.path)).not.toContain("/etc/passwd");
       }),
     ),
   );
@@ -338,11 +346,11 @@ describe("WebDavClient", () => {
         expect(yield* reasonOf(webdav.move("a.txt", "b.txt"))).toBe("PreconditionFailed");
         yield* webdav.move("a.txt", "b.txt", { overwrite: true });
         yield* webdav.copy("b.txt", "c.txt");
-        const paths = Arr.map(yield* webdav.list("/"), (e) => e.path);
-        expect(Arr.sort(paths, Order.String)).toEqual(["b.txt", "c.txt"]);
+        const paths = Array.map(yield* webdav.list("/"), (entry) => entry.path);
+        expect(Array.sort(paths, Order.String)).toEqual(["b.txt", "c.txt"]);
         expect(
-          Arr.findFirst(dav.state.seen, (s) => s.method === "COPY").pipe(
-            Option.flatMap((s) => Option.fromNullishOr(s.headers.get("destination"))),
+          Array.findFirst(dav.state.seen, (seen) => seen.method === "COPY").pipe(
+            Option.flatMap((seen) => Option.fromNullishOr(seen.headers.get("destination"))),
           ),
         ).toEqual(Option.some(`${BASE}/c.txt`));
       }),
@@ -371,13 +379,13 @@ describe("WebDavClient", () => {
         yield* webdav.put("a.txt", "a");
         yield* webdav.put("b.txt", "b");
         const first = yield* webdav.sync("/", Option.none());
-        expect(Arr.map(first.changed, (e) => e.path)).toEqual(["a.txt", "b.txt"]);
+        expect(Array.map(first.changed, (entry) => entry.path)).toEqual(["a.txt", "b.txt"]);
         expect(first.truncated).toBe(false);
         yield* webdav.delete("a.txt");
         yield* webdav.put("c.txt", "c");
         const next = yield* webdav.sync("/", Option.some(first.token));
         expect(next.removed).toEqual(["a.txt"]);
-        expect(Arr.map(next.changed, (e) => e.path)).toEqual(["c.txt"]);
+        expect(Array.map(next.changed, (entry) => entry.path)).toEqual(["c.txt"]);
       }),
     ),
   );
@@ -394,14 +402,10 @@ describe("WebDavClient", () => {
           },
         );
         const pages = yield* Stream.runCollect(webdav.changes("/", Option.none(), { limit: 2 }));
-        expect(Arr.map(pages, (page) => page.truncated)).toEqual([true, true, false]);
-        expect(Arr.flatMap(pages, (page) => Arr.map(page.changed, (e) => e.path))).toEqual([
-          "a.txt",
-          "b.txt",
-          "c.txt",
-          "d.txt",
-          "e.txt",
-        ]);
+        expect(Array.map(pages, (page) => page.truncated)).toEqual([true, true, false]);
+        expect(
+          Array.flatMap(pages, (page) => Array.map(page.changed, (entry) => entry.path)),
+        ).toEqual(["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"]);
       }),
     ),
   );
@@ -443,7 +447,7 @@ describe("WebDavClient", () => {
     it.effect("sends a bearer token from its effect", () =>
       Effect.gen(function* () {
         yield* (yield* client).get("who");
-        expect(Arr.map(dav.state.seen, (s) => s.headers.get("authorization"))).toEqual([
+        expect(Array.map(dav.state.seen, (seen) => seen.headers.get("authorization"))).toEqual([
           "Bearer t0k",
         ]);
       }),

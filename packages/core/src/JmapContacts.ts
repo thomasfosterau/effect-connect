@@ -5,10 +5,10 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   accountIdOf,
@@ -191,7 +191,7 @@ const NewContactCard = Schema.Struct(cardFields);
  */
 export type NewContactCard = typeof NewContactCard.Type;
 
-const cardProperties = R.keys(ContactCard.fields);
+const cardProperties = Record.keys(ContactCard.fields);
 
 /**
  * A filter condition for {@link query} (RFC 9610 §3.3.1); every property
@@ -307,6 +307,7 @@ export const addressBooks = Effect.fn("JmapContacts.addressBooks")(function* (
     Jmap.invocation("AddressBook/get", { accountId, ids: null }, "a"),
   ]);
   const { list } = yield* Jmap.response(responses, "a", "AddressBook/get", listOf(AddressBook));
+
   return list;
 });
 
@@ -335,6 +336,7 @@ export const query = Effect.fn("JmapContacts.query")(function* (
       limit: optional(options.limit),
     },
   });
+
   return { ...page, cards: items } satisfies QueryResult;
 });
 
@@ -359,6 +361,7 @@ export const get = Effect.fn("JmapContacts.get")(function* (
     "ContactCard/get",
     statedListOf(ContactCard),
   );
+
   return { cards: list, state };
 });
 
@@ -475,14 +478,14 @@ export const set = Effect.fn("JmapContacts.set")(function* (
   const accountId = yield* accountOf(client, options);
   const create = Option.map(
     Option.fromUndefinedOr(options.create),
-    R.map((card): Schema.Json => ({ "@type": "Card", version: "1.0", ...card })),
+    Record.map((card): Schema.Json => ({ "@type": "Card", version: "1.0", ...card })),
   );
   const responses = yield* client.call(CONTACTS, [
     Jmap.invocation(
       "ContactCard/set",
       {
         accountId,
-        ...R.getSomes({
+        ...Record.getSomes({
           create,
           update: optional(options.update),
           destroy: optional(options.destroy),
@@ -493,11 +496,12 @@ export const set = Effect.fn("JmapContacts.set")(function* (
     ),
   ]);
   const done = yield* Jmap.response(responses, "s", "ContactCard/set", SetResponse);
+
   return {
     state: done.newState,
-    created: R.map(orEmpty(Option.fromNullishOr(done.created)), (card) => card.id),
-    updated: R.keys(orEmpty(Option.fromNullishOr(done.updated))),
-    destroyed: Option.getOrElse(Option.fromNullishOr(done.destroyed), () => Arr.empty<string>()),
+    created: Record.map(orEmpty(Option.fromNullishOr(done.created)), (card) => card.id),
+    updated: Record.keys(orEmpty(Option.fromNullishOr(done.updated))),
+    destroyed: Option.getOrElse(Option.fromNullishOr(done.destroyed), () => Array.empty<string>()),
     notCreated: orEmpty(Option.fromNullishOr(done.notCreated)),
     notUpdated: orEmpty(Option.fromNullishOr(done.notUpdated)),
     notDestroyed: orEmpty(Option.fromNullishOr(done.notDestroyed)),

@@ -3,7 +3,7 @@
  * escaped in a TEXT value, refused in any other, by every encoder.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { pipe } from "effect/Function";
@@ -102,7 +102,7 @@ describe.each(breaks)("a %s in a value", (_, eol) => {
       failureTag(Event.encode(event)),
       failureTag(Todo.encode(todo)),
       failureTag(Calendar.encode(both)),
-    ]).toEqual(Arr.replicate(Option.some("EncodeError"), 3));
+    ]).toEqual(Array.replicate(Option.some("EncodeError"), 3));
   });
 
   it("is escaped in the pipeable encoders' TEXT values", async () => {

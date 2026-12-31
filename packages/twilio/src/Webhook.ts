@@ -8,14 +8,14 @@
  * @since 0.11.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
 import * as Base64 from "effect/encoding/Base64";
@@ -72,10 +72,10 @@ const byString = Order.String;
  * @since 0.11.0
  */
 export const signedText = (url: string, params: URLSearchParams): string => {
-  const names = Arr.sort(Arr.dedupe(Arr.fromIterable(params.keys())), byString);
-  return Arr.reduce(names, url, (text, name) =>
-    Arr.reduce(
-      Arr.sort(params.getAll(name), byString),
+  const names = Array.sort(Array.dedupe(Array.fromIterable(params.keys())), byString);
+  return Array.reduce(names, url, (text, name) =>
+    Array.reduce(
+      Array.sort(params.getAll(name), byString),
       text,
       (acc, value) => `${acc}${name}${value}`,
     ),
@@ -85,14 +85,14 @@ export const signedText = (url: string, params: URLSearchParams): string => {
 /** The signing settings a request names: the key's algorithm, or `none` for the auth token. */
 const signatureSettings = (request: WebhookRequest) =>
   Option.map(header(request, "x-twilio-webhooks-signature-settings"), (value) =>
-    Arr.some(Str.split(value, ","), (part) => Str.trim(part) === "algorithm=HMAC_SHA256")
+    Array.some(String.split(value, ","), (part) => String.trim(part) === "algorithm=HMAC_SHA256")
       ? Mac.hmacSha256
       : Mac.hmacSha1,
   );
 
 const isJson = (request: WebhookRequest) =>
   Option.exists(header(request, "content-type"), (type) =>
-    Str.startsWith("application/json")(Str.trim(Str.toLowerCase(type))),
+    String.startsWith("application/json")(String.trim(String.toLowerCase(type))),
   );
 
 /**
@@ -111,10 +111,9 @@ export const verifySignature = Effect.fn("Twilio.Webhook.verifySignature")(funct
   const signature = yield* Effect.fromOption(header(request, "x-twilio-signature")).pipe(
     Effect.mapError(() => refuse("MissingHeader")),
   );
-  const tag = yield* Result.match(Base64.decode(signature), {
-    onFailure: () => Effect.fail(refuse("BadSignature")),
-    onSuccess: Effect.succeed,
-  });
+  const tag = yield* Effect.fromResult(
+    Result.mapError(Base64.decode(signature), () => refuse("BadSignature")),
+  );
   const settings = signatureSettings(request);
   const secret = Option.isSome(settings)
     ? Option.fromUndefinedOr(options.sharedKey)
@@ -135,7 +134,7 @@ export const verifySignature = Effect.fn("Twilio.Webhook.verifySignature")(funct
     });
     const digest = yield* Digest.Digest;
     const actual = yield* digest.digestHex(Digest.sha256, encoder.encode(request.body));
-    if (claimed === null || Str.toLowerCase(claimed) !== actual) {
+    if (claimed === null || String.toLowerCase(claimed) !== actual) {
       return yield* refuse("BadSignature");
     }
   }
@@ -146,6 +145,7 @@ export const verifySignature = Effect.fn("Twilio.Webhook.verifySignature")(funct
   if (!valid) {
     return yield* refuse("BadSignature");
   }
+
   return params;
 });
 
@@ -219,6 +219,7 @@ export const verify = Effect.fn("Twilio.Webhook.verify")(function* (
   options: VerifyOptions,
 ) {
   const params = yield* verifySignature(request, options);
+
   return toDeliveryEvents(params, yield* DateTime.now);
 });
 

@@ -83,6 +83,7 @@ export const layerFiles = (
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+
       const messageIdDomain = options.messageIdDomain ?? "localhost";
       const send = Effect.fn("Preview.send")(function* (message: EmailMessage) {
         const mime = yield* Effect.mapError(
@@ -109,6 +110,7 @@ export const layerFiles = (
               cause,
             }),
         );
+
         return { id: Option.some(mime.messageId) };
       });
       return {

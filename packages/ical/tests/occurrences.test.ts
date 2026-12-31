@@ -1,8 +1,8 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import { assert, describe, expect, it } from "vite-plus/test";
@@ -26,7 +26,7 @@ const calendarOf = (components: string) => {
 };
 
 const event = (...lines: ReadonlyArray<string>) =>
-  Arr.join(["BEGIN:VEVENT", "UID:a", ...lines, "END:VEVENT"], "\n");
+  Array.join(["BEGIN:VEVENT", "UID:a", ...lines, "END:VEVENT"], "\n");
 
 interface Window {
   readonly from?: string;
@@ -42,7 +42,7 @@ const read = (
   runResult(
     Recurrence.occurrences(calendarOf(components), {
       from: DateTime.makeUnsafe(from),
-      ...R.getSomes({
+      ...Record.getSomes({
         to: Option.map(
           Option.liftPredicate(to, (text) => text !== "never"),
           DateTime.makeUnsafe,
@@ -57,7 +57,7 @@ const read = (
 const instants = (components: string, window?: Window) =>
   Result.map(
     read(components, window),
-    Arr.map(
+    Array.map(
       ({ component, startsAt, endsAt }) =>
         `${component.summary?.value ?? "-"} ${DateTime.formatIso(startsAt).slice(0, 16)}/${DateTime.formatIso(endsAt).slice(0, 16)}`,
     ),
@@ -67,7 +67,7 @@ const instants = (components: string, window?: Window) =>
 const walls = (components: string, window?: Window) =>
   Result.map(
     read(components, window),
-    Arr.map(
+    Array.map(
       ({ component, start, end }) =>
         `${component.summary?.value ?? "-"} ${textOf(start)}/${textOf(end)}`,
     ),
@@ -137,7 +137,7 @@ describe("one event", () => {
 
   it("is there when it overlaps the window, which has its start and not its end", () => {
     const day = { from: "2024-01-15", to: "2024-01-16" };
-    const counts = Arr.map(
+    const counts = Array.map(
       [
         ["20240114T230000", "20240115T000000"],
         ["20240114T230000", "20240115T000100"],
@@ -145,9 +145,9 @@ describe("one event", () => {
         ["20240115T235900", "20240117T000000"],
         ["20240116T000000", "20240116T000000"],
       ] as const,
-      ([start, end]) => Result.map(read(times(start, end), day), Arr.length),
+      ([start, end]) => Result.map(read(times(start, end), day), Array.length),
     );
-    expect(counts).toEqual(Arr.map([0, 1, 1, 1, 0], Result.succeed));
+    expect(counts).toEqual(Array.map([0, 1, 1, 1, 0], Result.succeed));
   });
 
   it("is not there without a DTSTART", () => {
@@ -181,7 +181,7 @@ describe("recurring events", () => {
     expect(walls(daily("20240103T010000Z"))).toEqual(
       Result.succeed(["- 20240101T200000/20240101T200000", "- 20240102T200000/20240102T200000"]),
     );
-    expect(Result.map(walls(daily("20240103T005959Z")), Arr.length)).toEqual(Result.succeed(1));
+    expect(Result.map(walls(daily("20240103T005959Z")), Array.length)).toEqual(Result.succeed(1));
   });
 
   it("have the RDATEs, each once, and not the EXDATEs", () => {
@@ -240,7 +240,7 @@ describe("recurring events", () => {
       "BEGIN:VJOURNAL\nSUMMARY:note\nDTSTART;VALUE=DATE:20240331\nEND:VJOURNAL",
     ].join("\n");
     // 02:00 and 02:30 do not exist, and are the same instants as 03:00 and 03:30.
-    expect(Result.map(instants(all), Arr.dedupe)).toEqual(
+    expect(Result.map(instants(all), Array.dedupe)).toEqual(
       Result.succeed([
         "note 2024-03-30T23:00/2024-03-31T22:00",
         "half 2024-03-31T00:30/2024-03-31T00:30",
@@ -283,7 +283,7 @@ describe("changed occurrences", () => {
     expect(
       Result.map(
         read([revision(2), weekly, revision(1)].join("\n")),
-        Arr.map(
+        Array.map(
           ({ component, recurrenceId }) => `${component.summary?.value} ${textOf(recurrenceId)}`,
         ),
       ),
@@ -330,7 +330,7 @@ describe("changed occurrences", () => {
     expect(
       Result.map(
         walls(`${weekly}\n${back}`),
-        Arr.map((text) => text.slice(0, 14)),
+        Array.map((text) => text.slice(0, 14)),
       ),
     ).toEqual(
       Result.succeed([
@@ -409,6 +409,6 @@ it("can be read more than once", () => {
     calendarOf(event("DTSTART:20240115T100000Z", "RRULE:FREQ=DAILY;COUNT=3")),
     { from: DateTime.makeUnsafe("2024-01-01"), local: berlin },
   );
-  const count = Effect.map(Stream.runCollect(stream), Arr.length);
+  const count = Effect.map(Stream.runCollect(stream), Array.length);
   expect([runResult(count), runResult(count)]).toEqual([Result.succeed(3), Result.succeed(3)]);
 });

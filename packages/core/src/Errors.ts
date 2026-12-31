@@ -10,7 +10,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
@@ -35,7 +35,7 @@ export const UPSTREAM_BODY_LIMIT = 200;
  * @since 0.1.0
  */
 export const truncateUpstreamBody = (body: string): string =>
-  Arr.take(Arr.fromIterable(body), UPSTREAM_BODY_LIMIT).join("");
+  Array.take(Array.fromIterable(body), UPSTREAM_BODY_LIMIT).join("");
 
 /** A rejection's `retryAfter`: optional when constructed, `none` by default. */
 const RetryAfter = Schema.OptionFromOptionalKey(Schema.DurationFromMillis).pipe(

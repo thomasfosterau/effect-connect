@@ -120,6 +120,7 @@ export const importKeys = Effect.fn("Vapid.importKeys")(function* (keys: VapidKe
       keyError("The VAPID private key could not be imported, or does not match the public key"),
     ),
   );
+
   const signer: Signer = { publicKey: keys.publicKey, subject: keys.subject, key };
   return signer;
 });
@@ -147,6 +148,7 @@ export const authorization = Effect.fn("Vapid.authorization")(function* (
     signer.key,
     { typ: "JWT" },
   );
+
   return `vapid t=${Redacted.value(token)}, k=${signer.publicKey}`;
 });
 
@@ -187,15 +189,20 @@ export const generateKeys = Effect.fn("Vapid.generateKeys")(function* (): Effect
     y: Option.fromNullishOr(jwk.y),
     d: Option.fromNullishOr(jwk.d),
   });
-  const { x, y, d } = yield* Effect.fromOption(parts).pipe(
+  const {
+    x: firstText,
+    y: secondText,
+    d: digits,
+  } = yield* Effect.fromOption(parts).pipe(
     Effect.mapError(() => keyError("The generated key could not be exported")),
   );
   const point = yield* Effect.all(
-    [decoded(x, 32, "public key's x"), decoded(y, 32, "public key's y")],
+    [decoded(firstText, 32, "public key's x"), decoded(secondText, 32, "public key's y")],
     { concurrency: 1 },
   );
+
   return {
     publicKey: Base64Url.encode(Uint8Array.from([0x04, ...point[0], ...point[1]])),
-    privateKey: Redacted.make(d),
+    privateKey: Redacted.make(digits),
   };
 });

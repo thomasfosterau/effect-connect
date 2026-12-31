@@ -7,10 +7,10 @@
  * @since 0.18.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 import type * as ContentLine from "./ContentLine.ts";
 import type * as Model from "./Model.ts";
 
@@ -61,11 +61,11 @@ export interface Attendee {
 type Values = ReadonlyArray<string>;
 
 const only = (values: Values): Option.Option<string> =>
-  Option.filter(Arr.head(values), () => values.length === 1);
+  Option.filter(Array.head(values), () => values.length === 1);
 
 /** A keyword, whose case does not matter (RFC 5545 §2). */
 const keyword = (values: Values): Option.Option<string> =>
-  Option.map(only(values), Str.toUpperCase);
+  Option.map(only(values), String.toUpperCase);
 
 const flag = (values: Values): Option.Option<boolean> =>
   Option.map(
@@ -107,23 +107,24 @@ const readers = {
  * @since 0.18.0
  */
 export const fromProperty = ({ value, parameters = [] }: Model.Property): Attendee => {
-  const first = (name: string) => Arr.findFirst(parameters, (parameter) => parameter.name === name);
+  const first = (name: string) =>
+    Array.findFirst(parameters, (parameter) => parameter.name === name);
   const read = <A>(name: string, reader: (values: Values) => Option.Option<A>): Option.Option<A> =>
     Option.flatMap(first(name), ({ values }) => reader(values));
-  const others = Arr.filter(
+  const others = Array.filter(
     parameters,
     (parameter) =>
       !Option.exists(first(parameter.name), (its) => its === parameter) ||
       Option.isNone(
         Option.flatMap(
-          R.get<string, (values: Values) => Option.Option<unknown>>(readers, parameter.name),
+          Record.get<string, (values: Values) => Option.Option<unknown>>(readers, parameter.name),
           (reader) => reader(parameter.values),
         ),
       ),
   );
   return {
     address: value,
-    ...R.getSomes({
+    ...Record.getSomes({
       cn: read("CN", readers.CN),
       cutype: read("CUTYPE", readers.CUTYPE),
       role: read("ROLE", readers.ROLE),
@@ -132,13 +133,13 @@ export const fromProperty = ({ value, parameters = [] }: Model.Property): Attend
       dir: read("DIR", readers.DIR),
       language: read("LANGUAGE", readers.LANGUAGE),
     }),
-    ...R.getSomes({
+    ...Record.getSomes({
       member: read("MEMBER", readers.MEMBER),
       delegatedTo: read("DELEGATED-TO", readers["DELEGATED-TO"]),
       delegatedFrom: read("DELEGATED-FROM", readers["DELEGATED-FROM"]),
     }),
-    ...R.getSomes({ rsvp: read("RSVP", readers.RSVP) }),
-    ...(Arr.isReadonlyArrayNonEmpty(others) && { parameters: others }),
+    ...Record.getSomes({ rsvp: read("RSVP", readers.RSVP) }),
+    ...(Array.isReadonlyArrayNonEmpty(others) && { parameters: others }),
   };
 };
 
@@ -146,7 +147,7 @@ const one = (name: string, text?: string): ReadonlyArray<ContentLine.Parameter> 
   text === undefined ? [] : [{ name, values: [text] }];
 
 const many = (name: string, values: Values = []): ReadonlyArray<ContentLine.Parameter> =>
-  Arr.isReadonlyArrayEmpty(values) ? [] : [{ name, values }];
+  Array.isReadonlyArrayEmpty(values) ? [] : [{ name, values }];
 
 /**
  * Makes the property to put in `attendee` or `organizer`.
@@ -186,6 +187,6 @@ export const toProperty = (attendee: Attendee): Model.Property => {
   ];
   return {
     value: attendee.address,
-    ...(Arr.isArrayNonEmpty(parameters) && { parameters }),
+    ...(Array.isArrayNonEmpty(parameters) && { parameters }),
   };
 };

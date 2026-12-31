@@ -1,7 +1,7 @@
 // CalDAV against canned answers at the `fetch` seam: discovery, calendar listing, the three reports, MKCALENDAR and object reads and writes.
 
 import { describe, expect, it as test, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -72,10 +72,9 @@ describe("CalDav", () => {
           principal: "principals/ada/",
           homes: ["calendars/ada/"],
         });
-        expect(seen.map((r) => `${r.method} ${r.path} ${r.headers.get("depth")}`)).toEqual([
-          "PROPFIND / 0",
-          "PROPFIND /principals/ada/ 0",
-        ]);
+        expect(
+          seen.map((result) => `${result.method} ${result.path} ${result.headers.get("depth")}`),
+        ).toEqual(["PROPFIND / 0", "PROPFIND /principals/ada/ 0"]);
         expect(seen[1]?.body).toContain("calendar-home-set");
       }),
     );
@@ -149,7 +148,11 @@ describe("CalDav", () => {
           CalDav.query(client, "calendars/ada/garden/", { timeRange: range, expand: true }),
         );
         expect(
-          objects.map((o) => [o.path, Option.getOrNull(o.etag), Result.isSuccess(o.calendar)]),
+          objects.map((calendarObject) => [
+            calendarObject.path,
+            Option.getOrNull(calendarObject.etag),
+            Result.isSuccess(calendarObject.calendar),
+          ]),
         ).toEqual([
           ["calendars/ada/garden/a.ics", '"27"', true],
           ["calendars/ada/garden/b.ics", '"27"', false],
@@ -161,8 +164,9 @@ describe("CalDav", () => {
             : Result.match(first.calendar, {
                 onFailure: () => Option.none(),
                 onSuccess: (calendar) =>
-                  Option.flatMap(Arr.head(ICalendar.components(calendar, "VEVENT")), (e) =>
-                    ICalendar.text(e, "SUMMARY"),
+                  Option.flatMap(
+                    Array.head(ICalendar.components(calendar, "VEVENT")),
+                    (componentTree) => ICalendar.text(componentTree, "SUMMARY"),
                   ),
               }),
         ).toEqual(Option.some("Sow beans"));
@@ -191,7 +195,9 @@ describe("CalDav", () => {
             "calendars/ada/garden/gone.ics",
           ]),
         );
-        expect(objects.map((o) => o.path)).toEqual(["calendars/ada/garden/a b.ics"]);
+        expect(objects.map((calendarObject) => calendarObject.path)).toEqual([
+          "calendars/ada/garden/a b.ics",
+        ]);
         expect(seen[0]?.body).toContain(
           "<D:href>/calendars/ada/garden/a%20b.ics</D:href><D:href>/calendars/ada/garden/gone.ics</D:href>",
         );

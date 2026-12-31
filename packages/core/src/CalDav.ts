@@ -8,12 +8,12 @@
  * @module CalDav
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
 import * as ICalendar from "./ICalendar.ts";
 import * as Dav from "./internal/davReports.ts";
@@ -50,7 +50,7 @@ const xml = Dav.xmlFor(namespace, [
   [Dav.ctag.namespace, "CS"],
   [APPLE_ICAL, "I"],
 ]);
-const { element, own: c, dav: d, document, prop } = xml;
+const { element, own, dav, document, prop } = xml;
 
 /**
  * Where a user's calendars are: their principal's path, and the collections
@@ -123,13 +123,13 @@ export const calendars = (
       displayName: Dav.text(response, WebDav.properties.displayName),
       description: Dav.text(response, properties.calendarDescription),
       color: Dav.text(response, properties.color),
-      components: Arr.getSomes(
-        Arr.map(
+      components: Array.getSomes(
+        Array.map(
           Option.match(WebDav.property(response, properties.supportedComponents), {
-            onNone: Arr.empty<Xml.XmlElement>,
+            onNone: Array.empty<Xml.XmlElement>,
             onSome: (el) => el.childElements(Option.some(namespace), "comp"),
           }),
-          (comp) => Option.map(comp.attribute("name"), Str.toUpperCase),
+          (comp) => Option.map(comp.attribute("name"), String.toUpperCase),
         ),
       ),
       syncToken: Dav.text(response, WebDav.properties.syncToken),
@@ -166,7 +166,7 @@ const toObject = ({
 const objectsOf = (client: Client, label: string, body: string) =>
   Effect.map(
     Dav.objectsOf(client, label, body, properties.calendarData, ICalendar.parse),
-    Arr.map(toObject),
+    Array.map(toObject),
   );
 
 const utc = (instant: DateTime.Utc) => ICalendar.timeProperty("X", { _tag: "Utc", instant }).value;
@@ -207,24 +207,26 @@ export interface QueryOptions {
  */
 export const queryBody = (options: QueryOptions = {}): string => {
   const range = Option.fromNullishOr(options.timeRange);
-  const expand = options.expand === true ? Arr.fromOption(range) : [];
+  const expand = options.expand === true ? Array.fromOption(range) : [];
   return document(
-    c("calendar-query", [
-      d("prop", [
+    own("calendar-query", [
+      dav("prop", [
         element(WebDav.properties.etag),
-        c(
+        own(
           "calendar-data",
-          Arr.map(expand, (r) => c("expand", [], rangeAttributes(r))),
+          Array.map(expand, (timeRange) => own("expand", [], rangeAttributes(timeRange))),
         ),
       ]),
-      c("filter", [
-        c(
+      own("filter", [
+        own(
           "comp-filter",
           [
-            c(
+            own(
               "comp-filter",
-              Arr.map(Arr.fromOption(range), (r) => c("time-range", [], rangeAttributes(r))),
-              [Xml.attr("name", Str.toUpperCase(options.component ?? "VEVENT"))],
+              Array.map(Array.fromOption(range), (timeRange) =>
+                own("time-range", [], rangeAttributes(timeRange)),
+              ),
+              [Xml.attr("name", String.toUpperCase(options.component ?? "VEVENT"))],
             ),
           ],
           [Xml.attr("name", "VCALENDAR")],
@@ -265,9 +267,9 @@ export const multiget = (
     const body = yield* client.report(
       calendar,
       document(
-        c("calendar-multiget", [
+        own("calendar-multiget", [
           prop([WebDav.properties.etag, properties.calendarData]),
-          ...Arr.map(hrefs, (href) => d("href", [Xml.text(href)])),
+          ...Array.map(hrefs, (href) => dav("href", [Xml.text(href)])),
         ]),
       ),
       "1",
@@ -319,7 +321,7 @@ export interface NewCalendar {
   readonly method?: "MKCOL" | "MKCALENDAR";
 }
 
-const set = (inner: ReadonlyArray<Xml.XmlElement>) => [d("set", [d("prop", inner)])];
+const set = (inner: ReadonlyArray<Xml.XmlElement>) => [dav("set", [dav("prop", inner)])];
 
 /**
  * The body that makes a calendar: an extended `MKCOL` setting its resource
@@ -330,22 +332,24 @@ const set = (inner: ReadonlyArray<Xml.XmlElement>) => [d("set", [d("prop", inner
  */
 export const makeCalendarBody = (calendar: NewCalendar): Option.Option<string> => {
   const props = [
-    ...Arr.map(Arr.fromNullishOr(calendar.displayName), (name) =>
-      d("displayname", [Xml.text(name)]),
+    ...Array.map(Array.fromNullishOr(calendar.displayName), (name) =>
+      dav("displayname", [Xml.text(name)]),
     ),
-    ...Arr.map(Arr.fromNullishOr(calendar.description), (description) =>
-      c("calendar-description", [Xml.text(description)]),
+    ...Array.map(Array.fromNullishOr(calendar.description), (description) =>
+      own("calendar-description", [Xml.text(description)]),
     ),
-    ...Arr.map(Arr.fromNullishOr(calendar.components), (components) =>
-      c(
+    ...Array.map(Array.fromNullishOr(calendar.components), (components) =>
+      own(
         "supported-calendar-component-set",
-        Arr.map(components, (name) => c("comp", [], [Xml.attr("name", Str.toUpperCase(name))])),
+        Array.map(components, (name) =>
+          own("comp", [], [Xml.attr("name", String.toUpperCase(name))]),
+        ),
       ),
     ),
   ];
   if (calendar.method === "MKCALENDAR")
-    return Arr.isReadonlyArrayNonEmpty(props)
-      ? Option.some(document(c("mkcalendar", set(props))))
+    return Array.isReadonlyArrayNonEmpty(props)
+      ? Option.some(document(own("mkcalendar", set(props))))
       : Option.none();
   return Option.some(xml.mkcol("calendar", props));
 };
@@ -384,7 +388,7 @@ export const freeBusy = (
   Effect.flatMap(
     client.report(
       calendar,
-      document(c("free-busy-query", [c("time-range", [], rangeAttributes(range))])),
+      document(own("free-busy-query", [own("time-range", [], rangeAttributes(range))])),
       "1",
     ),
     (body) =>

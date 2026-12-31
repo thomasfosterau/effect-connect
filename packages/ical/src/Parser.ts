@@ -15,7 +15,7 @@
  * @since 0.17.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Chunk from "effect/Chunk";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -155,7 +155,7 @@ const inputLines = (
   Option.match(input, {
     onNone: () => [before, [Option.none()]],
     onSome: (block) => {
-      const lines = Arr.map(ContentLine.unfold(block.text), ({ text, offset }, index) =>
+      const lines = Array.map(ContentLine.unfold(block.text), ({ text, offset }, index) =>
         Option.some({
           content: parseContentLine(text),
           index: before + index,
@@ -224,10 +224,10 @@ const componentParts = (parsed: ParsedComponent): ReadonlyArray<Output> => {
     ...(lists.journals ?? []),
     ...(lists.freebusys ?? []),
   ];
-  return Arr.map(
-    Arr.match(known, {
+  return Array.map(
+    Array.match(known, {
       onEmpty: () => [CalendarPart.Unknown({ component: parsed.raw })],
-      onNonEmpty: Arr.map((component) => CalendarPart.Component({ component })),
+      onNonEmpty: Array.map((component) => CalendarPart.Component({ component })),
     }),
     (part) => Output.Part({ part }),
   );
@@ -265,21 +265,21 @@ const close = (calendar: Inside, before: Chunk.Chunk<Output> = Chunk.empty()): N
 const locateIn =
   (lines: ReadonlyArray<InputLine>): Locate =>
   (index) =>
-    Option.match(Arr.get(lines, index), {
+    Option.match(Array.get(lines, index), {
       onNone: () => ({}),
       onSome: ({ position }) => position(),
     });
 
 const readerOf = (lines: ReadonlyArray<InputLine>) =>
   reader(
-    Arr.map(lines, ({ content }) => content),
+    Array.map(lines, ({ content }) => content),
     locateIn(lines),
   );
 
 /** {@link step} for each of `steps`, in order. */
 const stepAll = (calendar: Inside, steps: ReadonlyArray<Step>): Stepped => {
   const none: Stepped = Result.succeed([calendar, Chunk.empty()]);
-  return Arr.reduce(steps, none, (before, next) =>
+  return Array.reduce(steps, none, (before, next) =>
     Result.flatMap(before, ([inside, outputs]) =>
       Result.map(step(inside, next), ([after, parts]) => [after, Chunk.appendAll(outputs, parts)]),
     ),
@@ -294,7 +294,7 @@ const stepAll = (calendar: Inside, steps: ReadonlyArray<Step>): Stepped => {
 const settle = (calendar: Inside): Next => {
   const lines = Chunk.toReadonlyArray(calendar.lines);
   const read = readerOf(lines);
-  const first = Option.match(Arr.head(lines), { onNone: () => 0, onSome: ({ index }) => index });
+  const first = Option.match(Array.head(lines), { onNone: () => 0, onSome: ({ index }) => index });
   return Option.match(read.calendarEnd(0), {
     onNone: () =>
       failed(unclosed(read.brokenLine(0), calendar.begin.position(), locateIn(lines), first)),

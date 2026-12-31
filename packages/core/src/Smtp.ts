@@ -5,11 +5,11 @@
  *
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Base64 from "effect/encoding/Base64";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
@@ -18,7 +18,7 @@ import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Socket from "effect/socket/Socket";
 import type { EmailMessage, EmailSendResult } from "./Email.ts";
 import { EmailService } from "./EmailService.ts";
@@ -125,7 +125,7 @@ export interface Options {
  */
 export interface Envelope {
   readonly from: string;
-  readonly to: Arr.NonEmptyReadonlyArray<string>;
+  readonly to: Array.NonEmptyReadonlyArray<string>;
 }
 
 /**
@@ -135,14 +135,14 @@ export interface Envelope {
  */
 export interface Reply {
   readonly code: number;
-  readonly lines: Arr.NonEmptyReadonlyArray<string>;
+  readonly lines: Array.NonEmptyReadonlyArray<string>;
 }
 
 const CRLF = "\r\n";
 const MAX_LINE = 4096;
 const encoder = new TextEncoder();
 
-const replyText = (reply: Reply): string => truncateUpstreamBody(Arr.join(reply.lines, " "));
+const replyText = (reply: Reply): string => truncateUpstreamBody(Array.join(reply.lines, " "));
 
 const securityOf = (options: Options): Security =>
   options.security ?? (options.port === 465 ? "tls" : "starttls");
@@ -153,13 +153,13 @@ const portOf = (options: Options, security: Security): number =>
 /** An address SMTP can carry between angle brackets: no space, control character or bracket. */
 const isEnvelopeAddress = (address: string): boolean =>
   /^[^\s<>()[\]\\,;:"]+@[^\s<>()\\,;:"@]+$/u.test(address) &&
-  !Arr.some(Arr.fromIterable(address), (char) => {
+  !Array.some(Array.fromIterable(address), (char) => {
     const code = char.charCodeAt(0);
     return code < 0x20 || code === 0x7f;
   });
 
 const isAscii = (text: string): boolean =>
-  Arr.every(Arr.fromIterable(text), (char) => char.charCodeAt(0) < 0x80);
+  Array.every(Array.fromIterable(text), (char) => char.charCodeAt(0) < 0x80);
 
 const base64 = (text: string): string => Base64.encode(encoder.encode(text));
 
@@ -171,7 +171,9 @@ const base64 = (text: string): string => Base64.encode(encoder.encode(text));
  * @since 0.14.0
  */
 export const dotStuff = (data: Uint8Array): Uint8Array => {
-  const text = Arr.map(Arr.fromIterable(data), (byte) => String.fromCharCode(byte)).join("");
+  const text = Array.map(Array.fromIterable(data), (byte) =>
+    globalThis.String.fromCharCode(byte),
+  ).join("");
   const stuffed = text.replace(/(^|\r\n)\./gu, "$1..");
   const ended = stuffed.endsWith(CRLF) || stuffed === "" ? stuffed : `${stuffed}${CRLF}`;
   return Uint8Array.from(`${ended}.${CRLF}`, (char) => char.charCodeAt(0));
@@ -182,9 +184,9 @@ type Extensions = HashMap.HashMap<string, ReadonlyArray<string>>;
 
 const extensionsOf = (reply: Reply): Extensions =>
   HashMap.fromIterable(
-    Arr.map(Arr.drop(reply.lines, 1), (line) => {
-      const [keyword, ...params] = Str.split(Str.trim(line), " ");
-      return [Str.toUpperCase(keyword), Arr.map(params, Str.toUpperCase)] as const;
+    Array.map(Array.drop(reply.lines, 1), (line) => {
+      const [keyword, ...params] = String.split(String.trim(line), " ");
+      return [String.toUpperCase(keyword), Array.map(params, String.toUpperCase)] as const;
     }),
   );
 
@@ -219,11 +221,11 @@ const openSession = Effect.fnUntraced(function* (
 
   const pull = Effect.flatMap(Effect.mapError(reader.pull, unreachable("read")), (chunks) =>
     Ref.update(buffer, (text) =>
-      Arr.reduce(
+      Array.reduce(
         chunks,
         text,
         (acc, chunk) =>
-          `${acc}${P.isString(chunk) ? chunk : decoder.decode(chunk, { stream: true })}`,
+          `${acc}${Predicate.isString(chunk) ? chunk : decoder.decode(chunk, { stream: true })}`,
       ),
     ),
   );
@@ -254,7 +256,10 @@ const openSession = Effect.fnUntraced(function* (
           const next = [...lines, rest];
           return more
             ? collect(next, Option.some(value))
-            : Effect.succeed({ code: value, lines: Arr.prepend(Arr.drop(next, 1), next[0] ?? "") });
+            : Effect.succeed({
+                code: value,
+                lines: Array.prepend(Array.drop(next, 1), next[0] ?? ""),
+              });
         },
       }),
     );
@@ -284,7 +289,7 @@ const openSession = Effect.fnUntraced(function* (
 });
 
 const expect = (reply: Reply, step: string, ...codes: ReadonlyArray<number>) =>
-  Arr.contains(codes, reply.code)
+  Array.contains(codes, reply.code)
     ? Effect.succeed(reply)
     : Effect.fail(failure("Rejected", `SMTP ${step} refused: ${replyText(reply)}`, reply.code));
 
@@ -295,7 +300,7 @@ const authenticated = (reply: Reply) =>
     ? Effect.void
     : Effect.fail(
         failure(
-          Arr.contains(AUTH_REFUSED, reply.code) ? "Unauthorized" : "Rejected",
+          Array.contains(AUTH_REFUSED, reply.code) ? "Unauthorized" : "Rejected",
           `SMTP AUTH refused: ${replyText(reply)}`,
           reply.code,
         ),
@@ -306,9 +311,9 @@ const authenticate = Effect.fnUntraced(function* (
   extensions: Extensions,
   auth: Auth,
 ) {
-  const mechanism = Str.toUpperCase(auth.mechanism);
-  const offered = Option.getOrElse(HashMap.get(extensions, "AUTH"), Arr.empty<string>);
-  if (!Arr.contains(offered, mechanism)) {
+  const mechanism = String.toUpperCase(auth.mechanism);
+  const offered = Option.getOrElse(HashMap.get(extensions, "AUTH"), Array.empty<string>);
+  if (!Array.contains(offered, mechanism)) {
     return yield* failure("Refused", `SMTP: the server does not offer AUTH ${mechanism}`);
   }
   return yield* Match.value(auth).pipe(
@@ -322,9 +327,11 @@ const authenticate = Effect.fnUntraced(function* (
     ),
     Match.when({ mechanism: "login" }, ({ username, password }) =>
       Effect.gen(function* () {
-        yield* Effect.flatMap(session.command("AUTH LOGIN"), (r) => expect(r, "AUTH LOGIN", 334));
-        yield* Effect.flatMap(session.command(base64(username)), (r) =>
-          r.code === 334 ? Effect.void : authenticated(r),
+        yield* Effect.flatMap(session.command("AUTH LOGIN"), (reply) =>
+          expect(reply, "AUTH LOGIN", 334),
+        );
+        yield* Effect.flatMap(session.command(base64(username)), (reply) =>
+          reply.code === 334 ? Effect.void : authenticated(reply),
         );
         yield* Effect.flatMap(session.command(base64(Redacted.value(password))), authenticated);
       }),
@@ -368,7 +375,7 @@ export const send = Effect.fn("Smtp.send")(function* (
     );
   }
   const addresses = [envelope.from, ...envelope.to];
-  if (!Arr.every(addresses, isEnvelopeAddress)) {
+  if (!Array.every(addresses, isEnvelopeAddress)) {
     return yield* failure("Refused", "SMTP: an envelope address is malformed");
   }
   const connector = yield* TcpConnector.TcpConnector;
@@ -383,9 +390,9 @@ export const send = Effect.fn("Smtp.send")(function* (
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const session = yield* openSession(socket, timeout);
-      yield* Effect.flatMap(session.reply, (r) => expect(r, "greeting", 220));
-      const hello = Effect.flatMap(session.command(`EHLO ${clientName}`), (r) =>
-        Effect.map(expect(r, "EHLO", 250), extensionsOf),
+      yield* Effect.flatMap(session.reply, (reply) => expect(reply, "greeting", 220));
+      const hello = Effect.flatMap(session.command(`EHLO ${clientName}`), (reply) =>
+        Effect.map(expect(reply, "EHLO", 250), extensionsOf),
       );
       const greeted = yield* hello;
       const extensions =
@@ -394,33 +401,38 @@ export const send = Effect.fn("Smtp.send")(function* (
               if (!HashMap.has(greeted, "STARTTLS")) {
                 return yield* failure("Refused", "SMTP: the server does not offer STARTTLS");
               }
-              yield* Effect.flatMap(session.command("STARTTLS"), (r) => expect(r, "STARTTLS", 220));
+              yield* Effect.flatMap(session.command("STARTTLS"), (reply) =>
+                expect(reply, "STARTTLS", 220),
+              );
               yield* session.upgrade(options.host);
               return yield* hello;
             })
           : greeted;
       if (options.auth !== undefined) yield* authenticate(session, extensions, options.auth);
 
-      const utf8 = !Arr.every(addresses, isAscii);
+      const utf8 = !Array.every(addresses, isAscii);
       if (utf8 && !HashMap.has(extensions, "SMTPUTF8")) {
         return yield* failure("Refused", "SMTP: the server does not offer SMTPUTF8");
       }
       yield* Effect.flatMap(
         session.command(`MAIL FROM:<${envelope.from}>${utf8 ? " SMTPUTF8" : ""}`),
-        (r) => expect(r, "MAIL FROM", 250),
+        (reply) => expect(reply, "MAIL FROM", 250),
       );
       yield* Effect.forEach(
         envelope.to,
         (recipient, index) =>
-          Effect.flatMap(session.command(`RCPT TO:<${recipient}>`), (r) =>
-            expect(r, `RCPT TO (recipient ${index + 1} of ${envelope.to.length})`, 250, 251),
+          Effect.flatMap(session.command(`RCPT TO:<${recipient}>`), (reply) =>
+            expect(reply, `RCPT TO (recipient ${index + 1} of ${envelope.to.length})`, 250, 251),
           ),
         { concurrency: 1, discard: true },
       );
-      yield* Effect.flatMap(session.command("DATA"), (r) => expect(r, "DATA", 354));
+      yield* Effect.flatMap(session.command("DATA"), (reply) => expect(reply, "DATA", 354));
       yield* session.write(dotStuff(data));
-      const accepted = yield* Effect.flatMap(session.reply, (r) => expect(r, "message", 250));
+      const accepted = yield* Effect.flatMap(session.reply, (reply) =>
+        expect(reply, "message", 250),
+      );
       yield* Effect.ignore(Effect.timeout(session.command("QUIT"), Duration.seconds(5)));
+
       return accepted;
     }),
   );
@@ -489,7 +501,7 @@ export const layerEmailService = (
       })(function* (message: EmailMessage) {
         const domain = Option.getOrElse(
           Option.orElse(Option.fromUndefinedOr(options.messageIdDomain), () =>
-            Arr.last(Str.split(message.from.email, "@")),
+            Array.last(String.split(message.from.email, "@")),
           ),
           () => "",
         );
@@ -498,20 +510,21 @@ export const layerEmailService = (
             (error) =>
               new EmailSendError({
                 provider: PROVIDER,
-                message: `The message could not be serialised: ${Arr.join(error.issues, "; ")}`,
+                message: `The message could not be serialised: ${Array.join(error.issues, "; ")}`,
                 reason: new EncodeFailure(),
                 cause: error,
               }),
           ),
         );
-        const recipients = Arr.map(
-          Arr.appendAll(message.to, [...(message.cc ?? []), ...(message.bcc ?? [])]),
+        const recipients = Array.map(
+          Array.appendAll(message.to, [...(message.cc ?? []), ...(message.bcc ?? [])]),
           (recipient) => recipient.email,
         );
         yield* send(options, { from: message.from.email, to: recipients }, mime.bytes).pipe(
           Effect.provideService(TcpConnector.TcpConnector, connector),
           Effect.mapError(sendError),
         );
+
         return { id: Option.some(mime.messageId) } satisfies EmailSendResult;
       });
 

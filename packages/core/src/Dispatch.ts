@@ -9,7 +9,7 @@
  * @module Dispatch
  * @since 0.7.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
@@ -69,7 +69,7 @@ export class SendFailed extends Schema.TaggedError<SendFailed, { readonly brand:
 export const isPermanentStatus = (status: Option.Option<number>): boolean =>
   Option.exists(
     status,
-    (code) => code >= 400 && code < 500 && !Arr.contains([408, 409, 425, 429], code),
+    (code) => code >= 400 && code < 500 && !Array.contains([408, 409, 425, 429], code),
   );
 
 /**
@@ -174,6 +174,7 @@ const queued = (id: string, content: Message.Content) =>
         id,
         new Message.Queue({ content }),
       );
+
       return state;
     }),
   ).pipe(orDieImpossible);
@@ -244,19 +245,20 @@ const unsuppressedEmail = Effect.fnUntraced(function* (
     );
   const { message } = content;
   const to = yield* kept(message.to);
-  if (!Arr.isArrayNonEmpty(to)) {
+  if (!Array.isArrayNonEmpty(to)) {
     return Option.none<Message.Content>();
   }
   const cc = yield* kept(message.cc ?? []);
   const bcc = yield* kept(message.bcc ?? []);
+
   return Option.some<Message.Content>({
     ...content,
     message: new EmailMessage(
       {
         ...Struct.omit(message, ["to", "cc", "bcc"]),
         to,
-        ...(Arr.isArrayNonEmpty(cc) && { cc }),
-        ...(Arr.isArrayNonEmpty(bcc) && { bcc }),
+        ...(Array.isArrayNonEmpty(cc) && { cc }),
+        ...(Array.isArrayNonEmpty(bcc) && { bcc }),
       },
       { disableChecks: true },
     ),
@@ -330,6 +332,7 @@ const dispatchOne = Effect.fnUntraced(function* (id: string, content: Message.Co
       }),
     ),
   );
+
   return dispatched("sent");
 });
 
@@ -423,7 +426,7 @@ export const make = <E = never, R = never>(route: Route<E, R>): Dispatcher<E, R>
       entry.events,
       (event, index) =>
         Effect.map(route(event, entry), (contents) =>
-          Arr.map(contents, (content, position) => ({
+          Array.map(contents, (content, position) => ({
             id: messageId(entry, index, position),
             content,
           })),
@@ -431,7 +434,7 @@ export const make = <E = never, R = never>(route: Route<E, R>): Dispatcher<E, R>
       { concurrency: 1 },
     );
     return yield* Effect.forEach(
-      Arr.flatten(planned),
+      Array.flatten(planned),
       ({ id, content }) => dispatchOne(id, content),
       { concurrency: 1 },
     );

@@ -10,7 +10,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -19,9 +19,9 @@ import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
@@ -103,7 +103,7 @@ export const discardBody = (response: HttpClientResponse.HttpClientResponse): Ef
 
 /** Whether a value an effect answered is an `HttpClientResponse`. */
 const isResponse = (value: unknown): value is HttpClientResponse.HttpClientResponse =>
-  P.hasProperty(value, HttpClientResponse.TypeId);
+  Predicate.hasProperty(value, HttpClientResponse.TypeId);
 
 /**
  * The response a refusal carries: the same status and request, and nothing
@@ -279,17 +279,17 @@ export const httpErrorStatus = (error: HttpClientError.HttpClientError): Option.
 export const describeHttpError = (error: HttpClientError.HttpClientError): string =>
   Match.value(error.reason).pipe(
     Match.tag("TransportError", (reason) =>
-      P.isError(reason.cause) ? reason.cause.message : error.message,
+      Predicate.isError(reason.cause) ? reason.cause.message : error.message,
     ),
     Match.tag("StatusCodeError", (reason) =>
-      P.isUndefined(reason.description) ? error.message : describeStatus(reason),
+      Predicate.isUndefined(reason.description) ? error.message : describeStatus(reason),
     ),
     Match.orElse(() => error.message),
   );
 
 /** A described `StatusCodeError` as `<description> (<status>)`: no method, no URL. */
 const describeStatus = (reason: HttpClientError.StatusCodeError): string =>
-  `${reason.description ?? reason._tag} (${String(reason.response.status)})`;
+  `${reason.description ?? reason._tag} (${globalThis.String(reason.response.status)})`;
 
 /**
  * `text` with every occurrence of each non-empty `secret` replaced by
@@ -311,8 +311,8 @@ const describeStatus = (reason: HttpClientError.StatusCodeError): string =>
  * @since 0.1.0
  */
 export const redactSecrets = (text: string, secrets: ReadonlyArray<string>): string =>
-  Arr.reduce(Arr.filter(secrets, Str.isNonEmpty), text, (acc, secret) =>
-    Str.replaceAll(secret, "[redacted]")(acc),
+  Array.reduce(Array.filter(secrets, String.isNonEmpty), text, (acc, secret) =>
+    String.replaceAll(secret, "[redacted]")(acc),
   );
 
 /**
@@ -336,10 +336,10 @@ export const describeHttpErrorWithoutUrl = (
   redactSecrets(
     Match.value(error.reason).pipe(
       Match.tag("TransportError", (reason) =>
-        P.isError(reason.cause) ? reason.cause.message : reason._tag,
+        Predicate.isError(reason.cause) ? reason.cause.message : reason._tag,
       ),
       Match.tag("StatusCodeError", (reason) =>
-        P.isUndefined(reason.description) ? reason._tag : describeStatus(reason),
+        Predicate.isUndefined(reason.description) ? reason._tag : describeStatus(reason),
       ),
       Match.orElse((reason) => reason._tag),
     ),
@@ -354,7 +354,7 @@ export const describeHttpErrorWithoutUrl = (
  */
 const bodyReadBound = (secrets: ReadonlyArray<string>): number =>
   (UPSTREAM_BODY_LIMIT +
-    Arr.reduce(secrets, 0, (longest, secret) => Math.max(longest, secret.length))) *
+    Array.reduce(secrets, 0, (longest, secret) => Math.max(longest, secret.length))) *
   4;
 
 /**
@@ -417,7 +417,8 @@ const readBodyPrefix = (
 ): Effect.Effect<string, BodyUnreadable | HttpClientError.HttpClientError> =>
   Option.match(HttpClientResponse.toWeb(response), {
     onNone: () => response.text,
-    onSome: (web) => (P.isNull(web.body) ? Effect.succeed("") : readStreamPrefix(web.body, bound)),
+    onSome: (web) =>
+      Predicate.isNull(web.body) ? Effect.succeed("") : readStreamPrefix(web.body, bound),
   });
 
 /**
@@ -460,7 +461,7 @@ export const rejectionMessage = (
     Effect.map((body) => truncateUpstreamBody(redactSecrets(body, secrets))),
     Effect.orElseSucceed(() => ""),
     Effect.map((detail) =>
-      Str.isEmpty(detail)
+      String.isEmpty(detail)
         ? `${prefix}: ${response.status}`
         : `${prefix}: ${response.status} ${detail}`,
     ),

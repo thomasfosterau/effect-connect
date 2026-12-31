@@ -1,7 +1,7 @@
 // Each block gets a fresh in-memory backend; channel services are swapped per call.
 
 import { describe, expect, it as test, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -149,7 +149,7 @@ describe("Dispatch.handle", () => {
           { id: emailId, channel: "Email", outcome: "sent" },
           { id: smsId, channel: "Sms", outcome: "sent" },
         ]);
-        expect(Arr.map(yield* handle, (dispatched) => dispatched.outcome)).toEqual([
+        expect(Array.map(yield* handle, (dispatched) => dispatched.outcome)).toEqual([
           "skipped",
           "skipped",
         ]);
@@ -167,8 +167,8 @@ describe("Dispatch.handle", () => {
         expect(version).toBe(1n);
         const recorded = yield* Testing.recorded;
         expect(
-          Arr.flatMap(recorded, ({ id, events }) =>
-            Arr.map(events, (event) => `${id} ${event._tag}`),
+          Array.flatMap(recorded, ({ id, events }) =>
+            Array.map(events, (event) => `${id} ${event._tag}`),
           ),
         ).toEqual([
           `${emailId} MessageQueued`,
@@ -207,7 +207,7 @@ describe("Dispatch.handle", () => {
             Effect.provideService(EmailService, emailsTo(emails)),
             Effect.provideService(SmsService, textsTo(texts)),
           );
-        expect(Arr.map(retried, (dispatched) => dispatched.outcome)).toEqual(["sent", "sent"]);
+        expect(Array.map(retried, (dispatched) => dispatched.outcome)).toEqual(["sent", "sent"]);
         // A retry sends under the same key, so a provider that honours it sends once.
         expect(emails).toEqual([keyedReceipt(emailId)]);
         expect(texts).toEqual([shipped]);
@@ -248,7 +248,7 @@ describe("Dispatch.handle", () => {
           .handle(shippedEntry)
           .pipe(Effect.provideService(SmsService, textsTo(texts)));
         expect(texts).toEqual([shipped]);
-        const own = yield* Effect.orDie(Effect.fromOption(Arr.head(yield* Testing.recorded)));
+        const own = yield* Effect.orDie(Effect.fromOption(Array.head(yield* Testing.recorded)));
         expect(own.aggregate).toBe("Message");
         expect(yield* dispatcher.handle(own)).toEqual([]);
       }),
@@ -279,7 +279,7 @@ describe("Dispatch.handle", () => {
             Effect.provideService(EmailService, emailsTo(emails)),
             Effect.provideService(SmsService, textsTo(texts)),
           );
-        expect(Arr.map(retried, (dispatched) => dispatched.outcome)).toEqual(["sent", "sent"]);
+        expect(Array.map(retried, (dispatched) => dispatched.outcome)).toEqual(["sent", "sent"]);
         expect(emails).toEqual([keyedReceipt(emailId)]);
       }),
     );
@@ -295,7 +295,7 @@ describe("Dispatch.handle", () => {
             Effect.provideService(EmailService, rejectingEmail),
             Effect.provideService(SmsService, textsTo(texts)),
           );
-        expect(Arr.map(yield* handle, (dispatched) => dispatched.outcome)).toEqual([
+        expect(Array.map(yield* handle, (dispatched) => dispatched.outcome)).toEqual([
           "rejected",
           "sent",
         ]);
@@ -305,7 +305,7 @@ describe("Dispatch.handle", () => {
           accepted: false,
           lastFailure: "invalid recipient",
         });
-        expect(Arr.map(yield* handle, (dispatched) => dispatched.outcome)).toEqual([
+        expect(Array.map(yield* handle, (dispatched) => dispatched.outcome)).toEqual([
           "skipped",
           "skipped",
         ]);
@@ -328,7 +328,7 @@ describe("Dispatch.handle", () => {
       ["a transport failure", rejectingWith(Option.none()), "failed"],
       ["a dropped send", droppingEmail, "failed"],
     ];
-  Arr.forEach(outcomes, ([failure, service, status]) => {
+  Array.forEach(outcomes, ([failure, service, status]) => {
     layer(backend())((it) => {
       it.effect(`records ${failure} as ${status}`, () =>
         Effect.gen(function* () {
@@ -352,7 +352,7 @@ describe("Dispatch.handle", () => {
 
   test("treats a 4xx as permanent except the ones a retry can clear", () => {
     expect(
-      Arr.map([400, 401, 403, 404, 422, 408, 409, 425, 429, 500, 503], (status) =>
+      Array.map([400, 401, 403, 404, 422, 408, 409, 425, 429, 500, 503], (status) =>
         Dispatch.isPermanentStatus(Option.some(status)),
       ),
     ).toEqual([true, true, true, true, true, false, false, false, false, false, false]);
@@ -471,9 +471,13 @@ describe("Dispatch.handle with a SuppressionList", () => {
         const outcomes = yield* routed
           .handle(entry)
           .pipe(Effect.provideService(EmailService, emailsTo(sent)));
-        expect(Arr.map(outcomes, ({ outcome }) => outcome)).toEqual(["suppressed", "sent", "sent"]);
+        expect(Array.map(outcomes, ({ outcome }) => outcome)).toEqual([
+          "suppressed",
+          "sent",
+          "sent",
+        ]);
         // The hard bounce holds on every stream; the unsubscribe only on marketing.
-        expect(Arr.map(sent, ({ to, cc }) => [to, cc])).toEqual([
+        expect(Array.map(sent, ({ to, cc }) => [to, cc])).toEqual([
           [[{ email: "cy@example.test" }], undefined],
           [[{ email: "ada@example.test" }], undefined],
         ]);

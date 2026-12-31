@@ -13,7 +13,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { CloudflareEmail } from "@thomasfosterau/effect-connect-cloudflare-email";
@@ -49,7 +49,7 @@ const BindingsRecord = Schema.Record(
   Schema.Union([Schema.String, Schema.Redacted(Schema.String)]),
 );
 const deploy = (bindings: ResendBindings | TwilioBindings): Record<string, string> =>
-  R.map(Schema.decodeUnknownSync(BindingsRecord)(bindings), (value) =>
+  Record.map(Schema.decodeUnknownSync(BindingsRecord)(bindings), (value) =>
     Redacted.isRedacted(value) ? Redacted.value(value) : value,
   );
 
@@ -145,7 +145,7 @@ describe("cloudflareEmailBindings", () => {
 describe("resendBindings", () => {
   it("binds the key under RESEND_API_KEY, which the resolver reads once deployed", () => {
     const bindings = resendBindings({ apiKey: Redacted.make("re_123") });
-    expect(R.keys(bindings)).toEqual(["RESEND_API_KEY"]);
+    expect(Record.keys(bindings)).toEqual(["RESEND_API_KEY"]);
     const env = deploy(bindings);
     expect(env).toEqual({ RESEND_API_KEY: "re_123" });
     expect(Option.map(Resend.apiKeyFromEnv(env), Redacted.value)).toEqual(Option.some("re_123"));

@@ -10,7 +10,7 @@
  * one compiles MJML through mjml-browser.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -343,9 +343,9 @@ const pushRefuses = (env: Env, status: number) =>
 const Welcome = EmailTemplate.make({
   data: Schema.Struct({ name: Schema.String }),
   messages: { en: { subject: "Welcome" }, ar: { subject: "مرحبا" } },
-  subject: (_, { t }) => t.subject,
-  html: ({ name }, { t }) =>
-    EmailHtml.html`<p>${t.subject} ${name}</p><a href="https://example.test">Start</a>`,
+  subject: (_, { t: target }) => target.subject,
+  html: ({ name }, { t: target }) =>
+    EmailHtml.html`<p>${target.subject} ${name}</p><a href="https://example.test">Start</a>`,
 });
 
 const templateMessage = Schema.decodeSync(Email.EmailMessage)({
@@ -388,12 +388,12 @@ const rendersTemplate = () =>
 const ReactWelcome = ReactEmail.template({
   data: Schema.Struct({ name: Schema.String }),
   messages: { en: { hello: "Hello" }, he: { hello: "שלום" } },
-  subject: (_, { t }) => t.hello,
-  component: ({ name }, { t }) =>
+  subject: (_, { t: target }) => target.hello,
+  component: ({ name }, { t: target }) =>
     createElement(
       "html",
       null,
-      createElement("body", null, createElement("p", null, `${t.hello} ${name}`)),
+      createElement("body", null, createElement("p", null, `${target.hello} ${name}`)),
     ),
 });
 
@@ -410,9 +410,9 @@ const rendersReactEmail = () =>
 const MjmlWelcome = Mjml.template({
   data: Schema.Struct({ name: Schema.String }),
   messages: { en: { hello: "Hello" }, ar: { hello: "مرحبا" } },
-  subject: (_, { t }) => t.hello,
-  mjml: ({ name }, { t }) =>
-    EmailHtml.html`<mjml><mj-body><mj-section><mj-column><mj-text>${t.hello} ${name}</mj-text></mj-column></mj-section></mj-body></mjml>`,
+  subject: (_, { t: target }) => target.hello,
+  mjml: ({ name }, { t: target }) =>
+    EmailHtml.html`<mjml><mj-body><mj-section><mj-column><mj-text>${target.hello} ${name}</mj-text></mj-column></mj-section></mj-body></mjml>`,
 });
 
 const compilesMjml = () =>
@@ -440,9 +440,13 @@ const L10nWelcome = L10n.make(
   { locales: ["en", "ar"], baseLocale: "en" },
   {
     data: Schema.Struct({ name: Schema.String }),
-    subject: ({ name }, { t }) => t.text(l10nGreeting, { name }),
-    html: ({ name }, { t }) =>
-      t.html(l10nGreeting, { name }, { b: (children) => EmailHtml.html`<b>${children}</b>` }),
+    subject: ({ name }, { t: translator }) => translator.text(l10nGreeting, { name }),
+    html: ({ name }, { t: translator }) =>
+      translator.html(
+        l10nGreeting,
+        { name },
+        { b: (children) => EmailHtml.html`<b>${children}</b>` },
+      ),
   },
 );
 
@@ -486,11 +490,11 @@ const queriesCalDav = (env: Env) =>
     });
     yield* CalDav.makeCalendar(client, "cal/garden/", { displayName: "Garden" });
     const objects = yield* CalDav.query(client, "cal/garden/");
-    const summary = Option.flatMap(Arr.head(objects), (object) =>
+    const summary = Option.flatMap(Array.head(objects), (object) =>
       Result.match(object.calendar, {
         onFailure: () => Option.none<string>(),
         onSuccess: (calendar) =>
-          Option.flatMap(Arr.head(ICalendar.components(calendar, "VEVENT")), (event) =>
+          Option.flatMap(Array.head(ICalendar.components(calendar, "VEVENT")), (event) =>
             ICalendar.text(event, "SUMMARY"),
           ),
       }),
@@ -532,7 +536,7 @@ const queriesCardDav = (env: Env) =>
     const objects = yield* CardDav.query(client, "card/friends/", {
       filters: [{ property: "FN", text: "ada" }],
     });
-    const name = Option.flatMap(Arr.head(objects), (object) =>
+    const name = Option.flatMap(Array.head(objects), (object) =>
       Option.flatMap(Result.getSuccess(object.card), (card) => VCard.text(card, "FN")),
     );
     yield* expectThat(

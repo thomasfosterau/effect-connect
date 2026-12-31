@@ -22,16 +22,16 @@ import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { type Block, blocks, positionIn } from "./internal/blocks.ts";
 import * as ContentLine from "./ContentLine.ts";
 import * as Legacy from "./internal/vcardLegacy.ts";
@@ -108,7 +108,7 @@ export interface VCard {
   readonly version: "4.0";
   /** The version the card was read from, when that was not 4.0. The encoder ignores it. */
   readonly sourceVersion?: "2.1" | "3.0";
-  readonly fn: Arr.NonEmptyReadonlyArray<Property>;
+  readonly fn: Array.NonEmptyReadonlyArray<Property>;
   readonly n?: Property<Name>;
   readonly nickname?: ReadonlyArray<Property<ReadonlyArray<string>>>;
   readonly photo?: ReadonlyArray<Property>;
@@ -199,7 +199,10 @@ const parametersOf = (property: Property<unknown>): ReadonlyArray<ContentLine.Pa
 
 /** `{ [key]: value }` when the value is present, otherwise nothing. */
 const entry = <K extends string, V>(key: K, value: Option.Option<V>): { readonly [P in K]?: V } =>
-  Option.match(value, { onNone: () => ({}), onSome: (v) => R.singleton(key, v) });
+  Option.match(value, {
+    onNone: () => ({}),
+    onSome: (innerValue) => Record.singleton(key, innerValue),
+  });
 
 /** A comma-separated list of parameter text (one quoted `TYPE` value). */
 const commaList = /*#__PURE__*/ Compiler.jit(
@@ -220,13 +223,13 @@ const preference = /*#__PURE__*/ Compiler.jit(/*#__PURE__*/ Parser.allConsuming(
  * @since 0.1.0
  */
 export const types = (property: Property<unknown>): ReadonlyArray<string> =>
-  Arr.flatMap(
-    Arr.filter(parametersOf(property), (parameter) => parameter.name === "TYPE"),
+  Array.flatMap(
+    Array.filter(parametersOf(property), (parameter) => parameter.name === "TYPE"),
     (parameter: ContentLine.Parameter) =>
-      Arr.flatMap(parameter.values, (value: string) =>
-        Arr.map(
+      Array.flatMap(parameter.values, (value: string) =>
+        Array.map(
           Result.getOrElse(Parser.parse(commaList, value), () => [value]),
-          Str.toLowerCase,
+          String.toLowerCase,
         ),
       ),
   );
@@ -239,13 +242,13 @@ export const types = (property: Property<unknown>): ReadonlyArray<string> =>
  * @since 0.1.0
  */
 export const preferred = <A>(properties: ReadonlyArray<Property<A>>): Option.Option<Property<A>> =>
-  Arr.head(
-    Arr.sortWith(
+  Array.head(
+    Array.sortWith(
       properties,
       (property) =>
         Option.getOrElse(
           Option.flatMap(
-            Arr.findFirst(parametersOf(property), (parameter) => parameter.name === "PREF"),
+            Array.findFirst(parametersOf(property), (parameter) => parameter.name === "PREF"),
             (parameter) => Option.fromNullishOr(parameter.values[0]),
           ).pipe(Option.flatMap((value) => Result.getSuccess(Parser.parse(preference, value)))),
           () => 101,
@@ -260,10 +263,10 @@ export const preferred = <A>(properties: ReadonlyArray<Property<A>>): Option.Opt
 
 /** Whether the parameters say `VALUE=uri`. */
 const isUri = (parameters: ReadonlyArray<ContentLine.Parameter>): boolean =>
-  Arr.some(
+  Array.some(
     parameters,
     ({ name: parameter, values }) =>
-      parameter === "VALUE" && Arr.some(values, (value) => Str.toLowerCase(value) === "uri"),
+      parameter === "VALUE" && Array.some(values, (value) => String.toLowerCase(value) === "uri"),
   );
 
 /** The line's parameters and group, as a property carries them. */
@@ -271,7 +274,7 @@ const propertyOf = <A>(line: ContentLine.ContentLine, value: A): Property<A> => 
   value,
   ...entry(
     "parameters",
-    Option.liftPredicate(line.parameters, Arr.isReadonlyArrayNonEmpty<ContentLine.Parameter>),
+    Option.liftPredicate(line.parameters, Array.isReadonlyArrayNonEmpty<ContentLine.Parameter>),
   ),
   ...entry("group", Option.fromUndefinedOr(line.group)),
 });
@@ -287,11 +290,13 @@ const raw: Decoder<string> = (line) => Option.some(line.value);
 
 /** A comma-separated TEXT list. */
 const textList: Decoder<ReadonlyArray<string>> = (line) =>
-  Option.some(Arr.map(ContentLine.splitValue(line.value, ","), ContentLine.unescapeText));
+  Option.some(Array.map(ContentLine.splitValue(line.value, ","), ContentLine.unescapeText));
 
 /** A component list: empty when the component is empty. */
 const componentList = (component: string): ReadonlyArray<string> =>
-  component === "" ? [] : Arr.map(ContentLine.splitValue(component, ","), ContentLine.unescapeText);
+  component === ""
+    ? []
+    : Array.map(ContentLine.splitValue(component, ","), ContentLine.unescapeText);
 
 /**
  * A `;`-structured value of at most `size` components (missing trailing
@@ -330,14 +335,14 @@ const address: Decoder<Address> = structured(7, (component) => ({
 
 /** `ORG`: the organisation name, then its units, each unescaped. */
 const organization: Decoder<ReadonlyArray<string>> = (line) =>
-  Option.some(Arr.map(ContentLine.splitValue(line.value, ";"), ContentLine.unescapeText));
+  Option.some(Array.map(ContentLine.splitValue(line.value, ";"), ContentLine.unescapeText));
 
 const gender: Decoder<Gender> = (line) => {
-  const [sex, identity, ...rest] = Arr.map(
+  const [sex, identity, ...rest] = Array.map(
     ContentLine.splitValue(line.value, ";"),
     ContentLine.unescapeText,
   );
-  return Arr.isReadonlyArrayNonEmpty(rest)
+  return Array.isReadonlyArrayNonEmpty(rest)
     ? Option.none()
     : Option.some({ sex: sex ?? "", ...entry("identity", Option.fromUndefinedOr(identity)) });
 };
@@ -357,14 +362,17 @@ interface Indexed {
 const take =
   (byName: Readonly<Record<string, ReadonlyArray<Indexed>>>) =>
   <A>(propertyName: string, decode: Decoder<A>, limit: number = Infinity): Taken<A> => {
-    const decoded = Arr.filterMap(byName[propertyName] ?? [], ({ line, index }) =>
+    const decoded = Array.filterMap(byName[propertyName] ?? [], ({ line, index }) =>
       Option.match(decode(line), {
         onNone: () => Result.failVoid,
         onSome: (value) => Result.succeed([index, propertyOf(line, value)] as const),
       }),
     );
-    const kept = Arr.take(decoded, limit);
-    return { used: Arr.map(kept, ([index]) => index), properties: Arr.map(kept, ([, p]) => p) };
+    const kept = Array.take(decoded, limit);
+    return {
+      used: Array.map(kept, ([index]) => index),
+      properties: Array.map(kept, ([, property]) => property),
+    };
   };
 
 /** `{ [field]: properties }` when there are any, otherwise nothing. */
@@ -372,13 +380,13 @@ const many = <K extends string, A>(
   field: K,
   taken: Taken<A>,
 ): { readonly [P in K]?: ReadonlyArray<Property<A>> } =>
-  Arr.isReadonlyArrayNonEmpty(taken.properties) ? R.singleton(field, taken.properties) : {};
+  Array.isReadonlyArrayNonEmpty(taken.properties) ? Record.singleton(field, taken.properties) : {};
 
 /** `{ [field]: property }` when there is one, otherwise nothing. */
 const one = <K extends string, A>(field: K, taken: Taken<A>): { readonly [P in K]?: Property<A> } =>
-  Option.match(Arr.head(taken.properties), {
+  Option.match(Array.head(taken.properties), {
     onNone: () => ({}),
-    onSome: (property) => R.singleton(field, property),
+    onSome: (property) => Record.singleton(field, property),
   });
 
 // ---------------------------------------------------------------------------
@@ -405,7 +413,7 @@ const isMarker =
   ({ parsed }: Located): boolean =>
     Result.isSuccess(parsed) &&
     parsed.success.name === marker &&
-    Str.toUpperCase(parsed.success.value) === "VCARD";
+    String.toUpperCase(parsed.success.value) === "VCARD";
 
 const isBegin = /*#__PURE__*/ isMarker("BEGIN");
 
@@ -430,28 +438,28 @@ interface OpenCards {
 /** The markers of each outermost card, in order; an `END` with no card open stands alone. */
 const markersByCard = (
   lines: ReadonlyArray<Located>,
-): ReadonlyArray<Arr.NonEmptyReadonlyArray<Marker>> => {
-  const markers = Arr.filterMap(lines, (located, index) =>
+): ReadonlyArray<Array.NonEmptyReadonlyArray<Marker>> => {
+  const markers = Array.filterMap(lines, (located, index) =>
     isBegin(located) || isEnd(located)
       ? Result.succeed({ begin: isBegin(located), index, offset: located.offset })
       : Result.failVoid,
   );
-  const [, placed] = Arr.mapAccum(markers, { depth: 0, card: 0 }, (state: OpenCards, marker) => {
+  const [, placed] = Array.mapAccum(markers, { depth: 0, card: 0 }, (state: OpenCards, marker) => {
     const next: OpenCards = {
       depth: marker.begin ? state.depth + 1 : Math.max(0, state.depth - 1),
       card: state.depth === 0 ? state.card + 1 : state.card,
     };
     return [next, { ...marker, ...next }];
   });
-  return R.values(Arr.groupBy(placed, ({ card }) => String(card)));
+  return Record.values(Array.groupBy(placed, ({ card }) => globalThis.String(card)));
 };
 
 /** The version of the card these lines start, when it is one that `Legacy` reads. */
 const legacyVersion = (lines: ReadonlyArray<Located>): Option.Option<Legacy.LegacyVersion> =>
-  Arr.findFirst(lines, ({ parsed }) =>
+  Array.findFirst(lines, ({ parsed }) =>
     Option.filter(Result.getSuccess(parsed), (line) => line.name === "VERSION"),
   ).pipe(
-    Option.map((line) => Str.trim(line.value)),
+    Option.map((line) => String.trim(line.value)),
     Option.filter((version) => version === "2.1" || version === "3.0"),
   );
 
@@ -460,17 +468,17 @@ const legacyVersion = (lines: ReadonlyArray<Located>): Option.Option<Legacy.Lega
  * one `AGENT` line that holds the card as text, as vCard 3.0 writes it.
  */
 const withNestedAsText = (lines: ReadonlyArray<Located>): ReadonlyArray<Located> => {
-  const [, nested] = Arr.mapAccum(lines, 0, (depth: number, located) => [
+  const [, nested] = Array.mapAccum(lines, 0, (depth: number, located) => [
     isBegin(located) ? depth + 1 : isEnd(located) ? depth - 1 : depth,
     { located, inner: depth > 0 || isBegin(located) },
   ]);
-  const runs = Arr.isReadonlyArrayNonEmpty(nested)
-    ? Arr.groupWith(nested, (a, b) => a.inner === b.inner)
+  const runs = Array.isReadonlyArrayNonEmpty(nested)
+    ? Array.groupWith(nested, (left, right) => left.inner === right.inner)
     : [];
-  return Arr.flatMap(runs, (run) => {
-    const located = Arr.map(run, (line) => line.located);
-    const text = Arr.join(
-      Arr.map(located, (line) => line.text),
+  return Array.flatMap(runs, (run) => {
+    const located = Array.map(run, (line) => line.located);
+    const text = Array.join(
+      Array.map(located, (line) => line.text),
       "\n",
     );
     return run[0].inner
@@ -480,7 +488,7 @@ const withNestedAsText = (lines: ReadonlyArray<Located>): ReadonlyArray<Located>
             offset: 0,
           }),
         ]
-      : Arr.filter(located, (line) => !isEmptyAgent(line));
+      : Array.filter(located, (line) => !isEmptyAgent(line));
   });
 };
 
@@ -493,18 +501,18 @@ const toCard = (
   lines: ReadonlyArray<ContentLine.ContentLine>,
   fail: (message: string) => VCardParseError,
 ): Result.Result<VCard, VCardParseError> => {
-  const versions = Arr.filter(lines, (line) => line.name === "VERSION");
-  if (!Arr.some(versions, (line) => line.value === "4.0")) {
+  const versions = Array.filter(lines, (line) => line.name === "VERSION");
+  if (!Array.some(versions, (line) => line.value === "4.0")) {
     return Result.fail(
       fail(
-        Arr.isReadonlyArrayNonEmpty(versions)
+        Array.isReadonlyArrayNonEmpty(versions)
           ? `VERSION must be "4.0", "3.0" or "2.1", got "${versions[0].value}"`
           : "VERSION property is required",
       ),
     );
   }
-  const indexed = Arr.map(lines, (line, index): Indexed => ({ line, index }));
-  const byName = Arr.groupBy(indexed, ({ line }) => line.name);
+  const indexed = Array.map(lines, (line, index): Indexed => ({ line, index }));
+  const byName = Array.groupBy(indexed, ({ line }) => line.name);
   const takeOf = take(byName);
   const fields = {
     fn: takeOf("FN", textValue),
@@ -544,19 +552,19 @@ const toCard = (
     source: takeOf("SOURCE", raw),
   };
   const fn = fields.fn.properties;
-  if (!Arr.isReadonlyArrayNonEmpty(fn)) {
+  if (!Array.isReadonlyArrayNonEmpty(fn)) {
     return Result.fail(fail("FN property is required"));
   }
   const used = HashSet.fromIterable([
-    ...Arr.flatMap(R.values(fields), (field: Taken<unknown>) => field.used),
-    ...Arr.take(
-      Arr.filterMap(indexed, ({ line, index }) =>
+    ...Array.flatMap(Record.values(fields), (field: Taken<unknown>) => field.used),
+    ...Array.take(
+      Array.filterMap(indexed, ({ line, index }) =>
         line.name === "VERSION" ? Result.succeed(index) : Result.failVoid,
       ),
       1,
     ),
   ]);
-  const extra = Arr.filterMap(indexed, ({ line, index }) =>
+  const extra = Array.filterMap(indexed, ({ line, index }) =>
     HashSet.has(used, index) ? Result.failVoid : Result.succeed(line),
   );
   return Result.succeed({
@@ -598,7 +606,7 @@ const toCard = (
     ...many("source", fields.source),
     ...entry(
       "extra",
-      Option.liftPredicate(extra, Arr.isReadonlyArrayNonEmpty<ContentLine.ContentLine>),
+      Option.liftPredicate(extra, Array.isReadonlyArrayNonEmpty<ContentLine.ContentLine>),
     ),
   });
 };
@@ -637,7 +645,7 @@ const readBlock = (block: Block): Result.Result<ReadonlyArray<VCard>, VCardParse
   const { text } = block;
   const failure = (message: string, offset: number) =>
     new VCardParseError({ message, ...positionIn(block, offset) });
-  const lines = Arr.map(ContentLine.unfold(text), locate(0));
+  const lines = Array.map(ContentLine.unfold(text), locate(0));
 
   /**
    * Unfolded again as its version folds, with its nested cards as text. A
@@ -649,28 +657,28 @@ const readBlock = (block: Block): Result.Result<ReadonlyArray<VCard>, VCardParse
     open: Marker,
     close: Marker,
   ): Result.Result<ReadonlyArray<Located>, VCardParseError> => {
-    const own = Arr.drop(
-      Arr.map(Legacy.unfold(version, text.slice(open.offset, close.offset)), locate(open.offset)),
+    const own = Array.drop(
+      Array.map(Legacy.unfold(version, text.slice(open.offset, close.offset)), locate(open.offset)),
       1,
     );
-    return Arr.every(
+    return Array.every(
       markersByCard(own),
-      (markers) => Arr.headNonEmpty(markers).begin && Arr.lastNonEmpty(markers).depth === 0,
+      (markers) => Array.headNonEmpty(markers).begin && Array.lastNonEmpty(markers).depth === 0,
     )
       ? Result.succeed(withNestedAsText(own))
       : Result.fail(failure("VCARD not closed", open.offset));
   };
 
   const readCard = (
-    markers: Arr.NonEmptyReadonlyArray<Marker>,
+    markers: Array.NonEmptyReadonlyArray<Marker>,
   ): Result.Result<VCard, VCardParseError> => {
-    const open = Arr.headNonEmpty(markers);
+    const open = Array.headNonEmpty(markers);
     const fail = (message: string) => failure(message, open.offset);
-    const close = Arr.lastNonEmpty(markers);
+    const close = Array.lastNonEmpty(markers);
     if (!open.begin) {
       return Result.fail(fail("END:VCARD without BEGIN:VCARD"));
     }
-    const nested = Arr.findFirst(Arr.tailNonEmpty(markers), ({ begin }) => begin);
+    const nested = Array.findFirst(Array.tailNonEmpty(markers), ({ begin }) => begin);
     const firstLines = lines.slice(open.index + 1, Option.getOrElse(nested, () => close).index);
     const version = legacyVersion(firstLines);
     if (Option.isSome(nested) && !Option.contains(version, "2.1")) {
@@ -685,7 +693,7 @@ const readBlock = (block: Block): Result.Result<ReadonlyArray<VCard>, VCardParse
     return Result.flatMap(
       Result.flatMap(ownLines, (own) =>
         Result.all(
-          Arr.map(own, ({ parsed, offset }) =>
+          Array.map(own, ({ parsed, offset }) =>
             Result.mapError(parsed, (error) => failure(error.message, offset)),
           ),
         ),
@@ -702,7 +710,7 @@ const readBlock = (block: Block): Result.Result<ReadonlyArray<VCard>, VCardParse
     );
   };
 
-  return Result.all(Arr.map(markersByCard(lines), readCard));
+  return Result.all(Array.map(markersByCard(lines), readCard));
 };
 
 /**
@@ -742,8 +750,8 @@ interface Section {
 
 const sections = (text: string): ReadonlyArray<Section> => [
   { step: 0, from: 0 },
-  ...Arr.filterMap(ContentLine.unfold(text), (line) => {
-    if (!Str.toUpperCase(line.text).includes("VCARD")) {
+  ...Array.filterMap(ContentLine.unfold(text), (line) => {
+    if (!String.toUpperCase(line.text).includes("VCARD")) {
       return Result.failVoid;
     }
     const located = locate(0)(line);
@@ -768,7 +776,7 @@ const readCards = (
   }
   const block = input.value;
   const all = sections(block.text);
-  const [last, read] = Arr.mapAccum(
+  const [last, read] = Array.mapAccum(
     all,
     unread,
     ({ depth, card }: Unread, { step, from }, index) => {
@@ -783,7 +791,7 @@ const readCards = (
         : [open === 0 ? noCard : { depth: open, card: opened }, Option.none()];
     },
   );
-  return [last, Arr.getSomes(read)];
+  return [last, Array.getSomes(read)];
 };
 
 /**
@@ -840,13 +848,13 @@ const encodeText: Encoder<string> = (property) =>
 const encodeRaw: Encoder<string> = (property) => property.value;
 
 const joinList = (values: ReadonlyArray<string>): string =>
-  Arr.join(Arr.map(values, ContentLine.escapeText), ",");
+  Array.join(Array.map(values, ContentLine.escapeText), ",");
 
 const encodeTextList: Encoder<ReadonlyArray<string>> = (property) => joinList(property.value);
 
 const encodeName: Encoder<Name> = ({ value }) =>
-  Arr.join(
-    Arr.map(
+  Array.join(
+    Array.map(
       [
         value.familyNames,
         value.givenNames,
@@ -860,8 +868,8 @@ const encodeName: Encoder<Name> = ({ value }) =>
   );
 
 const encodeAddress: Encoder<Address> = ({ value }) =>
-  Arr.join(
-    Arr.map(
+  Array.join(
+    Array.map(
       [
         value.poBox,
         value.extendedAddress,
@@ -877,7 +885,7 @@ const encodeAddress: Encoder<Address> = ({ value }) =>
   );
 
 const encodeOrganization: Encoder<ReadonlyArray<string>> = ({ value }) =>
-  Arr.join(Arr.map(value, ContentLine.escapeText), ";");
+  Array.join(Array.map(value, ContentLine.escapeText), ";");
 
 const encodeGender: Encoder<Gender> = ({ value }) =>
   ContentLine.escapeText(value.sex) +
@@ -890,7 +898,7 @@ const isProperty = <A>(value: ReadonlyArray<Property<A>> | Property<A>): value i
 const lines =
   <A>(propertyName: string, encode: Encoder<A>) =>
   (properties?: ReadonlyArray<Property<A>> | Property<A>): ReadonlyArray<ContentLine.ContentLine> =>
-    Arr.map(
+    Array.map(
       properties === undefined ? [] : isProperty(properties) ? [properties] : properties,
       (property) => ({
         ...entry("group", Option.fromUndefinedOr(property.group)),
@@ -902,7 +910,7 @@ const lines =
 
 /** The vCard 4.0 lines of a card, without its `VERSION`. */
 const cardLines = (card: VCard): ReadonlyArray<ContentLine.ContentLine> =>
-  Arr.flatten([
+  Array.flatten([
     lines("FN", encodeText)(card.fn),
     lines("N", encodeName)(card.n),
     lines("NICKNAME", encodeTextList)(card.nickname),
@@ -953,7 +961,7 @@ export interface EncodeOptions {
 
 /**
  * An encoder of one card or a list of cards. The overload without options
- * comes last, so that `Arr.map(cards, VCard.encodeResult)` type-checks.
+ * comes last, so that `Array.map(cards, VCard.encodeResult)` type-checks.
  *
  * @since 0.16.0
  */
@@ -966,11 +974,11 @@ const encodeCard = (
   card: VCard,
   version: "3.0" | "4.0",
 ): Result.Result<ReadonlyArray<string>, VCardEncodeError> =>
-  !Arr.isReadonlyArrayNonEmpty(card.fn ?? [])
+  !Array.isReadonlyArrayNonEmpty(card.fn ?? [])
     ? Result.fail(new VCardEncodeError({ message: "FN property is required" }))
     : Result.mapBoth(
         Result.all(
-          Arr.map(
+          Array.map(
             version === "3.0" ? Legacy.toVersion3(cardLines(card)) : cardLines(card),
             ContentLine.format,
           ),
@@ -982,7 +990,7 @@ const encodeCard = (
       );
 
 const isCardList = (value: VCard | ReadonlyArray<VCard>): value is ReadonlyArray<VCard> =>
-  Arr.isArray(value);
+  Array.isArray(value);
 
 /**
  * Encode one card or a list of cards as vCard text, synchronously: vCard 4.0
@@ -1015,11 +1023,11 @@ export const encodeResult: EncodeCards<Result.Result<string, VCardEncodeError>> 
 ) =>
   Result.map(
     Result.all(
-      Arr.map(isCardList(cards) ? cards : [cards], (card) =>
+      Array.map(isCardList(cards) ? cards : [cards], (card) =>
         encodeCard(card, options?.version ?? "4.0"),
       ),
     ),
-    (encoded) => Arr.join(Arr.flatten(encoded), "\r\n") + "\r\n",
+    (encoded) => Array.join(Array.flatten(encoded), "\r\n") + "\r\n",
   );
 
 /**

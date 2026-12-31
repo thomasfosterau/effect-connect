@@ -12,7 +12,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { EmailAddress } from "./Email.ts";
@@ -141,7 +141,7 @@ export interface WebhookRequest {
  * @since 0.11.0
  */
 export const header = (request: WebhookRequest, name: string): Option.Option<string> =>
-  Option.filter(Option.fromNullishOr(request.headers[name.toLowerCase()]), Str.isNonEmpty);
+  Option.filter(Option.fromNullishOr(request.headers[name.toLowerCase()]), String.isNonEmpty);
 
 // Web runtimes give the absolute URL, Node the request target; keep the target's bytes as sent.
 const requestTarget = (url: string): string => {
@@ -170,6 +170,7 @@ export const fromServerRequest = (options: {
         () => new WebhookVerificationError({ provider: options.provider, reason: "Malformed" }),
       ),
     );
+
     const webhook: WebhookRequest = {
       url: `${options.origin.replace(/\/+$/, "")}${requestTarget(request.originalUrl)}`,
       headers: request.headers,

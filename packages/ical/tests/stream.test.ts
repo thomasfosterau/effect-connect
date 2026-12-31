@@ -3,11 +3,11 @@
  * wherever the chunks split it.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import { assert, describe, expect, it } from "vite-plus/test";
@@ -34,7 +34,7 @@ const run = <E>(text: Stream.Stream<string, E>) => {
 const runChunks = (text: string, size: number) => run(Stream.fromIterable(chunks(text, size)));
 
 const tagged = <Tag extends CalendarPart["_tag"]>(parts: ReadonlyArray<CalendarPart>, tag: Tag) =>
-  Arr.filter(parts, CalendarPart.$is(tag));
+  Array.filter(parts, CalendarPart.$is(tag));
 
 /** The parts of a whole calendar. */
 const partsOf = (calendar: VCalendar) => {
@@ -50,15 +50,15 @@ const partsOf = (calendar: VCalendar) => {
 
 /** The same, from the emitted parts: the last `Calendar`, then the components by type. */
 const collected = (parts: ReadonlyArray<CalendarPart>) => {
-  const components = Arr.map(tagged(parts, "Component"), ({ component }) => component);
+  const components = Array.map(tagged(parts, "Component"), ({ component }) => component);
   return {
-    calendar: Option.map(Arr.last(tagged(parts, "Calendar")), ({ calendar }) => calendar),
-    components: Arr.flatMap(
+    calendar: Option.map(Array.last(tagged(parts, "Calendar")), ({ calendar }) => calendar),
+    components: Array.flatMap(
       ["VTIMEZONE", "VEVENT", "VTODO", "VJOURNAL", "VFREEBUSY"],
       (type): ReadonlyArray<object> =>
-        Arr.filter(components, ({ component }) => component === type),
+        Array.filter(components, ({ component }) => component === type),
     ),
-    unknown: Arr.map(tagged(parts, "Unknown"), ({ component }) => component),
+    unknown: Array.map(tagged(parts, "Unknown"), ({ component }) => component),
   };
 };
 
@@ -71,10 +71,10 @@ const agrees = (text: string, size: number): boolean => {
   return Result.match(parseResult(text), {
     onFailure: (error) =>
       Result.isFailure(result) &&
-      (Eq.equals(result.failure, error) || isLateHeader(result.failure)),
+      (Equal.equals(result.failure, error) || isLateHeader(result.failure)),
     onSuccess: (calendar) =>
       Result.isSuccess(result)
-        ? Eq.equals(collected(parts), partsOf(calendar))
+        ? Equal.equals(collected(parts), partsOf(calendar))
         : isLateHeader(result.failure),
   });
 };
@@ -85,15 +85,21 @@ const open = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN"];
 const event = (uid: string) => ["BEGIN:VEVENT", `UID:${uid}`, "DTSTART:20240101", "END:VEVENT"];
 
 describe("parseStream", () => {
-  it.each(R.toEntries(parseInputs))("agrees with parse, however it is split: %s", (_, text) => {
-    expect(Arr.filter([1, 2, 3, 7, 64, 100_000], (size) => !agrees(text, size))).toEqual([]);
-  });
+  it.each(Record.toEntries(parseInputs))(
+    "agrees with parse, however it is split: %s",
+    (_, text) => {
+      expect(Array.filter([1, 2, 3, 7, 64, 100_000], (size) => !agrees(text, size))).toEqual([]);
+    },
+  );
 
   it("agrees with parse on mutated input", { timeout: 5000 + 2 * fuzzRuns }, () => {
-    const samples = R.values(parseInputs);
-    assert(Arr.isReadonlyArrayNonEmpty(samples));
+    const samples = Record.values(parseInputs);
+    assert(Array.isReadonlyArrayNonEmpty(samples));
     expect(
-      Arr.filter(Arr.range(1, fuzzRuns), (seed) => !agrees(mutate(samples, seed), 1 + (seed % 97))),
+      Array.filter(
+        Array.range(1, fuzzRuns),
+        (seed) => !agrees(mutate(samples, seed), 1 + (seed % 97)),
+      ),
     ).toEqual([]);
   });
 

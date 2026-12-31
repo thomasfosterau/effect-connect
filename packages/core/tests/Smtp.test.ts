@@ -1,7 +1,7 @@
 // SMTP against a scripted server behind a fake socket: the session, STARTTLS, each AUTH mechanism, refusals, dot-stuffing and the EmailService.
 
 import { describe, expect, it as test, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Layer from "effect/Layer";
@@ -60,14 +60,14 @@ const respond = (script: Script, seen: Seen, line: string): string => {
   }
   if (line === "" && previous.startsWith("AUTH XOAUTH2")) return "535 no";
   const ehlo = () =>
-    Arr.join(
-      Arr.map(["mail.example", ...script.extensions], (ext, i) =>
-        i === script.extensions.length ? `250 ${ext}` : `250-${ext}`,
+    Array.join(
+      Array.map(["mail.example", ...script.extensions], (ext, index) =>
+        index === script.extensions.length ? `250 ${ext}` : `250-${ext}`,
       ),
       "\r\n",
     );
   const rcpt = () =>
-    Arr.some(script.rejectRecipients, (r) => line.includes(r))
+    Array.some(script.rejectRecipients, (rejectRecipient) => line.includes(rejectRecipient))
       ? "550 5.1.1 no such user"
       : "250 ok";
   const handlers = HashMap.make(
@@ -111,7 +111,7 @@ const fakeSocket = (script: Script, seen: Seen, options: TcpConnector.ConnectOpt
         pending.text += chunk;
         const lines = pending.text.split("\r\n");
         pending.text = lines.pop() ?? "";
-        Arr.forEach(lines, (line) => {
+        Array.forEach(lines, (line) => {
           if (pending.data) {
             if (line === ".") {
               pending.data = false;
@@ -184,7 +184,7 @@ describe("Smtp.send", () => {
         expect(reply.code).toBe(250);
         expect(seen.connects).toEqual([{ host: "smtp.example", port: 587, tls: false }]);
         expect(seen.upgraded).toEqual(["smtp.example"]);
-        expect(Arr.map(seen.lines, (line) => line.split(" ")[0])).toEqual([
+        expect(Array.map(seen.lines, (line) => line.split(" ")[0])).toEqual([
           "EHLO",
           "STARTTLS",
           "EHLO",
@@ -340,7 +340,7 @@ describe("Smtp.dotStuff", () => {
   test("doubles a leading dot on every line and ends the section", () => {
     expect(text(Smtp.dotStuff(encode(".a\r\nb\r\n.\r\n")))).toBe("..a\r\nb\r\n..\r\n.\r\n");
     expect(text(Smtp.dotStuff(encode("no end")))).toBe("no end\r\n.\r\n");
-    expect(Arr.fromIterable(Smtp.dotStuff(Uint8Array.of(0xc3, 0xa9)))).toEqual([
+    expect(Array.fromIterable(Smtp.dotStuff(Uint8Array.of(0xc3, 0xa9)))).toEqual([
       0xc3, 0xa9, 13, 10, 46, 13, 10,
     ]);
   });
@@ -358,12 +358,12 @@ const message = email({
 const using = <A, E>(
   connector: Layer.Layer<TcpConnector.TcpConnector>,
   options: Smtp.EmailServiceOptions,
-  f: (mailer: EmailService["Service"]) => Effect.Effect<A, E>,
+  transform: (mailer: EmailService["Service"]) => Effect.Effect<A, E>,
 ) =>
   Effect.scoped(
     Effect.flatMap(
       Layer.build(Smtp.layerEmailService(options).pipe(Layer.provide(connector))),
-      (context) => Effect.provide(EmailService.use(f), context),
+      (context) => Effect.provide(EmailService.use(transform), context),
     ),
   );
 
@@ -376,7 +376,7 @@ describe("Smtp.layerEmailService", () => {
           mailer.send(message),
         );
         expect(Option.getOrUndefined(result.id)).toMatch(/@example\.com>$/u);
-        expect(Arr.filter(seen.lines, (line) => line.startsWith("RCPT"))).toEqual([
+        expect(Array.filter(seen.lines, (line) => line.startsWith("RCPT"))).toEqual([
           "RCPT TO:<grace@example.com>",
           "RCPT TO:<carol@example.com>",
           "RCPT TO:<hidden@example.com>",

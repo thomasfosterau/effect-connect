@@ -5,12 +5,12 @@
  */
 
 import * as Arbitrary from "effect/Arbitrary";
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { describe, expect, it } from "vite-plus/test";
 import * as ContentLine from "../src/ContentLine.ts";
 import { encodeResult } from "../src/Encoder.ts";
@@ -49,7 +49,7 @@ const text = Arbitrary.map(
   Arbitrary.array(Arbitrary.schema(Schema.Union([Schema.Literals(pieces), Schema.String])), {
     maxLength: 30,
   }),
-  (parts) => Arr.join(parts, ""),
+  (parts) => Array.join(parts, ""),
 );
 
 const nonEmptyText = Arbitrary.map(text, (value) => `a${value}`);
@@ -68,7 +68,7 @@ const contentLines = Arbitrary.map(
   ]),
   ([name, parameters, value]): ContentLine.ContentLine => ({
     name,
-    parameters: Arr.map(parameters, ([parameter, values]) => ({ name: parameter, values })),
+    parameters: Array.map(parameters, ([parameter, values]) => ({ name: parameter, values })),
     value,
   }),
 );
@@ -94,11 +94,11 @@ describe("content lines", () => {
         const line = `X:${value}`;
         const folded = ContentLine.fold(line);
         return (
-          Eq.equals(
-            Arr.map(ContentLine.unfold(folded), (unfolded) => unfolded.text),
+          Equal.equals(
+            Array.map(ContentLine.unfold(folded), (unfolded) => unfolded.text),
             [line],
           ) &&
-          Arr.every(
+          Array.every(
             folded.split("\r\n"),
             (physical) => octets(physical) <= 75 && !/^ ?[\uDC00-\uDFFF]/.test(physical),
           )
@@ -113,14 +113,14 @@ describe("content lines", () => {
         Result.match(ContentLine.format(line), {
           onFailure: () => /[\r\n]/.test(line.value),
           onSuccess: (formatted) =>
-            Eq.equals(
+            Equal.equals(
               ContentLine.parseAll(formatted),
               Result.succeed([
                 {
-                  name: Str.toUpperCase(line.name),
-                  parameters: Arr.map(line.parameters, ({ name, values }) => ({
-                    name: Str.toUpperCase(name),
-                    values: Arr.map(values, newlines),
+                  name: String.toUpperCase(line.name),
+                  parameters: Array.map(line.parameters, ({ name, values }) => ({
+                    name: String.toUpperCase(name),
+                    values: Array.map(values, newlines),
                   })),
                   value: line.value,
                 },
@@ -172,8 +172,11 @@ describe("encoders", () => {
         const read = Result.flatMap(encodeResult(calendar(value)), parseResult);
         // Compared as text, since the parser tags an observance with its component name.
         return (
-          Eq.equals(Result.flatMap(read, encodeResult), encodeResult(calendar(newlines(value)))) &&
-          Eq.equals(
+          Equal.equals(
+            Result.flatMap(read, encodeResult),
+            encodeResult(calendar(newlines(value))),
+          ) &&
+          Equal.equals(
             Result.map(read, ({ events }) => events),
             Result.succeed(calendar(newlines(value)).events),
           )
@@ -185,7 +188,7 @@ describe("encoders", () => {
   it("keep any text in a card's TEXT fields", () => {
     expect(
       counterexample(text, (value) =>
-        Eq.equals(
+        Equal.equals(
           Result.flatMap(VCard.encodeResult(VCard.make(value)), VCard.parseResult),
           Result.succeed([VCard.make(newlines(value))]),
         ),
@@ -200,7 +203,7 @@ const unstable = <A>(
   values: Arbitrary.Arbitrary<A> = Arbitrary.schema(Schema.toType(schema)),
 ) =>
   counterexample(values, (value) =>
-    Eq.equals(
+    Equal.equals(
       Result.flatMap(Schema.encodeResult(schema)(value), Schema.decodeResult(schema)),
       Result.succeed(value),
     ),
@@ -226,13 +229,13 @@ describe("typed values", () => {
       unstable(Value.BooleanFromString),
       unstable(Value.IntegerFromString),
       unstable(Value.RecurrenceRuleFromString),
-    ]).toEqual(Arr.replicate(Option.none(), 8));
+    ]).toEqual(Array.replicate(Option.none(), 8));
   });
 
   it("read back from a component with the parameters formatDate gives", () => {
     expect(
       counterexample(Arbitrary.schema(Value.DateValue), (value) =>
-        Eq.equals(
+        Equal.equals(
           Result.flatMap(Value.formatDate(value), ({ value: line, parameters }) =>
             Value.readDates(
               { component: "VEVENT", extra: [{ name: "X-DATE", parameters, value: line }] },

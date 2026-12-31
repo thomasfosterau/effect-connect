@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import { assert } from "vite-plus/test";
 import * as WebDav from "../../src/WebDav.ts";
@@ -36,9 +36,9 @@ const run = async <A, E>(
         method: request.method,
         url: request.url,
         headers: { ...request.headers },
-        body: P.isTagged(request.body, "Raw") ? String(request.body.body) : "",
+        body: Predicate.isTagged(request.body, "Raw") ? String(request.body.body) : "",
       });
-      return P.isError(answer)
+      return Predicate.isError(answer)
         ? Effect.fail(
             new HttpClientError.HttpClientError({
               reason: new HttpClientError.TransportError({ request, cause: answer }),

@@ -6,7 +6,7 @@
  * @module Suppression
  * @since 0.11.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
@@ -83,7 +83,7 @@ export class SuppressionList extends Context.Service<
       return SuppressionList.of({
         isSuppressed: (recipient, stream) =>
           Effect.map(Ref.get(entries), (map) =>
-            Arr.some([stream, allStreams], (scope) => HashMap.has(map, keyOf(recipient, scope))),
+            Array.some([stream, allStreams], (scope) => HashMap.has(map, keyOf(recipient, scope))),
           ),
         suppress: (recipient, stream, reason) =>
           Ref.update(entries, HashMap.set(keyOf(recipient, stream), reason)),
@@ -128,7 +128,7 @@ export const suppressionsFor = (
   readonly reason: Reason;
 }> => {
   const each = (recipients: ReadonlyArray<EmailAddress>, reason: Reason) =>
-    Arr.map(recipients, (recipient) => ({ recipient, stream: allStreams, reason }));
+    Array.map(recipients, (recipient) => ({ recipient, stream: allStreams, reason }));
   return Delivery.DeliveryEvent.match(event, {
     Bounced: ({ permanent, recipients }) => (permanent ? each(recipients, "HardBounce") : []),
     Complained: ({ recipients }) => each(recipients, "Complaint"),

@@ -5,13 +5,13 @@
 
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
 import type { QName } from "@thomasfosterau/effect-xml/Name";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as DavXml from "../DavXml.ts";
 
 const { dav, caldav, carddav } = DavXml;
@@ -38,7 +38,7 @@ const parseAs = (xml: string, name: QName): Effect.Effect<Xml.XmlElement, DavXml
   );
 
 const textIn = (element: Xml.XmlElement, name: QName): Option.Option<string> =>
-  Option.map(element.child(name), ({ textContent }) => Str.trim(textContent));
+  Option.map(element.child(name), ({ textContent }) => String.trim(textContent));
 
 /** Which properties a request asks for. */
 export type Wanted =
@@ -49,7 +49,7 @@ export type Wanted =
 const allprop: Wanted = { kind: "allprop", include: [] };
 
 const propIn = (element: Xml.XmlElement, name: QName): Elements =>
-  Arr.flatMap(element.childElements(name), ({ elements }) => elements);
+  Array.flatMap(element.childElements(name), ({ elements }) => elements);
 
 const wantedOf = (element: Xml.XmlElement): Wanted => {
   if (Option.isSome(element.child(dav("propname")))) {
@@ -62,7 +62,7 @@ const wantedOf = (element: Xml.XmlElement): Wanted => {
 
 /** Reads a `PROPFIND` body; an empty one asks for everything. */
 export const parsePropfind = (xml: string): Effect.Effect<Wanted, DavXml.DavXmlError> =>
-  Str.isEmpty(Str.trim(xml))
+  String.isEmpty(String.trim(xml))
     ? Effect.succeed(allprop)
     : Effect.map(parseAs(xml, dav("propfind")), wantedOf);
 
@@ -74,23 +74,23 @@ export const parsePropertyUpdate = (
   xml: string,
 ): Effect.Effect<ReadonlyArray<Update>, DavXml.DavXmlError> =>
   Effect.map(parseAs(xml, dav("propertyupdate")), ({ elements }) =>
-    Arr.flatMap(elements, (instruction): ReadonlyArray<Update> => {
+    Array.flatMap(elements, (instruction): ReadonlyArray<Update> => {
       const properties = propIn(instruction, dav("prop"));
       if (isNamed(dav("set"))(instruction)) {
-        return Arr.map(properties, (property) => Result.succeed(property));
+        return Array.map(properties, (property) => Result.succeed(property));
       }
       return isNamed(dav("remove"))(instruction)
-        ? Arr.map(properties, ({ name }) => Result.fail(name))
+        ? Array.map(properties, ({ name }) => Result.fail(name))
         : [];
     }),
   );
 
 /** Reads the properties in a `MKCOL` or `MKCALENDAR` body, which may be empty. */
 export const parseMake = (xml: string, root: QName): Effect.Effect<Elements, DavXml.DavXmlError> =>
-  Str.isEmpty(Str.trim(xml))
+  String.isEmpty(String.trim(xml))
     ? Effect.succeed([])
     : Effect.map(parseAs(xml, root), (element) =>
-        Arr.flatMap(element.childElements(dav("set")), (set) => propIn(set, dav("prop"))),
+        Array.flatMap(element.childElements(dav("set")), (set) => propIn(set, dav("prop"))),
       );
 
 /** A report that the server has, or `None` for another one. */
@@ -131,14 +131,16 @@ const multiget =
     kind: "multiget",
     of,
     wanted: wantedOf(root),
-    hrefs: Arr.map(root.childElements(dav("href")), ({ textContent }) => Str.trim(textContent)),
+    hrefs: Array.map(root.childElements(dav("href")), ({ textContent }) =>
+      String.trim(textContent),
+    ),
   });
 
 const limitIn = (root: Xml.XmlElement, ns: Xml.Ns.Namespace): Option.Option<number> =>
   Option.flatMap(root.child(ns("limit")), (limit) =>
     Option.filter(
-      Option.flatMap(textIn(limit, ns("nresults")), Num.parse),
-      (count) => Number.isSafeInteger(count) && count > 0,
+      Option.flatMap(textIn(limit, ns("nresults")), Number.parse),
+      (count) => globalThis.Number.isSafeInteger(count) && count > 0,
     ),
   );
 
@@ -158,7 +160,7 @@ const readAll = <A>(
   parent: Xml.XmlElement,
   name: QName,
   read: (element: Xml.XmlElement) => Option.Option<A>,
-): Option.Option<ReadonlyArray<A>> => Option.all(Arr.map(parent.childElements(name), read));
+): Option.Option<ReadonlyArray<A>> => Option.all(Array.map(parent.childElements(name), read));
 
 /** `Some` of nothing without the element, and `None` for one that is wrong. */
 const readOne = <A>(
@@ -172,7 +174,7 @@ const readOne = <A>(
   });
 
 const timeRangeOf = (element: Xml.XmlElement): DavXml.TimeRange =>
-  R.getSomes({ start: element.attribute("start"), end: element.attribute("end") });
+  Record.getSomes({ start: element.attribute("start"), end: element.attribute("end") });
 
 const readRange = (parent: Xml.XmlElement) =>
   readOne(parent, caldav("time-range"), (element) => Option.some(timeRangeOf(element)));
@@ -187,13 +189,13 @@ const textMatchOf = (element: Xml.XmlElement): Option.Option<DavXml.CardTextMatc
   Option.map(
     Option.match(element.attribute("match-type"), {
       onNone: () => Option.some<(typeof matchTypes)[number]>("contains"),
-      onSome: (type) => Arr.findFirst(matchTypes, (known) => known === type),
+      onSome: (type) => Array.findFirst(matchTypes, (known) => known === type),
     }),
     (matchType) => ({
       text: element.textContent,
       matchType,
       negate: Option.contains(element.attribute("negate-condition"), "yes"),
-      ...R.getSomes({ collation: element.attribute("collation") }),
+      ...Record.getSomes({ collation: element.attribute("collation") }),
     }),
   );
 
@@ -208,7 +210,7 @@ const paramFilterOf =
       ({ name, textMatch }) => ({
         name,
         ...isNotDefined(element, ns),
-        ...R.getSomes({ textMatch }),
+        ...Record.getSomes({ textMatch }),
       }),
     );
 
@@ -224,8 +226,8 @@ const propFilterOf = (element: Xml.XmlElement): Option.Option<DavXml.PropFilter>
       name,
       paramFilters,
       ...isNotDefined(element, caldav),
-      ...R.getSomes({ textMatch }),
-      ...R.getSomes({ timeRange }),
+      ...Record.getSomes({ textMatch }),
+      ...Record.getSomes({ timeRange }),
     }),
   );
 
@@ -242,7 +244,7 @@ const compFilterOf = (element: Xml.XmlElement): Option.Option<DavXml.CompFilter>
       propFilters,
       compFilters,
       ...isNotDefined(element, caldav),
-      ...R.getSomes({ timeRange }),
+      ...Record.getSomes({ timeRange }),
     }),
   );
 
@@ -304,9 +306,9 @@ export const partIn = (wanted: Wanted): Option.Option<Part> =>
   Option.flatMap(
     wanted.kind === "prop" ? named(wanted.prop, caldav("calendar-data")) : Option.none(),
     (data) =>
-      Arr.head(
-        Arr.getSomes(
-          Arr.map(["expand", "limit-recurrence-set"] as const, (kind) =>
+      Array.head(
+        Array.getSomes(
+          Array.map(["expand", "limit-recurrence-set"] as const, (kind) =>
             Option.map(data.child(caldav(kind)), (element): Part => ({
               kind,
               timeRange: timeRangeOf(element),
@@ -329,8 +331,9 @@ export const parseReport = (
   xml: string,
 ): Effect.Effect<Option.Option<Report>, DavXml.DavXmlError> =>
   Effect.map(parse(xml), (root) =>
-    Option.map(R.get<string, (root: Xml.XmlElement) => Report>(reports, root.name.clark), (read) =>
-      read(root),
+    Option.map(
+      Record.get<string, (root: Xml.XmlElement) => Report>(reports, root.name.clark),
+      (read) => read(root),
     ),
   );
 
@@ -352,7 +355,7 @@ const reasons = {
 const statusElement = (status: number) =>
   value(
     dav("status"),
-    `HTTP/1.1 ${status} ${Option.getOrElse(R.get<string, string>(reasons, `${status}`), () => "Unknown")}`,
+    `HTTP/1.1 ${status} ${Option.getOrElse(Record.get<string, string>(reasons, `${status}`), () => "Unknown")}`,
   );
 
 const errorElement = (conditions: ReadonlyArray<QName | Xml.XmlElement>) =>
@@ -386,7 +389,7 @@ export const parseProperty = parse;
 const responseElement = ({ href, propstats, status, error }: DavXml.Response): Xml.XmlElement =>
   value(dav("response"), [
     value(dav("href"), href),
-    ...Arr.map(propstats, (propstat) =>
+    ...Array.map(propstats, (propstat) =>
       value(dav("propstat"), [
         value(dav("prop"), propstat.props),
         statusElement(propstat.status),
@@ -400,7 +403,7 @@ const responseElement = ({ href, propstats, status, error }: DavXml.Response): X
 export const multistatus = ({ responses, syncToken }: DavXml.Multistatus) =>
   write(
     value(dav("multistatus"), [
-      ...Arr.map(responses, responseElement),
+      ...Array.map(responses, responseElement),
       ...(syncToken === undefined ? [] : [value(dav("sync-token"), syncToken)]),
     ]),
   );
@@ -408,9 +411,10 @@ export const multistatus = ({ responses, syncToken }: DavXml.Multistatus) =>
 export const errorBody = (conditions: ReadonlyArray<QName | Xml.XmlElement>) =>
   write(errorElement(conditions));
 
-const named = (elements: Elements, name: QName) => Arr.findFirst(elements, isNamed(name));
+const named = (elements: Elements, name: QName) => Array.findFirst(elements, isNamed(name));
 
-const emptied = (elements: Elements): Elements => Arr.map(elements, ({ name }) => value(name, []));
+const emptied = (elements: Elements): Elements =>
+  Array.map(elements, ({ name }) => value(name, []));
 
 /**
  * What a response says about the properties of a resource. `common` are those
@@ -425,27 +429,27 @@ export const propstatsFor = (
     return [{ props: emptied(has), status: 200 }];
   }
   if (wanted.kind === "allprop") {
-    const others = Arr.filter(has, (element) => !isCommon(element));
+    const others = Array.filter(has, (element) => !isCommon(element));
     return [
       {
         props: [
-          ...Arr.filter(has, isCommon),
-          ...Arr.getSomes(Arr.map(wanted.include, ({ name }) => named(others, name))),
+          ...Array.filter(has, isCommon),
+          ...Array.getSomes(Array.map(wanted.include, ({ name }) => named(others, name))),
         ],
         status: 200,
       },
     ];
   }
-  const [missing, props] = Arr.partition(wanted.prop, ({ name }) =>
+  const [missing, props] = Array.partition(wanted.prop, ({ name }) =>
     Option.match(named(has, name), {
       onNone: () => Result.succeed(value(name, [])),
       onSome: (element) => Result.fail(element),
     }),
   );
   return [
-    ...(Arr.isReadonlyArrayNonEmpty(props) || Arr.isReadonlyArrayEmpty(missing)
+    ...(Array.isReadonlyArrayNonEmpty(props) || Array.isReadonlyArrayEmpty(missing)
       ? [{ props, status: 200 }]
       : []),
-    ...(Arr.isReadonlyArrayNonEmpty(missing) ? [{ props: missing, status: 404 }] : []),
+    ...(Array.isReadonlyArrayNonEmpty(missing) ? [{ props: missing, status: 404 }] : []),
   ];
 };

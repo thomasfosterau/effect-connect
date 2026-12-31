@@ -9,7 +9,7 @@
  * @since 0.11.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Aead from "effect/crypto/Aead";
 import type * as CryptoError from "effect/crypto/CryptoError";
@@ -44,8 +44,8 @@ const NONCE_INFO = ascii("Content-Encoding: nonce\0");
 
 /** Bytes laid end to end. */
 const concat = (parts: ReadonlyArray<Uint8Array>): Uint8Array => {
-  const out = new Uint8Array(Arr.reduce(parts, 0, (total, part) => total + part.length));
-  Arr.reduce(parts, 0, (offset, part) => {
+  const out = new Uint8Array(Array.reduce(parts, 0, (total, part) => total + part.length));
+  Array.reduce(parts, 0, (offset, part) => {
     out.set(part, offset);
     return offset + part.length;
   });
@@ -162,6 +162,7 @@ export const encryptWith = Effect.fn("WebPush.encryptWith")(function* (
   const record = yield* aead.encrypt(key, concat([plaintext, Uint8Array.of(LAST_RECORD)]), {
     nonce,
   });
+
   return concat([
     sender.salt,
     uint32(RECORD_SIZE),

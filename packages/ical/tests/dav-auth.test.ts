@@ -4,7 +4,7 @@
  * Integration tests with a stub `HttpClient`.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -14,7 +14,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -67,7 +67,7 @@ const run = async <E>(
         method: request.method,
         url: request.url,
         authorization: request.headers["authorization"] ?? "",
-        body: P.isTagged(request.body, "Raw") ? String(request.body.body) : "",
+        body: Predicate.isTagged(request.body, "Raw") ? String(request.body.body) : "",
       });
       return HttpClientResponse.fromWeb(request, respond(answer));
     }),
@@ -75,9 +75,9 @@ const run = async <E>(
   const result = await runTest(
     Effect.flatMap(signIn, (transform) =>
       Effect.forEach(requests, (request) => transform(client).execute(request), { concurrency: 1 }),
-    ).pipe(Effect.map(Arr.map(({ status }) => status)), Effect.result),
+    ).pipe(Effect.map(Array.map(({ status }) => status)), Effect.result),
   );
-  return { result, sent, authorizations: Arr.map(sent, ({ authorization }) => authorization) };
+  return { result, sent, authorizations: Array.map(sent, ({ authorization }) => authorization) };
 };
 
 const basicOf = (credentials: string) => `Basic ${Base64.encode(credentials)}`;
@@ -300,7 +300,7 @@ describe("digest", () => {
     );
     expect(result).toEqual(Result.succeed([200, 200, 200]));
     expect(
-      Arr.map(authorizations, (value) => /nonce="(.{3}).*nc=0*(\d)/.exec(value)?.slice(1)),
+      Array.map(authorizations, (value) => /nonce="(.{3}).*nc=0*(\d)/.exec(value)?.slice(1)),
     ).toEqual([undefined, ["7yp", "1"], ["7yp", "2"], ["7yp", "3"], ["new", "1"]]);
   });
 

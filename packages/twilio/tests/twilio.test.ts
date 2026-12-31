@@ -10,8 +10,8 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
@@ -49,14 +49,14 @@ interface CapturedRequest {
 }
 
 /** The `n`th captured request; the test fails if there is none. */
-const call = (calls: ReadonlyArray<CapturedRequest>, n = 0): CapturedRequest => {
-  const request = calls[n];
-  assert.ok(request, `no request ${String(n)}`);
+const call = (calls: ReadonlyArray<CapturedRequest>, count = 0): CapturedRequest => {
+  const request = calls[count];
+  assert.ok(request, `no request ${String(count)}`);
   return request;
 };
 
 const textOf = (raw: RequestInit["body"]): string =>
-  P.isString(raw)
+  Predicate.isString(raw)
     ? raw
     : raw instanceof Uint8Array
       ? new TextDecoder().decode(raw)
@@ -78,7 +78,7 @@ const stubFetch = (respond: (request: CapturedRequest) => Response | Promise<Res
           url: input instanceof Request ? input.url : String(input),
           init: init ?? {},
           headers: new Headers(init?.headers),
-          form: R.fromEntries(new URLSearchParams(textOf(init?.body))),
+          form: Record.fromEntries(new URLSearchParams(textOf(init?.body))),
         };
         calls.push(captured);
         return respond(captured);

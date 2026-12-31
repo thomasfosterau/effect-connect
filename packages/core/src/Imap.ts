@@ -6,7 +6,7 @@
  *
  * @since 0.15.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -22,7 +22,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Socket from "effect/socket/Socket";
 import { truncateUpstreamBody } from "./Errors.ts";
 import * as Metadata from "./internal/imapMessage.ts";
@@ -399,11 +399,11 @@ interface Writes {
 }
 
 const writesOf = (pieces: ReadonlyArray<Search.Piece>): Writes =>
-  Arr.reduce<Search.Piece, Writes>(
+  Array.reduce<Search.Piece, Writes>(
     pieces,
     { literals: [], tail: "" },
     ({ literals, tail }, piece) =>
-      Str.isString(piece)
+      String.isString(piece)
         ? { literals, tail: `${tail}${piece}` }
         : { literals: [...literals, { before: tail, bytes: piece }], tail: "" },
   );
@@ -441,8 +441,8 @@ const openConnection = Effect.fnUntraced(function* (
   const pull = Effect.uninterruptibleMask((restore) =>
     Effect.flatMap(restore(Effect.mapError(reader.pull, unreachable("read"))), (chunks) =>
       Effect.sync(() =>
-        Arr.forEach(chunks, (chunk) =>
-          decoder.feed(Str.isString(chunk) ? encoder.encode(chunk) : chunk),
+        Array.forEach(chunks, (chunk) =>
+          decoder.feed(String.isString(chunk) ? encoder.encode(chunk) : chunk),
         ),
       ),
     ),
@@ -580,6 +580,7 @@ const openConnection = Effect.fnUntraced(function* (
             onNone: () => finish(command, tag, collected, command.answers ?? []),
             onSome: (status) => Effect.succeed(status),
           });
+
           return { final, ...collected };
         }),
       ),
@@ -672,11 +673,13 @@ const simple = (text: string): Command => ({ name: text, pieces: [text] });
 const capabilitiesOf = (connection: Connection) =>
   Effect.map(connection.run(simple("CAPABILITY")), ({ untagged }) =>
     HashSet.fromIterable(
-      Arr.flatMap(untagged, (response) =>
+      Array.flatMap(untagged, (response) =>
         response.name === "CAPABILITY"
-          ? Arr.map(
-              Arr.getSomes(Arr.map(response.values, (v) => Metadata.textOf(Option.some(v)))),
-              Str.toUpperCase,
+          ? Array.map(
+              Array.getSomes(
+                Array.map(response.values, (value) => Metadata.textOf(Option.some(value))),
+              ),
+              String.toUpperCase,
             )
           : [],
       ),
@@ -685,8 +688,8 @@ const capabilitiesOf = (connection: Connection) =>
 
 /** `text` without the secrets a server may have echoed. */
 const without = (secrets: ReadonlyArray<string>, text: string): string =>
-  Arr.reduce(Arr.filter(secrets, Str.isNonEmpty), text, (clean, secret) =>
-    Str.replaceAll(secret, "<redacted>")(clean),
+  Array.reduce(Array.filter(secrets, String.isNonEmpty), text, (clean, secret) =>
+    String.replaceAll(secret, "<redacted>")(clean),
   );
 
 /** A credential ready to send: the command, and the secrets its text holds. */
@@ -801,6 +804,7 @@ const greet = Effect.fnUntraced(function* (connection: Connection, security: Sec
   }
   yield* connection.run(simple("STARTTLS"));
   yield* connection.upgrade;
+
   return false;
 });
 
@@ -817,22 +821,27 @@ const ROLES = HashMap.fromIterable<string, Role>([
 const mailboxOf = (response: Response.Untagged): Option.Option<Mailbox> => {
   const [attributes, delimiter, name] = response.values;
   return Option.map(Metadata.textOf(Option.fromUndefinedOr(name)), (raw) => {
-    const lower = Arr.map(Metadata.textsOf(Option.fromUndefinedOr(attributes)), Str.toLowerCase);
+    const lower = Array.map(
+      Metadata.textsOf(Option.fromUndefinedOr(attributes)),
+      String.toLowerCase,
+    );
     return {
       name: decodeMailbox(raw),
       delimiter: Metadata.textOf(Option.fromUndefinedOr(delimiter)),
       role:
-        Str.toUpperCase(raw) === "INBOX"
+        String.toUpperCase(raw) === "INBOX"
           ? Option.some<Role>("inbox")
-          : Arr.head(Arr.getSomes(Arr.map(lower, (attribute) => HashMap.get(ROLES, attribute)))),
-      selectable: !Arr.contains(lower, "\\noselect") && !Arr.contains(lower, "\\nonexistent"),
+          : Array.head(
+              Array.getSomes(Array.map(lower, (attribute) => HashMap.get(ROLES, attribute))),
+            ),
+      selectable: !Array.contains(lower, "\\noselect") && !Array.contains(lower, "\\nonexistent"),
       attributes: lower,
     };
   });
 };
 
 const named = (untagged: ReadonlyArray<Response.Untagged>, name: string) =>
-  Arr.filter(untagged, (response) => response.name === name);
+  Array.filter(untagged, (response) => response.name === name);
 
 const digits = (text: string): Option.Option<number> =>
   /^\d{1,15}$/.test(text) ? Option.some(Number(text)) : Option.none();
@@ -840,16 +849,16 @@ const digits = (text: string): Option.Option<number> =>
 const selectedOf = (answer: Answer, readOnly: boolean): Option.Option<Selected> => {
   const note = (code: string) =>
     Option.map(
-      Arr.findLast(answer.notes, (status) => Option.contains(status.code, code)),
+      Array.findLast(answer.notes, (status) => Option.contains(status.code, code)),
       (status) => status.args,
     );
-  const flags = Option.match(Arr.last(named(answer.untagged, "FLAGS")), {
+  const flags = Option.match(Array.last(named(answer.untagged, "FLAGS")), {
     onNone: () => [],
-    onSome: (response) => Metadata.textsOf(Arr.head(response.values)),
+    onSome: (response) => Metadata.textsOf(Array.head(response.values)),
   });
   return Option.map(Option.flatMap(note("UIDVALIDITY"), digits), (uidValidity) => ({
     exists: Option.getOrElse(
-      Option.flatMap(Arr.last(named(answer.untagged, "EXISTS")), (response) => response.number),
+      Option.flatMap(Array.last(named(answer.untagged, "EXISTS")), (response) => response.number),
       () => 0,
     ),
     uidValidity,
@@ -858,7 +867,8 @@ const selectedOf = (answer: Answer, readOnly: boolean): Option.Option<Selected> 
     permanentFlags: Option.match(note("PERMANENTFLAGS"), {
       // Without the code, every flag is permanent (RFC 3501 §6.3.1).
       onNone: () => flags,
-      onSome: (args) => Arr.filter(Str.split(args.replace(/[()]/g, ""), " "), Str.isNonEmpty),
+      onSome: (args) =>
+        Array.filter(String.split(args.replace(/[()]/g, ""), " "), String.isNonEmpty),
     }),
     readOnly: readOnly || Option.contains(answer.final.code, "READ-ONLY"),
   }));
@@ -868,8 +878,8 @@ type Attributes = HashMap.HashMap<string, Response.Value>;
 
 /** The attributes of each message in a `FETCH` answer, by UID. */
 const fetched = (untagged: ReadonlyArray<Response.Untagged>): HashMap.HashMap<number, Attributes> =>
-  Arr.reduce(named(untagged, "FETCH"), HashMap.empty<number, Attributes>(), (all, response) => {
-    const attributes = Metadata.pairsOf(Arr.head(response.values));
+  Array.reduce(named(untagged, "FETCH"), HashMap.empty<number, Attributes>(), (all, response) => {
+    const attributes = Metadata.pairsOf(Array.head(response.values));
     return Option.match(Response.numberOf(HashMap.get(attributes, "UID")), {
       onNone: () => all,
       onSome: (uid) =>
@@ -900,8 +910,8 @@ const carries =
   (attribute: string) =>
   (response: Response.Untagged): boolean =>
     response.name === "FETCH" &&
-    HashMap.some(Metadata.pairsOf(Arr.head(response.values)), (_, name) =>
-      Str.startsWith(attribute)(name),
+    HashMap.some(Metadata.pairsOf(Array.head(response.values)), (_, name) =>
+      String.startsWith(attribute)(name),
     );
 
 const isSection = (section: string): boolean =>
@@ -914,7 +924,7 @@ const refuseUnless = (valid: boolean, why: string): Effect.Effect<void, ImapErro
 
 const mailboxName = (mailbox: string): Search.Piece => Search.string(encodeMailbox(mailbox));
 
-const flagList = (flags: ReadonlyArray<string>): string => `(${Arr.join(flags, " ")})`;
+const flagList = (flags: ReadonlyArray<string>): string => `(${Array.join(flags, " ")})`;
 
 const makeSession = (connection: Connection, capabilities: HashSet.HashSet<string>): Session => {
   const has = (capability: string) =>
@@ -926,7 +936,7 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
     command: (set: string) => Command,
   ): Effect.Effect<ReadonlyArray<Answer>, ImapError> =>
     Effect.andThen(
-      refuseUnless(Arr.every(uids, Search.isUid), "a UID is not between 1 and 4294967295"),
+      refuseUnless(Array.every(uids, Search.isUid), "a UID is not between 1 and 4294967295"),
       Effect.forEach(Search.uidSets(uids), (set) => connection.run(command(set)), {
         concurrency: 1,
       }),
@@ -939,7 +949,8 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
       name: "LIST",
       pieces: [`LIST "" "*"${roles ? " RETURN (SPECIAL-USE)" : ""}`],
     });
-    return Arr.getSomes(Arr.map(named(untagged, "LIST"), mailboxOf));
+
+    return Array.getSomes(Array.map(named(untagged, "LIST"), mailboxOf));
   });
 
   const status = Effect.fn("Imap.status")(function* (mailbox: string) {
@@ -948,8 +959,8 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
       pieces: ["STATUS ", mailboxName(mailbox), " (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)"],
     });
     const items = Metadata.pairsOf(
-      Option.flatMap(Arr.last(named(untagged, "STATUS")), (response) =>
-        Arr.get(response.values, 1),
+      Option.flatMap(Array.last(named(untagged, "STATUS")), (response) =>
+        Array.get(response.values, 1),
       ),
     );
     const item = (name: string) => Response.numberOf(HashMap.get(items, name));
@@ -979,6 +990,7 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
       failure("Rejected", `IMAP ${name}: the server gave the mailbox no UIDVALIDITY`),
     );
     yield* connection.selected(selected.exists);
+
     return selected;
   });
 
@@ -992,10 +1004,11 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
       name: "SEARCH",
       pieces: [`UID SEARCH ${Search.hasLiteral(keys) ? "CHARSET UTF-8 " : ""}`, ...keys],
     });
-    const uids = Arr.flatMap(named(untagged, "SEARCH"), (response) =>
-      Arr.getSomes(Arr.map(response.values, (value) => Response.numberOf(Option.some(value)))),
+
+    const uids = Array.flatMap(named(untagged, "SEARCH"), (response) =>
+      Array.getSomes(Array.map(response.values, (value) => Response.numberOf(Option.some(value)))),
     );
-    return Arr.sort(HashSet.fromIterable(uids), Order.Number);
+    return Array.sort(HashSet.fromIterable(uids), Order.Number);
   });
 
   const fetch = Effect.fn("Imap.fetch")(function* (uids: ReadonlyArray<number>) {
@@ -1004,13 +1017,14 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
       pieces: [`UID FETCH ${set} (UID FLAGS INTERNALDATE RFC822.SIZE ENVELOPE BODYSTRUCTURE)`],
       answersIt: carries("RFC822.SIZE"),
     }));
-    const messages = Arr.getSomes(
-      Arr.map(
-        HashMap.toEntries(fetched(Arr.flatMap(answers, ({ untagged }) => untagged))),
+
+    const messages = Array.getSomes(
+      Array.map(
+        HashMap.toEntries(fetched(Array.flatMap(answers, ({ untagged }) => untagged))),
         ([uid, attributes]) => messageOf(uid, attributes),
       ),
     );
-    return Arr.sort(
+    return Array.sort(
       messages,
       Order.mapInput(Order.Number, (message: Message) => message.uid),
     );
@@ -1024,9 +1038,13 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
       pieces: [`UID FETCH ${set} (UID BODY.PEEK[${path}])`],
       answersIt: carries("BODY["),
     }));
-    const attributes = HashMap.get(fetched(Arr.flatMap(answers, ({ untagged }) => untagged)), uid);
+
+    const attributes = HashMap.get(
+      fetched(Array.flatMap(answers, ({ untagged }) => untagged)),
+      uid,
+    );
     return Option.flatMap(
-      Option.flatMap(attributes, HashMap.get(`BODY[${Str.toUpperCase(path)}]`)),
+      Option.flatMap(attributes, HashMap.get(`BODY[${String.toUpperCase(path)}]`)),
       Metadata.bytesOf,
     );
   });
@@ -1036,7 +1054,7 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
     change: "add" | "remove" | "set",
     flags: ReadonlyArray<string>,
   ) {
-    yield* refuseUnless(Arr.every(flags, isFlag), "a flag is malformed");
+    yield* refuseUnless(Array.every(flags, isFlag), "a flag is malformed");
     const sign = change === "add" ? "+" : change === "remove" ? "-" : "";
     yield* perSet(uids, (set) => ({
       name: "STORE",
@@ -1076,7 +1094,7 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
     options?: { readonly flags?: ReadonlyArray<string>; readonly internalDate?: DateTime.DateTime },
   ) {
     const flags = options?.flags ?? [];
-    yield* refuseUnless(Arr.every(flags, isFlag), "a flag is malformed");
+    yield* refuseUnless(Array.every(flags, isFlag), "a flag is malformed");
     const date = Option.match(Option.fromUndefinedOr(options?.internalDate), {
       onNone: () => "",
       onSome: (at) => ` "${Metadata.printDateTime(at)}"`,
@@ -1085,8 +1103,9 @@ const makeSession = (connection: Connection, capabilities: HashSet.HashSet<strin
       name: "APPEND",
       pieces: ["APPEND ", mailboxName(mailbox), ` ${flagList(flags)}${date} `, message],
     });
+
     if (!Option.contains(final.code, "APPENDUID")) return Option.none<Appended>();
-    const [validity, uid = ""] = Str.split(final.args, " ");
+    const [validity, uid = ""] = String.split(final.args, " ");
     return Option.all({ uidValidity: digits(validity), uid: digits(uid) });
   });
 
@@ -1170,5 +1189,6 @@ export const connect = Effect.fn("Imap.connect")(function* (
   if (!preauthenticated) {
     yield* authenticate(connection, yield* capabilitiesOf(connection), options.auth);
   }
+
   return makeSession(connection, yield* capabilitiesOf(connection));
 });

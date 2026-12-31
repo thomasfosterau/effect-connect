@@ -22,7 +22,7 @@ import * as Layer from "effect/Layer";
 import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type * as HttpClient from "effect/http/HttpClient";
 
@@ -61,7 +61,7 @@ export type EnvSecretBinding = string | Redacted.Redacted | null | undefined;
  * @since 0.1.0
  */
 export const boundString = (value: EnvBinding): Option.Option<string> =>
-  Option.filter(Option.fromNullishOr(value), (raw) => Str.isNonEmpty(raw.trim()));
+  Option.filter(Option.fromNullishOr(value), (raw) => String.isNonEmpty(raw.trim()));
 
 /**
  * A secret binding as `some(Redacted)` when present and non-blank, else
@@ -84,7 +84,7 @@ export const boundString = (value: EnvBinding): Option.Option<string> =>
 export const boundSecret = (value: EnvSecretBinding): Option.Option<Redacted.Redacted> =>
   Option.flatMap(Option.fromNullishOr(value), (raw) => {
     const secret = Redacted.isRedacted(raw) ? raw : Redacted.make(raw);
-    return Str.isEmpty(Redacted.value(secret).trim()) ? Option.none() : Option.some(secret);
+    return String.isEmpty(Redacted.value(secret).trim()) ? Option.none() : Option.some(secret);
   });
 
 /**
@@ -187,6 +187,7 @@ export const droppingSender = <M>(
       if (attributes !== undefined) {
         yield* recordSend({ ...attributes, outcome: "dropped" });
       }
+
       return { id: Option.none<string>(), dropped: true as const };
     });
   return {

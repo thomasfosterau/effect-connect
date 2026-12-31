@@ -4,7 +4,7 @@
  * need under names of their own, and delete it afterwards.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -14,7 +14,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Random from "effect/Random";
 import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
@@ -87,6 +87,7 @@ const fresh = (service: DavDiscovery.Account["service"]) =>
     const { homes } = yield* discover(service);
     const home = homes[0] ?? "";
     const id = yield* Random.nextIntBetween(0, Number.MAX_SAFE_INTEGER);
+
     return { home, url: `${home}test-${id}/` };
   });
 
@@ -144,9 +145,9 @@ const holding = (...events: Array<VEvent>): VCalendar => ({
 const january = { start: "20240101T000000Z", end: "20240201T000000Z" };
 
 const summaries = ({ objects }: CalDav.CalendarObjects) =>
-  Arr.sort(
-    Arr.flatMap(objects, ({ calendar }) =>
-      Arr.map(calendar.events ?? [], ({ summary }) => summary?.value ?? ""),
+  Array.sort(
+    Array.flatMap(objects, ({ calendar }) =>
+      Array.map(calendar.events ?? [], ({ summary }) => summary?.value ?? ""),
     ),
     Order.String,
   );
@@ -161,9 +162,9 @@ const collect = (collection: string, state: DavSync.SyncState, data: "calendar" 
   DavSync.sync(collection, state, { data, batchSize: 1 }).pipe(
     Stream.runCollect,
     Effect.map((batches) => ({
-      changed: Arr.flatMap(batches, (batch) => batch.changed),
-      deleted: Arr.flatMap(batches, (batch) => batch.deleted),
-      failed: Arr.flatMap(batches, (batch) => batch.failed),
+      changed: Array.flatMap(batches, (batch) => batch.changed),
+      deleted: Array.flatMap(batches, (batch) => batch.deleted),
+      failed: Array.flatMap(batches, (batch) => batch.failed),
       state: batches.at(-1)?.state ?? state,
     })),
   );
@@ -177,8 +178,8 @@ describe("discovery and sign-in", () => {
 
   it("says that a wrong password was refused", async () => {
     const error = await live(Effect.flip(discover("caldav")), "wrong");
-    assert(P.isTagged(error, "DiscoveryError"));
-    expect(Arr.map(error.attempts, ({ status }) => status)).toContain(401);
+    assert(Predicate.isTagged(error, "DiscoveryError"));
+    expect(Array.map(error.attempts, ({ status }) => status)).toContain(401);
   });
 });
 
@@ -199,12 +200,12 @@ describe("principals", () => {
           Option.map(Option.flatten(owner), (href) => WebDav.resolveUrl(href, principal)),
         ).toEqual(Option.some(principal));
 
-        const people = Arr.contains(allow, "REPORT")
+        const people = Array.contains(allow, "REPORT")
           ? yield* CalDav.searchPrincipals(principal, { displayName: "me" })
           : [];
         // Radicale answers every search with nobody, and this package's own server has no search.
-        expect(Arr.map(people, ({ displayName }) => displayName)).toEqual(
-          Arr.contains(compliance, "calendarserver-principal-property-search") ? ["Me"] : [],
+        expect(Array.map(people, ({ displayName }) => displayName)).toEqual(
+          Array.contains(compliance, "calendarserver-principal-property-search") ? ["Me"] : [],
         );
       }),
     );
@@ -227,6 +228,7 @@ describe("calendars", () => {
             expect(again._tag).toMatch(/^Dav/);
             yield* CalDav.updateCalendar(made.url, { description: "Both" });
             const calendars = yield* CalDav.listCalendars(made.home);
+
             return calendars.find((each) => WebDav.isSameUrl(each.url, made.url));
           }),
         deleting,
@@ -266,6 +268,7 @@ describe("calendars", () => {
             }),
           ),
         );
+
         return {
           inJanuary: yield* CalDav.queryObjects(calendar, {
             filter: { name: "VEVENT", timeRange: january },
@@ -306,7 +309,7 @@ describe("calendars", () => {
           `${calendar}none.ics`,
         ]);
         expect(objects).toHaveLength(1);
-        expect(Arr.map(failed, ({ url: missing }) => missing)).toEqual([`${calendar}none.ics`]);
+        expect(Array.map(failed, ({ url: missing }) => missing)).toEqual([`${calendar}none.ics`]);
       }),
     );
   });
@@ -329,7 +332,7 @@ describe("calendars", () => {
         const dav = yield* WebDav.WebDav;
         yield* dav.delete(two.url);
         const second = yield* collect(calendar, first.state, "calendar");
-        expect(Arr.map(second.changed, ({ data }) => data)).toEqual([
+        expect(Array.map(second.changed, ({ data }) => data)).toEqual([
           expect.stringContaining("SUMMARY:changed"),
         ]);
         expect(second.deleted).toHaveLength(1);
@@ -373,8 +376,9 @@ describe("calendars", () => {
         const answers = yield* Effect.forEach(components, (each) => FreeBusy.read(each), {
           concurrency: 1,
         });
+
         return {
-          theirs: FreeBusy.merge(Arr.flatten(answers)),
+          theirs: FreeBusy.merge(Array.flatten(answers)),
           ours: yield* FreeBusy.fromCalendar(holding(...events), {
             from: DateTime.makeUnsafe("2024-01-01T00:00:00Z"),
             to: DateTime.makeUnsafe("2024-02-01T00:00:00Z"),
@@ -414,17 +418,21 @@ describe("scheduling", () => {
 
               const { scheduleInbox: inbox = "" } = yield* discover("caldav");
               const { objects: messages } = yield* CalDav.queryObjects(inbox);
-              expect(Arr.map(messages, ({ calendar }) => calendar.method)).toEqual([
+              expect(Array.map(messages, ({ calendar }) => calendar.method)).toEqual([
                 { value: "REQUEST" },
               ]);
               const dav = yield* WebDav.WebDav;
               yield* dav.delete(messages[0]?.url ?? "");
 
               const { objects } = yield* CalDav.queryObjects(yours);
-              assert(Arr.isReadonlyArrayNonEmpty(objects), "the invitation is not in the calendar");
+              assert(
+                Array.isReadonlyArrayNonEmpty(objects),
+                "the invitation is not in the calendar",
+              );
               const [{ url, calendar, etag = "" }] = objects;
               const accepted = yield* Itip.reply(calendar, { attendee: you, answer: "ACCEPTED" });
               yield* CalDav.updateObject({ url, etag, calendar: accepted.calendar });
+
               return created;
             }),
           ),
@@ -448,16 +456,16 @@ describe("scheduling", () => {
           attendees: [me, "mailto:nobody@example.com"],
           ...span,
         });
-        expect(Arr.map(answers, ({ requestStatus }) => requestStatus.slice(0, 3))).toEqual([
+        expect(Array.map(answers, ({ requestStatus }) => requestStatus.slice(0, 3))).toEqual([
           "2.0",
           "3.7",
         ]);
         const busy = yield* Effect.forEach(
-          Arr.getSomes(Arr.map(answers, ({ freebusy }) => freebusy)),
+          Array.getSomes(Array.map(answers, ({ freebusy }) => freebusy)),
           (each) => FreeBusy.read(each),
           { concurrency: 1 },
         );
-        expect(Arr.map(Arr.flatten(busy), ({ start }) => DateTime.formatIso(start))).toEqual([
+        expect(Array.map(Array.flatten(busy), ({ start }) => DateTime.formatIso(start))).toEqual([
           "2024-01-15T10:00:00.000Z",
         ]);
       }),
@@ -485,17 +493,19 @@ describe("locks", () => {
             .pipe(Effect.provideService(WebDav.HeldLocks, []), Effect.flip);
           const second = yield* Effect.flip(Effect.void.pipe(DavLock.withLock(calendar)));
           yield* dav.delete(inside.url);
+
           return [other._tag, second._tag];
         }).pipe(
           DavLock.withLock(calendar, { owner: "me" }),
           Effect.catchIf(
             (error) =>
-              P.hasProperty(error, "status") && (error.status === 405 || error.status === 501),
+              Predicate.hasProperty(error, "status") &&
+              (error.status === 405 || error.status === 501),
             () => Effect.succeed(["no locks"]),
           ),
         );
         expect(yield* attempt).toEqual(
-          Arr.contains(allow, "LOCK") ? ["DavLocked", "DavLocked"] : ["no locks"],
+          Array.contains(allow, "LOCK") ? ["DavLocked", "DavLocked"] : ["no locks"],
         );
         // And the lock is gone.
         yield* dav.delete(url);
@@ -519,7 +529,7 @@ describe("address books", () => {
         const found = yield* CardDav.queryCards(book, {
           filters: [{ name: "FN", textMatches: [{ text: "zo" }] }],
         });
-        expect(Arr.map(found.cards, (each) => each.card.fn[0].value)).toEqual(["Zoë Döe"]);
+        expect(Array.map(found.cards, (each) => each.card.fn[0].value)).toEqual(["Zoë Döe"]);
 
         const read = yield* CardDav.getCard(card);
         const update = {
@@ -535,7 +545,7 @@ describe("address books", () => {
 
         const { cards, failed } = yield* CardDav.getCards(book, [card, `${book.url}none.vcf`]);
         expect(cards).toHaveLength(1);
-        expect(Arr.map(failed, ({ url: missing }) => missing)).toEqual([`${book.url}none.vcf`]);
+        expect(Array.map(failed, ({ url: missing }) => missing)).toEqual([`${book.url}none.vcf`]);
       }),
     );
   });

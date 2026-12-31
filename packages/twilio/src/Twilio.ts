@@ -206,6 +206,7 @@ export const layerSmsService: Layer.Layer<SmsService, never, TwilioConfig | Http
             Effect.tapError(() => record("accepted")),
             Effect.tap(() => record("accepted")),
           );
+
           const result: SmsSendResult = { id: Option.some(sid) };
           return result;
         });

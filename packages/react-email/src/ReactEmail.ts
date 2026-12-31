@@ -7,11 +7,11 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import type * as Schema from "effect/Schema";
 import { render, toPlainText } from "@react-email/render";
 import type { ReactNode } from "react";
@@ -80,7 +80,7 @@ const noMessages: NoMessages = {};
 const failure = (message: string, cause: unknown) =>
   new EmailTemplateError({
     message,
-    issues: [P.isError(cause) ? cause.message : String(cause)],
+    issues: [Predicate.isError(cause) ? cause.message : String(cause)],
   });
 
 const htmlTag = /<html\b([^>]*)>/i;
@@ -168,20 +168,20 @@ export function template<S extends Schema.Top, M>(
   options: TemplateOptions<S, M | NoMessages>,
 ): EmailTemplate.EmailTemplate<S, EmailTemplateError> {
   const messages = Option.fromNullishOr(options.messages);
-  const locales = Option.match(messages, { onNone: () => [], onSome: R.keys });
+  const locales = Option.match(messages, { onNone: () => [], onSome: Record.keys });
   return EmailTemplate.fromRenderer({
     data: options.data,
     locales,
-    defaultLocale: options.defaultLocale ?? Option.getOrElse(Arr.head(locales), () => "en"),
+    defaultLocale: options.defaultLocale ?? Option.getOrElse(Array.head(locales), () => "en"),
     render: (data, locale) =>
       Effect.gen(function* () {
-        const t = Option.match(messages, {
+        const match = Option.match(messages, {
           onNone: () => Option.some(noMessages),
-          onSome: (byLocale) => R.get(byLocale, locale.tag),
+          onSome: (byLocale) => Record.get(byLocale, locale.tag),
         });
         const context: Context<M | NoMessages> = {
           locale,
-          t: yield* Effect.fromOption(t).pipe(
+          t: yield* Effect.fromOption(match).pipe(
             Effect.mapError(() => failure("The email template has no usable locale", locale.tag)),
           ),
         };
@@ -193,6 +193,7 @@ export function template<S extends Schema.Top, M>(
           try: () => render(options.component(data, context)),
           catch: (cause) => failure("The React Email component could not be rendered", cause),
         });
+
         const html = accessibleDefaults(rendered, locale, subject);
         const text =
           options.text === undefined || options.text === "derive"

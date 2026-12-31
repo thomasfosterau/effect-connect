@@ -5,9 +5,9 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Iterable from "effect/Iterable";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Result from "effect/Result";
@@ -29,7 +29,7 @@ const restOf = <A>(iterator: Iterator<Result.Result<A, string>>): Option.Option<
 
 /** Where an item belongs. A failure is next: it is where its list ends. */
 const placeOf = <A>(item: Result.Result<A, string>, by: (item: A) => number): number =>
-  Result.match(item, { onSuccess: by, onFailure: () => Number.NEGATIVE_INFINITY });
+  Result.match(item, { onSuccess: by, onFailure: () => globalThis.Number.NEGATIVE_INFINITY });
 
 /**
  * Merge lists into one, in order. Of equal items, the one of the earlier list
@@ -40,10 +40,10 @@ export const merge = <A>(
   by: (item: A) => number,
 ): SortedList<A> =>
   Iterable.unfold(
-    Arr.getSomes(Arr.map(lists, (list) => restOf(list[Symbol.iterator]()))),
+    Array.getSomes(Array.map(lists, (list) => restOf(list[Symbol.iterator]()))),
     (rests) =>
       Option.map(
-        Arr.reduce(
+        Array.reduce(
           rests,
           Option.none<{ rest: Rest<A>; index: number; place: number }>(),
           (least, rest, index) => {
@@ -57,8 +57,8 @@ export const merge = <A>(
           [
             rest.head,
             Option.match(rest.tail(), {
-              onNone: () => Arr.remove(rests, index),
-              onSome: (next) => Arr.map(rests, (other, at) => (at === index ? next : other)),
+              onNone: () => Array.remove(rests, index),
+              onSome: (next) => Array.map(rests, (other, at) => (at === index ? next : other)),
             }),
           ] as const,
       ),
@@ -89,7 +89,7 @@ export const arrange = <A, B>(
   list: SortedList<A>,
   { from, start, make, to, slack }: Arrangement<A, B>,
 ): SortedList<B> => {
-  const inOrder = Order.mapInput(Num.Order, to);
+  const inOrder = Order.mapInput(Number.Order, to);
   interface State {
     readonly rest: Option.Option<Rest<A>>;
     readonly waiting: ReadonlyArray<B>;
@@ -99,7 +99,7 @@ export const arrange = <A, B>(
   const initial: Option.Option<State> = Option.some({
     rest: restOf(list[Symbol.iterator]()),
     waiting: [],
-    last: Number.NEGATIVE_INFINITY,
+    last: globalThis.Number.NEGATIVE_INFINITY,
     passed: 0,
   });
   const none: ReadonlyArray<Result.Result<B, string>> = [];
@@ -110,13 +110,13 @@ export const arrange = <A, B>(
       const item = Option.flatMap(rest, ({ head }) => Result.getSuccess(head));
       // An item can go once nothing that is still to come can be before it.
       const horizon = Option.match(item, {
-        onNone: () => Number.POSITIVE_INFINITY,
+        onNone: () => globalThis.Number.POSITIVE_INFINITY,
         onSome: (next) => from(next) - slack,
       });
-      const [ready, later] = Arr.span(waiting, (each) => to(each) <= horizon);
-      if (Arr.isReadonlyArrayNonEmpty(ready)) {
+      const [ready, later] = Array.span(waiting, (each) => to(each) <= horizon);
+      if (Array.isReadonlyArrayNonEmpty(ready)) {
         return Option.some([
-          Arr.map(ready, (each) => Result.succeed(each)),
+          Array.map(ready, (each) => Result.succeed(each)),
           Option.some({ ...state, waiting: later }),
         ] as const);
       }
@@ -135,7 +135,7 @@ export const arrange = <A, B>(
         }
         const made = Option.match(make(head.success), {
           onNone: () => waiting,
-          onSome: (each) => Arr.sort(Arr.append(waiting, each), inOrder),
+          onSome: (each) => Array.sort(Array.append(waiting, each), inOrder),
         });
         return [
           none,

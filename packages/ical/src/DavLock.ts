@@ -12,12 +12,12 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Headers from "effect/http/Headers";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as DavXml from "./DavXml.ts";
 import * as WebDav from "./WebDav.ts";
 
@@ -58,9 +58,9 @@ const timeoutHeader = (timeout: Duration.Input) => ({
 
 /** A `Lock-Token` header has the token in angle brackets. */
 const tokenOf = (header: string): Option.Option<string> => {
-  const text = Str.trim(header);
-  return Str.startsWith("<")(text) && Str.endsWith(">")(text)
-    ? Option.liftPredicate(text.slice(1, -1), Str.isNonEmpty)
+  const text = String.trim(header);
+  return String.startsWith("<")(text) && String.endsWith(">")(text)
+    ? Option.liftPredicate(text.slice(1, -1), String.isNonEmpty)
     : Option.none();
 };
 
@@ -77,7 +77,7 @@ const acquire = Effect.fn(function* (
     }),
   });
   // After any redirect.
-  const url = Str.isNonEmpty(response.url) ? response.url : response.request.url;
+  const url = String.isNonEmpty(response.url) ? response.url : response.request.url;
   const body = yield* response.text;
   const token = Option.flatMap(Headers.get(response.headers, "lock-token"), tokenOf);
   if (Option.isNone(token)) {
@@ -90,7 +90,8 @@ const acquire = Effect.fn(function* (
   }
   // The lock is there, so a body that cannot be read must not lose it.
   const locks = yield* Effect.orElseSucceed(DavXml.parseLocks(body), () => []);
-  const granted = Arr.findFirst(locks, (lock) => lock.token === token.value);
+
+  const granted = Array.findFirst(locks, (lock) => lock.token === token.value);
   const lock: Acquired = {
     url,
     token: token.value,

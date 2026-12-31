@@ -10,7 +10,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Random from "effect/Random";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type { EmailMessage } from "../src/Email.ts";
 import { email, forgedEmail } from "./support/messages.ts";
 import * as EmailService from "../src/EmailService.ts";
@@ -40,6 +40,7 @@ const golden = (name: string, message: typeof EmailMessage.Encoded) =>
         catch: (cause) => new GoldenFileMismatch({ file: name, cause }),
       }),
     );
+
     return text;
   });
 
@@ -50,7 +51,7 @@ const pixel = Base64.encode(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 
 /** Every line ends CRLF, and none is longer than RFC 5322's 998 characters. */
 const expectWellFormed = (text: string) => {
   expect(text.replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
-  expect(Arr.filter(text.split("\r\n"), (line) => line.length > 998)).toEqual([]);
+  expect(Array.filter(text.split("\r\n"), (line) => line.length > 998)).toEqual([]);
 };
 
 /** One `=?UTF-8?B?…?=` word's text. */
@@ -149,8 +150,8 @@ describe("Mime.serialize", () => {
       expectWellFormed(text);
       // The encoded words decode back to the original text.
       const words = Option.getOrElse(unfolded(text, "Subject"), () => "").split(" ");
-      expect(Arr.filter(words, (word) => word.length > 75)).toEqual([]);
-      expect(Arr.map(words, decodeWord).join("")).toBe(`Grüße aus München ${"é".repeat(40)}`);
+      expect(Array.filter(words, (word) => word.length > 75)).toEqual([]);
+      expect(Array.map(words, decodeWord).join("")).toBe(`Grüße aus München ${"é".repeat(40)}`);
     }),
   );
 
@@ -287,14 +288,14 @@ describe("Preview.layerFiles", () => {
         ]),
       );
       expect(made).toEqual(["outbox", "outbox"]);
-      const ids = Arr.map(results, (result) => Option.getOrElse(result.id, () => ""));
-      expect(Arr.filter(ids, (id) => !/^<[0-9a-f]{32}@dev\.example>$/.test(id))).toEqual([]);
-      expect(Arr.map(written, ([path]) => path)).toEqual(
-        Arr.map(ids, (id) => `outbox/${id.slice(1, -1)}.eml`),
+      const ids = Array.map(results, (result) => Option.getOrElse(result.id, () => ""));
+      expect(Array.filter(ids, (id) => !/^<[0-9a-f]{32}@dev\.example>$/.test(id))).toEqual([]);
+      expect(Array.map(written, ([path]) => path)).toEqual(
+        Array.map(ids, (id) => `outbox/${id.slice(1, -1)}.eml`),
       );
-      expect(Arr.map(written, ([, data]) => decoder.decode(data).includes("Message-ID: "))).toEqual(
-        [true, true],
-      );
+      expect(
+        Array.map(written, ([, data]) => decoder.decode(data).includes("Message-ID: ")),
+      ).toEqual([true, true]);
     }),
   );
 

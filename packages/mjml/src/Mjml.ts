@@ -8,11 +8,11 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import type * as Schema from "effect/Schema";
 import mjml2html from "mjml-browser";
 import * as EmailHtml from "@thomasfosterau/effect-connect/EmailHtml";
@@ -82,7 +82,7 @@ const noMessages: NoMessages = {};
 const failure = (message: string, issues: ReadonlyArray<string>) =>
   new EmailTemplateError({ message, issues });
 
-const describe = (cause: unknown) => (P.isError(cause) ? cause.message : String(cause));
+const describe = (cause: unknown) => (Predicate.isError(cause) ? cause.message : String(cause));
 
 const rootTag = /<mjml\b([^>]*)>/i;
 const headTag = /<mj-head\b[^>]*>/i;
@@ -141,14 +141,15 @@ const compile = (
         }),
       catch: (cause) => failure("The MJML could not be compiled", [describe(cause)]),
     });
-    const issues = Arr.map(result.errors, (error) => error.formattedMessage);
-    if (Arr.isReadonlyArrayNonEmpty(issues)) {
+    const issues = Array.map(result.errors, (error) => error.formattedMessage);
+    if (Array.isReadonlyArrayNonEmpty(issues)) {
       if (options.validation === "soft") {
         yield* Effect.logWarning("The MJML compiled with validation errors", issues);
       } else {
         return yield* failure("The MJML is not valid", issues);
       }
     }
+
     return result.html;
   });
 
@@ -197,20 +198,20 @@ export function template<S extends Schema.Top, M>(
   options: TemplateOptions<S, M | NoMessages>,
 ): EmailTemplate.EmailTemplate<S, EmailTemplateError> {
   const messages = Option.fromNullishOr(options.messages);
-  const locales = Option.match(messages, { onNone: () => [], onSome: R.keys });
+  const locales = Option.match(messages, { onNone: () => [], onSome: Record.keys });
   return EmailTemplate.fromRenderer({
     data: options.data,
     locales,
-    defaultLocale: options.defaultLocale ?? Option.getOrElse(Arr.head(locales), () => "en"),
+    defaultLocale: options.defaultLocale ?? Option.getOrElse(Array.head(locales), () => "en"),
     render: (data, locale) =>
       Effect.gen(function* () {
-        const t = Option.match(messages, {
+        const match = Option.match(messages, {
           onNone: () => Option.some(noMessages),
-          onSome: (byLocale) => R.get(byLocale, locale.tag),
+          onSome: (byLocale) => Record.get(byLocale, locale.tag),
         });
         const context: Context<M | NoMessages> = {
           locale,
-          t: yield* Effect.fromOption(t).pipe(
+          t: yield* Effect.fromOption(match).pipe(
             Effect.mapError(() => failure("The email template has no usable locale", [locale.tag])),
           ),
         };
@@ -222,6 +223,7 @@ export function template<S extends Schema.Top, M>(
           catch: (cause) => failure("The email template could not be rendered", [describe(cause)]),
         });
         const html = yield* compile(accessibleDefaults(source.value, locale, subject), options);
+
         const text =
           options.text === undefined || options.text === "derive"
             ? EmailText.fromHtml(html)

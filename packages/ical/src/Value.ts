@@ -15,15 +15,15 @@
 import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTimes from "effect/DateTime";
 import * as Durations from "effect/Duration";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import type { Encodable } from "./internal/components.ts";
 import type * as ContentLine from "./ContentLine.ts";
@@ -171,12 +171,12 @@ const Unzoned = Schema.Union([Utc, Floating]);
 
 type Unzoned = typeof Unzoned.Type;
 
-const isCalendarDate = /*#__PURE__*/ P.isTagged("CalendarDate");
-const isUtc = /*#__PURE__*/ P.isTagged("Utc");
-const isFloating = /*#__PURE__*/ P.isTagged("Floating");
-const isZoned = /*#__PURE__*/ P.isTagged("Zoned");
-const isIsoDuration = /*#__PURE__*/ P.isTagged("IsoDuration");
-const isPeriod = /*#__PURE__*/ P.isTagged("Period");
+const isCalendarDate = /*#__PURE__*/ Predicate.isTagged("CalendarDate");
+const isUtc = /*#__PURE__*/ Predicate.isTagged("Utc");
+const isFloating = /*#__PURE__*/ Predicate.isTagged("Floating");
+const isZoned = /*#__PURE__*/ Predicate.isTagged("Zoned");
+const isIsoDuration = /*#__PURE__*/ Predicate.isTagged("IsoDuration");
+const isPeriod = /*#__PURE__*/ Predicate.isTagged("Period");
 
 const yearMonthDay = /*#__PURE__*/ Parser.struct({
   year: /*#__PURE__*/ digits(4),
@@ -265,7 +265,7 @@ export const toDateTime = ({ year, month, day, hour, minute, second }: Utc): Dat
     day,
     hour,
     minute,
-    second: Num.min(second, 59),
+    second: Number.min(second, 59),
     millisecond: 0,
   });
 
@@ -505,9 +505,9 @@ const utcOffset = /*#__PURE__*/ Parser.filterMap(
   /*#__PURE__*/ Parser.seq(
     /*#__PURE__*/ Token.oneOf("+-"),
     /*#__PURE__*/ digits(2),
-    /*#__PURE__*/ Parser.filter(/*#__PURE__*/ digits(2), Num.isLessThan(60)),
+    /*#__PURE__*/ Parser.filter(/*#__PURE__*/ digits(2), Number.isLessThan(60)),
     /*#__PURE__*/ Parser.opt(
-      /*#__PURE__*/ Parser.filter(/*#__PURE__*/ digits(2), Num.isLessThan(60)),
+      /*#__PURE__*/ Parser.filter(/*#__PURE__*/ digits(2), Number.isLessThan(60)),
     ),
   ),
   ([char, hours, minutes, seconds]) => {
@@ -561,7 +561,7 @@ export const IntegerFromString = /*#__PURE__*/ fromText(
   intBetween(-2_147_483_648, 2_147_483_647),
   "an INTEGER",
   /*#__PURE__*/ signed(15),
-  String,
+  globalThis.String,
 );
 
 /**
@@ -575,12 +575,12 @@ export const FloatFromString = /*#__PURE__*/ fromText(
     constraint(
       "NoExponent",
       "A FLOAT has no exponent, so this number cannot be written",
-      (value) => !Str.includes("e")(`${value}`),
+      (value) => !String.includes("e")(`${value}`),
     ),
   ),
   "a FLOAT",
   float,
-  String,
+  globalThis.String,
 );
 
 // ---------------------------------------------------------------------------
@@ -664,11 +664,11 @@ export const RecurrenceRule = Schema.Struct({
 export type RecurrenceRule = typeof RecurrenceRule.Type;
 
 const anyOf = <const A extends string>(names: ReadonlyArray<A>) =>
-  Parser.alt(...Arr.map(names, (name) => Parser.as(Ascii.caseless(name), name)));
+  Parser.alt(...Array.map(names, (name) => Parser.as(Ascii.caseless(name), name)));
 
 const commaList = <A>(item: Parser.Parser<A>) =>
   Parser.filterMap(Parser.separated(item, Token.literal(","), { min: 1 }), (items) =>
-    Arr.isReadonlyArrayNonEmpty(items) ? Option.some(items) : Option.none(),
+    Array.isReadonlyArrayNonEmpty(items) ? Option.some(items) : Option.none(),
   );
 
 const weekdayNumber = /*#__PURE__*/ Parser.seqWith(
@@ -745,7 +745,7 @@ const rulePartGrammar = /*#__PURE__*/ Parser.alt(
 const recurrenceRule = /*#__PURE__*/ Parser.filterMap(
   /*#__PURE__*/ Parser.separated(rulePartGrammar, /*#__PURE__*/ Token.literal(";"), { min: 1 }),
   (parts): Option.Option<RecurrenceRule> => {
-    const rule = Arr.reduce(parts, {}, (merged: Partial<RecurrenceRule>, part) => ({
+    const rule = Array.reduce(parts, {}, (merged: Partial<RecurrenceRule>, part) => ({
       ...merged,
       ...part,
     }));
@@ -762,27 +762,29 @@ const weekdayText = (day: { readonly ordinal?: number; readonly weekday: Weekday
   `${day.ordinal ?? ""}${day.weekday}`;
 
 const listText = (name: string, values: ReadonlyArray<number | string> = []) =>
-  Arr.isReadonlyArrayNonEmpty(values) ? [`${name}=${Arr.join(Arr.map(values, String), ",")}`] : [];
+  Array.isReadonlyArrayNonEmpty(values)
+    ? [`${name}=${Array.join(Array.map(values, globalThis.String), ",")}`]
+    : [];
 
 const partText = (name: string) => (value: number | string) => `${name}=${value}`;
 
 const ruleText = (rule: RecurrenceRule): string =>
-  Arr.join(
+  Array.join(
     [
       `FREQ=${rule.frequency}`,
-      ...Arr.map(Arr.fromNullishOr(rule.until), (until) => `UNTIL=${untilText(until)}`),
-      ...Arr.map(Arr.fromNullishOr(rule.count), partText("COUNT")),
-      ...Arr.map(Arr.fromNullishOr(rule.interval), partText("INTERVAL")),
+      ...Array.map(Array.fromNullishOr(rule.until), (until) => `UNTIL=${untilText(until)}`),
+      ...Array.map(Array.fromNullishOr(rule.count), partText("COUNT")),
+      ...Array.map(Array.fromNullishOr(rule.interval), partText("INTERVAL")),
       ...listText("BYSECOND", rule.bySecond),
       ...listText("BYMINUTE", rule.byMinute),
       ...listText("BYHOUR", rule.byHour),
-      ...listText("BYDAY", Arr.map(rule.byDay ?? [], weekdayText)),
+      ...listText("BYDAY", Array.map(rule.byDay ?? [], weekdayText)),
       ...listText("BYMONTHDAY", rule.byMonthDay),
       ...listText("BYYEARDAY", rule.byYearDay),
       ...listText("BYWEEKNO", rule.byWeekNumber),
       ...listText("BYMONTH", rule.byMonth),
       ...listText("BYSETPOS", rule.bySetPosition),
-      ...Arr.map(Arr.fromNullishOr(rule.weekStart), partText("WKST")),
+      ...Array.map(Array.fromNullishOr(rule.weekStart), partText("WKST")),
     ],
     ";",
   );
@@ -871,15 +873,15 @@ const valuesOf = (component: Component, property: string) =>
       type: ("component" in component ? component.component : undefined) ?? "STANDARD",
       component,
     },
-    Str.toUpperCase(property),
+    String.toUpperCase(property),
   );
 
 const errorAt =
   (property: string, value: string) =>
   ({ message }: { readonly message: string }): ValueError =>
     new ValueError({
-      message: `Cannot read ${Str.toUpperCase(property)}: ${message}`,
-      property: Str.toUpperCase(property),
+      message: `Cannot read ${String.toUpperCase(property)}: ${message}`,
+      property: String.toUpperCase(property),
       value,
     });
 
@@ -912,7 +914,7 @@ export const read = <A>(
 ): Result.Result<ReadonlyArray<A>, ValueError> => {
   const decode = Schema.decodeResult(schema);
   return Result.all(
-    Arr.map(valuesOf(component, property), ({ text }) =>
+    Array.map(valuesOf(component, property), ({ text }) =>
       Result.mapError(decode(text), errorAt(property, text)),
     ),
   );
@@ -926,9 +928,9 @@ const decodePeriod = Schema.decodeResult(PeriodFromString);
 const decodeDateValue = (
   text: string,
 ): Result.Result<CalendarDate | Unzoned | UnzonedPeriod, Schema.SchemaError> =>
-  Str.includes("/")(text)
+  String.includes("/")(text)
     ? decodePeriod(text)
-    : Str.includes("T")(Str.toUpperCase(text))
+    : String.includes("T")(String.toUpperCase(text))
       ? decodeDateTime(text)
       : decodeDate(text);
 
@@ -950,8 +952,8 @@ const parameterOf = (
   name: string,
 ): Option.Option<string> =>
   Option.flatMap(
-    Arr.findFirst(parameters, (parameter) => parameter.name === name),
-    ({ values }) => Option.filter(Arr.head(values), Str.isNonEmpty),
+    Array.findFirst(parameters, (parameter) => parameter.name === name),
+    ({ values }) => Option.filter(Array.head(values), String.isNonEmpty),
   );
 
 const withZone = (
@@ -999,10 +1001,10 @@ export const readDates = (
   property: string,
 ): Result.Result<ReadonlyArray<DateValue>, ValueError> =>
   Result.all(
-    Arr.flatMap(valuesOf(component, property), ({ text: list, parameters }) => {
+    Array.flatMap(valuesOf(component, property), ({ text: list, parameters }) => {
       const tzid = parameterOf(parameters, "TZID");
-      const stated = Option.map(parameterOf(parameters, "VALUE"), Str.toUpperCase);
-      return Arr.map(Str.split(list, ","), (text) =>
+      const stated = Option.map(parameterOf(parameters, "VALUE"), String.toUpperCase);
+      return Array.map(String.split(list, ","), (text) =>
         Result.mapError(
           Result.flatMap(decodeDateValue(text), (date) => {
             const type = valueTypes[date._tag];

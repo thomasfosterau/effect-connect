@@ -3,9 +3,9 @@
  * text, wherever the chunks split it.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
@@ -32,23 +32,23 @@ const runChunks = (text: string, size: number) => run(Stream.fromIterable(chunks
 const agrees = (text: string, size: number): boolean => {
   const { read, error } = runChunks(text, size);
   return Result.match(VCard.parseResult(text), {
-    onFailure: (expected) => Eq.equals(error, Option.some(expected)),
-    onSuccess: (expected) => Option.isNone(error) && Eq.equals(read, expected),
+    onFailure: (expected) => Equal.equals(error, Option.some(expected)),
+    onSuccess: (expected) => Option.isNone(error) && Equal.equals(read, expected),
   });
 };
 
-const all = Arr.join(cards, "between cards\r\n");
+const all = Array.join(cards, "between cards\r\n");
 
 describe("VCard.parseStream", () => {
   it("agrees with parse for every version, however the text is split", () => {
     expect(runChunks(all, 7).read).toHaveLength(3);
-    expect(Arr.filter([1, 2, 3, 7, 64, 100_000], (size) => !agrees(all, size))).toEqual([]);
+    expect(Array.filter([1, 2, 3, 7, 64, 100_000], (size) => !agrees(all, size))).toEqual([]);
   });
 
   it("agrees with parse on mutated input", { timeout: 5000 + 2 * fuzzRuns }, () => {
     expect(
-      Arr.filter(
-        Arr.range(1, fuzzRuns),
+      Array.filter(
+        Array.range(1, fuzzRuns),
         (seed) => !agrees(mutate([all, ...cards], seed), 1 + (seed % 97)),
       ),
     ).toEqual([]);

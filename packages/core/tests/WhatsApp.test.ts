@@ -110,8 +110,8 @@ describe("WhatsAppService.layerRecording", () => {
         const results = [first, ...rest];
         const recording = yield* Recording;
         const sent = yield* recording.sent;
-        expect(sent.map((m) => m._tag)).toEqual(["Text", "Template", "Text"]);
-        expect(results.map((r) => r.id)).toStrictEqual([
+        expect(sent.map((message) => message._tag)).toEqual(["Text", "Template", "Text"]);
+        expect(results.map((result) => result.id)).toStrictEqual([
           Option.some("recorded-1"),
           Option.some("recorded-2"),
           Option.some("recorded-3"),

@@ -6,7 +6,7 @@
  */
 
 import * as NodeHttp from "node:http";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -15,9 +15,9 @@ import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as DavXml from "../src/DavXml.ts";
 import * as WebDav from "../src/WebDav.ts";
@@ -33,7 +33,7 @@ interface Sent {
 }
 
 const bodyOf = (request: HttpClientRequest.HttpClientRequest): string =>
-  P.isTagged(request.body, "Raw") ? String(request.body.body) : "";
+  Predicate.isTagged(request.body, "Raw") ? globalThis.String(request.body.body) : "";
 
 /** Runs one operation against a client that answers with these responses in turn. */
 const run = async <A, E>(
@@ -103,14 +103,14 @@ describe("propfind", () => {
     });
     expect(first.body).toContain("getetag");
     const { responses } = success(result);
-    expect(Arr.map(responses, ({ href, url }) => [href, url])).toEqual([
+    expect(Array.map(responses, ({ href, url }) => [href, url])).toEqual([
       ["/cal/work/", "https://dav.example.com/cal/work/"],
       ["caf%C3%A9.ics", "https://dav.example.com/cal/work/caf%C3%A9.ics"],
     ]);
     // A property that failed is not a failure of the request.
-    expect(Arr.map(responses, (response) => DavXml.readProperty(response, DavXml.getEtag))).toEqual(
-      [Result.succeed(Option.some('"1"')), Result.succeed(Option.none())],
-    );
+    expect(
+      Array.map(responses, (response) => DavXml.readProperty(response, DavXml.getEtag)),
+    ).toEqual([Result.succeed(Option.some('"1"')), Result.succeed(Option.none())]);
   });
 
   it("reaches only the resource by default", async () => {
@@ -343,7 +343,7 @@ const echo = NodeHttp.createServer((request, response) => {
     body += chunk;
   });
   request.on("end", () => {
-    const seen = `${request.method} ${request.url} ${String(request.headers.depth)} ${body.includes("propfind")}`;
+    const seen = `${request.method} ${request.url} ${globalThis.String(request.headers.depth)} ${body.includes("propfind")}`;
     response
       .writeHead(207, { "content-type": "application/xml" })
       .end(
@@ -357,7 +357,7 @@ const listening = Effect.acquireRelease(
     echo.listen(0, "127.0.0.1", () => {
       const address = echo.address();
       resume(
-        P.isString(address) || P.isNull(address)
+        Predicate.isString(address) || Predicate.isNull(address)
           ? Effect.die("The server has no port")
           : Effect.succeed(`http://127.0.0.1:${address.port}`),
       );
@@ -381,8 +381,9 @@ describe("over fetch", () => {
       { prop: [DavXml.displayName] },
       { depth: 1 },
     );
-    return Arr.map(responses, (response) => ({
-      path: Str.replace(origin, "")(response.url),
+
+    return Array.map(responses, (response) => ({
+      path: String.replace(origin, "")(response.url),
       seen: DavXml.readProperty(response, DavXml.displayName),
     }));
   });

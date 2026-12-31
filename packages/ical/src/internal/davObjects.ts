@@ -4,16 +4,16 @@
  */
 
 import type * as Xml from "@thomasfosterau/effect-xml/Xml";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Headers from "effect/http/Headers";
 import type { HttpClientResponse } from "effect/http/HttpClientResponse";
 import * as Url from "effect/http/Url";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as DavXml from "../DavXml.ts";
 import * as WebDav from "../WebDav.ts";
 
@@ -54,21 +54,21 @@ export const setProperties = <E>(
   toError: (message: string) => E,
 ): Effect.Effect<void, ReadFailure | E, WebDav.WebDav> =>
   Effect.gen(function* () {
-    if (Arr.isReadonlyArrayEmpty(set)) {
+    if (Array.isReadonlyArrayEmpty(set)) {
       return;
     }
     const dav = yield* WebDav.WebDav;
     const { responses } = yield* dav.proppatch(url, set);
-    const refused = Arr.flatMap(responses, ({ propstats, status = 200 }) => [
+    const refused = Array.flatMap(responses, ({ propstats, status = 200 }) => [
       ...(status >= 300 ? [`status ${status}`] : []),
-      ...Arr.flatMap(propstats, (propstat) =>
+      ...Array.flatMap(propstats, (propstat) =>
         propstat.status >= 300
-          ? Arr.map(propstat.props, ({ name }) => `${name.local} (${propstat.status})`)
+          ? Array.map(propstat.props, ({ name }) => `${name.local} (${propstat.status})`)
           : [],
       ),
     ]);
-    yield* Arr.isReadonlyArrayNonEmpty(refused)
-      ? Effect.fail(toError(`The server refused the change: ${Arr.join(refused, ", ")}`))
+    yield* Array.isReadonlyArrayNonEmpty(refused)
+      ? Effect.fail(toError(`The server refused the change: ${Array.join(refused, ", ")}`))
       : Effect.void;
   });
 
@@ -91,17 +91,18 @@ export interface Found<A> {
 }
 
 /** `{ etag }`, if there is one. */
-export const withEtag = (etag: Option.Option<string>): Pick<Stored, "etag"> => R.getSomes({ etag });
+export const withEtag = (etag: Option.Option<string>): Pick<Stored, "etag"> =>
+  Record.getSomes({ etag });
 
 /** The versions that the headers of a response give. */
 export const versionsOf = ({ headers }: HttpClientResponse): Pick<Stored, "etag" | "scheduleTag"> =>
-  R.getSomes({
+  Record.getSomes({
     etag: Headers.get(headers, "etag"),
     scheduleTag: Headers.get(headers, "schedule-tag"),
   });
 
 const versionsIn = (resource: WebDav.Resource): Pick<Stored, "etag" | "scheduleTag"> =>
-  R.getSomes({
+  Record.getSomes({
     etag: read(resource, DavXml.getEtag),
     scheduleTag: read(resource, DavXml.scheduleTag),
   });
@@ -130,11 +131,11 @@ export const readObjects = <A>(
   responses: ReadonlyArray<WebDav.Resource>,
   reader: Reader<A>,
 ): Found<A> => {
-  const [objects, failed] = Arr.partition(
-    Arr.filter(responses, (response) => !isLimit(response)),
+  const [objects, failed] = Array.partition(
+    Array.filter(responses, (response) => !isLimit(response)),
     readObject(reader),
   );
-  return { objects, failed, isTruncated: Arr.some(responses, isLimit) };
+  return { objects, failed, isTruncated: Array.some(responses, isLimit) };
 };
 
 /** The path of a URL, which is how servers expect the members of a multiget. */
@@ -152,21 +153,22 @@ export const multiget = <A>(
   reader: Reader<A>,
 ): Effect.Effect<Found<A>, ReadFailure, WebDav.WebDav> =>
   Effect.gen(function* () {
-    if (Arr.isReadonlyArrayEmpty(urls)) {
+    if (Array.isReadonlyArrayEmpty(urls)) {
       return { objects: [], failed: [], isTruncated: false };
     }
     const dav = yield* WebDav.WebDav;
-    const { responses } = yield* dav.report(collection, toBody(Arr.map(urls, pathOf)));
+    const { responses } = yield* dav.report(collection, toBody(Array.map(urls, pathOf)));
+
     const found = readObjects(responses, reader);
     const answered = HashSet.fromIterable(
-      Arr.map(responses, ({ url }) => WebDav.normalizeUrl(url)),
+      Array.map(responses, ({ url }) => WebDav.normalizeUrl(url)),
     );
-    const missing = Arr.filter(urls, (url) => !HashSet.has(answered, WebDav.normalizeUrl(url)));
+    const missing = Array.filter(urls, (url) => !HashSet.has(answered, WebDav.normalizeUrl(url)));
     return {
       ...found,
       failed: [
         ...found.failed,
-        ...Arr.map(missing, (url) => ({ url, message: "The server left it out" })),
+        ...Array.map(missing, (url) => ({ url, message: "The server left it out" })),
       ],
     };
   });
@@ -194,9 +196,9 @@ export const memberUrl = (
   uid: string,
   extension: string,
 ): Option.Option<string> => {
-  const name = Str.startsWith("urn:uuid:")(Str.toLowerCase(uid)) ? uid.slice(9) : uid;
-  const base = Str.endsWith("/")(collection) ? collection : `${collection}/`;
-  return Str.isNonEmpty(name)
+  const name = String.startsWith("urn:uuid:")(String.toLowerCase(uid)) ? uid.slice(9) : uid;
+  const base = String.endsWith("/")(collection) ? collection : `${collection}/`;
+  return String.isNonEmpty(name)
     ? Option.map(
         encodeComponent(name.replace(unsafeInName, "_")),
         (encoded) => `${base}${encoded}${extension}`,
@@ -210,10 +212,10 @@ const existingUrl = ({ body, url }: WebDav.DavRefusal): Effect.Effect<Option.Opt
     Effect.orElseSucceed(DavXml.parseError(body), () => []),
     (conditions) =>
       Option.map(
-        Arr.head(
-          Arr.flatMap(conditions, (condition) => condition.childElements(DavXml.dav("href"))),
+        Array.head(
+          Array.flatMap(conditions, (condition) => condition.childElements(DavXml.dav("href"))),
         ),
-        ({ textContent }) => WebDav.resolveUrl(Str.trim(textContent), url),
+        ({ textContent }) => WebDav.resolveUrl(String.trim(textContent), url),
       ),
   );
 
@@ -235,9 +237,10 @@ export const putObject = <E>(
           "conditions" in error && WebDav.hasCondition(error, conflict.name),
         (error) =>
           Effect.flatMap(existingUrl(error), (existing) =>
-            Effect.fail(conflict.toError({ url: error.url, ...R.getSomes({ existing }) })),
+            Effect.fail(conflict.toError({ url: error.url, ...Record.getSomes({ existing }) })),
           ),
       ),
     );
+
     return { url, ...withEtag(etag) };
   });

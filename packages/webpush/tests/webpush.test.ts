@@ -79,9 +79,9 @@ class StubFailure extends Schema.TaggedError<StubFailure, { readonly brand: uniq
   { message: Schema.String },
 ) {}
 
-const call = (calls: ReadonlyArray<CapturedRequest>, n = 0): CapturedRequest => {
-  const request = calls[n];
-  assert.ok(request, `no request ${String(n)}`);
+const call = (calls: ReadonlyArray<CapturedRequest>, count = 0): CapturedRequest => {
+  const request = calls[count];
+  assert.ok(request, `no request ${String(count)}`);
   return request;
 };
 
@@ -190,6 +190,7 @@ const decrypt = Effect.fn("test.decrypt")(function* (body: Uint8Array) {
     length: 12,
   });
   const padded = yield* aead.decrypt(yield* Aead.key(Aead.aes128Gcm, cek), record, { nonce });
+
   return {
     recordSize,
     idLength,

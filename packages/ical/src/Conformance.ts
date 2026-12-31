@@ -10,14 +10,14 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as ContentLine from "./ContentLine.ts";
 import { extraLines, parametersOf, type Typed, typedProperties } from "./internal/fields.ts";
 import type * as Model from "./Model.ts";
@@ -110,7 +110,7 @@ const observance: PropertyTable = {
   ideallyOnce: ["RRULE"],
 };
 
-const propertyTables: R.ReadonlyRecord<string, PropertyTable> = {
+const propertyTables: Record.ReadonlyRecord<string, PropertyTable> = {
   VCALENDAR: {
     section: "RFC 5545 §3.6",
     required: ["PRODID", "VERSION"],
@@ -214,15 +214,15 @@ const checkTable = (subject: Subject, table: PropertyTable): Issues => {
   const issue = issueAt(subject.path, table.section);
   const count = (name: string) => occurrences(subject, name);
   return [
-    ...Arr.flatMap(table.required, (name) =>
+    ...Array.flatMap(table.required, (name) =>
       when(count(name) === 0, () => issue("error", name, `${subject.type} requires ${name}`)),
     ),
-    ...Arr.flatMap([...table.required, ...table.once], (name) =>
+    ...Array.flatMap([...table.required, ...table.once], (name) =>
       when(count(name) > 1, () =>
         issue("error", name, `${name} must not occur more than once in ${subject.type}`),
       ),
     ),
-    ...Arr.flatMap(table.ideallyOnce ?? [], (name) =>
+    ...Array.flatMap(table.ideallyOnce ?? [], (name) =>
       when(count(name) > 1, () =>
         issue("warning", name, `${name} should not occur more than once in ${subject.type}`),
       ),
@@ -260,15 +260,15 @@ interface DateValue {
 const zoneOf = (parameters: ReadonlyArray<ContentLine.Parameter>): string =>
   Option.getOrElse(
     Option.flatMap(
-      Arr.findFirst(parameters, ({ name }) => name === "TZID"),
-      ({ values }) => Arr.head(values),
+      Array.findFirst(parameters, ({ name }) => name === "TZID"),
+      ({ values }) => Array.head(values),
     ),
     () => "",
   );
 
 const dateOf = (subject: Subject, name: string): Option.Option<Result.Result<DateValue, string>> =>
-  Option.flatMap(Arr.head(typedProperties(subject, name)), ({ value, parameters = [] }) =>
-    P.isString(value)
+  Option.flatMap(Array.head(typedProperties(subject, name)), ({ value, parameters = [] }) =>
+    Predicate.isString(value)
       ? Option.some(
           Option.match(dateKind(value), {
             onNone: () => Result.fail(value),
@@ -283,7 +283,7 @@ type ReadDate = ReturnType<typeof dateOf>;
 const valid = (date: ReadDate): Option.Option<DateValue> => Option.flatMap(date, Result.getSuccess);
 
 const malformedDate = (path: Path, name: string, date: ReadDate): Issues =>
-  Arr.fromOption(
+  Array.fromOption(
     Option.map(Option.flatMap(date, Result.getFailure), (value) =>
       issueAt(path, "RFC 5545 §3.3.5")(
         "error",
@@ -318,15 +318,16 @@ const checkDates = (subject: Subject, end: "DTEND" | "DUE", section: string): Is
 };
 
 /** Whether two values of one type are in the same zone, so that their text sorts in time order. */
-const isComparable = (a: DateValue, b: DateValue): boolean =>
-  a.zone === b.zone && Str.endsWith("Z")(a.value) === Str.endsWith("Z")(b.value);
+const isComparable = (left: DateValue, right: DateValue): boolean =>
+  left.zone === right.zone &&
+  String.endsWith("Z")(left.value) === String.endsWith("Z")(right.value);
 
 // ---------------------------------------------------------------------------
 // Components
 // ---------------------------------------------------------------------------
 
 /** The alarm properties an `ACTION` requires, and those it allows once. */
-const alarmActions: R.ReadonlyRecord<
+const alarmActions: Record.ReadonlyRecord<
   string,
   { readonly required: ReadonlyArray<string>; readonly once: ReadonlyArray<string> }
 > = {
@@ -341,15 +342,15 @@ const alarmActions: R.ReadonlyRecord<
 const checkAlarm = (subject: Subject, action: string): Issues => {
   const issue = issueAt(subject.path, "RFC 5545 §3.6.6");
   const has = (name: string) => occurrences(subject, name) > 0;
-  const { required, once } = Option.getOrElse(R.get(alarmActions, action), () => ({
+  const { required, once } = Option.getOrElse(Record.get(alarmActions, action), () => ({
     required: [],
     once: [],
   }));
   return [
-    ...Arr.flatMap(required, (name) =>
+    ...Array.flatMap(required, (name) =>
       when(!has(name), () => issue("error", name, `An ${action} alarm requires ${name}`)),
     ),
-    ...Arr.flatMap(once, (name) =>
+    ...Array.flatMap(once, (name) =>
       when(occurrences(subject, name) > 1, () =>
         issue("error", name, `${name} must not occur more than once in an ${action} alarm`),
       ),
@@ -371,22 +372,22 @@ const subjects = <A extends Model.Preserved>(
   field: string,
   components: ReadonlyArray<A> = [],
 ): ReadonlyArray<Subject & { readonly component: A }> =>
-  Arr.map(components, (component, index) => ({
+  Array.map(components, (component, index) => ({
     type,
     path: [...parent, field, index],
     component,
   }));
 
 const check = (subject: Subject): Issues =>
-  Option.match(R.get(propertyTables, subject.type), {
+  Option.match(Record.get(propertyTables, subject.type), {
     onNone: () => [],
     onSome: (table) => checkTable(subject, table),
   });
 
 const checkAlarms = (parent: Path, alarms?: ReadonlyArray<Model.VAlarm>): Issues =>
-  Arr.flatMap(subjects("VALARM", parent, "alarms", alarms), (subject) => [
+  Array.flatMap(subjects("VALARM", parent, "alarms", alarms), (subject) => [
     ...check(subject),
-    ...checkAlarm(subject, Str.toUpperCase(subject.component.action?.value ?? "")),
+    ...checkAlarm(subject, String.toUpperCase(subject.component.action?.value ?? "")),
   ]);
 
 const checkTimezone = (subject: Subject & { readonly component: Model.VTimezone }): Issues => {
@@ -400,7 +401,7 @@ const checkTimezone = (subject: Subject & { readonly component: Model.VTimezone 
         "VTIMEZONE requires a STANDARD or a DAYLIGHT component",
       ),
     ),
-    ...Arr.flatMap(
+    ...Array.flatMap(
       [
         ...subjects("STANDARD", subject.path, "standard", standard),
         ...subjects("DAYLIGHT", subject.path, "daylight", daylight),
@@ -427,27 +428,28 @@ const caldav = "RFC 4791 §4.1";
 /** Every parameter in a component, its sub-components of an unknown type included. */
 const parametersIn = (subject: Subject): ReadonlyArray<ContentLine.Parameter> => [
   ...parametersOf(subject),
-  ...Arr.flatMap(subject.component.components ?? [], unknownParameters),
+  ...Array.flatMap(subject.component.components ?? [], unknownParameters),
 ];
 
 const unknownParameters = ({
   properties,
   components = [],
 }: Model.UnknownComponent): ReadonlyArray<ContentLine.Parameter> => [
-  ...Arr.flatMap(properties, ({ parameters }) => parameters),
-  ...Arr.flatMap(components, unknownParameters),
+  ...Array.flatMap(properties, ({ parameters }) => parameters),
+  ...Array.flatMap(components, unknownParameters),
 ];
 
 const checkTimezonesDefined = (calendar: Model.VCalendar): Issues => {
-  const defined = Arr.map(calendar.timezones ?? [], ({ tzid }) => tzid?.value);
-  const alarms = Arr.flatMap([...(calendar.events ?? []), ...(calendar.todos ?? [])], (component) =>
-    subjects("VALARM", [], "alarms", component.alarms),
+  const defined = Array.map(calendar.timezones ?? [], ({ tzid }) => tzid?.value);
+  const alarms = Array.flatMap(
+    [...(calendar.events ?? []), ...(calendar.todos ?? [])],
+    (component) => subjects("VALARM", [], "alarms", component.alarms),
   );
   const root: Subject = { type: "VCALENDAR", path: [], component: calendar };
-  const used = Arr.flatMap([root, ...entries(calendar), ...alarms], (subject) =>
-    Arr.flatMap(parametersIn(subject), ({ name, values }) => (name === "TZID" ? values : [])),
+  const used = Array.flatMap([root, ...entries(calendar), ...alarms], (subject) =>
+    Array.flatMap(parametersIn(subject), ({ name, values }) => (name === "TZID" ? values : [])),
   );
-  return Arr.map(Arr.difference(Arr.dedupe(used), defined), (zone) =>
+  return Array.map(Array.difference(Array.dedupe(used), defined), (zone) =>
     issueAt([], caldav)("error", "TZID", `No VTIMEZONE defines the TZID "${zone}"`),
   );
 };
@@ -455,11 +457,13 @@ const checkTimezonesDefined = (calendar: Model.VCalendar): Issues => {
 const checkCalDav = (calendar: Model.VCalendar): Issues => {
   const issue = issueAt([], caldav);
   const all = entries(calendar);
-  const uids = Arr.dedupe(
-    Arr.flatMap(all, (subject) => Arr.map(typedProperties(subject, "UID"), ({ value }) => value)),
+  const uids = Array.dedupe(
+    Array.flatMap(all, (subject) =>
+      Array.map(typedProperties(subject, "UID"), ({ value }) => value),
+    ),
   );
-  const types = Arr.dedupe(Arr.map(all, ({ type }) => type));
-  const masters = Arr.filter(all, (subject) => occurrences(subject, "RECURRENCE-ID") === 0);
+  const types = Array.dedupe(Array.map(all, ({ type }) => type));
+  const masters = Array.filter(all, (subject) => occurrences(subject, "RECURRENCE-ID") === 0);
   return [
     ...when(hasMethod(calendar), () =>
       issue("error", "METHOD", "A calendar object resource must not have a METHOD"),
@@ -468,7 +472,7 @@ const checkCalDav = (calendar: Model.VCalendar): Issues => {
       issue(
         "error",
         "VCALENDAR",
-        `A calendar object resource must hold one type of component, not ${Arr.join(types, " and ")}`,
+        `A calendar object resource must hold one type of component, not ${Array.join(types, " and ")}`,
       ),
     ),
     ...when(uids.length > 1, () =>
@@ -530,9 +534,9 @@ export const validate = (
     ...when(all.length + timezones.length + (calendar.components ?? []).length === 0, () =>
       issueAt([], "RFC 5545 §3.6")("error", "VCALENDAR", "VCALENDAR requires a component"),
     ),
-    ...Arr.flatMap(timezones, checkTimezone),
-    ...Arr.flatMap(all, check),
-    ...Arr.flatMap(subjects("VEVENT", [], "events", calendar.events), (subject) => [
+    ...Array.flatMap(timezones, checkTimezone),
+    ...Array.flatMap(all, check),
+    ...Array.flatMap(subjects("VEVENT", [], "events", calendar.events), (subject) => [
       ...when(!hasMethod(calendar) && occurrences(subject, "DTSTART") === 0, () =>
         issueAt(subject.path, "RFC 5545 §3.6.1")(
           "error",
@@ -543,7 +547,7 @@ export const validate = (
       ...checkDates(subject, "DTEND", "RFC 5545 §3.8.2.2"),
       ...checkAlarms(subject.path, subject.component.alarms),
     ]),
-    ...Arr.flatMap(subjects("VTODO", [], "todos", calendar.todos), (subject) => [
+    ...Array.flatMap(subjects("VTODO", [], "todos", calendar.todos), (subject) => [
       ...when(occurrences(subject, "DURATION") > 0 && occurrences(subject, "DTSTART") === 0, () =>
         issueAt(subject.path, "RFC 5545 §3.6.2")(
           "error",
@@ -554,7 +558,7 @@ export const validate = (
       ...checkDates(subject, "DUE", "RFC 5545 §3.8.2.3"),
       ...checkAlarms(subject.path, subject.component.alarms),
     ]),
-    ...Arr.flatMap(subjects("VFREEBUSY", [], "freebusys", calendar.freebusys), (subject) =>
+    ...Array.flatMap(subjects("VFREEBUSY", [], "freebusys", calendar.freebusys), (subject) =>
       checkDates(subject, "DTEND", "RFC 5545 §3.8.2.2"),
     ),
     ...(options.caldav === true ? checkCalDav(calendar) : []),
@@ -576,7 +580,7 @@ interface CardOnce {
 
 const cardOnce: ReadonlyArray<CardOnce> = [
   { name: "KIND", section: "§6.1.4", field: ({ kind }) => Option.fromUndefinedOr(kind) },
-  { name: "N", section: "§6.2.2", field: ({ n }) => Option.fromUndefinedOr(n) },
+  { name: "N", section: "§6.2.2", field: ({ n: property }) => Option.fromUndefinedOr(property) },
   { name: "BDAY", section: "§6.2.5", field: ({ bday }) => Option.fromUndefinedOr(bday) },
   {
     name: "ANNIVERSARY",
@@ -592,16 +596,16 @@ const cardOnce: ReadonlyArray<CardOnce> = [
 /** The value of a property's first `name` parameter, if it has one. */
 const cardParameter = ({ parameters = [] }: Instance, name: string): Option.Option<string> =>
   Option.flatMap(
-    Arr.findFirst(parameters, (parameter) => parameter.name === name),
-    ({ values }) => Arr.head(values),
+    Array.findFirst(parameters, (parameter) => parameter.name === name),
+    ({ values }) => Array.head(values),
   );
 
 /** How many times a property occurs, instances that share an `ALTID` counting as one (§5.4). */
 const cardCount = (properties: ReadonlyArray<Instance>): number => {
-  const alternatives = Arr.getSomes(
-    Arr.map(properties, (property) => cardParameter(property, "ALTID")),
+  const alternatives = Array.getSomes(
+    Array.map(properties, (property) => cardParameter(property, "ALTID")),
   );
-  return properties.length - alternatives.length + Arr.dedupe(alternatives).length;
+  return properties.length - alternatives.length + Array.dedupe(alternatives).length;
 };
 
 /**
@@ -623,13 +627,13 @@ const cardCount = (properties: ReadonlyArray<Instance>): number => {
  * @since 0.16.0
  */
 export const validateCard = (card: VCard.VCard): ReadonlyArray<Issue> => [
-  ...when(!Arr.isReadonlyArrayNonEmpty(card.fn), () =>
+  ...when(!Array.isReadonlyArrayNonEmpty(card.fn), () =>
     issueAt([], "RFC 6350 §6.2.1")("error", "FN", "VCARD requires FN"),
   ),
-  ...Arr.flatMap(cardOnce, ({ name, section, field }) => {
+  ...Array.flatMap(cardOnce, ({ name, section, field }) => {
     const instances: ReadonlyArray<Instance> = [
       ...Option.toArray(field(card)),
-      ...Arr.filter(card.extra ?? [], (line) => line.name === name),
+      ...Array.filter(card.extra ?? [], (line) => line.name === name),
     ];
     return when(cardCount(instances) > 1, () =>
       issueAt([], `RFC 6350 ${section}`)(
@@ -640,8 +644,8 @@ export const validateCard = (card: VCard.VCard): ReadonlyArray<Issue> => [
     );
   }),
   ...when(
-    Arr.isReadonlyArrayNonEmpty(card.member ?? []) &&
-      Str.toLowerCase(card.kind?.value ?? "") !== "group",
+    Array.isReadonlyArrayNonEmpty(card.member ?? []) &&
+      String.toLowerCase(card.kind?.value ?? "") !== "group",
     () =>
       issueAt([], "RFC 6350 §6.6.5")(
         "error",
@@ -675,12 +679,12 @@ export const orFail = (
   issues: ReadonlyArray<Issue>,
 ): Effect.Effect<ReadonlyArray<Issue>, ConformanceError> =>
   Effect.suspend(() => {
-    const errors = Arr.filter(issues, ({ severity }) => severity === "error");
-    return Arr.isReadonlyArrayNonEmpty(errors)
+    const errors = Array.filter(issues, ({ severity }) => severity === "error");
+    return Array.isReadonlyArrayNonEmpty(errors)
       ? Effect.fail(
           new ConformanceError({
-            message: Arr.join(
-              Arr.map(errors, ({ message, section }) => `${message} (${section})`),
+            message: Array.join(
+              Array.map(errors, ({ message, section }) => `${message} (${section})`),
               "; ",
             ),
             issues,

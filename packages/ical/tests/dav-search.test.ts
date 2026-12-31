@@ -3,10 +3,10 @@
  * objects, without a server.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as Search from "../src/internal/davSearch.ts";
 import type { CardPropFilter, CompFilter, TimeRange } from "../src/DavXml.ts";
@@ -21,7 +21,7 @@ const some = <A>(option: Option.Option<A>): A => {
 const hobart = some(TimeZone.named("Australia/Hobart"));
 
 const calendarOf = (...lines: ReadonlyArray<string>) =>
-  Arr.join(
+  Array.join(
     ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", ...lines, "END:VCALENDAR", ""],
     "\r\n",
   );
@@ -333,7 +333,7 @@ describe("parts of objects", () => {
 
   it("keeps the changed occurrences that are or were in the time", async () => {
     const calendar = await runTest(Search.limitInstances(parsed(recurring), january));
-    expect(Arr.map(calendar.events ?? [], ({ recurid }) => recurid)).toMatchObject([
+    expect(Array.map(calendar.events ?? [], ({ recurid }) => recurid)).toMatchObject([
       undefined,
       { value: "20240122T100000" },
       { value: "20240205T100000" },
@@ -348,7 +348,7 @@ describe("parts of objects", () => {
 });
 
 describe("cards", () => {
-  const card = Arr.join(
+  const card = Array.join(
     [
       "BEGIN:VCARD",
       "VERSION:4.0",
@@ -391,7 +391,7 @@ describe("cards", () => {
   });
 
   it("is not slow for a long name", () => {
-    const long = Str.repeat(50_000)("é");
+    const long = String.repeat(50_000)("é");
     expect(isFound([textIn("FN", long)])).toBe(false);
   });
 });

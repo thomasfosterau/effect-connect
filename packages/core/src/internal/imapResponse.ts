@@ -1,10 +1,10 @@
 // The IMAP response grammar (RFC 3501 §7, §9): an incremental decoder from TCP chunks to responses, literals included, bounded in size and nesting.
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 export interface Atom {
   readonly _tag: "Atom";
@@ -28,9 +28,9 @@ export interface List {
 
 export type Value = Atom | Quoted | Literal | List;
 
-export const isAtom = (value: Value): value is Atom => P.isTagged(value, "Atom");
-export const isLiteral = (value: Value): value is Literal => P.isTagged(value, "Literal");
-export const isList = (value: Value): value is List => P.isTagged(value, "List");
+export const isAtom = (value: Value): value is Atom => Predicate.isTagged(value, "Atom");
+export const isLiteral = (value: Value): value is Literal => Predicate.isTagged(value, "Literal");
+export const isList = (value: Value): value is List => Predicate.isTagged(value, "List");
 
 /** `+ text`: the server waits for the rest of a command. */
 export interface Continuation {
@@ -58,9 +58,10 @@ export interface Untagged {
 
 export type Response = Continuation | Status | Untagged;
 
-export const isStatus = (response: Response): response is Status => P.isTagged(response, "Status");
+export const isStatus = (response: Response): response is Status =>
+  Predicate.isTagged(response, "Status");
 export const isUntagged = (response: Response): response is Untagged =>
-  P.isTagged(response, "Untagged");
+  Predicate.isTagged(response, "Untagged");
 
 type Segment = string | Uint8Array;
 
@@ -168,34 +169,38 @@ const parseFreeText = (line: string): Result.Result<Response, string> => {
     : Result.succeed({
         _tag: "Status",
         tag: match[1] ?? "",
-        status: Str.toUpperCase(match[2] ?? ""),
-        code: Option.map(Option.fromUndefinedOr(match[3]), Str.toUpperCase),
+        status: String.toUpperCase(match[2] ?? ""),
+        code: Option.map(Option.fromUndefinedOr(match[3]), String.toUpperCase),
         args: match[4] ?? "",
         text: match[5] ?? "",
       });
 };
 
 export const numberOf = (value: Option.Option<Value>): Option.Option<number> =>
-  Option.flatMap(value, (v) =>
-    isAtom(v) && /^\d{1,16}$/.test(v.text) ? Option.some(Number(v.text)) : Option.none(),
+  Option.flatMap(value, (innerValue) =>
+    isAtom(innerValue) && /^\d{1,16}$/.test(innerValue.text)
+      ? Option.some(Number(innerValue.text))
+      : Option.none(),
   );
 
 const atomOf = (value: Option.Option<Value>): Option.Option<string> =>
-  Option.flatMap(value, (v) => (isAtom(v) ? Option.some(v.text) : Option.none()));
+  Option.flatMap(value, (innerValue) =>
+    isAtom(innerValue) ? Option.some(innerValue.text) : Option.none(),
+  );
 
 const parseResponse = (segments: ReadonlyArray<Segment>): Result.Result<Response, string> => {
   const parsed = parseValues(segments);
   if (Result.isFailure(parsed)) return Result.fail(parsed.failure);
   const [star, ...rest] = parsed.success;
-  const number = numberOf(Arr.head(rest));
-  const named = Option.isSome(number) ? Arr.drop(rest, 1) : rest;
-  const name = atomOf(Arr.head(named));
+  const number = numberOf(Array.head(rest));
+  const named = Option.isSome(number) ? Array.drop(rest, 1) : rest;
+  const name = atomOf(Array.head(named));
   return star !== undefined && isAtom(star) && star.text === "*" && Option.isSome(name)
     ? Result.succeed({
         _tag: "Untagged",
         number,
-        name: Str.toUpperCase(name.value),
-        values: Arr.drop(named, 1),
+        name: String.toUpperCase(name.value),
+        values: Array.drop(named, 1),
       })
     : fail("a line is not an IMAP response");
 };
@@ -277,7 +282,7 @@ export const makeDecoder = (maxResponse: number): Decoder => {
 
   /** Adds a line to the response: the outcome when it ends there, none when a literal follows. */
   const addLine = (line: string): Option.Option<Result.Result<Option.Option<Response>, string>> => {
-    if (Arr.isReadonlyArrayEmpty(segments) && isFreeText(line))
+    if (Array.isReadonlyArrayEmpty(segments) && isFreeText(line))
       return Option.some(complete(parseFreeText(line)));
     const announced = literalSize(line);
     if (Option.isNone(announced)) {
@@ -303,5 +308,5 @@ export const makeDecoder = (maxResponse: number): Decoder => {
     return Result.succeed(Option.none());
   };
 
-  return { feed, next, isEmpty: () => start === end && Arr.isReadonlyArrayEmpty(segments) };
+  return { feed, next, isEmpty: () => start === end && Array.isReadonlyArrayEmpty(segments) };
 };

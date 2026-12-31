@@ -8,9 +8,9 @@
  * @since 0.4.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 
 const TypeId = "~@thomasfosterau/effect-connect/EmailHtml/Html" as const;
 
@@ -44,7 +44,7 @@ const makeHtml = (value: string): Html => {
  *
  * @since 0.4.0
  */
-export const isHtml = (value: Interpolation): value is Html => P.hasProperty(value, TypeId);
+export const isHtml = (value: Interpolation): value is Html => Predicate.hasProperty(value, TypeId);
 
 /**
  * What an `html` template accepts in a `${…}` slot. `Html` is embedded as is;
@@ -87,10 +87,10 @@ export const escape = (text: string): string =>
     .replaceAll("'", "&#39;");
 
 const isInterpolationArray = (value: Interpolation): value is InterpolationArray =>
-  Arr.isArray(value);
+  Array.isArray(value);
 
 const renderInterpolation = (value: Interpolation): string => {
-  if (P.isBoolean(value)) return "";
+  if (Predicate.isBoolean(value)) return "";
   if (isHtml(value)) return value.value;
   if (Option.isOption(value))
     return Option.match(value, { onNone: () => "", onSome: renderInterpolation });
@@ -120,7 +120,7 @@ export const html = (
   ...values: ReadonlyArray<Interpolation>
 ): Html =>
   makeHtml(
-    Arr.zipWith(
+    Array.zipWith(
       strings,
       [...values.map(renderInterpolation), ""],
       (string, value) => string + value,
@@ -172,8 +172,9 @@ const checkUrl = (
   const normalised = normalise(value);
   return Option.match(scheme(normalised), {
     onNone: () => value,
-    onSome: (s) =>
-      Arr.contains(allowed, s) || (kind === "image" && s === "data" && dataImage.test(normalised))
+    onSome: (text) =>
+      Array.contains(allowed, text) ||
+      (kind === "image" && text === "data" && dataImage.test(normalised))
         ? value
         : UNSAFE_URL,
   });

@@ -118,6 +118,7 @@ export class TwilioConfig extends Context.Service<
         Config.String("TWILIO_MESSAGING_SERVICE_SID"),
       );
       const statusCallback = yield* Config.option(Config.String("TWILIO_STATUS_CALLBACK"));
+
       return {
         accountSid,
         authToken,

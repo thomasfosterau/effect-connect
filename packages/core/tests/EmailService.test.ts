@@ -20,12 +20,12 @@ describe("EmailService.layerRecording", () => {
         const results = [first, ...rest];
         const recording = yield* Recording;
         const sent = yield* recording.sent;
-        expect(sent.map((m) => m.to[0].email)).toEqual([
+        expect(sent.map((emailMessage) => emailMessage.to[0].email)).toEqual([
           "a@example.com",
           "b@example.com",
           "c@example.com",
         ]);
-        expect(results.map((r) => r.id)).toStrictEqual([
+        expect(results.map((result) => result.id)).toStrictEqual([
           Option.some("recorded-1"),
           Option.some("recorded-2"),
           Option.some("recorded-3"),
@@ -44,8 +44,12 @@ describe("EmailService.layerRecording", () => {
         );
         const firstSent = yield* Context.get(first, Recording).sent;
         const secondSent = yield* Context.get(second, Recording).sent;
-        expect(firstSent.map((m) => m.to[0].email)).toEqual(["a@example.com"]);
-        expect(secondSent.map((m) => m.to[0].email)).toEqual(["b@example.com"]);
+        expect(firstSent.map((emailMessage) => emailMessage.to[0].email)).toEqual([
+          "a@example.com",
+        ]);
+        expect(secondSent.map((emailMessage) => emailMessage.to[0].email)).toEqual([
+          "b@example.com",
+        ]);
         expect(firstResult.id).toStrictEqual(Option.some("recorded-1"));
         expect(secondResult.id).toStrictEqual(Option.some("recorded-1"));
       }),
@@ -60,7 +64,7 @@ describe("EmailService.layerRecording array compatibility", () => {
     it.effect("keeps the deprecated array overload for one release", () =>
       Effect.gen(function* () {
         yield* send(message("a@example.com"));
-        expect(sent.map((m) => m.to[0].email)).toEqual(["a@example.com"]);
+        expect(sent.map((emailMessage) => emailMessage.to[0].email)).toEqual(["a@example.com"]);
       }),
     );
   });

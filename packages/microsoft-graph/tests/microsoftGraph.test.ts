@@ -1,7 +1,7 @@
 // The network is stubbed at `FetchHttpClient.Fetch`; nothing reaches Microsoft.
 
 import { assert, describe, expect, it, test } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Duration from "effect/Duration";
@@ -11,8 +11,8 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
@@ -48,7 +48,11 @@ interface Captured {
 }
 
 const textOf = (body: RequestInit["body"]): string =>
-  body instanceof Uint8Array ? new TextDecoder().decode(body) : P.isString(body) ? body : "";
+  body instanceof Uint8Array
+    ? new TextDecoder().decode(body)
+    : Predicate.isString(body)
+      ? body
+      : "";
 
 type Respond = (request: Captured) => Response | Promise<Response>;
 
@@ -68,9 +72,9 @@ const stub = (respond: Respond) => {
   return { calls, fetch: Layer.succeed(FetchHttpClient.Fetch, fetch) };
 };
 
-const call = (calls: ReadonlyArray<Captured>, n = 0): Captured => {
-  const request = calls[n];
-  assert.ok(request, `no request ${String(n)}`);
+const call = (calls: ReadonlyArray<Captured>, count = 0): Captured => {
+  const request = calls[count];
+  assert.ok(request, `no request ${String(count)}`);
   return request;
 };
 
@@ -229,7 +233,9 @@ describe("layer", () => {
 
   it.effect("refuses what Graph can't send before asking for a token", () =>
     Effect.gen(function* () {
-      const many = R.fromEntries(Arr.makeBy(6, (n) => [`X-H${String(n)}`, "v"] as const));
+      const many = Record.fromEntries(
+        Array.makeBy(6, (index) => [`X-H${String(index)}`, "v"] as const),
+      );
       const refused = [
         decodeMessage({ ...base, template: { id: "welcome" } }),
         decodeMessage(base),
@@ -243,7 +249,7 @@ describe("layer", () => {
         ),
         { accessToken: Effect.die("asked for a token") },
       );
-      expect(value.map((error) => error.reason._tag)).toEqual(Array(4).fill("Refused"));
+      expect(value.map((error) => error.reason._tag)).toEqual(globalThis.Array(4).fill("Refused"));
       expect(value.map((error) => error.message)).toEqual([
         expect.stringContaining("stored templates"),
         expect.stringContaining("text or html"),
@@ -298,7 +304,7 @@ describe("layerClientCredentials", () => {
       expect(token.url).toBe("https://login.microsoftonline.com/tenant-1/oauth2/v2.0/token");
       expect(token.redirect).toBe("manual");
       expect(token.headers.get("content-type")).toContain("application/x-www-form-urlencoded");
-      expect(R.fromEntries(new URLSearchParams(token.body))).toEqual({
+      expect(Record.fromEntries(new URLSearchParams(token.body))).toEqual({
         grant_type: "client_credentials",
         client_id: "client-1",
         client_secret: SECRET,
@@ -493,7 +499,7 @@ const env = {
 
 describe("resolveTransport", () => {
   test("is the no-op unless every binding is present and non-blank", () => {
-    const blanked = Arr.map(R.keys(env), (name) =>
+    const blanked = Array.map(Record.keys(env), (name) =>
       MicrosoftGraph.resolveTransport({ ...env, [name]: " " }),
     );
     expect(blanked.every((transport) => transport === MicrosoftGraph.noop)).toBe(true);

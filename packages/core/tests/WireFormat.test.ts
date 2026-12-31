@@ -2,7 +2,7 @@
 // each fixture decodes and encodes back to itself, key for key.
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Schema from "effect/Schema";
 import { EmailMessage } from "../src/Email.ts";
 import { PushMessage } from "../src/Push.ts";
@@ -61,7 +61,7 @@ const push = {
 
 describe("message wire format", () => {
   it("encodes every email field as it decoded it", () => {
-    expect(Arr.map([email, emailTemplate], roundTrip(EmailMessage))).toStrictEqual([
+    expect(Array.map([email, emailTemplate], roundTrip(EmailMessage))).toStrictEqual([
       email,
       emailTemplate,
     ]);
@@ -69,7 +69,7 @@ describe("message wire format", () => {
 
   it("encodes SMS, WhatsApp and push messages as they decoded", () => {
     expect(roundTrip(SmsMessage)(sms)).toStrictEqual(sms);
-    expect(Arr.map(whatsApp, roundTrip(WhatsAppMessage))).toStrictEqual(whatsApp);
+    expect(Array.map(whatsApp, roundTrip(WhatsAppMessage))).toStrictEqual(whatsApp);
     expect(roundTrip(PushMessage)(push)).toStrictEqual(push);
   });
 });

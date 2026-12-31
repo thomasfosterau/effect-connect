@@ -1,10 +1,10 @@
 /** What this package makes of the files of common programs, from reading to occurrences. */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Order from "effect/Order";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import { describe, expect, it } from "vite-plus/test";
@@ -20,15 +20,15 @@ import { runTest } from "./helpers/effect.ts";
 
 /** The lines in any order, without the differences in writing that mean nothing. */
 const meaning = (text: string) =>
-  Arr.sort(
-    Arr.map(ContentLine.unfold(text), (line) =>
+  Array.sort(
+    Array.map(ContentLine.unfold(text), (line) =>
       line.text.replaceAll('"', "").replaceAll(String.raw`\;`, ";"),
     ),
     Order.String,
   );
 
 describe("calendars", () => {
-  it.each(R.toEntries(calendars))("writes back what %s has", async (_, text) => {
+  it.each(Record.toEntries(calendars))("writes back what %s has", async (_, text) => {
     const calendar = await runTest(parse(text));
     const written = await runTest(encode(calendar));
     expect(meaning(written)).toEqual(meaning(text));
@@ -83,7 +83,7 @@ describe("calendars", () => {
       ),
     );
     expect(
-      Arr.map(found, ({ startsAt, component }) => {
+      Array.map(found, ({ startsAt, component }) => {
         const start = DateTime.formatIso(startsAt).replace(":00.000Z", "Z");
         return `${start} ${component.summary?.value}`;
       }),
@@ -93,12 +93,12 @@ describe("calendars", () => {
   it("finds fault only with an alarm that Nextcloud leaves incomplete", async () => {
     const issues = await runTest(
       Effect.forEach(
-        R.values(calendars),
+        Record.values(calendars),
         (text) => Effect.map(parse(text), (calendar) => Conformance.validate(calendar)),
         { concurrency: 1 },
       ),
     );
-    expect(Arr.map(Arr.flatten(issues), ({ message }) => message)).toEqual([
+    expect(Array.map(Array.flatten(issues), ({ message }) => message)).toEqual([
       "An EMAIL alarm requires DESCRIPTION",
       "An EMAIL alarm requires SUMMARY",
       "An EMAIL alarm requires ATTENDEE",
@@ -107,19 +107,19 @@ describe("calendars", () => {
 });
 
 describe("contacts", () => {
-  it.each(R.toEntries(contacts))("reads %s back from both versions", async (_, text) => {
+  it.each(Record.toEntries(contacts))("reads %s back from both versions", async (_, text) => {
     const cards = await runTest(VCard.parse(text));
     const versions = ["4.0", "3.0"] as const;
-    const written = Arr.map(versions, (version) => VCard.encodeResult(cards, { version }));
-    const again = Arr.map(versions, (version, index) =>
+    const written = Array.map(versions, (version) => VCard.encodeResult(cards, { version }));
+    const again = Array.map(versions, (version, index) =>
       written[index]?.pipe(
         Result.flatMap(VCard.parseResult),
         Result.flatMap((read) => VCard.encodeResult(read, { version })),
       ),
     );
     expect(again).toEqual(written);
-    expect(Arr.map(written, Result.isSuccess)).toEqual([true, true]);
-    expect(Arr.flatMap(cards, Conformance.validateCard)).toEqual([]);
+    expect(Array.map(written, Result.isSuccess)).toEqual([true, true]);
+    expect(Array.flatMap(cards, Conformance.validateCard)).toEqual([]);
   });
 
   it.each([
@@ -153,7 +153,7 @@ describe("contacts", () => {
     const written = await runTest(
       Effect.flatMap(VCard.parse(contacts[name] ?? ""), (cards) => VCard.encode(cards)),
     );
-    const lines = Arr.map(ContentLine.unfold(written), (line) => line.text);
+    const lines = Array.map(ContentLine.unfold(written), (line) => line.text);
     expect(lines).toEqual(expect.arrayContaining(expected));
   });
 });

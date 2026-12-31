@@ -4,9 +4,9 @@
  * number of inputs per property; a failure lists its seeds.
  */
 
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { encodeResult } from "../src/Encoder.ts";
@@ -20,18 +20,18 @@ import { mutate } from "./helpers/mutate.ts";
 /** Far above what 20,000 characters take (about 10 ms), far below exponential time. */
 const SLOW_MS = 2000;
 
-const calendars = R.values(parseInputs);
-assert(Arr.isReadonlyArrayNonEmpty(calendars));
+const calendars = Record.values(parseInputs);
+assert(Array.isReadonlyArrayNonEmpty(calendars));
 
 /** The seeds whose mutation of `samples` is slow or does not read back the same. */
 const failingSeeds = (
-  samples: Arr.NonEmptyReadonlyArray<string>,
+  samples: Array.NonEmptyReadonlyArray<string>,
   encodeParsed: (text: string) => Result.Result<string, unknown>,
 ): ReadonlyArray<number> =>
-  Arr.filter(Arr.range(1, fuzzRuns), (seed) => {
+  Array.filter(Array.range(1, fuzzRuns), (seed) => {
     const start = performance.now();
     const encoded = encodeParsed(mutate(samples, seed));
-    const same = Result.isFailure(encoded) || Eq.equals(encodeParsed(encoded.success), encoded);
+    const same = Result.isFailure(encoded) || Equal.equals(encodeParsed(encoded.success), encoded);
     return !same || performance.now() - start > SLOW_MS;
   });
 

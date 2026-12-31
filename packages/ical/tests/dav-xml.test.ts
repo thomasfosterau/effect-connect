@@ -5,7 +5,7 @@
  */
 
 import * as DateTime from "effect/DateTime";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
@@ -63,12 +63,12 @@ describe("parseMultistatus", () => {
       </x:multistatus>`);
     expect(result.syncToken).toBe("http://example.com/sync/2");
     expect(
-      Arr.map(result.responses, ({ href, status, propstats }) => ({
+      Array.map(result.responses, ({ href, status, propstats }) => ({
         href,
         status,
-        propstats: Arr.map(propstats, (propstat) => [
+        propstats: Array.map(propstats, (propstat) => [
           propstat.status,
-          Arr.map(propstat.props, ({ name }) => name.clark),
+          Array.map(propstat.props, ({ name }) => name.clark),
         ]),
       })),
     ).toEqual([
@@ -92,7 +92,7 @@ describe("parseMultistatus", () => {
        <D:responsedescription>Locked by someone</D:responsedescription>
        </D:response></D:multistatus>`,
     );
-    expect(Arr.map(responses, ({ href, status }) => [href, status])).toEqual([
+    expect(Array.map(responses, ({ href, status }) => [href, status])).toEqual([
       ["/a", 423],
       ["/b", 423],
     ]);
@@ -166,7 +166,10 @@ describe("readProperty", () => {
       isAddressBook: false,
       isPrincipal: false,
     });
-    expect(Arr.map(calendar.value.types, ({ local }) => local)).toEqual(["collection", "calendar"]);
+    expect(Array.map(calendar.value.types, ({ local }) => local)).toEqual([
+      "collection",
+      "calendar",
+    ]);
     expect(read(DavXml.resourceType, "<resourcetype><calendar/></resourcetype>")).toMatchObject({
       success: { value: { isCalendar: false } },
     });
@@ -192,7 +195,7 @@ describe("readProperty", () => {
     expect(
       Result.map(
         read(DavXml.currentUserPrivileges, props),
-        Option.map(Arr.map(({ clark }) => clark)),
+        Option.map(Array.map(({ clark }) => clark)),
       ),
     ).toEqual(
       Result.succeed(Option.some(["{DAV:}read", "{urn:ietf:params:xml:ns:caldav}read-free-busy"])),
@@ -396,11 +399,11 @@ describe("locks and permissions", () => {
     const shown = Result.map(
       rules,
       Option.map(
-        Arr.map((rule) => [
+        Array.map((rule) => [
           rule.principal.kind === "property" ? rule.principal.property.clark : rule.principal,
           rule.isInverted ? "inverted" : "",
           rule.isGrant ? "grant" : "deny",
-          Arr.map(rule.privileges, ({ clark }) => clark),
+          Array.map(rule.privileges, ({ clark }) => clark),
           rule.isProtected ? "protected" : (rule.inheritedFrom ?? ""),
         ]),
       ),

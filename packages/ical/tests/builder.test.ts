@@ -26,10 +26,16 @@ describe("Builder API", () => {
 
     it("should create a calendar with events", () => {
       const calendar = createCalendar("-//Test//Test//EN")
-        .event((e) =>
-          e.uid("event1").dtstart("20240101T120000Z").dtend("20240101T130000Z").summary("Meeting"),
+        .event((eventBuilder) =>
+          eventBuilder
+            .uid("event1")
+            .dtstart("20240101T120000Z")
+            .dtend("20240101T130000Z")
+            .summary("Meeting"),
         )
-        .event((e) => e.uid("event2").dtstart("20240102T140000Z").summary("Another Meeting"))
+        .event((eventBuilder) =>
+          eventBuilder.uid("event2").dtstart("20240102T140000Z").summary("Another Meeting"),
+        )
         .buildUnsafe();
 
       expect(calendar.events?.length).toBe(2);
@@ -39,7 +45,9 @@ describe("Builder API", () => {
 
     it("should create a calendar with todos", () => {
       const calendar = createCalendar("-//Test//Test//EN")
-        .todo((t) => t.uid("todo1").summary("Complete task").status("NEEDS-ACTION").priority(1))
+        .todo((todoBuilder) =>
+          todoBuilder.uid("todo1").summary("Complete task").status("NEEDS-ACTION").priority(1),
+        )
         .buildUnsafe();
 
       expect(calendar.todos?.length).toBe(1);
@@ -50,7 +58,9 @@ describe("Builder API", () => {
     it("should encode calendar to iCal string", () => {
       const icalString = createCalendar("-//Test//Test//EN")
         .name("My Calendar")
-        .event((e) => e.uid("test-event").dtstart("20240101T120000Z").summary("Test Event"))
+        .event((eventBuilder) =>
+          eventBuilder.uid("test-event").dtstart("20240101T120000Z").summary("Test Event"),
+        )
         .toICalString();
 
       expect(icalString).toContain("BEGIN:VCALENDAR");
@@ -70,8 +80,8 @@ describe("Builder API", () => {
 
     it("reports the first incomplete event it was given when it is built", () => {
       const builder = createCalendar("-//Test//Test//EN")
-        .event((e) => e.summary("No start"))
-        .event((e) => e.dtstart("20240101T120000Z"));
+        .event((eventBuilder) => eventBuilder.summary("No start"))
+        .event((eventBuilder) => eventBuilder.dtstart("20240101T120000Z"));
       expect(messageOf(builder.build())).toBe("Event requires dtstart");
       expect(() => builder.buildUnsafe()).toThrow("Event requires dtstart");
     });
@@ -79,7 +89,7 @@ describe("Builder API", () => {
     it("encodes, or fails with the error of build()", () => {
       const builder = createCalendar("-//Test//Test//EN");
       expect(failureTag(builder.toICalEffect())).toEqual(Option.none());
-      builder.event((e) => e.summary("No start"));
+      builder.event((eventBuilder) => eventBuilder.summary("No start"));
       expect(failureTag(builder.toICalEffect())).toEqual(Option.some("BuildError"));
       expect(() => builder.toICalString()).toThrow("Event requires dtstart");
     });
@@ -206,8 +216,8 @@ describe("Builder API", () => {
       const icalString = createCalendar("-//Test//Test//EN")
         .name("Test Calendar")
         .calscale("GREGORIAN")
-        .event((e) =>
-          e
+        .event((eventBuilder) =>
+          eventBuilder
             .uid("event-123")
             .dtstart("20240115T100000Z")
             .dtend("20240115T110000Z")
@@ -217,8 +227,8 @@ describe("Builder API", () => {
             .status("CONFIRMED")
             .priority(5),
         )
-        .todo((t) =>
-          t.uid("todo-456").summary("Review PR").status("IN-PROCESS").percentComplete(75),
+        .todo((todoBuilder) =>
+          todoBuilder.uid("todo-456").summary("Review PR").status("IN-PROCESS").percentComplete(75),
         )
         .toICalString();
 

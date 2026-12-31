@@ -49,6 +49,7 @@ const sign = (
     const key = yield* Mac.key(Mac.hmacSha256, bytes);
     const mac = yield* Mac.Mac;
     const tag = yield* mac.sign(key, new TextEncoder().encode(`${KAT_ID}.${timestamp}.${body}`));
+
     return `v1,${Base64.encode(tag)}`;
   }).pipe(Effect.orDie);
 

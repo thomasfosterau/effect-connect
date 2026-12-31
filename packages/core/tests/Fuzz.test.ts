@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
@@ -13,7 +13,7 @@ import * as VCard from "../src/VCard.ts";
 import * as WebDav from "../src/WebDav.ts";
 import { failingSeeds } from "./support/fuzz.ts";
 
-type Samples = Arr.NonEmptyReadonlyArray<string>;
+type Samples = Array.NonEmptyReadonlyArray<string>;
 
 const CALENDARS: Samples = [
   'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nSUMMARY;X="a;b",c:x\\, y\\n\r\n z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n',
@@ -39,9 +39,9 @@ const IMAP: Samples = [
 /** Everything the decoder reads from `bytes`, given to it in chunks of `size`. */
 const decodeAll = (bytes: Uint8Array, size: number) => {
   const decoder = makeDecoder(10_000);
-  return Arr.flatMap(Arr.chunksOf(Arr.fromIterable(bytes), size), (chunk) => {
+  return Array.flatMap(Array.chunksOf(Array.fromIterable(bytes), size), (chunk) => {
     decoder.feed(Uint8Array.from(chunk));
-    return Arr.unfold(false, (over) => {
+    return Array.unfold(false, (over) => {
       const next = decoder.next();
       return over || (Result.isSuccess(next) && Option.isNone(next.success))
         ? Option.none()
@@ -55,18 +55,18 @@ const imapReadsWhole = (text: string) =>
   Effect.sync(() => {
     const bytes = new TextEncoder().encode(text);
     const whole = decodeAll(bytes, bytes.length);
-    const firstFailure = Arr.takeWhile(whole, Result.isSuccess).length + 1;
-    Arr.forEach(whole, (next) => {
+    const firstFailure = Array.takeWhile(whole, Result.isSuccess).length + 1;
+    Array.forEach(whole, (next) => {
       const response = Option.flatten(Result.getSuccess(next));
       if (Option.isNone(response) || !("values" in response.value)) return;
-      Arr.forEach(HashMap.toValues(pairsOf(Arr.head(response.value.values))), (value) => {
+      Array.forEach(HashMap.toValues(pairsOf(Array.head(response.value.values))), (value) => {
         envelopeOf(Option.some(value));
         structureOf(Option.some(value));
       });
     });
     decodeMailbox(text);
     decodeWords(text);
-    expect(Arr.take(decodeAll(bytes, 7), firstFailure)).toEqual(Arr.take(whole, firstFailure));
+    expect(Array.take(decodeAll(bytes, 7), firstFailure)).toEqual(Array.take(whole, firstFailure));
     return true;
   });
 
@@ -76,6 +76,7 @@ const readsBack =
   (text: string) =>
     Effect.gen(function* () {
       const written = print(yield* parse(text));
+
       return print(yield* Effect.orDie(parse(written))) === written;
     });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -91,10 +91,10 @@ describe("retryAfterSchedule", () => {
           reason: new Rejected({ status: Option.some(503) }),
         }),
       ];
-      const fiber = yield* Ref.getAndUpdate(attempts, (n) => n + 1).pipe(
-        Effect.flatMap((n) =>
-          Option.match(Arr.get(errors, n), {
-            onNone: () => Effect.succeed(n),
+      const fiber = yield* Ref.getAndUpdate(attempts, (count) => count + 1).pipe(
+        Effect.flatMap((count) =>
+          Option.match(Array.get(errors, count), {
+            onNone: () => Effect.succeed(count),
             onSome: (error) => Effect.fail(error),
           }),
         ),

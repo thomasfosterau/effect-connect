@@ -13,13 +13,13 @@
  */
 
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Objects from "./internal/davObjects.ts";
 import * as DavXml from "./DavXml.ts";
 import * as VCard from "./VCard.ts";
@@ -140,20 +140,20 @@ const readAddressBook = (resource: WebDav.Resource): Result.Result<AddressBook, 
         url: resource.url,
         version: Option.exists(
           Objects.read(resource, DavXml.supportedAddressData),
-          Arr.some(
+          Array.some(
             ({ contentType, version }) =>
-              Str.toLowerCase(contentType) === "text/vcard" && version === "4.0",
+              String.toLowerCase(contentType) === "text/vcard" && version === "4.0",
           ),
         )
           ? "4.0"
           : "3.0",
-        ...R.getSomes({
+        ...Record.getSomes({
           displayName: Objects.read(resource, DavXml.displayName),
           description: Objects.read(resource, DavXml.addressBookDescription),
           ctag: Objects.read(resource, DavXml.getCtag),
           syncToken: Objects.read(resource, DavXml.syncToken),
         }),
-        ...R.getSomes({ maxResourceSize: Objects.read(resource, DavXml.maxResourceSize) }),
+        ...Record.getSomes({ maxResourceSize: Objects.read(resource, DavXml.maxResourceSize) }),
       })
     : Result.failVoid;
 
@@ -182,7 +182,8 @@ export const listAddressBooks = Effect.fn("CardDav.listAddressBooks")(function* 
     },
     { depth: 1 },
   );
-  return Arr.filterMap(responses, readAddressBook);
+
+  return Array.filterMap(responses, readAddressBook);
 });
 
 const propertyValues = ({ displayName, description }: AddressBookProperties) => [
@@ -237,10 +238,10 @@ const readCard = (
   text: string,
 ): Result.Result<VCard.VCard, CardDavError | VCard.VCardParseError> =>
   Result.flatMap(VCard.parseResult(text), (cards) =>
-    Arr.matchLeft(cards, {
+    Array.matchLeft(cards, {
       onEmpty: () => Result.fail(new CardDavError({ message: "It holds no vCard", url })),
       onNonEmpty: (card, others) =>
-        Arr.isReadonlyArrayEmpty(others)
+        Array.isReadonlyArrayEmpty(others)
           ? Result.succeed(card)
           : Result.fail(
               new CardDavError({ message: `It holds ${cards.length} vCards, not one`, url }),
@@ -263,13 +264,14 @@ export const getCard = Effect.fn("CardDav.getCard")(function* (
   const dav = yield* WebDav.WebDav;
   const { text, etag } = yield* dav.get(url);
   const card = yield* Effect.fromResult(readCard(url, text));
+
   return { url, card, ...Objects.withEtag(Option.fromUndefinedOr(etag)) };
 });
 
 const reader: Objects.Reader<VCard.VCard> = { property: DavXml.addressData, parse: readCard };
 
 const toCards = ({ objects, ...rest }: Objects.Found<VCard.VCard>): Cards => ({
-  cards: Arr.map(objects, ({ value, ...stored }) => ({ ...stored, card: value })),
+  cards: Array.map(objects, ({ value, ...stored }) => ({ ...stored, card: value })),
   ...rest,
 });
 
@@ -320,6 +322,7 @@ export const queryCards = Effect.fn("CardDav.queryCards")(function* (
     DavXml.addressBookQuery({ filters: [], ...query, prop: cardProperties(addressBook) }),
     { depth: 1 },
   );
+
   return toCards(Objects.readObjects(responses, reader));
 });
 
@@ -339,6 +342,7 @@ export const getCards = Effect.fn("CardDav.getCards")(function* (
     (hrefs) => DavXml.addressBookMultiget({ prop: cardProperties(addressBook), hrefs }),
     reader,
   );
+
   return toCards(found);
 });
 

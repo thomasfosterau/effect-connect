@@ -12,10 +12,10 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Model from "./Model.ts";
@@ -44,11 +44,11 @@ export type BuiltEvent = Model.VEvent & { dtstart: Model.Property };
 
 /** An event under construction is complete once it has a non-empty `dtstart`. */
 const isCompleteEvent = (event: Partial<Model.VEvent>): event is BuiltEvent =>
-  P.isTruthy(event.dtstart?.value);
+  Predicate.isTruthy(event.dtstart?.value);
 
 /** A calendar under construction is complete once it has a non-empty `prodid`. */
 const isCompleteCalendar = (calendar: Partial<Model.VCalendar>): calendar is Model.VCalendar =>
-  P.isTruthy(calendar.prodid?.value);
+  Predicate.isTruthy(calendar.prodid?.value);
 
 /** The value, or its error as an exception. */
 const orThrow = <A>(result: Result.Result<A, BuildError>): A =>
@@ -62,7 +62,7 @@ const orThrow = <A>(result: Result.Result<A, BuildError>): A =>
 /** A property, or its value alone when it needs no parameters. */
 type Settable = string | Model.Property;
 
-const isValue = (settable: Settable): settable is string => P.isString(settable);
+const isValue = (settable: Settable): settable is string => Predicate.isString(settable);
 
 const toProperty = (settable: Settable): Model.Property =>
   isValue(settable) ? { value: settable } : settable;
@@ -153,7 +153,7 @@ abstract class ComponentBuilder {
    * Set attendees
    */
   attendees(attendees: ReadonlyArray<Settable>): this {
-    this.fields.attendee = Arr.map(attendees, toProperty);
+    this.fields.attendee = Array.map(attendees, toProperty);
     return this;
   }
 
@@ -193,7 +193,7 @@ abstract class ComponentBuilder {
    * Set the recurrence dates (`RDATE`)
    */
   rdates(rdates: ReadonlyArray<Settable>): this {
-    this.fields.rdate = Arr.map(rdates, toProperty);
+    this.fields.rdate = Array.map(rdates, toProperty);
     return this;
   }
 
@@ -201,7 +201,7 @@ abstract class ComponentBuilder {
    * Set the exception dates (`EXDATE`)
    */
   exdates(exdates: ReadonlyArray<Settable>): this {
-    this.fields.exdate = Arr.map(exdates, toProperty);
+    this.fields.exdate = Array.map(exdates, toProperty);
     return this;
   }
 

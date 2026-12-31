@@ -43,7 +43,7 @@ export const packageConfig = (
       },
     },
     pack: {
-      entry: ["src/index.ts", ...modules.map((m) => `src/${m}.ts`)],
+      entry: ["src/index.ts", ...modules.map((module) => `src/${module}.ts`)],
       platform: "neutral",
       dts: true,
       sourcemap: true,

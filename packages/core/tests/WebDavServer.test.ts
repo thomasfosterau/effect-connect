@@ -1,7 +1,7 @@
 // The WebDAV server over the in-memory store, driven by the WebDAV client and by raw requests.
 
 import { describe, expect, layer, type Vitest } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -103,7 +103,7 @@ describe("WebDavServer", () => {
 
         yield* webdav.copy("notes/", "copy/");
         yield* webdav.move("copy/a b.txt", "notes/b.txt");
-        expect(Arr.map(yield* webdav.list("notes/"), (e) => e.path)).toEqual([
+        expect(Array.map(yield* webdav.list("notes/"), (entry) => entry.path)).toEqual([
           "notes/a b.txt",
           "notes/b.txt",
         ]);
@@ -192,9 +192,9 @@ describe("WebDavServer", () => {
         expect(unlock.status).toBe(409);
         const listing = yield* webdav.propfind("new.txt", [WebDav.properties.lockDiscovery], "0");
         expect(
-          Arr.map(
-            Arr.flatMap(listing.responses, (r) => r.propstats),
-            (p) => p.status,
+          Array.map(
+            Array.flatMap(listing.responses, (response) => response.propstats),
+            (propStat) => propStat.status,
           ),
         ).toEqual([200]);
       }),
@@ -209,11 +209,11 @@ describe("WebDavServer", () => {
         yield* webdav.put("cal/a.ics", "a");
         yield* webdav.put("cal/b.ics", "b");
         const first = yield* webdav.sync("cal/", Option.none());
-        expect(Arr.map(first.changed, (e) => e.path)).toEqual(["cal/a.ics", "cal/b.ics"]);
+        expect(Array.map(first.changed, (entry) => entry.path)).toEqual(["cal/a.ics", "cal/b.ics"]);
         yield* webdav.delete("cal/a.ics");
         yield* webdav.put("cal/c.ics", "c");
         const next = yield* webdav.sync("cal/", Option.some(first.token));
-        expect(Arr.map(next.changed, (e) => e.path)).toEqual(["cal/c.ics"]);
+        expect(Array.map(next.changed, (entry) => entry.path)).toEqual(["cal/c.ics"]);
         expect(next.removed).toEqual(["cal/a.ics"]);
         const paged = yield* webdav.sync("cal/", Option.none(), { limit: 1 });
         expect(paged.truncated).toBe(true);
@@ -236,7 +236,7 @@ describe("WebDavServer", () => {
         const wanted = WebDav.propertyName("color", "urn:example");
         const found = yield* webdav.propfind("a.txt", [wanted], "0");
         const value = yield* Effect.fromOption(
-          Option.flatMap(Arr.head(found.responses), (response) =>
+          Option.flatMap(Array.head(found.responses), (response) =>
             WebDav.property(response, wanted),
           ),
         );
@@ -244,9 +244,9 @@ describe("WebDavServer", () => {
 
         const names = yield* webdav.propfind("a.txt", "propname", "0");
         expect(
-          Arr.some(
-            Arr.flatMap(names.responses[0]?.propstats ?? [], (p) => p.properties),
-            (e) => e.name.local === "color",
+          Array.some(
+            Array.flatMap(names.responses[0]?.propstats ?? [], (propStat) => propStat.properties),
+            (xmlElement) => xmlElement.name.local === "color",
           ),
         ).toBe(true);
 
@@ -257,13 +257,17 @@ describe("WebDavServer", () => {
           }),
         });
         const answer = yield* WebDav.parseMultistatus(yield* textOf(live));
-        expect(Arr.map(answer.responses[0]?.propstats ?? [], (p) => p.status)).toEqual([403, 424]);
+        expect(
+          Array.map(answer.responses[0]?.propstats ?? [], (propStat) => propStat.status),
+        ).toEqual([403, 424]);
 
         yield* dav.send("PROPPATCH", "/a.txt", {
           body: WebDav.propertyUpdateBody({ set: [], remove: [wanted] }),
         });
         const gone = yield* webdav.propfind("a.txt", [wanted], "0");
-        expect(Arr.map(gone.responses[0]?.propstats ?? [], (p) => p.status)).toEqual([404]);
+        expect(
+          Array.map(gone.responses[0]?.propstats ?? [], (propStat) => propStat.status),
+        ).toEqual([404]);
       }),
     ),
   );
@@ -353,7 +357,7 @@ describe("WebDavServer", () => {
         yield* webdav.lock("s.txt", { scope: "shared" });
         expect(yield* reasonOf(webdav.put("s.txt", "y"))).toBe("Locked");
         yield* webdav.put("s.txt", "y", { lockToken: first });
-        expect(Arr.length(yield* webdav.list(""))).toBe(1);
+        expect(Array.length(yield* webdav.list(""))).toBe(1);
       }),
     ),
   );

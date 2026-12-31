@@ -4,7 +4,7 @@
  * `secret`.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -24,7 +24,7 @@ const askForPassword = HttpServerResponse.empty({
 
 const respond = Effect.flatMap(HttpServerRequest.HttpServerRequest, ({ headers }) =>
   Option.match(
-    Arr.findFirst(
+    Array.findFirst(
       ["me", "you"],
       (id) => headers["authorization"] === `Basic ${btoa(`${id}:secret`)}`,
     ),

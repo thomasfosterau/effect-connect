@@ -8,9 +8,9 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Iterable from "effect/Iterable";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import type * as Value from "../Value.ts";
@@ -92,7 +92,7 @@ export const toInstant = (seconds: number, offsetAt: (epochMillis: number) => nu
   const wall = seconds * 1000;
   const before = offsetAt(wall - dayLength * 1000);
   const after = offsetAt(wall + dayLength * 1000);
-  const offset = Arr.findFirst([before, after], (at) => offsetAt(wall - at) === at);
+  const offset = Array.findFirst([before, after], (at) => offsetAt(wall - at) === at);
   return wall - Option.getOrElse(offset, () => before);
 };
 
@@ -146,7 +146,7 @@ const isCoarse = ({ frequency }: Rule): boolean =>
 export const conflictIn = (rule: Rule, isDate: boolean): Option.Option<string> => {
   const { frequency } = rule;
   const isYearly = frequency === "YEARLY";
-  const hasOrdinal = Arr.some(rule.byDay ?? [], ({ ordinal }) => ordinal !== undefined);
+  const hasOrdinal = Array.some(rule.byDay ?? [], ({ ordinal }) => ordinal !== undefined);
   const others = [
     rule.bySecond,
     rule.byMinute,
@@ -177,12 +177,12 @@ export const conflictIn = (rule: Rule, isDate: boolean): Option.Option<string> =
       "A BYDAY with a number cannot be used with BYWEEKNO",
     ],
     [
-      rule.bySetPosition !== undefined && Arr.every(others, (part) => part === undefined),
+      rule.bySetPosition !== undefined && Array.every(others, (part) => part === undefined),
       "BYSETPOS needs another BY part",
     ],
   ];
   return Option.map(
-    Arr.findFirst(conflicts, ([isConflict]) => isConflict),
+    Array.findFirst(conflicts, ([isConflict]) => isConflict),
     ([, message]) => message,
   );
 };
@@ -207,7 +207,7 @@ const withDefaults = (rule: Rule, start: number): Rule => {
 
 /** Whether a list has a position, counted from 1 or, when negative, from the end. */
 const hasPosition = (list: ReadonlyArray<number>, position: number, length: number): boolean =>
-  Arr.contains(list, position) || Arr.contains(list, position - length - 1);
+  Array.contains(list, position) || Array.contains(list, position - length - 1);
 
 /** The parts of a rule that choose days, as one condition. */
 const dayFilter = (rule: Rule): ((day: number) => boolean) => {
@@ -217,11 +217,11 @@ const dayFilter = (rule: Rule): ((day: number) => boolean) => {
   const isInYear = rule.frequency === "YEARLY" && byMonth === undefined;
   const byWeekday = Option.map(
     Option.fromUndefinedOr(byDay),
-    Arr.map(({ ordinal, weekday }) => ({ ordinal, weekday: weekdayNumber(weekday) })),
+    Array.map(({ ordinal, weekday }) => ({ ordinal, weekday: weekdayNumber(weekday) })),
   );
   return (days) => {
     const { year, month, day } = fromDay(days);
-    if (byMonth !== undefined && !Arr.contains(byMonth, month)) {
+    if (byMonth !== undefined && !Array.contains(byMonth, month)) {
       return false;
     }
     if (byMonthDay !== undefined && !hasPosition(byMonthDay, day, daysIn(year, month))) {
@@ -233,13 +233,13 @@ const dayFilter = (rule: Rule): ((day: number) => boolean) => {
     }
     if (byWeekNumber !== undefined) {
       const [fromStart, fromEnd] = weekNumbers(days, weekStart);
-      if (!Arr.contains(byWeekNumber, fromStart) && !Arr.contains(byWeekNumber, fromEnd)) {
+      if (!Array.contains(byWeekNumber, fromStart) && !Array.contains(byWeekNumber, fromEnd)) {
         return false;
       }
     }
     return Option.match(byWeekday, {
       onNone: () => true,
-      onSome: Arr.some(({ ordinal, weekday }) => {
+      onSome: Array.some(({ ordinal, weekday }) => {
         if (weekday !== weekdayOf(days)) {
           return false;
         }
@@ -273,14 +273,14 @@ interface Period {
 }
 
 const sorted = (numbers: ReadonlyArray<number>): ReadonlyArray<number> =>
-  Arr.dedupe(Arr.sort(numbers, Num.Order));
+  Array.dedupe(Array.sort(numbers, Number.Order));
 
 const combine = (
   bases: ReadonlyArray<number>,
   parts: ReadonlyArray<number>,
   unit: number,
 ): ReadonlyArray<number> =>
-  Arr.flatMap(bases, (base) => Arr.map(parts, (part) => base + part * unit));
+  Array.flatMap(bases, (base) => Array.map(parts, (part) => base + part * unit));
 
 /** The periods of a rule of whole days: the days of each, and which one a day is in. */
 interface Days {
@@ -340,18 +340,18 @@ const coarsePeriods = (rule: Rule, start: number, isDate: boolean): Periods => {
           sorted(rule.byMinute ?? [minute]),
           minuteLength,
         ),
-        sorted(Arr.map(rule.bySecond ?? [second], (at) => Math.min(at, 59))),
+        sorted(Array.map(rule.bySecond ?? [second], (at) => Math.min(at, 59))),
         1,
       );
   const at = (index: number): Period => {
     const { first, length } = days.at(index);
-    const allowed = Arr.filter(
-      Arr.makeBy(length, (offset) => first + offset),
+    const allowed = Array.filter(
+      Array.makeBy(length, (offset) => first + offset),
       isAllowed,
     );
     return {
       begins: first * dayLength,
-      bases: Arr.map(allowed, (each) => each * dayLength),
+      bases: Array.map(allowed, (each) => each * dayLength),
       times: timesOfDay,
       next: index + 1,
     };
@@ -362,14 +362,14 @@ const coarsePeriods = (rule: Rule, start: number, isDate: boolean): Periods => {
 const units = { HOURLY: hourLength, MINUTELY: minuteLength, SECONDLY: 1 };
 
 const allows = (value: number, part?: ReadonlyArray<number>): boolean =>
-  part === undefined || Arr.contains(part, value);
+  part === undefined || Array.contains(part, value);
 
 const finePeriods = (rule: Rule, unit: number, start: number): Periods => {
   const { minute, second } = fromSeconds(start);
   const isAllowed = dayFilter(rule);
   const length = (rule.interval ?? 1) * unit;
   const origin = Math.floor(start / unit) * unit;
-  const inMinute = sorted(Arr.map(rule.bySecond ?? [second], (at) => Math.min(at, 59)));
+  const inMinute = sorted(Array.map(rule.bySecond ?? [second], (at) => Math.min(at, 59)));
   const times =
     unit === hourLength
       ? combine(combine([0], sorted(rule.byMinute ?? [minute]), minuteLength), inMinute, 1)
@@ -398,7 +398,7 @@ const finePeriods = (rule: Rule, unit: number, start: number): Periods => {
     if (unit < hourLength && !allows(at.minute, rule.byMinute)) {
       return skip(minuteLength);
     }
-    if (unit === 1 && rule.bySecond !== undefined && !Arr.contains(inMinute, at.second)) {
+    if (unit === 1 && rule.bySecond !== undefined && !Array.contains(inMinute, at.second)) {
       return skip(1);
     }
     return { begins, bases: [begins], times, next: index + 1 };
@@ -413,19 +413,19 @@ const timesIn = (
   positions?: ReadonlyArray<number>,
 ): Iterable<number> => {
   if (positions === undefined) {
-    const later = Arr.filter(bases, (base) => base + dayLength > start);
+    const later = Array.filter(bases, (base) => base + dayLength > start);
     return Iterable.flatMap(later, (base) => Iterable.map(times, (time) => base + time));
   }
   const total = bases.length * times.length;
   const indexes = sorted(
-    Arr.map(positions, (position) => (position > 0 ? position - 1 : total + position)),
+    Array.map(positions, (position) => (position > 0 ? position - 1 : total + position)),
   );
-  return Arr.getSomes(
-    Arr.map(indexes, (index) =>
+  return Array.getSomes(
+    Array.map(indexes, (index) =>
       Option.zipWith(
-        Arr.get(bases, Math.floor(index / times.length)),
-        Arr.get(times, modulo(index, times.length)),
-        Num.sum,
+        Array.get(bases, Math.floor(index / times.length)),
+        Array.get(times, modulo(index, times.length)),
+        Number.sum,
       ),
     ),
   );

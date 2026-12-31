@@ -8,11 +8,11 @@
  * @module CardDav
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
 import * as Dav from "./internal/davReports.ts";
 import * as VCard from "./VCard.ts";
@@ -44,7 +44,7 @@ const xml = Dav.xmlFor(namespace, [
   [namespace, "C"],
   [Dav.ctag.namespace, "CS"],
 ]);
-const { own: c, dav: d, document, prop } = xml;
+const { own, dav, document, prop } = xml;
 
 /**
  * Where a user's address books are: their principal's path, and the
@@ -149,7 +149,7 @@ const toObject = ({
 const objectsOf = (client: Client, label: string, body: string) =>
   Effect.map(
     Dav.objectsOf(client, label, body, properties.addressData, VCard.parseCard),
-    Arr.map(toObject),
+    Array.map(toObject),
   );
 
 /**
@@ -178,10 +178,10 @@ export interface QueryOptions {
 }
 
 const propFilter = (filter: PropertyFilter) =>
-  c(
+  own(
     "prop-filter",
-    Arr.map(Arr.fromNullishOr(filter.text), (value) =>
-      c(
+    Array.map(Array.fromNullishOr(filter.text), (value) =>
+      own(
         "text-match",
         [Xml.text(value)],
         [
@@ -190,7 +190,7 @@ const propFilter = (filter: PropertyFilter) =>
         ],
       ),
     ),
-    [Xml.attr("name", Str.toUpperCase(filter.property))],
+    [Xml.attr("name", String.toUpperCase(filter.property))],
   );
 
 /**
@@ -200,13 +200,13 @@ const propFilter = (filter: PropertyFilter) =>
  */
 export const queryBody = (options: QueryOptions = {}): string =>
   document(
-    c("addressbook-query", [
+    own("addressbook-query", [
       prop([WebDav.properties.etag, properties.addressData]),
-      c("filter", Arr.map(options.filters ?? [], propFilter), [
+      own("filter", Array.map(options.filters ?? [], propFilter), [
         Xml.attr("test", options.test ?? "anyof"),
       ]),
-      ...Arr.map(Arr.fromNullishOr(options.limit), (limit) =>
-        c("limit", [c("nresults", [Xml.text(String(limit))])]),
+      ...Array.map(Array.fromNullishOr(options.limit), (limit) =>
+        own("limit", [own("nresults", [Xml.text(globalThis.String(limit))])]),
       ),
     ]),
   );
@@ -242,9 +242,9 @@ export const multiget = (
     const body = yield* client.report(
       addressBook,
       document(
-        c("addressbook-multiget", [
+        own("addressbook-multiget", [
           prop([WebDav.properties.etag, properties.addressData]),
-          ...Arr.map(hrefs, (href) => d("href", [Xml.text(href)])),
+          ...Array.map(hrefs, (href) => dav("href", [Xml.text(href)])),
         ]),
       ),
       "1",
@@ -298,11 +298,11 @@ export interface NewAddressBook {
  */
 export const makeAddressBookBody = (addressBook: NewAddressBook): string =>
   xml.mkcol("addressbook", [
-    ...Arr.map(Arr.fromNullishOr(addressBook.displayName), (name) =>
-      d("displayname", [Xml.text(name)]),
+    ...Array.map(Array.fromNullishOr(addressBook.displayName), (name) =>
+      dav("displayname", [Xml.text(name)]),
     ),
-    ...Arr.map(Arr.fromNullishOr(addressBook.description), (description) =>
-      c("addressbook-description", [Xml.text(description)]),
+    ...Array.map(Array.fromNullishOr(addressBook.description), (description) =>
+      own("addressbook-description", [Xml.text(description)]),
     ),
   ]);
 

@@ -1,11 +1,11 @@
 // A Workers TCP socket as an Effect `Socket`, over whatever `connect` it is given.
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Latch from "effect/Latch";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Socket from "effect/socket/Socket";
 import type { ConnectOptions } from "@thomasfosterau/effect-connect/TcpConnector";
@@ -91,7 +91,7 @@ const open = (
 const pullFrom = ({
   input,
   reading,
-}: Connection): Effect.Effect<Arr.NonEmptyReadonlyArray<Uint8Array>, Socket.SocketError> =>
+}: Connection): Effect.Effect<Array.NonEmptyReadonlyArray<Uint8Array>, Socket.SocketError> =>
   Effect.flatMap(Ref.get(reading), (pending) => {
     const read = Option.getOrElse(pending, () => input.read());
     return Ref.set(reading, Option.some(read)).pipe(
@@ -104,14 +104,14 @@ const pullFrom = ({
       ),
       Effect.tap(Ref.set(reading, Option.none())),
       Effect.flatMap((result) =>
-        result.done ? Effect.fail(closeError(1000)) : Effect.succeed(Arr.of(result.value)),
+        result.done ? Effect.fail(closeError(1000)) : Effect.succeed(Array.of(result.value)),
       ),
     );
   });
 
 const writeTo = ({ output }: Connection, chunk: Uint8Array | string) =>
   Effect.tryPromise({
-    try: () => output.write(P.isString(chunk) ? encoder.encode(chunk) : chunk),
+    try: () => output.write(Predicate.isString(chunk) ? encoder.encode(chunk) : chunk),
     catch: (cause) => new Socket.SocketError({ reason: new Socket.SocketWriteError({ cause }) }),
   });
 
@@ -131,7 +131,7 @@ const unsupportedUpgrade = (
     rest.requestCert,
     rest.rejectUnauthorized,
   ];
-  return Arr.some(others, P.isNotUndefined)
+  return Array.some(others, Predicate.isNotUndefined)
     ? Option.some("Workers takes no TLS option but the server name")
     : Option.none();
 };
@@ -158,13 +158,13 @@ export const make = (
       }),
     );
 
-    /** Runs `f` on the open connection, which an upgrade replaces. */
+    /** Runs `transform` on the open connection, which an upgrade replaces. */
     const withConnection = <A>(
-      f: (connection: Connection) => Effect.Effect<A, Socket.SocketError>,
+      transform: (connection: Connection) => Effect.Effect<A, Socket.SocketError>,
     ): Effect.Effect<A, Socket.SocketError> =>
       Effect.flatMap(
         Ref.get(current),
-        Option.match({ onNone: () => Effect.fail(closeError(1006)), onSome: f }),
+        Option.match({ onNone: () => Effect.fail(closeError(1006)), onSome: transform }),
       );
 
     const upgradable = yield* Ref.make(!tls);
