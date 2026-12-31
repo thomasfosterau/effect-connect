@@ -19,6 +19,7 @@ import { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
 import type { Outbox, Repository } from "@thomasfosterau/effect-domain";
 import type {
   AggregateAlreadyExists,
+  StoredStateInvalid,
   TransientFailure,
   VersionConflict,
 } from "@thomasfosterau/effect-domain/Errors";
@@ -116,11 +117,16 @@ export interface Dispatched {
 
 /**
  * The failures a commit of a `Message` can report: another dispatcher
- * moving the same message, or the backend.
+ * moving the same message, a stored message that no longer decodes, or the
+ * backend.
  *
  * @since 0.7.0
  */
-export type CommitError = AggregateAlreadyExists | VersionConflict | TransientFailure;
+export type CommitError =
+  | AggregateAlreadyExists
+  | StoredStateInvalid
+  | VersionConflict
+  | TransientFailure;
 
 /**
  * What handling an entry needs: a transaction, the outbox the `Message`

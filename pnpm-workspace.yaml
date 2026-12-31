@@ -27,9 +27,9 @@ catalog:
   # Must equal the vitest vite-plus depends on.
   "@vitest/coverage-istanbul": 5.1.2
   # Pinned exact at the `effect` version.
-  "@effect/vitest": 4.1.6
-  # effect-connect-node's sockets. Pinned exact at the `effect` version, which
-  # it peers on.
+  "@effect/vitest": 4.2.1
+  # effect-connect-node's sockets. Pinned exact. It peers on effect ^<its version>,
+  # which is effect-connect-node's published floor, so it may trail `effect`.
   "@effect/platform-node-shared": 4.1.6
   # Exact, and moved together: the provider peers on that exact `alchemy`.
   # Move `catalogs.alchemy-peers` with them.
@@ -38,9 +38,9 @@ catalog:
   # alchemy.run.ts's security settings.
   "@thomasfosterau/alchemy-github": ^0.1.1
   alchemy: 2.0.0-beta.87
-  effect: 4.1.6
-  # The core's ./Message and ./Dispatch kernel (an optional peer). Exact while it is pre-0.1.
-  "@thomasfosterau/effect-domain": 0.0.0
+  effect: 4.2.1
+  # The core's ./Message and ./Dispatch kernel (an optional peer).
+  "@thomasfosterau/effect-domain": ^0.2.1
   fallow: 4.1.0
   # The core's ./WebDav and ./WebDavClient parse DAV XML with effect-xml (an
   # optional peer); effect-parse is its own peer, in the range it accepts.
@@ -79,8 +79,7 @@ catalog:
 catalogs:
   peers:
     effect: ^4.0.0
-    # 0.0.0 is the bootstrap release of the code 0.1.0 ships.
-    "@thomasfosterau/effect-domain": 0.0.0 || ^0.1.0
+    "@thomasfosterau/effect-domain": ^0.1.0 || ^0.2.0
     "@thomasfosterau/effect-xml": ^0.6.0
   # effect-connect, -resend and -twilio: webhook verification and unsubscribe
   # tokens use `effect/crypto`, which effect 4.1.0 added.
