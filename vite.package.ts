@@ -1,5 +1,6 @@
 /** The Vite+ config every published package instantiates: tasks, `vp pack` and vitest. */
 import { defineConfig } from "vite-plus";
+import { pureCalls } from "./scripts/pure-calls.ts";
 
 /** Auto-tracked inputs minus node_modules churn, plus the lockfile. */
 const cacheInputs = [
@@ -47,6 +48,10 @@ export const packageConfig = (
       platform: "neutral",
       dts: true,
       sourcemap: true,
+      // One file per source module: bundled, `export * as X` becomes an object
+      // holding the whole module, which no bundler can drop parts of.
+      unbundle: true,
+      plugins: [pureCalls()],
     },
     test: {
       include: ["tests/**/*.test.ts"],

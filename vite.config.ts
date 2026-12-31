@@ -62,6 +62,32 @@ export default defineConfig({
       ],
     },
     overrides: [
+      // Run by Node and Vite themselves, outside any Effect runtime.
+      {
+        files: ["scripts/bundle-budgets.ts", "scripts/pure-calls.ts"],
+        rules: {
+          "effect/avoid-direct-json": "off",
+          "effect/avoid-native-fetch": "off",
+          "effect/avoid-native-object-helpers": "off",
+          "effect/avoid-node-imports": "off",
+          "effect/avoid-process-env": "off",
+          "effect/avoid-sync-fs": "off",
+          "effect/avoid-try-catch": "off",
+          "effect/avoid-untagged-errors": "off",
+          "effect/casting-awareness": "off",
+          "effect/imperative-loops": "off",
+          "effect/no-length-comparison": "off",
+          "effect/no-runtime-typeof": "off",
+          "effect/no-unsafe-dictionary-type": "off",
+          "effect/prefer-array-match": "off",
+          "effect/prefer-effect-is": "off",
+          "effect/prefer-option-over-null": "off",
+          "effect/use-command-executor-service": "off",
+          "effect/use-console-service": "off",
+          "effect/use-filesystem-service": "off",
+          "effect/use-path-service": "off",
+        },
+      },
       // `Mime.make`, `FreeBusy.make`, `WorkerSocket.make` and
       // `ClientCredentials.make` build a message, a query, a socket and a token
       // source, and the WebDAV test helper builds the client it provides. The rule
@@ -359,13 +385,35 @@ export default defineConfig({
       // needs the network.
       ci: {
         command:
-          "vp check && vp run --concurrency-limit 2 check && vp run test:coverage && vp run --filter ./tests/workerd test:unit && vp run -r build && pnpm audit --audit-level high",
+          "vp check && vp run --concurrency-limit 2 check && vp run test:coverage && vp run --filter ./tests/workerd test:unit && vp run -r build && vp run bundle:budgets && pnpm audit --audit-level high",
         cache: false,
       },
       // The `latest` CI leg: only what runs on Node, so the Node-independent
       // gates run once (create's docs/testing.md).
       "ci:node": {
         command: "vp run -r test:unit && vp run -r build",
+        cache: false,
+      },
+      // What each public entry costs an app, against bundle-budgets.json:
+      // fails when one outgrows its budget or stops tree-shaking. `-- --write`
+      // resets the budgets to today's sizes plus 10%.
+      "bundle:budgets": {
+        command: "node scripts/bundle-budgets.ts",
+        dependsOn: [
+          "@thomasfosterau/effect-connect#build",
+          "@thomasfosterau/effect-connect-resend#build",
+          "@thomasfosterau/effect-connect-twilio#build",
+          "@thomasfosterau/effect-connect-webpush#build",
+          "@thomasfosterau/effect-connect-cloudflare-email#build",
+          "@thomasfosterau/effect-connect-microsoft-graph#build",
+          "@thomasfosterau/effect-connect-react-email#build",
+          "@thomasfosterau/effect-connect-mjml#build",
+          "@thomasfosterau/effect-connect-l10n#build",
+          "@thomasfosterau/effect-ical#build",
+          "@thomasfosterau/effect-connect-node#build",
+          "@thomasfosterau/effect-connect-cloudflare#build",
+          "@thomasfosterau/effect-connect-alchemy-cloudflare#build",
+        ],
         cache: false,
       },
       // Every package's type check, the emitted-declaration check and docgen.
