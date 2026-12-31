@@ -399,7 +399,21 @@ export default defineConfig({
       // resets the budgets to today's sizes plus 10%.
       "bundle:budgets": {
         command: "node scripts/bundle-budgets.ts",
-        dependsOn: ["build"],
+        dependsOn: [
+          "@thomasfosterau/effect-connect#build",
+          "@thomasfosterau/effect-connect-resend#build",
+          "@thomasfosterau/effect-connect-twilio#build",
+          "@thomasfosterau/effect-connect-webpush#build",
+          "@thomasfosterau/effect-connect-cloudflare-email#build",
+          "@thomasfosterau/effect-connect-microsoft-graph#build",
+          "@thomasfosterau/effect-connect-react-email#build",
+          "@thomasfosterau/effect-connect-mjml#build",
+          "@thomasfosterau/effect-connect-l10n#build",
+          "@thomasfosterau/effect-ical#build",
+          "@thomasfosterau/effect-connect-node#build",
+          "@thomasfosterau/effect-connect-cloudflare#build",
+          "@thomasfosterau/effect-connect-alchemy-cloudflare#build",
+        ],
         cache: false,
       },
       // Every package's type check, the emitted-declaration check and docgen.
