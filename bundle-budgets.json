@@ -1,0 +1,398 @@
+{
+  "@thomasfosterau/effect-connect-alchemy-cloudflare": {
+    "gzip": 800,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-alchemy-cloudflare/Bindings": {
+    "gzip": 100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-alchemy-cloudflare/CloudflareEmail": {
+    "gzip": 100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-alchemy-cloudflare/Resend": {
+    "gzip": 200,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-alchemy-cloudflare/Twilio": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-cloudflare": {
+    "gzip": 1800,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-cloudflare/CloudflareTcpConnector": {
+    "gzip": 1600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-cloudflare-email": {
+    "gzip": 2900,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-connect-cloudflare-email/CloudflareEmail": {
+    "gzip": 2300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-cloudflare-email/Events": {
+    "gzip": 800,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-connect": {
+    "gzip": 16400,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/Email": {
+    "gzip": 2400,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/EmailHtml": {
+    "gzip": 1700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect/EmailService": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect/EmailTemplate": {
+    "gzip": 6400,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/EmailText": {
+    "gzip": 3100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect/Errors": {
+    "gzip": 1000,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-connect/Http": {
+    "gzip": 2400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-connect/Mime": {
+    "gzip": 4100,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/Preview": {
+    "gzip": 4700,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/Push": {
+    "gzip": 1300,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-connect/PushService": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect/Sms": {
+    "gzip": 1000,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-connect/SmsService": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect/Transport": {
+    "gzip": 700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect/WhatsApp": {
+    "gzip": 1000,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-connect/WhatsAppService": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect/Message": {
+    "gzip": 2600,
+    "unused": 600
+  },
+  "@thomasfosterau/effect-connect/Dispatch": {
+    "gzip": 5100,
+    "unused": 700
+  },
+  "@thomasfosterau/effect-connect/Delivery": {
+    "gzip": 1200,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/Suppression": {
+    "gzip": 1200,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/Unsubscribe": {
+    "gzip": 1900,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/WebDav": {
+    "gzip": 3600,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-connect/WebDavClient": {
+    "gzip": 5200,
+    "unused": 1000
+  },
+  "@thomasfosterau/effect-connect/WebDavServer": {
+    "gzip": 9400,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-connect/DavStore": {
+    "gzip": 3500,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-connect/ICalendar": {
+    "gzip": 3600,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/CalDav": {
+    "gzip": 5500,
+    "unused": 2800
+  },
+  "@thomasfosterau/effect-connect/Jmap": {
+    "gzip": 4100,
+    "unused": 400
+  },
+  "@thomasfosterau/effect-connect/JmapMail": {
+    "gzip": 9700,
+    "unused": 1600
+  },
+  "@thomasfosterau/effect-connect/JmapContacts": {
+    "gzip": 2700,
+    "unused": 4000
+  },
+  "@thomasfosterau/effect-connect/VCard": {
+    "gzip": 3000,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/CardDav": {
+    "gzip": 5100,
+    "unused": 2700
+  },
+  "@thomasfosterau/effect-connect/TcpConnector": {
+    "gzip": 300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect/Smtp": {
+    "gzip": 7300,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-connect/Imap": {
+    "gzip": 10400,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ical": {
+    "gzip": 48800,
+    "unused": 4300
+  },
+  "@thomasfosterau/effect-ical/Attendee": {
+    "gzip": 900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ical/Builder": {
+    "gzip": 4800,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ical/CalDav": {
+    "gzip": 14800,
+    "unused": 1400
+  },
+  "@thomasfosterau/effect-ical/Calendar": {
+    "gzip": 8400,
+    "unused": 1700
+  },
+  "@thomasfosterau/effect-ical/CalendarFeed": {
+    "gzip": 14500,
+    "unused": 1000
+  },
+  "@thomasfosterau/effect-ical/CardDav": {
+    "gzip": 12100,
+    "unused": 2500
+  },
+  "@thomasfosterau/effect-ical/Conformance": {
+    "gzip": 5200,
+    "unused": 1000
+  },
+  "@thomasfosterau/effect-ical/ContentLine": {
+    "gzip": 2100,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-ical/DavAuth": {
+    "gzip": 2800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ical/DavDiscovery": {
+    "gzip": 2800,
+    "unused": 500
+  },
+  "@thomasfosterau/effect-ical/DavLock": {
+    "gzip": 2100,
+    "unused": 400
+  },
+  "@thomasfosterau/effect-ical/DavServer": {
+    "gzip": 44700,
+    "unused": 21800
+  },
+  "@thomasfosterau/effect-ical/DavStorage": {
+    "gzip": 1900,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-ical/DavSync": {
+    "gzip": 3700,
+    "unused": 400
+  },
+  "@thomasfosterau/effect-ical/DavXml": {
+    "gzip": 4300,
+    "unused": 300
+  },
+  "@thomasfosterau/effect-ical/Encoder": {
+    "gzip": 3600,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ical/Event": {
+    "gzip": 3800,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ical/FreeBusy": {
+    "gzip": 15400,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ical/Itip": {
+    "gzip": 21000,
+    "unused": 1100
+  },
+  "@thomasfosterau/effect-ical/JCal": {
+    "gzip": 10400,
+    "unused": 1500
+  },
+  "@thomasfosterau/effect-ical/JCard": {
+    "gzip": 11700,
+    "unused": 3000
+  },
+  "@thomasfosterau/effect-ical/Model": {
+    "gzip": 100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-ical/Parser": {
+    "gzip": 6600,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ical/Recurrence": {
+    "gzip": 14300,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ical/TimeZone": {
+    "gzip": 12900,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ical/Todo": {
+    "gzip": 3900,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ical/VCard": {
+    "gzip": 9400,
+    "unused": 2200
+  },
+  "@thomasfosterau/effect-ical/Value": {
+    "gzip": 7400,
+    "unused": 900
+  },
+  "@thomasfosterau/effect-ical/WebDav": {
+    "gzip": 3600,
+    "unused": 400
+  },
+  "@thomasfosterau/effect-connect-l10n": {
+    "gzip": 600,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-l10n/L10n": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-microsoft-graph": {
+    "gzip": 3300,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-connect-microsoft-graph/ClientCredentials": {
+    "gzip": 1300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-microsoft-graph/MicrosoftGraph": {
+    "gzip": 3000,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-connect-mjml": {
+    "gzip": 1300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-mjml/Mjml": {
+    "gzip": 1100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-node": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-node/NodeTcpConnector": {
+    "gzip": 400,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-react-email": {
+    "gzip": 1100,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-react-email/ReactEmail": {
+    "gzip": 1000,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-resend": {
+    "gzip": 3900,
+    "unused": 1200
+  },
+  "@thomasfosterau/effect-connect-resend/Resend": {
+    "gzip": 2400,
+    "unused": 1100
+  },
+  "@thomasfosterau/effect-connect-resend/ResendConfig": {
+    "gzip": 500,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-resend/Webhook": {
+    "gzip": 1700,
+    "unused": 200
+  },
+  "@thomasfosterau/effect-connect-twilio": {
+    "gzip": 3300,
+    "unused": 1400
+  },
+  "@thomasfosterau/effect-connect-twilio/Twilio": {
+    "gzip": 2000,
+    "unused": 1400
+  },
+  "@thomasfosterau/effect-connect-twilio/TwilioConfig": {
+    "gzip": 700,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-twilio/Webhook": {
+    "gzip": 1300,
+    "unused": 0
+  },
+  "@thomasfosterau/effect-connect-webpush": {
+    "gzip": 3800,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-connect-webpush/Encryption": {
+    "gzip": 1100,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-connect-webpush/Vapid": {
+    "gzip": 1300,
+    "unused": 100
+  },
+  "@thomasfosterau/effect-connect-webpush/WebPush": {
+    "gzip": 3300,
+    "unused": 100
+  }
+}
