@@ -1,5 +1,17 @@
 # @thomasfosterau/effect-connect
 
+## 0.18.0
+
+### Minor Changes
+
+- [#356](https://github.com/thomasfosterau/effect-connect/pull/356) [`3860c21`](https://github.com/thomasfosterau/effect-connect/commit/3860c216a9e2a09f542573febd1881a9e9df2aac) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Accept `@thomasfosterau/effect-domain` 0.2 as a peer of `./Message` and `./Dispatch`, and no longer its bootstrap release 0.0.0.
+  
+  **Breaking:** `Dispatch.CommitError` includes effect-domain's `StoredStateInvalid`, which `Dispatch`'s effects could already fail with on effect-domain 0.1: a stored message that no longer decodes. Code that handles every error of a dispatcher's `handle` by tag needs a case for it.
+
+### Patch Changes
+
+- [#355](https://github.com/thomasfosterau/effect-connect/pull/355) [`a7dbc74`](https://github.com/thomasfosterau/effect-connect/commit/a7dbc7438783be1b3c98b33861e6f202eb9d1cb0) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Spell out the one-letter parameter names in the declarations and doc comments, so an editor shows what each argument is. Behaviour is unchanged.
+
 ## 0.17.0
 
 No changes in this release.

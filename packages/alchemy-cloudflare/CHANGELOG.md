@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-connect-alchemy-cloudflare
 
+## 0.18.0
+
+### Patch Changes
+
+- [#355](https://github.com/thomasfosterau/effect-connect/pull/355) [`a7dbc74`](https://github.com/thomasfosterau/effect-connect/commit/a7dbc7438783be1b3c98b33861e6f202eb9d1cb0) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Spell out the one-letter parameter names in the declarations and doc comments, so an editor shows what each argument is. Behaviour is unchanged.
+
 ## 0.17.0
 
 No changes in this release.
