@@ -1,10 +1,10 @@
 // What CalDAV and CardDAV share on top of the WebDAV client: namespaced XML bodies,
 // home discovery, collection listing and reading object resources out of a multistatus.
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Name from "@thomasfosterau/effect-xml/Name";
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
 import * as WebDav from "../WebDav.ts";
@@ -23,7 +23,7 @@ export const xmlFor = (namespace: string, prefixes: ReadonlyArray<readonly [stri
     Xml.element(
       new Name.QName({
         prefix: Option.map(
-          Arr.findFirst(prefixes, ([uri]) => uri === name.namespace),
+          Array.findFirst(prefixes, ([uri]) => uri === name.namespace),
           ([, prefix]) => prefix,
         ),
         local: name.name,
@@ -44,7 +44,7 @@ export const xmlFor = (namespace: string, prefixes: ReadonlyArray<readonly [stri
       Xml.element(
         root.name,
         [
-          ...Arr.map(prefixes, ([uri, prefix]) => Xml.attr(`xmlns:${prefix}`, uri)),
+          ...Array.map(prefixes, ([uri, prefix]) => Xml.attr(`xmlns:${prefix}`, uri)),
           ...root.attributes,
         ],
         root.children,
@@ -53,7 +53,7 @@ export const xmlFor = (namespace: string, prefixes: ReadonlyArray<readonly [stri
   const prop = (names: ReadonlyArray<WebDav.PropertyName>) =>
     dav(
       "prop",
-      Arr.map(names, (name) => element(name)),
+      Array.map(names, (name) => element(name)),
     );
   /** An extended `MKCOL` (RFC 5689) body making a collection of `resourceType`. */
   const mkcol = (resourceType: string, props: ReadonlyArray<Xml.XmlElement>) =>
@@ -77,18 +77,18 @@ export const text = (
   name: WebDav.PropertyName,
 ): Option.Option<string> =>
   Option.filter(
-    Option.map(WebDav.property(response, name), (el) => Str.trim(el.textContent)),
-    Str.isNonEmpty,
+    Option.map(WebDav.property(response, name), (el) => String.trim(el.textContent)),
+    String.isNonEmpty,
   );
 
 const hrefsIn = (client: Client, response: WebDav.DavResponse, name: WebDav.PropertyName) =>
-  Arr.getSomes(
-    Arr.map(
+  Array.getSomes(
+    Array.map(
       Option.match(WebDav.property(response, name), {
-        onNone: Arr.empty<Xml.XmlElement>,
+        onNone: Array.empty<Xml.XmlElement>,
         onSome: (el) => el.childElements(Option.some(WebDav.namespace), "href"),
       }),
-      (href) => client.resolve(Str.trim(href.textContent)),
+      (href) => client.resolve(String.trim(href.textContent)),
     ),
   );
 
@@ -99,7 +99,7 @@ const pathOf = (client: Client, label: string, response: WebDav.DavResponse) =>
 
 const propfindOne = (client: Client, path: string, names: ReadonlyArray<WebDav.PropertyName>) =>
   Effect.flatMap(client.propfind(path, names, "0"), (status) =>
-    Effect.fromOption(Arr.findFirst(status.responses, isMember), () =>
+    Effect.fromOption(Array.findFirst(status.responses, isMember), () =>
       protocol(`WebDAV PROPFIND ${path}`, "the answer is empty"),
     ),
   );
@@ -114,12 +114,13 @@ export const discoverHomes = (
   Effect.gen(function* () {
     const start = yield* propfindOne(client, path, [WebDav.properties.currentUserPrincipal]);
     const principal = yield* Effect.fromOption(
-      Arr.head(hrefsIn(client, start, WebDav.properties.currentUserPrincipal)),
+      Array.head(hrefsIn(client, start, WebDav.properties.currentUserPrincipal)),
       () => protocol(label, "no current-user-principal on the base URL"),
     );
     const found = yield* propfindOne(client, principal, [homeSet]);
+
     const homes = hrefsIn(client, found, homeSet);
-    return Arr.isReadonlyArrayNonEmpty(homes)
+    return Array.isReadonlyArrayNonEmpty(homes)
       ? { principal, homes }
       : yield* protocol(label, `the principal has no ${homeSet.name}`);
   });
@@ -134,12 +135,12 @@ export const collections = <A>(
 ): Effect.Effect<ReadonlyArray<A>, WebDavError> =>
   Effect.flatMap(client.propfind(home, [WebDav.properties.resourceType, ...names], "1"), (status) =>
     Effect.forEach(
-      Arr.filter(
+      Array.filter(
         status.responses,
-        (r) =>
-          isMember(r) &&
+        (response) =>
+          isMember(response) &&
           Option.isSome(
-            Option.flatMap(WebDav.property(r, WebDav.properties.resourceType), (el) =>
+            Option.flatMap(WebDav.property(response, WebDav.properties.resourceType), (el) =>
               el.child(Option.some(kind.namespace), kind.name),
             ),
           ),
@@ -172,10 +173,14 @@ export const objectsOf = <A, E>(
     Effect.mapError(WebDav.parseMultistatus(body), (error) => protocol(label, error.message)),
     (status) =>
       Effect.forEach(
-        Arr.filter(status.responses, (r) => isMember(r) && Option.isSome(text(r, data))),
+        Array.filter(
+          status.responses,
+          (response) => isMember(response) && Option.isSome(text(response, data)),
+        ),
         (response) =>
           Effect.gen(function* () {
             const path = yield* pathOf(client, label, response);
+
             const value = Option.getOrElse(
               Option.map(WebDav.property(response, data), (el) => el.textContent),
               () => "",

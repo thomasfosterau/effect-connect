@@ -4,13 +4,13 @@
  * stub `HttpClient` that plays the server, and stub DNS records.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as DavDiscovery from "../src/DavDiscovery.ts";
@@ -21,10 +21,10 @@ import { runTest } from "./helpers/effect.ts";
 type Site = Readonly<Record<string, { readonly location: string } | string>>;
 
 const answer = (site: Site, url: string): Response =>
-  Option.match(R.get(site, url), {
+  Option.match(Record.get(site, url), {
     onNone: () => new Response("no", { status: url.includes("locked") ? 401 : 404 }),
     onSome: (entry) =>
-      P.isString(entry)
+      Predicate.isString(entry)
         ? new Response(
             `<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:r="urn:ietf:params:xml:ns:carddav">
               ${entry === "" ? "" : `<d:response><d:href>${new URL(url).pathname}</d:href><d:propstat><d:prop>${entry}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`}
@@ -37,8 +37,8 @@ const answer = (site: Site, url: string): Response =>
 const principalAt = (href: string) =>
   `<d:current-user-principal><d:href>${href}</d:href></d:current-user-principal>`;
 const calendarsAt = (...hrefs: ReadonlyArray<string>) =>
-  `<c:calendar-home-set>${Arr.join(
-    Arr.map(hrefs, (href) => `<d:href>${href}</d:href>`),
+  `<c:calendar-home-set>${Array.join(
+    Array.map(hrefs, (href) => `<d:href>${href}</d:href>`),
     "",
   )}</c:calendar-home-set>`;
 
@@ -259,7 +259,7 @@ describe("failures", () => {
     });
     const error = failure(result);
     assert("attempts" in error);
-    expect(Arr.map(error.attempts, ({ url, status }) => [url, status])).toEqual([
+    expect(Array.map(error.attempts, ({ url, status }) => [url, status])).toEqual([
       ["https://example.com/locked/", 401],
       ["https://example.com/.well-known/caldav", undefined],
       ["https://example.com/", undefined],

@@ -4,14 +4,14 @@
  *
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type { EmailMessage, EmailSendResult } from "./Email.ts";
 import { EmailService } from "./EmailService.ts";
 import {
@@ -99,7 +99,7 @@ export const Email = Schema.Struct({
  */
 export type Email = typeof Email.Type;
 
-const emailProperties = R.keys(Email.fields);
+const emailProperties = Record.keys(Email.fields);
 
 /**
  * A filter condition for {@link query} (RFC 8621 §4.4.1). Dates are UTC
@@ -259,6 +259,7 @@ export const mailboxes = Effect.fn("JmapMail.mailboxes")(function* (
     Jmap.invocation("Mailbox/get", { accountId, ids: null }, "m"),
   ]);
   const { list } = yield* Jmap.response(responses, "m", "Mailbox/get", listOf(Mailbox));
+
   return list;
 });
 
@@ -287,6 +288,7 @@ export const query = Effect.fn("JmapMail.query")(function* (
       collapseThreads: optional(options.collapseThreads),
     },
   });
+
   return { ...page, emails: items } satisfies QueryResult;
 });
 
@@ -305,6 +307,7 @@ export const getEmails = Effect.fn("JmapMail.getEmails")(function* (
     Jmap.invocation("Email/get", { accountId, ids, properties: emailProperties }, "g"),
   ]);
   const { list } = yield* Jmap.response(responses, "g", "Email/get", listOf(Email));
+
   return list;
 });
 
@@ -321,15 +324,15 @@ const joined = (
   parts: ReadonlyArray<typeof BodyPart.Type>,
   values: Readonly<Record<string, typeof BodyValue.Type>>,
 ): Option.Option<string> => {
-  const texts = Arr.getSomes(
-    Arr.map(parts, (part) =>
+  const texts = Array.getSomes(
+    Array.map(parts, (part) =>
       Option.map(
-        Option.flatMap(Option.fromNullishOr(part.partId), (id) => R.get(values, id)),
+        Option.flatMap(Option.fromNullishOr(part.partId), (id) => Record.get(values, id)),
         (value) => value.value,
       ),
     ),
   );
-  return Arr.isReadonlyArrayNonEmpty(texts) ? Option.some(Arr.join(texts, "")) : Option.none();
+  return Array.isReadonlyArrayNonEmpty(texts) ? Option.some(Array.join(texts, "")) : Option.none();
 };
 
 /**
@@ -358,7 +361,8 @@ export const getBodies = Effect.fn("JmapMail.getBodies")(function* (
     ),
   ]);
   const { list } = yield* Jmap.response(responses, "b", "Email/get", listOf(WithBodies));
-  return Arr.map(list, (email): Bodies => ({
+
+  return Array.map(list, (email): Bodies => ({
     id: email.id,
     text: joined(email.textBody, email.bodyValues),
     html: joined(email.htmlBody, email.bodyValues),
@@ -402,6 +406,7 @@ export const identities = Effect.fn("JmapMail.identities")(function* (
     Jmap.invocation("Identity/get", { accountId, ids: null }, "i"),
   ]);
   const { list } = yield* Jmap.response(responses, "i", "Identity/get", listOf(Identity));
+
   return list;
 });
 
@@ -415,13 +420,13 @@ export const identityFor = (
   candidates: ReadonlyArray<Identity>,
   address: string,
 ): Option.Option<Identity> => {
-  const wanted = Str.toLowerCase(address);
-  const domain = Arr.last(Str.split(wanted, "@"));
+  const wanted = String.toLowerCase(address);
+  const domain = Array.last(String.split(wanted, "@"));
   return Option.orElse(
-    Arr.findFirst(candidates, (identity) => Str.toLowerCase(identity.email) === wanted),
+    Array.findFirst(candidates, (identity) => String.toLowerCase(identity.email) === wanted),
     () =>
-      Arr.findFirst(candidates, (identity) =>
-        Option.exists(domain, (value) => Str.toLowerCase(identity.email) === `*@${value}`),
+      Array.findFirst(candidates, (identity) =>
+        Option.exists(domain, (value) => String.toLowerCase(identity.email) === `*@${value}`),
       ),
   );
 };
@@ -477,14 +482,14 @@ const SetResponse = Schema.Struct({
 
 const createdIn = (set: typeof SetResponse.Type, key: string): Option.Option<string> =>
   Option.map(
-    Option.flatMap(Option.fromNullishOr(set.created), (created) => R.get(created, key)),
+    Option.flatMap(Option.fromNullishOr(set.created), (created) => Record.get(created, key)),
     (entry) => entry.id,
   );
 
 const notCreatedType = (set: typeof SetResponse.Type, key: string): string =>
   Option.getOrElse(
     Option.map(
-      Option.flatMap(Option.fromNullishOr(set.notCreated), (failed) => R.get(failed, key)),
+      Option.flatMap(Option.fromNullishOr(set.notCreated), (failed) => Record.get(failed, key)),
       (entry) => entry.type,
     ),
     () => "unknown",
@@ -497,7 +502,7 @@ const roleMailbox = (
   role: string,
 ): Option.Option<string> =>
   Option.map(
-    Arr.findFirst(list, (mailbox) => mailbox.role === role),
+    Array.findFirst(list, (mailbox) => mailbox.role === role),
     (mailbox) => mailbox.id,
   );
 
@@ -529,7 +534,7 @@ export const layerEmailService = (
       })(function* (message: EmailMessage) {
         const domain = Option.getOrElse(
           Option.orElse(Option.fromUndefinedOr(options.messageIdDomain), () =>
-            Arr.last(Str.split(message.from.email, "@")),
+            Array.last(String.split(message.from.email, "@")),
           ),
           () => "",
         );
@@ -538,7 +543,7 @@ export const layerEmailService = (
             (error) =>
               new EmailSendError({
                 provider: PROVIDER,
-                message: `The message could not be serialised: ${Arr.join(error.issues, "; ")}`,
+                message: `The message could not be serialised: ${Array.join(error.issues, "; ")}`,
                 reason: new EncodeFailure(),
                 cause: error,
               }),
@@ -606,7 +611,7 @@ export const layerEmailService = (
                     emailId: "#draft",
                     envelope: {
                       mailFrom: { email: message.from.email, parameters: null },
-                      rcptTo: Arr.map(recipients, (recipient) => ({
+                      rcptTo: Array.map(recipients, (recipient) => ({
                         email: recipient.email,
                         parameters: null,
                       })),

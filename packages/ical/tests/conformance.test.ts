@@ -3,7 +3,7 @@
  * from text as a server would read them.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
@@ -60,7 +60,7 @@ const standard = [
 
 /** Each issue as `severity path PROPERTY`. */
 const summaries = (issues: ReadonlyArray<Conformance.Issue>) =>
-  Arr.map(issues, ({ severity, path, property }) => `${severity} ${path.join(".")} ${property}`);
+  Array.map(issues, ({ severity, path, property }) => `${severity} ${path.join(".")} ${property}`);
 
 const issuesOf = (lines: ReadonlyArray<string>, options?: Conformance.Options) =>
   summaries(Conformance.validate(calendar(...lines), options));
@@ -230,7 +230,7 @@ const card = (...lines: ReadonlyArray<string>) => {
   const text = ["BEGIN:VCARD", "VERSION:4.0", "FN:Jane", ...lines, "END:VCARD"].join("\n");
   const result = VCard.parseResult(text);
   assert(Result.isSuccess(result));
-  return Arr.flatMap(result.success, (value) => summaries(Conformance.validateCard(value)));
+  return Array.flatMap(result.success, (value) => summaries(Conformance.validateCard(value)));
 };
 
 describe("validateCard", () => {

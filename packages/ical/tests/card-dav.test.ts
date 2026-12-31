@@ -4,7 +4,7 @@
  * tests with a stub `HttpClient`.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import { describe, expect, it } from "vite-plus/test";
 import * as CardDav from "../src/CardDav.ts";
 import * as VCard from "../src/VCard.ts";
@@ -152,7 +152,7 @@ describe("reading cards", () => {
     expect(value.cards).toMatchObject([
       { url: `${friends}a.vcf`, etag: '"a.vcf"', card: { fn: [{ value: "Ann" }] } },
     ]);
-    expect(Arr.map(value.failed, ({ url }) => url)).toEqual([
+    expect(Array.map(value.failed, ({ url }) => url)).toEqual([
       `${friends}bad.vcf`,
       `${friends}empty.vcf`,
     ]);

@@ -4,9 +4,9 @@
  * writes back every line it read.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as ContentLine from "../src/ContentLine.ts";
@@ -30,19 +30,21 @@ const parsed = (text: string): VCalendar => {
 const canonical = (text: string): ReadonlyArray<string> => {
   const lines = ContentLine.parseAll(text);
   assert(Result.isSuccess(lines));
-  const [, keyed] = Arr.mapAccum(
+  const [, keyed] = Array.mapAccum(
     lines.success,
-    Arr.empty<string>(),
+    Array.empty<string>(),
     (path, line): readonly [ReadonlyArray<string>, string] => {
-      const key = `${Arr.join(path, "/")}|${Result.getOrElse(ContentLine.format(line), ({ message }) => message)}`;
+      const key = `${Array.join(path, "/")}|${Result.getOrElse(ContentLine.format(line), ({ message }) => message)}`;
       return line.name === "BEGIN"
-        ? [Arr.append(path, line.value), key]
+        ? [Array.append(path, line.value), key]
         : line.name === "END"
-          ? [Arr.dropRight(path, 1), key]
+          ? [Array.dropRight(path, 1), key]
           : [path, key];
     },
   );
-  return Arr.sort(keyed, (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0));
+  return Array.sort(keyed, (left: string, right: string) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
 };
 
 /** A calendar in the shape Google, Apple and Outlook exports take. */
@@ -167,8 +169,8 @@ describe("lossless round-trip", () => {
   });
 
   it.each(
-    R.toEntries(
-      R.filterMap(parseInputs, (text) =>
+    Record.toEntries(
+      Record.filterMap(parseInputs, (text) =>
         Result.isSuccess(parseResult(text)) ? Result.succeed(text) : Result.failVoid,
       ),
     ),
@@ -179,7 +181,7 @@ describe("lossless round-trip", () => {
 
   it("keeps untyped properties as read, in order, with parameters", () => {
     const event = parsed(realWorld).events?.[0];
-    expect(Arr.map(event?.extra ?? [], ({ name }) => name)).toEqual([
+    expect(Array.map(event?.extra ?? [], ({ name }) => name)).toEqual([
       "X-MICROSOFT-CDO-OWNERAPPTID",
       "X-APPLE-STRUCTURED-LOCATION",
     ]);

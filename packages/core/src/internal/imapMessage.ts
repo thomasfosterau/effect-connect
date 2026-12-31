@@ -1,11 +1,11 @@
 // A message's metadata from a FETCH response: its envelope, body structure and attributes (RFC 3501 §7.4.2).
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
-import * as Str from "effect/String";
+import * as Record from "effect/Record";
+import * as String from "effect/String";
 import { isAtom, isList, isLiteral, numberOf, type Value } from "./imapResponse.ts";
 import { decodeWords, type Parameters, parameter } from "./imapText.ts";
 
@@ -59,30 +59,32 @@ export type Structure = Part | Multipart;
 const itemsOf = (value: Option.Option<Value>): ReadonlyArray<Value> =>
   Option.match(value, {
     onNone: () => [],
-    onSome: (v) => (isList(v) ? v.items : []),
+    onSome: (innerValue) => (isList(innerValue) ? innerValue.items : []),
   });
 
 /** A string value; none for `NIL` and lists. */
 export const textOf = (value: Option.Option<Value>): Option.Option<string> =>
-  Option.flatMap(value, (v) => {
-    if (isList(v)) return Option.none();
-    if (isLiteral(v)) return Option.some(new TextDecoder().decode(v.bytes));
-    return isAtom(v) && Str.toUpperCase(v.text) === "NIL" ? Option.none() : Option.some(v.text);
+  Option.flatMap(value, (innerValue) => {
+    if (isList(innerValue)) return Option.none();
+    if (isLiteral(innerValue)) return Option.some(new TextDecoder().decode(innerValue.bytes));
+    return isAtom(innerValue) && String.toUpperCase(innerValue.text) === "NIL"
+      ? Option.none()
+      : Option.some(innerValue.text);
   });
 
 /** A list's strings. */
 export const textsOf = (value: Option.Option<Value>): ReadonlyArray<string> =>
-  Arr.getSomes(Arr.map(itemsOf(value), (item) => textOf(Option.some(item))));
+  Array.getSomes(Array.map(itemsOf(value), (item) => textOf(Option.some(item))));
 
 /** A list of alternating names and values, by upper-case name. */
 export const pairsOf = (value: Option.Option<Value>): HashMap.HashMap<string, Value> =>
   HashMap.fromIterable(
-    Arr.getSomes(
-      Arr.map(Arr.chunksOf(itemsOf(value), 2), ([name, item]) =>
+    Array.getSomes(
+      Array.map(Array.chunksOf(itemsOf(value), 2), ([name, item]) =>
         Option.flatMap(textOf(Option.fromUndefinedOr(name)), (key) =>
           Option.map(
             Option.fromUndefinedOr(item),
-            (present) => [Str.toUpperCase(key), present] as const,
+            (present) => [String.toUpperCase(key), present] as const,
           ),
         ),
       ),
@@ -91,13 +93,13 @@ export const pairsOf = (value: Option.Option<Value>): HashMap.HashMap<string, Va
 
 /** Addresses; the markers around a group have no host, and are left out. */
 const addressesOf = (value: Option.Option<Value>): ReadonlyArray<Address> =>
-  Arr.getSomes(
-    Arr.map(itemsOf(value), (item) => {
+  Array.getSomes(
+    Array.map(itemsOf(value), (item) => {
       const fields = itemsOf(Option.some(item));
       return Option.map(
-        Option.all([textOf(Arr.get(fields, 2)), textOf(Arr.get(fields, 3))]),
+        Option.all([textOf(Array.get(fields, 2)), textOf(Array.get(fields, 3))]),
         ([local, host]) => ({
-          name: Option.map(textOf(Arr.get(fields, 0)), decodeWords),
+          name: Option.map(textOf(Array.get(fields, 0)), decodeWords),
           email: `${local}@${host}`,
         }),
       );
@@ -106,8 +108,8 @@ const addressesOf = (value: Option.Option<Value>): ReadonlyArray<Address> =>
 
 export const envelopeOf = (value: Option.Option<Value>): Envelope => {
   const fields = itemsOf(value);
-  const text = (index: number) => textOf(Arr.get(fields, index));
-  const addresses = (index: number) => addressesOf(Arr.get(fields, index));
+  const text = (index: number) => textOf(Array.get(fields, index));
+  const addresses = (index: number) => addressesOf(Array.get(fields, index));
   return {
     date: text(0),
     subject: Option.map(text(1), decodeWords),
@@ -123,13 +125,13 @@ export const envelopeOf = (value: Option.Option<Value>): Envelope => {
 };
 
 const lowerText = (value: Option.Option<Value>): Option.Option<string> =>
-  Option.map(textOf(value), Str.toLowerCase);
+  Option.map(textOf(value), String.toLowerCase);
 
 const parametersOf = (value: Option.Option<Value>): Parameters =>
-  R.fromEntries(
-    Arr.getSomes(
-      Arr.map(HashMap.toEntries(pairsOf(value)), ([name, item]) =>
-        Option.map(textOf(Option.some(item)), (text) => [Str.toLowerCase(name), text] as const),
+  Record.fromEntries(
+    Array.getSomes(
+      Array.map(HashMap.toEntries(pairsOf(value)), ([name, item]) =>
+        Option.map(textOf(Option.some(item)), (text) => [String.toLowerCase(name), text] as const),
       ),
     ),
   );
@@ -138,29 +140,30 @@ const parametersOf = (value: Option.Option<Value>): Parameters =>
 const ownFields = (type: string): number =>
   type === "message/rfc822" || type === "message/global"
     ? 3
-    : Str.startsWith("text/")(type)
+    : String.startsWith("text/")(type)
       ? 1
       : 0;
 
 const partOf = (fields: ReadonlyArray<Value>, section: string): Option.Option<Part> =>
   Option.map(
-    Option.all([lowerText(Arr.get(fields, 0)), lowerText(Arr.get(fields, 1))]),
+    Option.all([lowerText(Array.get(fields, 0)), lowerText(Array.get(fields, 1))]),
     ([main, sub]) => {
       const type = `${main}/${sub}`;
-      const parameters = parametersOf(Arr.get(fields, 2));
+      const parameters = parametersOf(Array.get(fields, 2));
       // The extension data starts with the MD5, then the disposition.
-      const disposition = itemsOf(Arr.get(fields, 8 + ownFields(type)));
+      const disposition = itemsOf(Array.get(fields, 8 + ownFields(type)));
       return {
         _tag: "Part",
         section,
         type,
         parameters,
-        contentId: textOf(Arr.get(fields, 3)),
-        encoding: Option.getOrElse(lowerText(Arr.get(fields, 5)), () => "7bit"),
-        size: Option.getOrElse(numberOf(Arr.get(fields, 6)), () => 0),
-        disposition: lowerText(Arr.get(disposition, 0)),
-        filename: Option.orElse(parameter(parametersOf(Arr.get(disposition, 1)), "filename"), () =>
-          parameter(parameters, "name"),
+        contentId: textOf(Array.get(fields, 3)),
+        encoding: Option.getOrElse(lowerText(Array.get(fields, 5)), () => "7bit"),
+        size: Option.getOrElse(numberOf(Array.get(fields, 6)), () => 0),
+        disposition: lowerText(Array.get(disposition, 0)),
+        filename: Option.orElse(
+          parameter(parametersOf(Array.get(disposition, 1)), "filename"),
+          () => parameter(parameters, "name"),
         ),
       };
     },
@@ -169,28 +172,30 @@ const partOf = (fields: ReadonlyArray<Value>, section: string): Option.Option<Pa
 /** The structure at `path`: none unless every part is one. */
 const structureAt = (value: Value, path: ReadonlyArray<number>): Option.Option<Structure> => {
   const fields = itemsOf(Option.some(value));
-  const children = Arr.takeWhile(fields, isList);
-  if (!Arr.isReadonlyArrayNonEmpty(children))
+  const children = Array.takeWhile(fields, isList);
+  if (!Array.isReadonlyArrayNonEmpty(children))
     return partOf(
       fields,
-      Arr.isReadonlyArrayNonEmpty(path) ? Arr.join(Arr.map(path, String), ".") : "1",
+      Array.isReadonlyArrayNonEmpty(path)
+        ? Array.join(Array.map(path, globalThis.String), ".")
+        : "1",
     );
   return Option.map(
-    Option.all(Arr.map(children, (child, index) => structureAt(child, [...path, index + 1]))),
+    Option.all(Array.map(children, (child, index) => structureAt(child, [...path, index + 1]))),
     (parts) => ({
       _tag: "Multipart",
-      type: `multipart/${Option.getOrElse(lowerText(Arr.get(fields, children.length)), () => "mixed")}`,
+      type: `multipart/${Option.getOrElse(lowerText(Array.get(fields, children.length)), () => "mixed")}`,
       parts,
     }),
   );
 };
 
 export const structureOf = (value: Option.Option<Value>): Option.Option<Structure> =>
-  Option.flatMap(value, (v) => structureAt(v, []));
+  Option.flatMap(value, (innerValue) => structureAt(innerValue, []));
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const pad = (value: number, width = 2): string => String(value).padStart(width, "0");
+const pad = (value: number, width = 2): string => globalThis.String(value).padStart(width, "0");
 
 /** `05-Dec-2026`, the day in UTC. */
 export const printDay = (date: DateTime.DateTime): string => {
@@ -211,7 +216,10 @@ export const dateOf = (value: Option.Option<Value>): Option.Option<DateTime.Utc>
   Option.flatMap(textOf(value), (text) =>
     Option.flatMap(Option.fromNullishOr(InternalDate.exec(text)), (match) => {
       const [, day = "", name = "", year = "", time = "", hours = "", minutes = ""] = match;
-      const month = Arr.findFirstIndex(MONTHS, (m) => Str.toLowerCase(m) === Str.toLowerCase(name));
+      const month = Array.findFirstIndex(
+        MONTHS,
+        (message) => String.toLowerCase(message) === String.toLowerCase(name),
+      );
       return Option.flatMap(month, (index) =>
         Option.map(
           DateTime.make(

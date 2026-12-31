@@ -8,11 +8,11 @@
  * @since 0.4.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { EmailMessage, type EmailProviderTemplate } from "./Email.ts";
 import { document, html, preheader, type Direction, type Html } from "./EmailHtml.ts";
@@ -52,11 +52,11 @@ const rtlScripts: ReadonlyArray<string> = [
 const textDirection = (tag: string): Direction =>
   Option.match(Option.fromNullishOr(new Intl.Locale(tag).maximize().script), {
     onNone: () => "ltr",
-    onSome: (script) => (Arr.contains(rtlScripts, script) ? "rtl" : "ltr"),
+    onSome: (script) => (Array.contains(rtlScripts, script) ? "rtl" : "ltr"),
   });
 
 const canonical = (tag: string): Option.Option<string> =>
-  Option.flatMap(Option.liftThrowable(Intl.getCanonicalLocales)(tag), Arr.head);
+  Option.flatMap(Option.liftThrowable(Intl.getCanonicalLocales)(tag), Array.head);
 
 /**
  * Resolve a BCP 47 tag into a {@link Locale}, canonicalising it (`en-au` →
@@ -83,16 +83,16 @@ export const locale = (tag: string): Option.Option<Locale> =>
 
 /** One subtag shorter, skipping a singleton (`x`, `u`, …) left at the end. */
 const truncate = (subtags: ReadonlyArray<string>): ReadonlyArray<string> => {
-  const shorter = Arr.dropRight(subtags, 1);
-  return Option.exists(Arr.last(shorter), (last) => last.length === 1)
-    ? Arr.dropRight(shorter, 1)
+  const shorter = Array.dropRight(subtags, 1);
+  return Option.exists(Array.last(shorter), (last) => last.length === 1)
+    ? Array.dropRight(shorter, 1)
     : shorter;
 };
 
 /** `fr-Latn-CA` → `fr-latn-ca`, `fr-latn`, `fr`. */
 const candidates = (tag: string): ReadonlyArray<string> =>
-  Arr.unfold(tag.toLowerCase().split("-"), (subtags: ReadonlyArray<string>) =>
-    Arr.isReadonlyArrayNonEmpty(subtags)
+  Array.unfold(tag.toLowerCase().split("-"), (subtags: ReadonlyArray<string>) =>
+    Array.isReadonlyArrayNonEmpty(subtags)
       ? Option.some([subtags.join("-"), truncate(subtags)] as const)
       : Option.none(),
   );
@@ -121,11 +121,11 @@ export const lookup = (
   const keyed = supported.map(
     (tag) => [Option.getOrElse(canonical(tag), () => tag).toLowerCase(), tag] as const,
   );
-  return Arr.findFirst(
-    Arr.flatMap(Arr.getSomes(requested.map(canonical)), candidates),
+  return Array.findFirst(
+    Array.flatMap(Array.getSomes(requested.map(canonical)), candidates),
     (candidate) =>
       Option.map(
-        Arr.findFirst(keyed, ([key]) => key === candidate),
+        Array.findFirst(keyed, ([key]) => key === candidate),
         ([, tag]) => tag,
       ),
   );
@@ -195,7 +195,7 @@ export const fromRenderer = <S extends Schema.Top, E = never, R = never>(
     [TypeId]: TypeId,
     data: options.data,
     locales,
-    defaultLocale: options.defaultLocale ?? Option.getOrElse(Arr.head(locales), () => "en"),
+    defaultLocale: options.defaultLocale ?? Option.getOrElse(Array.head(locales), () => "en"),
     renderWith: options.render,
   };
 };
@@ -314,24 +314,25 @@ export function make<S extends Schema.Top, M, E, R>(
   options: MakeOptions<S, M | NoMessages, E, R>,
 ): EmailTemplate<S, E, R> {
   const messages = Option.fromNullishOr(options.messages);
-  const locales = Option.match(messages, { onNone: () => [], onSome: R.keys });
+  const locales = Option.match(messages, { onNone: () => [], onSome: Record.keys });
   return fromRenderer({
     data: options.data,
     locales,
-    defaultLocale: options.defaultLocale ?? Option.getOrElse(Arr.head(locales), () => "en"),
+    defaultLocale: options.defaultLocale ?? Option.getOrElse(Array.head(locales), () => "en"),
     render: (data, target) =>
       Effect.gen(function* () {
-        const t = yield* Option.match(messages, {
+        const match = yield* Option.match(messages, {
           onNone: () => Effect.succeed(noMessages),
           onSome: (byLocale) =>
-            Effect.fromOption(R.get(byLocale, target.tag)).pipe(
+            Effect.fromOption(Record.get(byLocale, target.tag)).pipe(
               Effect.mapError(() => missingLocale(target.tag, locales)),
             ),
         });
-        const context: RenderContext<M | NoMessages> = { locale: target, t };
+        const context: RenderContext<M | NoMessages> = { locale: target, t: match };
         const subject = options.subject(data, context);
         const rendered = options.html(data, context);
         const body: Html = Effect.isEffect(rendered) ? yield* rendered : rendered;
+
         const hidden = Option.map(Option.fromNullishOr(options.preheader), (preview) =>
           preheader(preview(data, context)),
         );
@@ -362,13 +363,15 @@ export const localised = <K extends string, S extends Schema.Top, E, R>(
   templates: { readonly [locale in K]: EmailTemplate<S, E, R> },
   options: { readonly defaultLocale: NoInfer<K> },
 ): EmailTemplate<S, E, R> => {
-  const locales = R.keys(templates);
+  const locales = Record.keys(templates);
   return fromRenderer({
     data: templates[options.defaultLocale].data,
     locales,
     defaultLocale: options.defaultLocale,
     render: (data, target) =>
-      Effect.fromOption(Arr.findFirst(R.toEntries(templates), ([key]) => key === target.tag)).pipe(
+      Effect.fromOption(
+        Array.findFirst(Record.toEntries(templates), ([key]) => key === target.tag),
+      ).pipe(
         Effect.mapError(() => missingLocale(target.tag, locales)),
         Effect.flatMap(([, template]) => template.renderWith(data, target)),
       ),
@@ -395,11 +398,11 @@ const negotiate = (
   template: Negotiable,
   requested: ReadonlyArray<string>,
 ): Effect.Effect<Locale, EmailTemplateError> => {
-  const chosen = Arr.match(template.locales, {
+  const chosen = Array.match(template.locales, {
     // Any locale: the first well-formed one asked for, else the default.
     onEmpty: () =>
       Option.orElse(
-        Arr.findFirst(Arr.map(requested, locale), Option.isSome).pipe(Option.flatten),
+        Array.findFirst(Array.map(requested, locale), Option.isSome).pipe(Option.flatten),
         () => locale(template.defaultLocale),
       ),
     // The template's own keys, so a renderer can index by `tag`.
@@ -445,7 +448,7 @@ export const render = <S extends Schema.Top, E, R>(
 ): Effect.Effect<EmailContent, E | EmailTemplateError, R | S["DecodingServices"]> =>
   Effect.gen(function* () {
     const decoded = yield* decodeData(template.data, data);
-    const resolved = yield* negotiate(template, Arr.ensure(options.locale ?? []));
+    const resolved = yield* negotiate(template, Array.ensure(options.locale ?? []));
     return yield* template.renderWith(decoded, resolved);
   });
 
@@ -531,18 +534,18 @@ export interface ProviderOptions<S extends Schema.Top> {
 export const provider = <S extends Schema.Top>(
   options: ProviderOptions<S>,
 ): ProviderTemplate<S> => {
-  const ids = P.isString(options.id) ? Option.none() : Option.some(options.id);
-  const locales = Option.match(ids, { onNone: () => [], onSome: R.keys });
+  const ids = Predicate.isString(options.id) ? Option.none() : Option.some(options.id);
+  const locales = Option.match(ids, { onNone: () => [], onSome: Record.keys });
   const idFor = (tag: string): string =>
     Option.match(ids, {
-      onNone: () => (P.isString(options.id) ? options.id : ""),
-      onSome: (byLocale) => Option.getOrElse(R.get(byLocale, tag), () => ""),
+      onNone: () => (Predicate.isString(options.id) ? options.id : ""),
+      onSome: (byLocale) => Option.getOrElse(Record.get(byLocale, tag), () => ""),
     });
   return {
     [ProviderTypeId]: ProviderTypeId,
     data: options.data,
     locales,
-    defaultLocale: options.defaultLocale ?? Option.getOrElse(Arr.head(locales), () => "en"),
+    defaultLocale: options.defaultLocale ?? Option.getOrElse(Array.head(locales), () => "en"),
     referenceWith: (data, target) => {
       const context = { locale: target };
       const id = idFor(target.tag);
@@ -559,7 +562,7 @@ export const provider = <S extends Schema.Top>(
 
 const isProviderTemplate = <S extends Schema.Top, E, R>(
   template: EmailTemplate<S, E, R> | ProviderTemplate<S>,
-): template is ProviderTemplate<S> => P.hasProperty(template, ProviderTypeId);
+): template is ProviderTemplate<S> => Predicate.hasProperty(template, ProviderTypeId);
 
 /**
  * Everything of an `EmailMessage` but what a template renders, plus the
@@ -615,7 +618,7 @@ export const toMessage = <S extends Schema.Top, E = never, R = never>(
   envelope: Envelope,
 ): Effect.Effect<EmailMessage, E | EmailTemplateError, R | S["DecodingServices"]> => {
   const { locale: requested, ...address } = envelope;
-  const locales = Arr.ensure(requested ?? []);
+  const locales = Array.ensure(requested ?? []);
   if (isProviderTemplate(template)) {
     return Effect.gen(function* () {
       const decoded = yield* decodeData(template.data, data);

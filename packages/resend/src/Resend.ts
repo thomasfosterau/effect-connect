@@ -10,7 +10,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import { identity } from "effect/Function";
@@ -158,11 +158,11 @@ export const formatAddress: (recipient: Recipient) => string = Email.formatAddre
  */
 export const toResendPayload = (message: EmailMessage): ResendSendPayload => ({
   from: formatAddress(message.from),
-  to: Arr.map(message.to, formatAddress),
+  to: Array.map(message.to, formatAddress),
   cc: message.cc?.map(formatAddress),
   bcc: message.bcc?.map(formatAddress),
   reply_to: Option.fromUndefinedOr(message.replyTo).pipe(
-    Option.map((replyTo) => Arr.of(formatAddress(replyTo))),
+    Option.map((replyTo) => Array.of(formatAddress(replyTo))),
     Option.getOrUndefined,
   ),
   subject: message.subject,
@@ -307,6 +307,7 @@ export const layerEmailService: Layer.Layer<
           : Option.some(yield* Email.fitIdempotencyKey(message.idempotencyKey)),
         1,
       );
+
       const result: EmailSendResult = { id: Option.some(id) };
       return result;
     });
@@ -314,29 +315,30 @@ export const layerEmailService: Layer.Layer<
     const sendBatch = Effect.fn("Resend.sendBatch")(function* (
       messages: ReadonlyArray<EmailMessage>,
     ) {
-      if (!Arr.isReadonlyArrayNonEmpty(messages)) {
+      if (!Array.isReadonlyArrayNonEmpty(messages)) {
         const none: ReadonlyArray<EmailSendResult> = [];
         return none;
       }
-      const keys = Arr.flatMapNullishOr(messages, (message) => message.idempotencyKey);
-      if (Arr.isReadonlyArrayNonEmpty(keys) && keys.length !== messages.length) {
+      const keys = Array.flatMapNullishOr(messages, (message) => message.idempotencyKey);
+      if (Array.isReadonlyArrayNonEmpty(keys) && keys.length !== messages.length) {
         yield* record("rejected", messages.length);
         return yield* failure(
           "Resend keys a whole batch, so every message in it needs an idempotencyKey, or none may have one",
           new Refused(),
         );
       }
-      const batchKey = Arr.isReadonlyArrayNonEmpty(keys)
+      const batchKey = Array.isReadonlyArrayNonEmpty(keys)
         ? Option.some(yield* Email.batchIdempotencyKey(keys))
         : Option.none();
       const { data } = yield* post(
         "/emails/batch",
-        Arr.map(messages, toResendPayload),
+        Array.map(messages, toResendPayload),
         BatchResponse,
         batchKey,
         messages.length,
       );
-      return Arr.map(data, (entry): EmailSendResult => ({ id: Option.some(entry.id) }));
+
+      return Array.map(data, (entry): EmailSendResult => ({ id: Option.some(entry.id) }));
     });
 
     return { send, sendBatch };

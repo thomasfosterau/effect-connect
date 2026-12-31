@@ -3,7 +3,7 @@
  * same lines as the root parser.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as Calendar from "../src/Calendar.ts";
@@ -11,7 +11,7 @@ import { parseResult } from "../src/Parser.ts";
 import { runOutcome, runTest } from "./helpers/effect.ts";
 
 const calendarText = (...lines: ReadonlyArray<string>) =>
-  Arr.join(
+  Array.join(
     ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Test//EN", ...lines, "END:VCALENDAR", ""],
     "\r\n",
   );

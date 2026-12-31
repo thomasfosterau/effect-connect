@@ -22,7 +22,7 @@ catalog:
   # pins oxlint and tsrs) move together. Check the `components` table in
   # node_modules/@effect/tsgo/dist/effect-tsgo.cjs before bumping any of them.
   "@effect/tsgo": 0.80.0
-  "@enfect/oxlint": 0.10.0
+  "@enfect/oxlint": 0.15.0
   "@types/node": ^26.6.11
   # Must equal the vitest vite-plus depends on.
   "@vitest/coverage-istanbul": 5.1.2

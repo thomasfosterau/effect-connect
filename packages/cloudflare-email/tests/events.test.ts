@@ -1,7 +1,7 @@
 // Fixtures follow the payloads in Cloudflare's event subscription reference.
 
 import { assert, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -70,7 +70,7 @@ layer(Layer.empty)("decodeEvent", (it) => {
         decodeEvent,
         { concurrency: 1 },
       );
-      assert.deepStrictEqual(Arr.getSomes(decoded), [
+      assert.deepStrictEqual(Array.getSomes(decoded), [
         { _tag: "Delivered", providerMessageId, at },
         {
           _tag: "Bounced",
@@ -130,7 +130,7 @@ layer(Layer.empty)("decodeEvent", (it) => {
           ],
         });
         assert.deepStrictEqual(
-          events.map((e) => e._tag),
+          events.map((entry) => entry._tag),
           ["Delivered", "Complained"],
         );
         const malformed = yield* Effect.exit(decodeEvents({ messages: [{ body: { type: "x" } }] }));

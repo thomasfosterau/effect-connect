@@ -8,19 +8,19 @@
  * @module DavStore
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 
 /**
@@ -284,10 +284,10 @@ export interface Store {
  * @since 0.14.0
  */
 export const normalizePath = (path: string): Option.Option<string> => {
-  const segments = Arr.filter(Str.split(path, "/"), Str.isNonEmpty);
-  return Arr.some(segments, (segment) => segment === "." || segment === "..")
+  const segments = Array.filter(String.split(path, "/"), String.isNonEmpty);
+  return Array.some(segments, (segment) => segment === "." || segment === "..")
     ? Option.none()
-    : Option.some(`/${Arr.join(segments, "/")}`);
+    : Option.some(`/${Array.join(segments, "/")}`);
 };
 
 /**
@@ -304,7 +304,7 @@ export const parentOf = (path: string): Option.Option<string> =>
  * @since 0.14.0
  */
 export const isWithin = (path: string, ancestor: string): boolean =>
-  path === ancestor || ancestor === "/" || Str.startsWith(`${ancestor}/`)(path);
+  path === ancestor || ancestor === "/" || String.startsWith(`${ancestor}/`)(path);
 
 /**
  * Whether a lock applies to `path`.
@@ -373,26 +373,27 @@ const byPath = Order.mapInput(Order.String, (entry: { readonly path: string }) =
 const nodeAt = (state: State, path: string) => HashMap.get(state.nodes, path);
 
 const subtree = (state: State, root: string) =>
-  Arr.filter(Arr.fromIterable(state.nodes), ([path]) => isWithin(path, root));
+  Array.filter(Array.fromIterable(state.nodes), ([path]) => isWithin(path, root));
 
 /** `state` with `paths` logged as changed, and its sequence moved on. */
 const logged = (state: State, paths: ReadonlyArray<string>): State =>
-  Arr.reduce(paths, state, (current, path) => ({
+  Array.reduce(paths, state, (current, path) => ({
     ...current,
     seq: current.seq + 1,
-    log: Arr.append(current.log, { seq: current.seq + 1, path }),
+    log: Array.append(current.log, { seq: current.seq + 1, path }),
   }));
 
 const withoutSubtree = (state: State, root: string): State => ({
   ...state,
   nodes: HashMap.filter(state.nodes, (_, path) => !isWithin(path, root)),
-  locks: Arr.filter(state.locks, (lock) => !isWithin(lock.root, root)),
+  locks: Array.filter(state.locks, (lock) => !isWithin(lock.root, root)),
 });
 
-const etagFor = (seq: number) => `"${String(seq)}"`;
+const etagFor = (seq: number) => `"${globalThis.String(seq)}"`;
 
 const guardMatch = (path: string, node: Option.Option<Node>, ifMatch: Option.Option<string>) =>
-  Option.isSome(ifMatch) && !Option.exists(node, (n) => bare(n.etag) === bare(ifMatch.value))
+  Option.isSome(ifMatch) &&
+  !Option.exists(node, (value) => bare(value.etag) === bare(ifMatch.value))
     ? fail("PreconditionFailed", path, `${path} does not match the entity tag`)
     : Effect.void;
 
@@ -411,13 +412,13 @@ const requireNode = (state: State, path: string) =>
   );
 
 const live = (state: State, now: DateTime.Utc) =>
-  Arr.filter(state.locks, (lock) => DateTime.isLessThan(now, lock.expires));
+  Array.filter(state.locks, (lock) => DateTime.isLessThan(now, lock.expires));
 
-const overlaps = (a: Lock, b: Lock) => covers(a, b.root) || covers(b, a.root);
+const overlaps = (left: Lock, right: Lock) => covers(left, right.root) || covers(right, left.root);
 
 const parseToken = (token: string) =>
-  Str.startsWith(TOKEN_PREFIX)(token)
-    ? Num.parse(token.slice(TOKEN_PREFIX.length))
+  String.startsWith(TOKEN_PREFIX)(token)
+    ? Number.parse(token.slice(TOKEN_PREFIX.length))
     : Option.none<number>();
 
 const inScope = (path: string, collection: string, depth: "1" | "infinity") =>
@@ -453,7 +454,7 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
   /** Runs `f` on the state, atomically, with `path` normalised. */
   const update = <A>(
     path: string,
-    f: (
+    transform: (
       state: State,
       path: string,
       now: DateTime.Utc,
@@ -461,14 +462,17 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
   ) =>
     Effect.flatMap(normalized(path), (at) =>
       Effect.flatMap(DateTime.now, (now) =>
-        SynchronizedRef.modifyEffect(ref, (state) => f(state, at, now)),
+        SynchronizedRef.modifyEffect(ref, (state) => transform(state, at, now)),
       ),
     );
 
   const view = <A>(
     path: string,
-    f: (state: State, path: string) => Effect.Effect<A, DavStoreError>,
-  ) => Effect.flatMap(normalized(path), (at) => Effect.flatMap(current, (state) => f(state, at)));
+    transform: (state: State, path: string) => Effect.Effect<A, DavStoreError>,
+  ) =>
+    Effect.flatMap(normalized(path), (at) =>
+      Effect.flatMap(current, (state) => transform(state, at)),
+    );
 
   const stat = (path: string) =>
     view(path, (state, at) => Effect.map(requireNode(state, at), (node) => entryOf(at, node)));
@@ -478,9 +482,9 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
       Effect.flatMap(requireNode(state, at), (node) =>
         node.collection
           ? Effect.succeed(
-              Arr.sort(
-                Arr.map(
-                  Arr.filter(Arr.fromIterable(state.nodes), ([member]) =>
+              Array.sort(
+                Array.map(
+                  Array.filter(Array.fromIterable(state.nodes), ([member]) =>
                     Option.contains(parentOf(member), at),
                   ),
                   ([member, child]) => entryOf(member, child),
@@ -517,19 +521,23 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
             return yield* fail("PreconditionFailed", at, `${at} already exists`);
           }
           yield* guardMatch(at, existing, Option.fromUndefinedOr(options?.ifMatch));
+
           const next = logged(state, [at]);
           const node: Node = {
             collection: false,
             body: bytes,
             contentType: Option.orElse(Option.fromUndefinedOr(options?.contentType), () =>
-              Option.flatMap(existing, (n) => n.contentType),
+              Option.flatMap(existing, (value) => value.contentType),
             ),
             etag: etagFor(next.seq),
-            created: Option.match(existing, { onNone: () => now, onSome: (n) => n.created }),
+            created: Option.match(existing, {
+              onNone: () => now,
+              onSome: (value) => value.created,
+            }),
             modified: now,
             properties: Option.match(existing, {
               onNone: () => HashMap.empty(),
-              onSome: (n) => n.properties,
+              onSome: (value) => value.properties,
             }),
           };
           return [
@@ -547,6 +555,7 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
           return yield* fail("AlreadyExists", at, `${at} already exists`);
         }
         yield* requireParent(state, at);
+
         const next = logged(state, [at]);
         const node: Node = {
           ...root,
@@ -564,7 +573,8 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
         if (at === "/") return yield* fail("Conflict", at, "The root can't be removed");
         const node = yield* requireNode(state, at);
         yield* guardMatch(at, Option.some(node), Option.fromUndefinedOr(options?.ifMatch));
-        const gone = Arr.map(subtree(state, at), ([member]) => member);
+
+        const gone = Array.map(subtree(state, at), ([member]) => member);
         return [undefined, logged(withoutSubtree(state, at), gone)] as const;
       }),
     );
@@ -596,18 +606,18 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
               ? [[source, node] as const]
               : subtree(state, source);
           const cleared = withoutSubtree(state, target);
-          const placed = Arr.map(
+          const placed = Array.map(
             members,
             ([path, member]) => [`${target}${path.slice(source.length)}`, member] as const,
           );
           const base = logged(
             options.move ? withoutSubtree(cleared, source) : cleared,
-            Arr.appendAll(
-              Arr.map(placed, ([path]) => path),
-              options.move ? Arr.map(members, ([path]) => path) : [],
+            Array.appendAll(
+              Array.map(placed, ([path]) => path),
+              options.move ? Array.map(members, ([path]) => path) : [],
             ),
           );
-          const nodes = Arr.reduce(placed, base.nodes, (acc, [path, member]) =>
+          const nodes = Array.reduce(placed, base.nodes, (acc, [path, member]) =>
             HashMap.set(acc, path, {
               ...member,
               etag: options.move ? member.etag : etagFor(base.seq),
@@ -616,6 +626,7 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
             }),
           );
           const entry = yield* requireNode({ ...base, nodes }, target);
+
           return [
             { entry: entryOf(target, entry), created: !existed },
             { ...base, nodes },
@@ -627,7 +638,7 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
   const properties = (path: string) =>
     view(path, (state, at) =>
       Effect.map(requireNode(state, at), (node) =>
-        Arr.sort(Arr.fromIterable(HashMap.values(node.properties)), byKey),
+        Array.sort(Array.fromIterable(HashMap.values(node.properties)), byKey),
       ),
     );
 
@@ -640,10 +651,10 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
   ) =>
     update(path, (state, at) =>
       Effect.map(requireNode(state, at), (node) => {
-        const removed = Arr.reduce(change.remove ?? [], node.properties, (acc, key) =>
+        const removed = Array.reduce(change.remove ?? [], node.properties, (acc, key) =>
           HashMap.remove(acc, keyOf(key)),
         );
-        const kept = Arr.reduce(change.set ?? [], removed, (acc, property) =>
+        const kept = Array.reduce(change.set ?? [], removed, (acc, property) =>
           HashMap.set(acc, keyOf(property), property),
         );
         const next = logged(state, [at]);
@@ -669,7 +680,7 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
               owner: Option.fromUndefinedOr(request.owner),
               expires: DateTime.addDuration(now, request.timeout),
             };
-            const clash = Arr.some(
+            const clash = Array.some(
               active,
               (held) =>
                 overlaps(held, wanted) &&
@@ -678,6 +689,7 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
             if (clash) return yield* fail("LockConflict", at, `${at} is already locked`);
             const missing = !HashMap.has(state.nodes, at);
             if (missing) yield* requireParent(state, at);
+
             const next = missing ? logged(state, [at]) : state;
             const nodes = missing
               ? HashMap.set(next.nodes, at, {
@@ -688,14 +700,14 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
                   modified: now,
                 })
               : next.nodes;
-            return [wanted, { ...next, nodes, locks: Arr.append(active, wanted) }] as const;
+            return [wanted, { ...next, nodes, locks: Array.append(active, wanted) }] as const;
           }),
         ),
     );
 
   const findLock = (state: State, at: string, token: string, now: DateTime.Utc) =>
     Effect.fromOption(
-      Arr.findFirst(live(state, now), (held) => held.token === token && covers(held, at)),
+      Array.findFirst(live(state, now), (held) => held.token === token && covers(held, at)),
       () => new DavStoreError({ reason: "NotFound", path: at, message: `No such lock on ${at}` }),
     );
 
@@ -707,7 +719,7 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
           renewed,
           {
             ...state,
-            locks: Arr.map(live(state, now), (l) => (l.token === token ? renewed : l)),
+            locks: Array.map(live(state, now), (item) => (item.token === token ? renewed : item)),
           },
         ] as const;
       }),
@@ -720,7 +732,10 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
         () =>
           [
             undefined,
-            { ...state, locks: Arr.filter(live(state, now), (l) => l.token !== token) },
+            {
+              ...state,
+              locks: Array.filter(live(state, now), (candidate) => candidate.token !== token),
+            },
           ] as const,
       ),
     );
@@ -728,7 +743,7 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
   const lockQuery = (path: string, keep: (lock: Lock, at: string) => boolean) =>
     Effect.flatMap(normalized(path), (at) =>
       Effect.zipWith(DateTime.now, current, (now, state) =>
-        Arr.filter(live(state, now), (l) => keep(l, at)),
+        Array.filter(live(state, now), (candidate) => keep(candidate, at)),
       ),
     );
 
@@ -736,7 +751,7 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
     view(path, (state, at) =>
       Effect.flatMap(requireNode(state, at), (node) =>
         node.collection
-          ? Effect.succeed(`${TOKEN_PREFIX}${String(state.seq)}`)
+          ? Effect.succeed(`${TOKEN_PREFIX}${globalThis.String(state.seq)}`)
           : fail("NotACollection", at, `${at} is not a collection`),
       ),
     );
@@ -763,36 +778,37 @@ export const makeMemory = Effect.fn("DavStore.makeMemory")(function* (): Effect.
                 }),
             ),
         });
+
         const depth = options?.depth ?? "1";
-        const recent = Arr.filter(
+        const recent = Array.filter(
           state.log,
           (change) => change.seq > start && inScope(change.path, at, depth),
         );
-        const latest = Arr.reverse(
-          Arr.dedupeWith(Arr.reverse(recent), (a, b) => a.path === b.path),
+        const latest = Array.reverse(
+          Array.dedupeWith(Array.reverse(recent), (left, right) => left.path === right.path),
         );
         const limit = Math.max(1, options?.limit ?? latest.length);
-        const page = Arr.take(latest, limit);
+        const page = Array.take(latest, limit);
         const truncated = page.length < latest.length;
         const reached = truncated
           ? Option.getOrElse(
-              Option.map(Arr.last(page), (change) => change.seq),
+              Option.map(Array.last(page), (change) => change.seq),
               () => start,
             )
           : state.seq;
-        const now = Arr.map(page, (change) =>
-          Option.map(nodeAt(state, change.path), (n) => entryOf(change.path, n)),
+        const now = Array.map(page, (change) =>
+          Option.map(nodeAt(state, change.path), (value) => entryOf(change.path, value)),
         );
         return {
-          changed: Arr.getSomes(now),
-          removed: Arr.getSomes(
-            Arr.map(page, (change) =>
+          changed: Array.getSomes(now),
+          removed: Array.getSomes(
+            Array.map(page, (change) =>
               HashMap.has(state.nodes, change.path) || Option.isNone(from)
                 ? Option.none()
                 : Option.some(change.path),
             ),
           ),
-          token: `${TOKEN_PREFIX}${String(reached)}`,
+          token: `${TOKEN_PREFIX}${globalThis.String(reached)}`,
           truncated,
         };
       }),

@@ -5,7 +5,7 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as ContentLine from "../ContentLine.ts";
@@ -43,11 +43,11 @@ const complete = (pending: Pending, chunk: string): readonly [Pending, Option.Op
   const segments = `${pending.atLineStart ? "\n" : ""}${chunk}`.split("\n");
   const atLineStart = chunk === "" ? pending.atLineStart : chunk.endsWith("\n");
   return Option.match(
-    Arr.findLastIndex(segments, (segment, index) => index > 0 && startsLine(segment)),
+    Array.findLastIndex(segments, (segment, index) => index > 0 && startsLine(segment)),
     {
       onNone: () => [{ ...pending, text: pending.text + chunk, atLineStart }, Option.none()],
       onSome: (index) => {
-        const rest = Arr.join(Arr.drop(segments, index), "\n");
+        const rest = Array.join(Array.drop(segments, index), "\n");
         const text = pending.text + chunk.slice(0, chunk.length - rest.length);
         const newlines = pending.newlines + text.split("\n").length - 1;
         return [

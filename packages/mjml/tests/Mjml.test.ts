@@ -14,14 +14,14 @@ const Greeting = template({
     en: { subject: "Welcome", start: "Get started" },
     he: { subject: "ברוכים הבאים", start: "התחילו" },
   },
-  subject: (_, { t }) => t.subject,
-  mjml: ({ name, url }, { t }) =>
+  subject: (_, { t: target }) => target.subject,
+  mjml: ({ name, url }, { t: target }) =>
     html` <mjml>
       <mj-body>
         <mj-section>
           <mj-column>
-            <mj-text>${t.subject}, ${name}</mj-text>
-            <mj-button href="${EmailHtml.url(url)}">${t.start}</mj-button>
+            <mj-text>${target.subject}, ${name}</mj-text>
+            <mj-button href="${EmailHtml.url(url)}">${target.start}</mj-button>
           </mj-column>
         </mj-section>
       </mj-body>

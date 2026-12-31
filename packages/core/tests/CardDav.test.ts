@@ -129,13 +129,18 @@ describe("CardDav", () => {
             limit: 10,
           }),
         );
-        expect(objects.map((o) => [o.path, Result.isSuccess(o.card)])).toEqual([
+        expect(
+          objects.map((addressObject) => [
+            addressObject.path,
+            Result.isSuccess(addressObject.card),
+          ]),
+        ).toEqual([
           ["books/ada/default/a.vcf", true],
           ["books/ada/default/b.vcf", false],
         ]);
         expect(
-          Option.flatMap(Option.fromNullishOr(objects[0]), (o) =>
-            Option.flatMap(Result.getSuccess(o.card), (card) => VCard.text(card, "FN")),
+          Option.flatMap(Option.fromNullishOr(objects[0]), (addressObject) =>
+            Option.flatMap(Result.getSuccess(addressObject.card), (card) => VCard.text(card, "FN")),
           ),
         ).toEqual(Option.some("Ada Lovelace"));
         const body = seen[0]?.body ?? "";
@@ -155,7 +160,9 @@ describe("CardDav", () => {
         const objects = yield* run((client) =>
           CardDav.multiget(client, "books/ada/default/", ["books/ada/default/a.vcf"]),
         );
-        expect(objects.map((o) => o.path)).toEqual(["books/ada/default/a.vcf"]);
+        expect(objects.map((addressObject) => addressObject.path)).toEqual([
+          "books/ada/default/a.vcf",
+        ]);
         expect(seen[0]?.body).toContain("<D:href>/books/ada/default/a.vcf</D:href>");
         const stray = harness({
           "REPORT /b/": () =>

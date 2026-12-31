@@ -5,13 +5,13 @@
  * plays a small server.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import { assert, describe, expect, it } from "vite-plus/test";
@@ -71,10 +71,10 @@ const makeServer = ({
     }
     const start = Number(token ?? 0);
     const end = isStuck ? start : Math.min(start + pageSize, log.length);
-    const names = Arr.dedupe(log.slice(start, end));
+    const names = Array.dedupe(log.slice(start, end));
     return reply(
       [
-        ...Arr.map(names, (name) =>
+        ...Array.map(names, (name) =>
           etags[name] === undefined ? status(collection + name, "404 Not Found") : member(name),
         ),
         ...(end < log.length ? [status(collection, "507 Insufficient Storage")] : []),
@@ -84,9 +84,9 @@ const makeServer = ({
   };
 
   const multiget = (body: string) => {
-    const names = Arr.map([...body.matchAll(/href>\/cal\/([^<]*)</g)], ([, name = ""]) => name);
+    const names = Array.map([...body.matchAll(/href>\/cal\/([^<]*)</g)], ([, name = ""]) => name);
     return reply(
-      Arr.map(names, (name) =>
+      Array.map(names, (name) =>
         broken[name] !== undefined
           ? broken[name]
           : etags[name] !== undefined
@@ -128,7 +128,7 @@ const makeServer = ({
           [
             found(collection, isCollection),
             found(`${collection}sub/`, isCollection),
-            ...Arr.map(R.keys(etags), member),
+            ...Array.map(Record.keys(etags), member),
           ].join(""),
         );
   };
@@ -136,7 +136,7 @@ const makeServer = ({
   const client = HttpClient.make((request) =>
     Effect.sync(() => {
       expect(request.url).toBe(`${origin}${collection}`);
-      const body = P.isTagged(request.body, "Raw") ? String(request.body.body) : "";
+      const body = Predicate.isTagged(request.body, "Raw") ? String(request.body.body) : "";
       const response = respond(request.method, request.headers["depth"] ?? "", body);
       return HttpClientResponse.fromWeb(request, response);
     }),
@@ -157,16 +157,16 @@ const makeServer = ({
 
   return {
     put: (name: string, etag: string) => {
-      etags = R.set(etags, name, etag);
+      etags = Record.set(etags, name, etag);
       log.push(name);
     },
     remove: (name: string) => {
-      etags = R.remove(etags, name);
+      etags = Record.remove(etags, name);
       log.push(name);
     },
     /** Makes a multiget answer with this for a member. */
     breakMember: (name: string, answer: string) => {
-      broken = R.set(broken, name, answer);
+      broken = Record.set(broken, name, answer);
     },
     repair: () => {
       broken = {};
@@ -179,7 +179,7 @@ const makeServer = ({
     },
     /** What was asked for since the last call. */
     requests: () => requests.splice(0),
-    etags: () => R.mapKeys(etags, urlOf),
+    etags: () => Record.mapKeys(etags, urlOf),
     failingSync: async (state: DavSync.SyncState) => {
       const result = await runTest(sync(state));
       assert(Result.isFailure(result));
@@ -194,16 +194,18 @@ const makeServer = ({
 };
 
 const lastState = (batches: ReadonlyArray<DavSync.Batch>): DavSync.SyncState => {
-  const last = Arr.last(batches);
+  const last = Array.last(batches);
   assert(Option.isSome(last));
   return last.value.state;
 };
 
 const changedIn = (batches: ReadonlyArray<DavSync.Batch>) =>
-  Arr.flatMap(batches, ({ changed }) => Arr.map(changed, ({ url }) => url.slice(urlOf("").length)));
+  Array.flatMap(batches, ({ changed }) =>
+    Array.map(changed, ({ url }) => url.slice(urlOf("").length)),
+  );
 
 const deletedIn = (batches: ReadonlyArray<DavSync.Batch>) =>
-  Arr.flatMap(batches, ({ deleted }) => Arr.map(deleted, (url) => url.slice(urlOf("").length)));
+  Array.flatMap(batches, ({ deleted }) => Array.map(deleted, (url) => url.slice(urlOf("").length)));
 
 describe.each([
   ["sync-collection", "sync-collection"],
@@ -255,9 +257,9 @@ describe("batches", () => {
   it("moves the token only with the last batch, and carries on from any of them", async () => {
     const server = makeServer();
     const names = ["1.ics", "2.ics", "3.ics", "4.ics", "5.ics"];
-    Arr.forEach(names, (name) => server.put(name, "1"));
+    Array.forEach(names, (name) => server.put(name, "1"));
     const batches = await server.sync(DavSync.empty, { data: "calendar", batchSize: 2 });
-    expect(Arr.map(batches, ({ changed, state }) => [changed.length, state.syncToken])).toEqual([
+    expect(Array.map(batches, ({ changed, state }) => [changed.length, state.syncToken])).toEqual([
       [2, undefined],
       [2, undefined],
       [1, "t5"],
@@ -273,7 +275,7 @@ describe("batches", () => {
 
   it("fetches a batch only when it is asked for", async () => {
     const server = makeServer();
-    Arr.forEach(["a.ics", "b.ics", "c.ics"], (name) => server.put(name, "1"));
+    Array.forEach(["a.ics", "b.ics", "c.ics"], (name) => server.put(name, "1"));
     await server.sync(DavSync.empty, { data: "calendar", batchSize: 1 }, 1);
     expect(server.requests()).toEqual(["properties", "sync-collection", "multiget"]);
   });
@@ -294,17 +296,17 @@ describe("lists that are cut short", () => {
     const server = makeServer({ pageSize: 2 });
     server.put("a.ics", "1");
     const state = lastState(await server.sync(DavSync.empty));
-    Arr.forEach(["b.ics", "c.ics", "d.ics"], (name) => server.put(name, "1"));
+    Array.forEach(["b.ics", "c.ics", "d.ics"], (name) => server.put(name, "1"));
     const batches = await server.sync(state);
-    expect(Arr.map(batches, (batch) => batch.state.syncToken)).toEqual(["t3", "t4"]);
+    expect(Array.map(batches, (batch) => batch.state.syncToken)).toEqual(["t3", "t4"]);
     expect(lastState(batches).etags).toEqual(server.etags());
   });
 
   it("keeps no token until a list of everything is complete", async () => {
     const server = makeServer({ pageSize: 2 });
-    Arr.forEach(["a.ics", "b.ics", "c.ics"], (name) => server.put(name, "1"));
+    Array.forEach(["a.ics", "b.ics", "c.ics"], (name) => server.put(name, "1"));
     const batches = await server.sync(DavSync.empty);
-    expect(Arr.map(batches, (batch) => batch.state.syncToken)).toEqual([undefined, "t3"]);
+    expect(Array.map(batches, (batch) => batch.state.syncToken)).toEqual([undefined, "t3"]);
   });
 
   it("fails rather than ask for the same page for ever", async () => {
@@ -325,7 +327,7 @@ it("fails when the report has no new token", async () => {
 describe("falling back", () => {
   it("reads the whole list when the token has expired, and reports the difference", async () => {
     const server = makeServer();
-    Arr.forEach(["a.ics", "b.ics", "c.ics"], (name) => server.put(name, "1"));
+    Array.forEach(["a.ics", "b.ics", "c.ics"], (name) => server.put(name, "1"));
     const state = lastState(await server.sync(DavSync.empty));
     server.put("b.ics", "2");
     server.remove("a.ics");
@@ -333,7 +335,7 @@ describe("falling back", () => {
     const batches = await server.sync(state);
     expect(changedIn(batches)).toEqual(["b.ics"]);
     expect(deletedIn(batches)).toEqual(["a.ics"]);
-    expect(Arr.map(batches, ({ hasExpiredToken }) => hasExpiredToken)).toEqual([true]);
+    expect(Array.map(batches, ({ hasExpiredToken }) => hasExpiredToken)).toEqual([true]);
     expect(lastState(batches)).toEqual({ syncToken: "t5", etags: server.etags() });
   });
 

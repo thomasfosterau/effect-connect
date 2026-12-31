@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "@effect/vitest";
 import * as Arbitrary from "effect/Arbitrary";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as DateTime from "effect/DateTime";
@@ -17,14 +17,14 @@ const time = (value: string, parameters: ReadonlyArray<ICalendar.Parameter> = []
 const epoch = (at: ICalendar.Time, zone?: DateTime.TimeZone) =>
   Option.map(ICalendar.toDateTime(at, zone), DateTime.toEpochMillis);
 
-const normalise = (c: ICalendar.Component): ICalendar.Component => ({
-  name: c.name,
-  properties: c.properties.map((p) => ({
-    name: p.name,
-    parameters: p.parameters,
-    value: p.value.replace(/\r\n|\r|\n/g, "\\n"),
+const normalise = (componentTree: ICalendar.Component): ICalendar.Component => ({
+  name: componentTree.name,
+  properties: componentTree.properties.map((part) => ({
+    name: part.name,
+    parameters: part.parameters,
+    value: part.value.replace(/\r\n|\r|\n/g, "\\n"),
   })),
-  components: c.components.map(normalise),
+  components: componentTree.components.map(normalise),
 });
 const lines = (...rows: ReadonlyArray<string>) => `${rows.join(CRLF)}${CRLF}`;
 
@@ -62,10 +62,12 @@ describe("ICalendar", () => {
       );
       expect(ICalendar.textList(event, "CATEGORIES")).toEqual(["garden", "tea, green"]);
       const attendee = ICalendar.property(event, "ATTENDEE");
-      expect(Option.flatMap(attendee, (p) => ICalendar.parameter(p, "cn"))).toEqual(
+      expect(Option.flatMap(attendee, (part) => ICalendar.parameter(part, "cn"))).toEqual(
         Option.some("Doe, Jane"),
       );
-      expect(Option.map(attendee, (p) => p.value)).toEqual(Option.some("mailto:jane@example.com"));
+      expect(Option.map(attendee, (part) => part.value)).toEqual(
+        Option.some("mailto:jane@example.com"),
+      );
     }),
   );
 
@@ -97,8 +99,8 @@ describe("ICalendar", () => {
       expect(written).not.toContain("\uFFFD");
       const back = yield* ICalendar.parse(written);
       expect(
-        Option.flatMap(Arr.head(ICalendar.components(back, "VEVENT")), (e) =>
-          ICalendar.text(e, "SUMMARY"),
+        Option.flatMap(Array.head(ICalendar.components(back, "VEVENT")), (componentTree) =>
+          ICalendar.text(componentTree, "SUMMARY"),
         ),
       ).toEqual(Option.some(summary));
     }),
@@ -190,7 +192,7 @@ describe("ICalendar", () => {
     );
     expect(
       Option.map(
-        Option.flatMap(time("20260310T093000Z"), (t) => ICalendar.toDateTime(t)),
+        Option.flatMap(time("20260310T093000Z"), (target) => ICalendar.toDateTime(target)),
         DateTime.formatIso,
       ),
     ).toEqual(Option.some("2026-03-10T09:30:00.000Z"));
@@ -239,7 +241,7 @@ describe("ICalendar", () => {
       summary: "Sow, water",
       location: "Bed 3",
     });
-    expect(event.properties.map((p) => `${p.name}:${p.value}`)).toEqual([
+    expect(event.properties.map((part) => `${part.name}:${part.value}`)).toEqual([
       "UID:2@example.com",
       "DTSTAMP:20260101T090000Z",
       "DTSTART:20260310",

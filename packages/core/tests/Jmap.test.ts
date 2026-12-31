@@ -1,7 +1,7 @@
 // JMAP core and Mail against a scripted server at the `fetch` seam: the session, result references, method and request errors, bodies, and submission.
 
 import { describe, expect, it as test, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -98,7 +98,7 @@ const answer = (entry: Seen): Response => {
     const request = Schema.decodeSync(JmapRequest)(entry.body);
     return json({
       sessionState: "s0",
-      methodResponses: Arr.flatMap(request.methodCalls, ([name, args, id]) =>
+      methodResponses: Array.flatMap(request.methodCalls, ([name, args, id]) =>
         Option.match(Option.fromUndefinedOr(state.methods[name]), {
           onNone: (): ReadonlyArray<Call> => [["error", { type: "unknownMethod" }, id]],
           onSome: (method) => method(args, id),
@@ -208,7 +208,7 @@ const message = emailMessage({
 const argsOf = (body: string, name: string) =>
   Option.getOrUndefined(
     Option.map(
-      Arr.findFirst(
+      Array.findFirst(
         Schema.decodeSync(JmapRequest)(body).methodCalls,
         ([method]) => method === name,
       ),
@@ -259,7 +259,7 @@ describe("Jmap", () => {
           sort: [{ property: "receivedAt" }],
           limit: 10,
         });
-        expect(page.emails.map((e) => e.subject)).toEqual(["Second", "First"]);
+        expect(page.emails.map((entry) => entry.subject)).toEqual(["Second", "First"]);
         expect(page.total).toEqual(Option.some(3));
         expect(page.state).toBe("s1");
         const query = argsOf(seen[1]?.body ?? "", "Email/query");
@@ -349,10 +349,10 @@ describe("Jmap", () => {
         });
         const client = yield* Jmap.makeClient(options);
         expect((yield* JmapMail.mailboxes(client)).map((box) => box.role)).toEqual(["inbox"]);
-        expect((yield* JmapMail.getEmails(client, ["e1"])).map((e) => e.subject)).toEqual([
+        expect((yield* JmapMail.getEmails(client, ["e1"])).map((entry) => entry.subject)).toEqual([
           "First",
         ]);
-        expect((yield* JmapMail.identities(client)).map((i) => i.id)).toEqual(["i1"]);
+        expect((yield* JmapMail.identities(client)).map((identity) => identity.id)).toEqual(["i1"]);
         const bytes = yield* client.download(ACCOUNT, "blob1", "a.txt", "text/plain");
         expect(new TextDecoder().decode(bytes)).toBe("attached");
         expect(yield* failureOf(client.download(ACCOUNT, "nope", "a.txt", "text/plain"))).toBe(
@@ -386,7 +386,7 @@ describe("Jmap", () => {
 });
 
 /** Runs `f` against a JMAP-backed `EmailService`. */
-const using = <A, E>(f: (mailer: EmailService["Service"]) => Effect.Effect<A, E>) =>
+const using = <A, E>(transform: (mailer: EmailService["Service"]) => Effect.Effect<A, E>) =>
   Effect.scoped(
     Effect.flatMap(
       Layer.build(
@@ -394,7 +394,7 @@ const using = <A, E>(f: (mailer: EmailService["Service"]) => Effect.Effect<A, E>
           Layer.provide(Layer.orDie(Jmap.JmapClient.layer(options))),
         ),
       ),
-      (context) => Effect.provide(EmailService.use(f), context),
+      (context) => Effect.provide(EmailService.use(transform), context),
     ),
   );
 
@@ -427,7 +427,7 @@ describe("JmapMail.layerEmailService", () => {
         });
         expect(yield* send).toEqual({ id: Option.some("sub1") });
         const upload = Option.getOrUndefined(
-          Arr.findFirst(seen, (r) => r.path.startsWith("/jmap/upload/")),
+          Array.findFirst(seen, (result) => result.path.startsWith("/jmap/upload/")),
         );
         expect(upload?.headers.get("content-type")).toBe("message/rfc822");
         expect(upload?.body).toContain("Subject: Hello");
@@ -506,7 +506,7 @@ describe("JmapMail.layerEmailService failures", () => {
           { id: Option.some("sub1") },
           { id: Option.some("sub1") },
         ]);
-        expect(seen.filter((r) => r.path.startsWith("/jmap/upload/"))).toHaveLength(2);
+        expect(seen.filter((result) => result.path.startsWith("/jmap/upload/"))).toHaveLength(2);
       }),
     );
 
@@ -569,10 +569,10 @@ describe("JmapMail.identityFor", () => {
       { id: "e", name: "Ada", email: "ada@example.com" },
     ];
     expect(
-      JmapMail.identityFor(identities, "ADA@example.com").pipe(Option.map((i) => i.id)),
+      JmapMail.identityFor(identities, "ADA@example.com").pipe(Option.map((item) => item.id)),
     ).toEqual(Option.some("e"));
     expect(
-      JmapMail.identityFor(identities, "bob@example.com").pipe(Option.map((i) => i.id)),
+      JmapMail.identityFor(identities, "bob@example.com").pipe(Option.map((item) => item.id)),
     ).toEqual(Option.some("w"));
     expect(JmapMail.identityFor(identities, "bob@other.example")).toEqual(Option.none());
   });

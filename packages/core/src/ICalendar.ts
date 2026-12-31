@@ -8,7 +8,7 @@
  * @module ICalendar
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
@@ -17,7 +17,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as ContentLine from "./internal/contentLine.ts";
 
 /**
@@ -91,30 +91,31 @@ export const Component: Schema.Codec<ComponentTree> = Schema.Struct({
 
 const toComponent = (node: ContentLine.Node): Component => ({
   name: node.name,
-  properties: Arr.map(node.lines, (line) => ({
+  properties: Array.map(node.lines, (line) => ({
     name: line.name,
     parameters: line.parameters,
     value: line.value,
   })),
-  components: Arr.map(node.children, toComponent),
+  components: Array.map(node.children, toComponent),
 });
 
 const toNode = (component: Component): ContentLine.Node => ({
-  name: Str.toUpperCase(component.name),
-  lines: Arr.map(component.properties, (line) => ({
+  name: String.toUpperCase(component.name),
+  lines: Array.map(component.properties, (line) => ({
     group: Option.none(),
-    name: Str.toUpperCase(line.name),
-    parameters: Arr.map(line.parameters, (param) => ({
-      name: Str.toUpperCase(param.name),
+    name: String.toUpperCase(line.name),
+    parameters: Array.map(line.parameters, (param) => ({
+      name: String.toUpperCase(param.name),
       values: param.values,
     })),
     value: line.value,
   })),
-  children: Arr.map(component.components, toNode),
+  children: Array.map(component.components, toNode),
 });
 
 const hasGroup = (node: ContentLine.Node): boolean =>
-  Arr.some(node.lines, (line) => Option.isSome(line.group)) || Arr.some(node.children, hasGroup);
+  Array.some(node.lines, (line) => Option.isSome(line.group)) ||
+  Array.some(node.children, hasGroup);
 
 /**
  * Parses an iCalendar object: exactly one `VCALENDAR`, answered as its
@@ -174,7 +175,7 @@ export type ComponentFromString = typeof ComponentFromString.Type;
  * @since 0.14.0
  */
 export const property = (component: Component, name: string): Option.Option<Property> =>
-  Arr.findFirst(component.properties, (p) => p.name === Str.toUpperCase(name));
+  Array.findFirst(component.properties, (part) => part.name === String.toUpperCase(name));
 
 /**
  * The first value of a property's parameter (case-insensitive).
@@ -183,8 +184,8 @@ export const property = (component: Component, name: string): Option.Option<Prop
  */
 export const parameter = (of: Property, name: string): Option.Option<string> =>
   Option.flatMap(
-    Arr.findFirst(of.parameters, (p) => p.name === Str.toUpperCase(name)),
-    (p) => Arr.head(p.values),
+    Array.findFirst(of.parameters, (part) => part.name === String.toUpperCase(name)),
+    (part) => Array.head(part.values),
   );
 
 /**
@@ -193,7 +194,10 @@ export const parameter = (of: Property, name: string): Option.Option<string> =>
  * @since 0.14.0
  */
 export const components = (component: Component, name: string): ReadonlyArray<Component> =>
-  Arr.filter(component.components, (c) => c.name === Str.toUpperCase(name));
+  Array.filter(
+    component.components,
+    (componentTree) => componentTree.name === String.toUpperCase(name),
+  );
 
 /**
  * A TEXT property's value, unescaped.
@@ -201,7 +205,7 @@ export const components = (component: Component, name: string): ReadonlyArray<Co
  * @since 0.14.0
  */
 export const text = (component: Component, name: string): Option.Option<string> =>
-  Option.map(property(component, name), (p) => ContentLine.unescapeText(p.value));
+  Option.map(property(component, name), (part) => ContentLine.unescapeText(part.value));
 
 /**
  * A multi-valued TEXT property's values (`CATEGORIES`), unescaped.
@@ -209,10 +213,12 @@ export const text = (component: Component, name: string): Option.Option<string> 
  * @since 0.14.0
  */
 export const textList = (component: Component, name: string): ReadonlyArray<string> =>
-  Arr.flatMap(
-    Arr.filter(component.properties, (p: Property) => p.name === Str.toUpperCase(name)),
-    (p: Property) =>
-      Arr.map(ContentLine.splitEscaped(p.value, ","), (part) => ContentLine.unescapeText(part)),
+  Array.flatMap(
+    Array.filter(component.properties, (part: Property) => part.name === String.toUpperCase(name)),
+    (value: Property) =>
+      Array.map(ContentLine.splitEscaped(value.value, ","), (part) =>
+        ContentLine.unescapeText(part),
+      ),
   );
 
 /**
@@ -225,7 +231,7 @@ export const textProperty = (
   value: string,
   parameters: ReadonlyArray<Parameter> = [],
 ): Property => ({
-  name: Str.toUpperCase(name),
+  name: String.toUpperCase(name),
   parameters,
   value: ContentLine.escapeText(value),
 });
@@ -333,7 +339,7 @@ const localText = (local: LocalDateTime) =>
  * @since 0.14.0
  */
 export const timeProperty = (name: string, time: Time): Property => {
-  const upper = Str.toUpperCase(name);
+  const upper = String.toUpperCase(name);
   return Match.valueTags(time, {
     Date: ({ date }): Property => ({
       name: upper,
@@ -393,12 +399,13 @@ export const toDateTime = (
     Utc: ({ instant }): Option.Option<DateTime.DateTime> => Option.some(instant),
     Zoned: ({ local, tzid }) =>
       Option.flatMap(DateTime.zoneMakeNamed(tzid), (named) => zonedAt(local, named)),
-    Floating: ({ local }) => Option.flatMap(Option.fromNullishOr(zone), (z) => zonedAt(local, z)),
+    Floating: ({ local }) =>
+      Option.flatMap(Option.fromNullishOr(zone), (last) => zonedAt(local, last)),
     Date: ({ date }) =>
-      Option.flatMap(Option.fromNullishOr(zone), (z) =>
+      Option.flatMap(Option.fromNullishOr(zone), (last) =>
         zonedAt(
           { year: date.year, month: date.month, day: date.day, hour: 0, minute: 0, second: 0 },
-          z,
+          last,
         ),
       ),
   });
@@ -420,7 +427,7 @@ export interface EventInput {
 }
 
 const optionalText = (name: string, value: Option.Option<string>): ReadonlyArray<Property> =>
-  Arr.map(Arr.fromOption(value), (v) => textProperty(name, v));
+  Array.map(Array.fromOption(value), (innerValue) => textProperty(name, innerValue));
 
 /**
  * A `VEVENT` component.
@@ -433,7 +440,7 @@ export const event = (input: EventInput): Component => ({
     textProperty("UID", input.uid),
     timeProperty("DTSTAMP", { _tag: "Utc", instant: input.stamp }),
     timeProperty("DTSTART", input.start),
-    ...Arr.map(Arr.fromNullishOr(input.end), (end) => timeProperty("DTEND", end)),
+    ...Array.map(Array.fromNullishOr(input.end), (end) => timeProperty("DTEND", end)),
     ...optionalText("SUMMARY", Option.fromNullishOr(input.summary)),
     ...optionalText("DESCRIPTION", Option.fromNullishOr(input.description)),
     ...optionalText("LOCATION", Option.fromNullishOr(input.location)),

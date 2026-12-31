@@ -1,10 +1,10 @@
 // A stand-in `send_email` binding records each payload; nothing reaches Cloudflare.
 
 import { assert, describe, expect, layer, test } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import { EmailMessage } from "@thomasfosterau/effect-connect/Email";
@@ -48,9 +48,10 @@ const coded = (code: string) => ({
   code,
 });
 
-const many = (n: number) => Arr.makeBy(n, (i) => ({ email: `r${i}@example.test` }));
-const headers = (n: number, prefix: string, value = "v") =>
-  R.fromEntries(Arr.makeBy(n, (i) => [`${prefix}${i}`, value] as const));
+const many = (count: number) =>
+  Array.makeBy(count, (index) => ({ email: `r${index}@example.test` }));
+const headers = (count: number, prefix: string, value = "v") =>
+  Record.fromEntries(Array.makeBy(count, (index) => [`${prefix}${index}`, value] as const));
 
 /** A binding that records each payload and answers from `answer`, by call number. */
 const recording = (answer: (n: number) => Promise<{ readonly messageId: string }>) => {
@@ -101,7 +102,7 @@ describe("limitViolation", () => {
     [
       "attachments",
       message({
-        attachments: Array.from({ length: limits.attachments + 1 }, () => ({
+        attachments: globalThis.Array.from({ length: limits.attachments + 1 }, () => ({
           filename: "a",
           content: "",
           contentType: "text/plain",
@@ -142,7 +143,7 @@ describe("limitViolation", () => {
 
 describe("error codes", () => {
   test("every documented code has a kind", () => {
-    expect(R.keys(errorCodes)).toHaveLength(24);
+    expect(Record.keys(errorCodes)).toHaveLength(24);
     expect(errorKind("E_RECIPIENT_SUPPRESSED")).toBe("Rejected");
     expect(errorKind("E_HEADERS_TOO_MANY")).toBe("Rejected");
     expect(errorKind("E_RATE_LIMIT_EXCEEDED")).toBe("RateLimited");
@@ -151,7 +152,7 @@ describe("error codes", () => {
     expect(errorKind("E_UNKNOWN")).toBe("Transport");
   });
 
-  test.each(R.toEntries(errorCodes))(
+  test.each(Record.toEntries(errorCodes))(
     "%s becomes a send error that never names the recipient",
     (code, kind) => {
       const error = toSendError(coded(code));
@@ -261,7 +262,7 @@ describe("send metrics", () => {
 });
 
 describe("layer", () => {
-  const ok = recording((n) => Promise.resolve({ messageId: `msg-${n}` }));
+  const ok = recording((count) => Promise.resolve({ messageId: `msg-${count}` }));
 
   layer(cloudflareLayer(ok.binding))("over a binding that accepts", (it) => {
     it.effect("send answers the binding's message id", () =>
@@ -286,10 +287,10 @@ describe("layer", () => {
     );
   });
 
-  const limited = recording((n) =>
-    n === 2
+  const limited = recording((count) =>
+    count === 2
       ? Promise.reject(coded("E_RATE_LIMIT_EXCEEDED"))
-      : Promise.resolve({ messageId: `m${n}` }),
+      : Promise.resolve({ messageId: `m${count}` }),
   );
 
   layer(cloudflareLayer(limited.binding))("over a binding that rate limits", (it) => {

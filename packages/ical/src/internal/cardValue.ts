@@ -10,12 +10,12 @@ import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import {
   constraint,
@@ -54,8 +54,8 @@ interface PartialFields {
 }
 
 const initials = (value: PartialFields, names: ReadonlyArray<keyof PartialFields>): string =>
-  Arr.join(
-    Arr.map(names, (name) => (value[name] === undefined ? "" : name.slice(0, 1))),
+  Array.join(
+    Array.map(names, (name) => (value[name] === undefined ? "" : name.slice(0, 1))),
     "",
   );
 
@@ -63,10 +63,10 @@ const isWritable = (value: PartialFields): boolean => {
   const date = initials(value, ["year", "month", "day"]);
   const time = initials(value, ["hour", "minute", "second"]);
   return time === ""
-    ? value.offset === undefined && Arr.contains(dateParts, date)
+    ? value.offset === undefined && Array.contains(dateParts, date)
     : date === ""
-      ? Arr.contains(timeParts, time)
-      : Arr.contains(fullDates, date) && Arr.contains(fullTimes, time);
+      ? Array.contains(timeParts, time)
+      : Array.contains(fullDates, date) && Array.contains(fullTimes, time);
 };
 
 /**
@@ -135,7 +135,7 @@ const orNothing = <A extends PartialFields>(parser: Parser.Parser<A>) =>
   );
 
 const merged = (...parts: ReadonlyArray<PartialFields>): PartialFields =>
-  Arr.reduce(parts, noFields, (all, part) => ({ ...all, ...part }));
+  Array.reduce(parts, noFields, (all, part) => ({ ...all, ...part }));
 
 const minuteSecond = /*#__PURE__*/ Parser.seqWith(
   [two, /*#__PURE__*/ orNothing(/*#__PURE__*/ Parser.map(two, (second) => ({ second })))],
@@ -225,17 +225,17 @@ const zoneText = (seconds?: number): string => {
         }`;
 };
 
-const partialDateText = ({ year: y, month, day }: PartialFields): string =>
-  y === undefined
+const partialDateText = ({ year: yValue, month, day }: PartialFields): string =>
+  yValue === undefined
     ? month === undefined
       ? day === undefined
         ? ""
         : `---${part(day)}`
       : `--${part(month)}${part(day)}`
-    : `${part(y, 4)}${day === undefined && month !== undefined ? "-" : ""}${part(month)}${part(day)}`;
+    : `${part(yValue, 4)}${day === undefined && month !== undefined ? "-" : ""}${part(month)}${part(day)}`;
 
 const partialTimeText = ({ hour, minute, second, offset: seconds }: PartialFields): string =>
-  Arr.every([hour, minute, second], P.isUndefined)
+  Array.every([hour, minute, second], Predicate.isUndefined)
     ? ""
     : `T${hour === undefined ? "-" : ""}${hour === undefined && minute === undefined ? "-" : ""}${part(
         hour,
@@ -404,7 +404,7 @@ export const LanguageTag = /*#__PURE__*/ Schema.String.check(
     "Must be a language tag, such as en or zh-Hant-TW",
     (tag) =>
       Result.isSuccess(Parser.parse(wellFormed, tag)) ||
-      Arr.contains(irregularTags, Str.toLowerCase(tag)),
+      Array.contains(irregularTags, String.toLowerCase(tag)),
   ),
 );
 

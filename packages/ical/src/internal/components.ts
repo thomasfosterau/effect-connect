@@ -6,10 +6,10 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as ContentLine from "../ContentLine.ts";
@@ -55,7 +55,7 @@ const contentLine = (
  * The `VALUE` that RFC 7986 requires on each of these properties, none of
  * which has a default type.
  */
-const requiredValueTypes: R.ReadonlyRecord<string, string> = {
+const requiredValueTypes: Record.ReadonlyRecord<string, string> = {
   CONFERENCE: "URI",
   IMAGE: "URI",
   "REFRESH-INTERVAL": "DURATION",
@@ -67,9 +67,9 @@ const isTypeParameter = ({ name }: ContentLine.Parameter): boolean =>
 
 /** A line's parameters, with the `VALUE` its property requires if they do not say its type. */
 const withValueType = (name: string, parameters: Parameters): Parameters =>
-  Arr.some(parameters, isTypeParameter)
+  Array.some(parameters, isTypeParameter)
     ? parameters
-    : Option.match(R.get(requiredValueTypes, name), {
+    : Option.match(Record.get(requiredValueTypes, name), {
         onNone: () => parameters,
         onSome: (type) => [{ name: "VALUE", values: [type] }, ...parameters],
       });
@@ -81,21 +81,21 @@ type Value = string | number | Model.Geo | Model.FreeBusyPeriods | ReadonlyArray
 type Written<A extends Value> = A | Model.Property<A>;
 
 const isProperty = <A extends Value>(written: Written<A>): written is Model.Property<A> =>
-  P.hasProperty(written, "value");
+  Predicate.hasProperty(written, "value");
 
 /** A value as the text of its line. */
 const valueText = (name: string, value: Value): string =>
-  P.isString(value)
+  Predicate.isString(value)
     ? isTextProperty(name)
       ? ContentLine.escapeText(value)
       : value
-    : P.isNumber(value)
+    : Predicate.isNumber(value)
       ? `${value}`
       : isGeo(value)
         ? geoText(value)
         : isFreeBusyPeriods(value)
           ? periodsText(value)
-          : Arr.join(Arr.map(value, ContentLine.escapeText), ",");
+          : Array.join(Array.map(value, ContentLine.escapeText), ",");
 
 /** The line of a property, with the parameters that it has and those that it needs. */
 const line = (name: string, written: Written<Value>): ContentLine.ContentLine => {
@@ -128,26 +128,26 @@ const write = {
       : [line(name, property)],
   /** One property line for each value, in order. */
   each: (name: string, properties: ReadonlyArray<Written<Value>> = []): Lines =>
-    Arr.map(properties, (property) => line(name, property)),
+    Array.map(properties, (property) => line(name, property)),
   /** The lines of a TEXT list (`CATEGORIES`, `RESOURCES`): one for each list, or one for bare texts. */
   textList: (
     name: string,
     lists: ReadonlyArray<string> | ReadonlyArray<Model.Property<ReadonlyArray<string>>> = [],
   ): Lines =>
-    Arr.every(lists, P.isString)
-      ? Arr.isReadonlyArrayEmpty(lists)
+    Array.every(lists, Predicate.isString)
+      ? Array.isReadonlyArrayEmpty(lists)
         ? []
         : [line(name, lists)]
       : write.each(
           name,
-          Arr.filter(lists, ({ value }) => Arr.isReadonlyArrayNonEmpty(value)),
+          Array.filter(lists, ({ value }) => Array.isReadonlyArrayNonEmpty(value)),
         ),
 };
 
 /** `BEGIN:<name>`, the body, `END:<name>`. */
 const block = (name: string, body: ReadonlyArray<Lines>): Lines => [
   contentLine("BEGIN", name),
-  ...Arr.flatten(body),
+  ...Array.flatten(body),
   contentLine("END", name),
 ];
 
@@ -160,7 +160,7 @@ const unknownLines = (component: Model.UnknownComponent): Lines =>
 
 /** A component's unknown sub-components, verbatim, in order. */
 const unknownsLines = (preserved: Encodable<Model.Preserved>): Lines =>
-  Arr.flatMap(preserved.components ?? [], unknownLines);
+  Array.flatMap(preserved.components ?? [], unknownLines);
 
 /**
  * A component's body: its typed property lines, then its `extra` lines, its
@@ -196,7 +196,7 @@ const alarmLines = (alarm: Encodable<Model.VAlarm>): Lines =>
   );
 
 const alarmsLines = (alarms: ReadonlyArray<Encodable<Model.VAlarm>> = []): Lines =>
-  Arr.flatMap(alarms, alarmLines);
+  Array.flatMap(alarms, alarmLines);
 
 /** The lines of an event, a to-do or a journal entry that follow those of its own kind. */
 const revisionLines = (component: Encodable<Model.SchedulingProperties>): ReadonlyArray<Lines> => [
@@ -352,8 +352,8 @@ const timezoneLines = (timezone: Encodable<Model.VTimezone>): Lines =>
         write.optional("TZURL", timezone.tzurl),
       ],
       [
-        Arr.flatMap(timezone.standard ?? [], observanceLines("STANDARD")),
-        Arr.flatMap(timezone.daylight ?? [], observanceLines("DAYLIGHT")),
+        Array.flatMap(timezone.standard ?? [], observanceLines("STANDARD")),
+        Array.flatMap(timezone.daylight ?? [], observanceLines("DAYLIGHT")),
       ],
     ),
   );
@@ -384,11 +384,11 @@ export const calendarLines = (calendar: Encodable<Model.VCalendar>): Lines =>
         write.each("IMAGE", calendar.image),
       ],
       [
-        Arr.flatMap(calendar.timezones ?? [], timezoneLines),
-        Arr.flatMap(calendar.events ?? [], eventLines),
-        Arr.flatMap(calendar.todos ?? [], todoLines),
-        Arr.flatMap(calendar.journals ?? [], journalLines),
-        Arr.flatMap(calendar.freebusys ?? [], freeBusyLines),
+        Array.flatMap(calendar.timezones ?? [], timezoneLines),
+        Array.flatMap(calendar.events ?? [], eventLines),
+        Array.flatMap(calendar.todos ?? [], todoLines),
+        Array.flatMap(calendar.journals ?? [], journalLines),
+        Array.flatMap(calendar.freebusys ?? [], freeBusyLines),
       ],
     ),
   );
@@ -408,9 +408,10 @@ export class EncodeError extends Schema.TaggedError<
 /** Format every line, failing at the first that is not safe to write. */
 export const formatLines = (lines: Lines): Result.Result<Array<string>, EncodeError> =>
   Result.mapError(
-    Result.all(Arr.map(lines, ContentLine.format)),
+    Result.all(Array.map(lines, ContentLine.format)),
     ({ message }) => new EncodeError({ message }),
   );
 
 /** Lines as text, each ended with CRLF. */
-export const joinLines = (lines: ReadonlyArray<string>): string => Arr.join(lines, "\r\n") + "\r\n";
+export const joinLines = (lines: ReadonlyArray<string>): string =>
+  Array.join(lines, "\r\n") + "\r\n";

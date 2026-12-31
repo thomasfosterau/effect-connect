@@ -9,7 +9,7 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type { CryptoError } from "effect/crypto/CryptoError";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
@@ -18,7 +18,7 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { encode, type EncodeError } from "./Encoder.ts";
 import * as TimeZone from "./TimeZone.ts";
 import type { VCalendar } from "./Model.ts";
@@ -42,13 +42,13 @@ export interface FeedOptions {
 
 /** An ETag without the mark that a proxy adds when it compresses the body. */
 const strongTag = (tag: string): string => {
-  const text = Str.trim(tag);
-  return Str.startsWith("W/")(text) ? text.slice(2) : text;
+  const text = String.trim(tag);
+  return String.startsWith("W/")(text) ? text.slice(2) : text;
 };
 
 const hasTag = (headers: Headers.Headers, etag: string): boolean =>
   Option.exists(Headers.get(headers, "if-none-match"), (tags) =>
-    Arr.some(Arr.map(Str.split(tags, ","), strongTag), (tag) => tag === "*" || tag === etag),
+    Array.some(Array.map(String.split(tags, ","), strongTag), (tag) => tag === "*" || tag === etag),
   );
 
 /** What a quoted name in a header cannot hold. */
@@ -105,6 +105,7 @@ export const respond = Effect.fn("CalendarFeed.respond")(function* (
   const { headers } = yield* HttpServerRequest.HttpServerRequest;
   const body = yield* Effect.flatMap(TimeZone.addVTimezones(calendar), encode);
   const etag = `"${yield* digestHex(Digest.sha256, HttpBody.text(body).body)}"`;
+
   const shared = { etag, "cache-control": cacheControl };
   return hasTag(headers, etag)
     ? HttpServerResponse.empty({ status: 304, headers: shared })

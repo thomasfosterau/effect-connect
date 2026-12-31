@@ -5,7 +5,7 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -137,7 +137,9 @@ export const encodeResult = (card: VCard.VCard): Result.Result<Card, VCard.VCard
       onSuccess: (lines): Card => [
         "vcard",
         // Without its `BEGIN` and `END`.
-        Arr.map(Arr.dropRight(Arr.drop(lines, 1), 1), (line) => JsonLines.toProperty(format, line)),
+        Array.map(Array.dropRight(Array.drop(lines, 1), 1), (line) =>
+          JsonLines.toProperty(format, line),
+        ),
       ],
       onFailure: ({ message }) => new VCard.VCardEncodeError({ message }),
     }),
@@ -184,13 +186,14 @@ export const parseResult = (
   const text = Result.gen(function* () {
     const [, properties] = yield* Result.mapError(decode(json), ({ message }) => message);
     const lines = yield* Result.all(
-      Arr.map(properties, (property) => JsonLines.fromProperty(format, "VCARD", property)),
+      Array.map(properties, (property) => JsonLines.fromProperty(format, "VCARD", property)),
     );
     const written = yield* Result.mapError(
-      Result.all(Arr.map(lines, ContentLine.format)),
+      Result.all(Array.map(lines, ContentLine.format)),
       ({ message }) => message,
     );
-    return Arr.join(["BEGIN:VCARD", ...written, "END:VCARD"], "\r\n");
+
+    return Array.join(["BEGIN:VCARD", ...written, "END:VCARD"], "\r\n");
   });
   return Result.flatMap(
     Result.mapError(
@@ -200,7 +203,7 @@ export const parseResult = (
     (card) =>
       Result.flatMap(VCard.parseResult(card), (cards) =>
         Result.fromOption(
-          Arr.head(cards),
+          Array.head(cards),
           () => new VCard.VCardParseError({ message: "Invalid jCard: it has no card" }),
         ),
       ),

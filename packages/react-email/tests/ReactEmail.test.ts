@@ -16,11 +16,11 @@ const Greeting = template({
     en: { subject: "Welcome", start: "Get started" },
     he: { subject: "ברוכים הבאים", start: "התחילו" },
   },
-  subject: (_, { t }) => t.subject,
-  component: ({ name, url }, { t }) =>
+  subject: (_, { t: target }) => target.subject,
+  component: ({ name, url }, { t: target }) =>
     email(
-      createElement("h1", null, `${t.subject}, ${name}`),
-      createElement("a", { href: url }, t.start),
+      createElement("h1", null, `${target.subject}, ${name}`),
+      createElement("a", { href: url }, target.start),
     ),
 });
 

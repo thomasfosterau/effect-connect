@@ -6,13 +6,13 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Occurrences from "./internal/occurrences.ts";
@@ -64,9 +64,9 @@ type Counts = Readonly<Record<BusyType, number>>;
 const noneOpen: Counts = { "BUSY-TENTATIVE": 0, BUSY: 0, "BUSY-UNAVAILABLE": 0 };
 
 const strongest = (open: Counts): Option.Option<BusyType> =>
-  Arr.findLast(types, (type) => open[type] > 0);
+  Array.findLast(types, (type) => open[type] > 0);
 
-const inOrder = Order.mapInput(Num.Order, ({ at }: Step) => at);
+const inOrder = Order.mapInput(Number.Order, ({ at }: Step) => at);
 
 /**
  * Put periods together: in order, without overlaps, and those that touch as
@@ -86,9 +86,9 @@ const inOrder = Order.mapInput(Num.Order, ({ at }: Step) => at);
  * @since 0.16.0
  */
 export const merge = (periods: ReadonlyArray<Period>): ReadonlyArray<Period> => {
-  const steps = Arr.sort(
-    Arr.flatMap(
-      Arr.filter(periods, ({ start, end }) => DateTime.isLessThan(start, end)),
+  const steps = Array.sort(
+    Array.flatMap(
+      Array.filter(periods, ({ start, end }) => DateTime.isLessThan(start, end)),
       ({ type, start, end }): ReadonlyArray<Step> => [
         { at: DateTime.toEpochMillis(start), type, count: 1 },
         { at: DateTime.toEpochMillis(end), type, count: -1 },
@@ -96,18 +96,18 @@ export const merge = (periods: ReadonlyArray<Period>): ReadonlyArray<Period> => 
     ),
     inOrder,
   );
-  const [, states] = Arr.mapAccum(steps, noneOpen, (open, { at, type, count }) => {
+  const [, states] = Array.mapAccum(steps, noneOpen, (open, { at, type, count }) => {
     const next: Counts = { ...open, [type]: open[type] + count };
     return [next, { at, type: strongest(next) }];
   });
   // What holds at a time is the state after its last step, and only changes count.
-  const lasting = Arr.filter(states, ({ at }, index) => states[index + 1]?.at !== at);
-  const changes = Arr.dedupeAdjacentWith(
+  const lasting = Array.filter(states, ({ at }, index) => states[index + 1]?.at !== at);
+  const changes = Array.dedupeAdjacentWith(
     lasting,
     (self, that) => Option.getOrNull(self.type) === Option.getOrNull(that.type),
   );
-  return Arr.getSomes(
-    Arr.zipWith(changes, Arr.drop(changes, 1), ({ at, type }, next) =>
+  return Array.getSomes(
+    Array.zipWith(changes, Array.drop(changes, 1), ({ at, type }, next) =>
       Option.map(type, (busy): Period => ({
         type: busy,
         start: DateTime.makeUnsafe(at),
@@ -133,7 +133,7 @@ const endOf = (
   end: Value.Period["end"],
   options?: TimeZone.ToUtcOptions,
 ): Effect.Effect<DateTime.Utc, TimeZone.TimeZoneError> =>
-  P.isTagged(end, "IsoDuration")
+  Predicate.isTagged(end, "IsoDuration")
     ? Effect.succeed(
         DateTime.add(start, {
           hours: (end.weeks * 7 + end.days) * 24 + end.hours,
@@ -160,14 +160,14 @@ export const read = Effect.fn("FreeBusy.read")(function* (
   // A line that does not hold periods is not in `freebusy`, and is an error here.
   yield* Effect.fromResult(Value.readDates(others, "FREEBUSY"));
   const periods = yield* Effect.forEach(
-    Arr.filter(entries, ({ value }) => value.type !== "FREE"),
+    Array.filter(entries, ({ value }) => value.type !== "FREE"),
     Effect.fn(function* (entry) {
       const { type } = entry.value;
       const values = yield* Effect.fromResult(
         Value.readDates({ ...others, freebusy: [entry] }, "FREEBUSY"),
       );
       return yield* Effect.forEach(
-        Arr.filter(values, (value) => P.isTagged(value, "Period")),
+        Array.filter(values, (value) => Predicate.isTagged(value, "Period")),
         Effect.fn(function* (value) {
           const start = yield* TimeZone.toUtc(value.start, options);
           const period: Period = {
@@ -176,6 +176,7 @@ export const read = Effect.fn("FreeBusy.read")(function* (
             start,
             end: yield* endOf(start, value.end, options),
           };
+
           return period;
         }),
         { concurrency: 1 },
@@ -183,7 +184,8 @@ export const read = Effect.fn("FreeBusy.read")(function* (
     }),
     { concurrency: 1 },
   );
-  return merge(Arr.flatten(periods));
+
+  return merge(Array.flatten(periods));
 });
 
 const clip =
@@ -224,8 +226,8 @@ export const fromCalendar = Effect.fn("FreeBusy.fromCalendar")(function* (
 ) {
   const { todos: _todos, journals: _journals, ...events } = calendar;
   const occurrences = yield* Stream.runCollect(Occurrences.occurrences(events, options));
-  const busy = Arr.getSomes(
-    Arr.map(occurrences, (occurrence) =>
+  const busy = Array.getSomes(
+    Array.map(occurrences, (occurrence) =>
       Option.map(typeOf(occurrence), (type): Period => ({
         type,
         start: occurrence.startsAt,
@@ -238,7 +240,8 @@ export const fromCalendar = Effect.fn("FreeBusy.fromCalendar")(function* (
     (component) => read(component, options),
     { concurrency: 1 },
   ).pipe(TimeZone.withCalendar(calendar));
-  return merge(Arr.map([...busy, ...Arr.flatten(stated)], clip(options)));
+
+  return merge(Array.map([...busy, ...Array.flatten(stated)], clip(options)));
 });
 
 /**
@@ -286,12 +289,12 @@ export const make = Effect.fn("FreeBusy.make")(function* (
 ) {
   const busy = merge(periods);
   const freebusy = yield* Effect.forEach(
-    Arr.filter(types, (type) => Arr.some(busy, (period) => period.type === type)),
+    Array.filter(types, (type) => Array.some(busy, (period) => period.type === type)),
     Effect.fn(function* (type) {
       const entry: Model.FreeBusyPeriods = {
         type,
         periods: yield* Effect.forEach(
-          Arr.filter(busy, (period) => period.type === type),
+          Array.filter(busy, (period) => period.type === type),
           ({ start, end }) =>
             Effect.all(
               { start: textOf("FREEBUSY", start), end: textOf("FREEBUSY", end) },
@@ -300,6 +303,7 @@ export const make = Effect.fn("FreeBusy.make")(function* (
           { concurrency: 1 },
         ),
       };
+
       return { value: entry };
     }),
     { concurrency: 1 },
@@ -313,5 +317,6 @@ export const make = Effect.fn("FreeBusy.make")(function* (
     dtend: { value: yield* textOf("DTEND", to) },
     freebusy,
   };
+
   return component;
 });

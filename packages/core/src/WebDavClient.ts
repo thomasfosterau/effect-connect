@@ -7,18 +7,18 @@
  * @module WebDavClient
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Base64 from "effect/encoding/Base64";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
@@ -256,8 +256,8 @@ export const bearer = (token: Effect.Effect<Redacted.Redacted>): Effect.Effect<R
   Effect.map(token, (value) => Redacted.make(`Bearer ${Redacted.value(value)}`));
 
 const segmentsOf = (path: string): Option.Option<ReadonlyArray<string>> => {
-  const segments = Arr.filter(Str.split(path, "/"), Str.isNonEmpty);
-  return Arr.some(segments, (segment) => segment === "." || segment === "..")
+  const segments = Array.filter(String.split(path, "/"), String.isNonEmpty);
+  return Array.some(segments, (segment) => segment === "." || segment === "..")
     ? Option.none()
     : Option.some(segments);
 };
@@ -275,8 +275,8 @@ const urlOf = (base: string, path: string): Effect.Effect<string, WebDavError> =
       failure("InvalidPath", `Invalid WebDAV path ${path}`),
     ),
     (segments) =>
-      `${base}/${Arr.join(Arr.map(segments, encodeURIComponent), "/")}${
-        Str.endsWith("/")(path) && Arr.isReadonlyArrayNonEmpty(segments) ? "/" : ""
+      `${base}/${Array.join(Array.map(segments, encodeURIComponent), "/")}${
+        String.endsWith("/")(path) && Array.isReadonlyArrayNonEmpty(segments) ? "/" : ""
       }`,
   );
 
@@ -285,14 +285,14 @@ const pathOf = (base: string, href: string): Option.Option<string> =>
   Option.flatMap(WebDav.resolveHref(`${base}/`, href), (url) => {
     const root = new URL(`${base}/`).pathname;
     const pathname = new URL(url).pathname;
-    return Str.startsWith(root)(pathname)
+    return String.startsWith(root)(pathname)
       ? Option.liftThrowable(decodeURIComponent)(pathname.slice(root.length))
       : Option.none();
   });
 
 /** A path without its leading, trailing and repeated slashes, for comparing. */
 const normalised = (path: string): string =>
-  Arr.join(Arr.filter(Str.split(path, "/"), Str.isNonEmpty), "/");
+  Array.join(Array.filter(String.split(path, "/"), String.isNonEmpty), "/");
 
 const reasonOf = (status: number): WebDavFailure =>
   Match.value(status).pipe(
@@ -308,8 +308,8 @@ const reasonOf = (status: number): WebDavFailure =>
 
 /** The precondition headers of a guarded write. */
 const guards = (options: WriteOptions = {}): Readonly<Record<string, string>> =>
-  R.fromEntries(
-    Arr.getSomes([
+  Record.fromEntries(
+    Array.getSomes([
       Option.map(
         Option.fromNullishOr(options.ifMatch),
         (etag) => ["If-Match", WebDav.quoteEtag(etag)] as const,
@@ -381,7 +381,7 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
       if (response.status >= 200 && response.status < 300) return response;
       const conditions = yield* response.text.pipe(
         Effect.flatMap(WebDav.parseErrorConditions),
-        Effect.orElseSucceed(Arr.empty<WebDav.PropertyName>),
+        Effect.orElseSucceed(Array.empty<WebDav.PropertyName>),
       );
       return yield* failure(
         WebDav.hasCondition(conditions, "valid-sync-token")
@@ -405,8 +405,8 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
 
   const propfind: Client["propfind"] = (path, request, depth) =>
     Effect.flatMap(
-      execute("PROPFIND", path, (r) =>
-        r.pipe(
+      execute("PROPFIND", path, (httpClientRequest) =>
+        httpClientRequest.pipe(
           HttpClientRequest.setHeaders(WebDav.depthHeader(depth)),
           HttpClientRequest.bodyText(WebDav.propfindBody(request), XML),
         ),
@@ -417,7 +417,7 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
   const entries = (path: string, depth: WebDav.Depth) =>
     Effect.flatMap(propfind(path, listing, depth), (status) =>
       Effect.forEach(
-        Arr.filter(status.responses, (response) => Option.isNone(response.status)),
+        Array.filter(status.responses, (response) => Option.isNone(response.status)),
         (response) => entryOf(`WebDAV PROPFIND ${path}`, response),
         { concurrency: 1 },
       ),
@@ -428,9 +428,9 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
     (from: string, to: string, transferOptions?: { readonly overwrite?: boolean }) =>
       Effect.flatMap(urlOf(base, to), (destination) =>
         Effect.flatMap(
-          execute(name, from, (r) =>
+          execute(name, from, (httpClientRequest) =>
             HttpClientRequest.setHeaders(
-              r,
+              httpClientRequest,
               WebDav.destinationHeaders(destination, transferOptions?.overwrite ?? false),
             ),
           ),
@@ -445,8 +445,8 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
         syncOptions?.limit === undefined
           ? { token, properties: listing }
           : { token, properties: listing, limit: syncOptions.limit };
-      const response = yield* execute("REPORT", path, (r) =>
-        r.pipe(
+      const response = yield* execute("REPORT", path, (httpClientRequest) =>
+        httpClientRequest.pipe(
           HttpClientRequest.setHeaders(WebDav.depthHeader("0")),
           HttpClientRequest.bodyText(WebDav.syncCollectionBody(request), XML),
         ),
@@ -456,25 +456,26 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
         failure("Protocol", `${label}: the answer has no sync-token`),
       );
       const own = normalised(path);
-      const isTruncation = (r: WebDav.DavResponse) =>
-        Option.contains(r.status, 507) &&
-        Option.exists(pathOf(base, r.href), (p) => normalised(p) === own);
-      const members = Arr.filter(status.responses, (r) => !isTruncation(r));
+      const isTruncation = (davResponse: WebDav.DavResponse) =>
+        Option.contains(davResponse.status, 507) &&
+        Option.exists(pathOf(base, davResponse.href), (text) => normalised(text) === own);
+      const members = Array.filter(status.responses, (davResponse) => !isTruncation(davResponse));
       const changed = yield* Effect.forEach(
-        Arr.filter(members, (r) => !isRemoved(r)),
-        (r) => entryOf(label, r),
+        Array.filter(members, (member) => !isRemoved(member)),
+        (member) => entryOf(label, member),
         { concurrency: 1 },
       );
       const removed = yield* Effect.forEach(
-        Arr.filter(members, isRemoved),
-        (r) => Effect.map(entryOf(label, r), (entry) => entry.path),
+        Array.filter(members, isRemoved),
+        (member) => Effect.map(entryOf(label, member), (entry) => entry.path),
         { concurrency: 1 },
       );
+
       return {
         changed,
         removed,
         token: next,
-        truncated: Arr.some(status.responses, isTruncation),
+        truncated: Array.some(status.responses, isTruncation),
       };
     });
 
@@ -482,17 +483,17 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
     propfind,
     list: (path) =>
       Effect.map(entries(path, "1"), (all) =>
-        Arr.filter(all, (entry) => normalised(entry.path) !== normalised(path)),
+        Array.filter(all, (entry) => normalised(entry.path) !== normalised(path)),
       ),
     stat: (path) =>
       Effect.flatMap(entries(path, "0"), (all) =>
-        Effect.fromOption(Arr.head(all), () =>
+        Effect.fromOption(Array.head(all), () =>
           failure("Protocol", `WebDAV PROPFIND ${path}: the answer is empty`),
         ),
       ),
     get: (path) =>
       Effect.flatMap(
-        execute("GET", path, (r) => r),
+        execute("GET", path, (httpClientRequest) => httpClientRequest),
         (response) =>
           Effect.map(
             Effect.mapError(response.arrayBuffer, () =>
@@ -507,10 +508,10 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
       ),
     put: (path, body, putOptions) =>
       Effect.flatMap(
-        execute("PUT", path, (r) =>
-          r.pipe(
+        execute("PUT", path, (httpClientRequest) =>
+          httpClientRequest.pipe(
             HttpClientRequest.setHeaders(guards(putOptions)),
-            P.isString(body)
+            Predicate.isString(body)
               ? HttpClientRequest.bodyText(
                   body,
                   putOptions?.contentType ?? "text/plain; charset=utf-8",
@@ -525,22 +526,24 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
       ),
     delete: (path, deleteOptions) =>
       Effect.flatMap(
-        execute("DELETE", path, (r) => HttpClientRequest.setHeaders(r, guards(deleteOptions))),
+        execute("DELETE", path, (httpClientRequest) =>
+          HttpClientRequest.setHeaders(httpClientRequest, guards(deleteOptions)),
+        ),
         discardBody,
       ),
     mkcol: (path, mkcolOptions) =>
       Effect.flatMap(
-        execute(mkcolOptions?.method ?? "MKCOL", path, (r) =>
+        execute(mkcolOptions?.method ?? "MKCOL", path, (httpClientRequest) =>
           mkcolOptions?.body === undefined
-            ? r
-            : HttpClientRequest.bodyText(r, mkcolOptions.body, XML),
+            ? httpClientRequest
+            : HttpClientRequest.bodyText(httpClientRequest, mkcolOptions.body, XML),
         ),
         discardBody,
       ),
     report: (path, body, depth) =>
       Effect.flatMap(
-        execute("REPORT", path, (r) =>
-          r.pipe(
+        execute("REPORT", path, (httpClientRequest) =>
+          httpClientRequest.pipe(
             HttpClientRequest.setHeaders(WebDav.depthHeader(depth)),
             HttpClientRequest.bodyText(body, XML),
           ),
@@ -553,8 +556,8 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
     move: transfer("MOVE"),
     lock: (path, request) =>
       Effect.gen(function* () {
-        const response = yield* execute("LOCK", path, (r) =>
-          r.pipe(
+        const response = yield* execute("LOCK", path, (httpClientRequest) =>
+          httpClientRequest.pipe(
             HttpClientRequest.setHeaders({
               ...WebDav.depthHeader("0"),
               ...WebDav.timeoutHeader(request.timeout ?? "infinite"),
@@ -568,7 +571,7 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
         );
         const body = yield* readBody(`WebDAV LOCK ${path}`, response);
         const fromBody = yield* WebDav.parseLockDiscovery(body).pipe(
-          Effect.map(Arr.head),
+          Effect.map(Array.head),
           Effect.orElseSucceed(Option.none<string>),
         );
         return yield* Effect.fromOption(
@@ -578,7 +581,9 @@ const make = (http: HttpClient.HttpClient, config: Options, base: string): Clien
       }),
     unlock: (path, token) =>
       Effect.flatMap(
-        execute("UNLOCK", path, (r) => HttpClientRequest.setHeader(r, "Lock-Token", `<${token}>`)),
+        execute("UNLOCK", path, (httpClientRequest) =>
+          HttpClientRequest.setHeader(httpClientRequest, "Lock-Token", `<${token}>`),
+        ),
         discardBody,
       ),
     sync,
@@ -620,6 +625,7 @@ export class WebDavClient extends Context.Service<WebDavClient, Client>()(
       Effect.gen(function* () {
         const base = yield* checkedBaseUrl(collectionUrl(options.baseUrl));
         const http = yield* HttpClient.HttpClient;
+
         return make(http, options, base);
       }),
     );
@@ -634,5 +640,6 @@ export const makeClient = (options: Options): Effect.Effect<Client, never, HttpC
   Effect.gen(function* () {
     const base = yield* checkedBaseUrl(collectionUrl(options.baseUrl));
     const http = yield* HttpClient.HttpClient;
+
     return make(http, options, base);
   });

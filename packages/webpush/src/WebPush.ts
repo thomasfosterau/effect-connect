@@ -14,7 +14,7 @@ import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Aead from "effect/crypto/Aead";
 import * as Kdf from "effect/crypto/Kdf";
@@ -221,7 +221,7 @@ export const layerPushService = (
         const headers = {
           authorization: auth,
           ttl: String(message.ttl ?? defaultTtl),
-          ...R.getSomes({
+          ...Record.getSomes({
             urgency: Option.fromNullishOr(message.urgency),
             topic: Option.fromNullishOr(message.topic),
             "content-encoding": Option.as(encrypted, "aes128gcm"),
@@ -265,6 +265,7 @@ export const layerPushService = (
           }
           yield* discardBody(response);
           yield* record("accepted");
+
           const result: PushSendResult = { id: locationOf(response) };
           return result;
         });
@@ -319,6 +320,7 @@ export const layerConfig: Layer.Layer<PushService, Config.ConfigError, HttpClien
       const publicKey = yield* Config.String("VAPID_PUBLIC_KEY");
       const privateKey = yield* Config.Redacted("VAPID_PRIVATE_KEY");
       const subject = yield* Config.String("VAPID_SUBJECT");
+
       return layer({ vapid: { publicKey, privateKey, subject } });
     }),
   );

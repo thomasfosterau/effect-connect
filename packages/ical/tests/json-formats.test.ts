@@ -3,8 +3,8 @@
  * takes, what comes back from JSON, and JSON that is refused.
  */
 
-import * as Arr from "effect/Array";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect, it } from "vite-plus/test";
@@ -18,7 +18,7 @@ import { encodeInputs, parseInputs } from "./fixtures/corpus.ts";
 import { runTest } from "./helpers/effect.ts";
 
 const calendarText = (lines: ReadonlyArray<string>) =>
-  Arr.join(
+  Array.join(
     [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
@@ -33,7 +33,7 @@ const calendarText = (lines: ReadonlyArray<string>) =>
   );
 
 const cardText = (lines: ReadonlyArray<string>) =>
-  Arr.join(["BEGIN:VCARD", "VERSION:4.0", "FN:x", ...lines, "END:VCARD", ""], "\r\n");
+  Array.join(["BEGIN:VCARD", "VERSION:4.0", "FN:x", ...lines, "END:VCARD", ""], "\r\n");
 
 const AnyJson = Schema.fromJsonString(Schema.Json);
 
@@ -53,7 +53,7 @@ const throughJCard = (text: string) =>
   VCard.parseResult(text).pipe(
     Result.flatMap((all) =>
       Result.all(
-        Arr.map(all, (card) =>
+        Array.map(all, (card) =>
           JCard.encodeResult(card).pipe(Result.map(travel), Result.flatMap(JCard.parseResult)),
         ),
       ),
@@ -198,18 +198,21 @@ describe("jCal", () => {
     );
   });
 
-  it.each(R.toEntries(parseInputs))("reads the calendar %s back the same", (_, text) => {
+  it.each(Record.toEntries(parseInputs))("reads the calendar %s back the same", (_, text) => {
     expect(throughJCal(text)).toEqual(Result.flatMap(parseCalendar(text), encodeCalendar));
   });
 
-  it.each(R.toEntries(encodeInputs))("reads the built calendar %s back the same", (_, calendar) => {
-    const text = encodeCalendar(calendar);
-    expect(
-      Result.flatMap(Result.flatMap(text, parseCalendar), encodeCalendar).pipe(
-        Result.flatMap(throughJCal),
-      ),
-    ).toEqual(Result.flatMap(Result.flatMap(text, parseCalendar), encodeCalendar));
-  });
+  it.each(Record.toEntries(encodeInputs))(
+    "reads the built calendar %s back the same",
+    (_, calendar) => {
+      const text = encodeCalendar(calendar);
+      expect(
+        Result.flatMap(Result.flatMap(text, parseCalendar), encodeCalendar).pipe(
+          Result.flatMap(throughJCal),
+        ),
+      ).toEqual(Result.flatMap(Result.flatMap(text, parseCalendar), encodeCalendar));
+    },
+  );
 
   it("reads names in any case, and ignores a value parameter", () => {
     const text = eventText([
@@ -261,7 +264,7 @@ describe("jCal", () => {
   });
 
   it("refuses JSON that nests without end", () => {
-    const deep = Arr.reduce(Arr.range(1, 100_000), [], (json: Schema.Json) => [json]);
+    const deep = Array.reduce(Array.range(1, 100_000), [], (json: Schema.Json) => [json]);
     expect(calendarFailure(deep)).toBe("The JSON is nested too deeply");
     expect(cardFailure(deep)).toBe("The JSON is nested too deeply");
   });

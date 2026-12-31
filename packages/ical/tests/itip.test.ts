@@ -3,7 +3,7 @@
  * does to the stored object, in and out of order and from the wrong sender.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -24,7 +24,7 @@ const calendar = (...lines: ReadonlyArray<string>): VCalendar =>
   Result.getOrElse(
     runResult(
       parse(
-        Arr.join(
+        Array.join(
           ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:x", ...lines, "END:VCALENDAR", ""],
           "\r\n",
         ),
@@ -83,7 +83,7 @@ const todo = (...own: ReadonlyArray<string>) =>
 
 /** The lines of one property, in the order of the components. */
 const lines = (value: VCalendar, name: string) =>
-  Arr.filter(
+  Array.filter(
     text(value).replaceAll("\r\n ", "").split("\r\n"),
     (line) => line.startsWith(`${name}:`) || line.startsWith(`${name};`),
   );
@@ -100,7 +100,7 @@ const from = (sender: string, user: string, stored?: VCalendar): Itip.ApplyOptio
 /** A message with another `DTSTAMP`, as if it was made then. */
 const stamped = (message: VCalendar, dtstamp: string): VCalendar => ({
   ...message,
-  events: Arr.map(message.events ?? [], (each) => ({ ...each, dtstamp: { value: dtstamp } })),
+  events: Array.map(message.events ?? [], (each) => ({ ...each, dtstamp: { value: dtstamp } })),
 });
 
 const accept = (invitation: VCalendar, attendee: string, answer: Itip.Answer = "ACCEPTED") =>
@@ -344,17 +344,17 @@ describe("applying an invitation", () => {
     const message = invite(...event(...daily, "SEQUENCE:1"));
     const others: VCalendar = {
       ...message,
-      events: Arr.map(message.events ?? [], (each) => ({
+      events: Array.map(message.events ?? [], (each) => ({
         ...each,
         organizer: { value: "mailto:thief@example.com" },
       })),
     };
     const another: VCalendar = {
       ...message,
-      events: Arr.map(message.events ?? [], (each) => ({ ...each, uid: { value: "other" } })),
+      events: Array.map(message.events ?? [], (each) => ({ ...each, uid: { value: "other" } })),
     };
     expect(
-      Arr.map(
+      Array.map(
         [
           Itip.apply(message, from("thief@example.com", ann, stored)),
           Itip.apply(message, from("unverified", ann, stored)),
@@ -365,7 +365,7 @@ describe("applying an invitation", () => {
         ],
         failureTag,
       ),
-    ).toEqual(Arr.makeBy(6, () => Option.some("ItipError")));
+    ).toEqual(Array.makeBy(6, () => Option.some("ItipError")));
     expect(
       failureTag(Itip.apply(message, { sender: { unverified: true }, user: ann, stored })),
     ).toEqual(Option.none());
@@ -465,7 +465,7 @@ describe("applying an answer", () => {
     const { message } = await runTest(accept(stored, ann));
     const both = { ...calendar(...event(...daily, "SEQUENCE:1")), method: { value: "REPLY" } };
     expect(
-      Arr.map(
+      Array.map(
         [
           Itip.apply(message, from(bob, boss, stored)),
           Itip.apply(message, from(ann, bob, stored)),
@@ -473,7 +473,7 @@ describe("applying an answer", () => {
         ],
         failureTag,
       ),
-    ).toEqual(Arr.makeBy(3, () => Option.some("ItipError")));
+    ).toEqual(Array.makeBy(3, () => Option.some("ItipError")));
   });
 });
 

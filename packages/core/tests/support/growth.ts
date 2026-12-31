@@ -1,5 +1,5 @@
 /** Checks how a parser's time grows with its input, which holds on a slow machine where a time budget would not. */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 
 const SMALL = 4000;
 const FACTOR = 8;
@@ -25,8 +25,8 @@ export const growth = (parse: (_: string) => void, input: (size: number) => stri
   const small = input(SMALL);
   const large = input(SMALL * FACTOR);
   time(() => parse(small));
-  return Arr.reduce(
-    Arr.range(1, ROUNDS),
+  return Array.reduce(
+    Array.range(1, ROUNDS),
     { small: Number.POSITIVE_INFINITY, large: Number.POSITIVE_INFINITY, ratio: MAX_GROWTH },
     (best) => {
       if (best.ratio < MAX_GROWTH) return best;

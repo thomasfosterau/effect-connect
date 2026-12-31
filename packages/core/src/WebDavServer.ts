@@ -7,7 +7,7 @@
  * @module WebDavServer
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -16,7 +16,7 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Types from "effect/Types";
 import * as Headers from "effect/http/Headers";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -88,7 +88,10 @@ class Refusal extends Schema.TaggedError<Refusal, { readonly brand: unique symbo
 
 const refuse = (status: number, ...conditions: ReadonlyArray<string>) =>
   Effect.fail(
-    new Refusal({ status, conditions: Arr.map(conditions, (c) => WebDav.propertyName(c)) }),
+    new Refusal({
+      status,
+      conditions: Array.map(conditions, (condition) => WebDav.propertyName(condition)),
+    }),
   );
 
 const statusOfStoreError = (error: DavStore.DavStoreError): Refusal =>
@@ -139,19 +142,19 @@ const encodeSegment = (segment: string) => encodeURIComponent(segment);
 const decodeSegment = Option.liftThrowable((segment: string) => decodeURIComponent(segment));
 
 const pathOfUrl = (mount: string, url: string): Option.Option<string> => {
-  const pathname = Str.split(url, "?")[0] ?? "";
-  return pathname === mount || Str.startsWith(`${mount}/`)(pathname)
+  const pathname = String.split(url, "?")[0] ?? "";
+  return pathname === mount || String.startsWith(`${mount}/`)(pathname)
     ? Option.flatMap(
         Option.all(
-          Arr.map(
-            Arr.filter(Str.split(pathname.slice(mount.length), "/"), Str.isNonEmpty),
+          Array.map(
+            Array.filter(String.split(pathname.slice(mount.length), "/"), String.isNonEmpty),
             decodeSegment,
           ),
         ),
         (segments) =>
-          Arr.some(segments, (segment) => Str.includes("/")(segment))
+          Array.some(segments, (segment) => String.includes("/")(segment))
             ? Option.none()
-            : DavStore.normalizePath(`/${Arr.join(segments, "/")}`),
+            : DavStore.normalizePath(`/${Array.join(segments, "/")}`),
       )
     : Option.none();
 };
@@ -164,8 +167,8 @@ const lockEntry = (scope: "exclusive" | "shared") =>
 
 const textElement = (local: string, value: string) => WebDav.davElement(local, [Xml.text(value)]);
 
-const sameName = (a: WebDav.PropertyName, b: WebDav.PropertyName) =>
-  a.namespace === b.namespace && a.name === b.name;
+const sameName = (left: WebDav.PropertyName, right: WebDav.PropertyName) =>
+  left.namespace === right.namespace && left.name === right.name;
 
 const nameOf = (element: Xml.XmlElement): WebDav.PropertyName =>
   WebDav.propertyName(
@@ -180,16 +183,16 @@ const emptyElement = (name: WebDav.PropertyName): Xml.XmlElement =>
 
 const whenNotFound = <A, A2, E2>(
   effect: Effect.Effect<A, DavStore.DavStoreError>,
-  f: () => Effect.Effect<A2, E2>,
+  transform: () => Effect.Effect<A2, E2>,
 ): Effect.Effect<A | A2, DavStore.DavStoreError | E2> =>
-  effect.pipe(Effect.catchIf((error) => error.reason === "NotFound", f));
+  effect.pipe(Effect.catchIf((error) => error.reason === "NotFound", transform));
 
 const httpDate = (date: DateTime.Utc) => DateTime.toDateUtc(date).toUTCString();
 
-const bare = (etag: string) => Str.replace(/^W\//, "")(Str.trim(etag));
+const bare = (etag: string) => String.replace(/^W\//, "")(String.trim(etag));
 
 const matchesEtag = (value: string, etag: string) =>
-  Arr.some(Arr.map(Str.split(value, ","), Str.trim), (candidate) =>
+  Array.some(Array.map(String.split(value, ","), String.trim), (candidate) =>
     candidate === "*" ? true : bare(candidate) === bare(etag),
   );
 
@@ -201,19 +204,19 @@ const lockCovers = (locks: DavStore.Locks, path: string, deep: boolean) =>
     Effect.zipWith(
       locks.covering(path),
       Option.match(DavStore.parentOf(path), {
-        onNone: () => Effect.succeed(Arr.empty<DavStore.Lock>()),
+        onNone: () => Effect.succeed(Array.empty<DavStore.Lock>()),
         onSome: (parent) =>
           Effect.map(locks.covering(parent), (held) =>
-            Arr.filter(held, (lock) => lock.root === parent),
+            Array.filter(held, (lock) => lock.root === parent),
           ),
       }),
-      (held, rooted) => Arr.appendAll(held, rooted),
+      (held, rooted) => Array.appendAll(held, rooted),
     ),
-    deep ? locks.within(path) : Effect.succeed(Arr.empty<DavStore.Lock>()),
+    deep ? locks.within(path) : Effect.succeed(Array.empty<DavStore.Lock>()),
     (held, below) =>
-      Arr.dedupeWith(
-        Arr.appendAll(held, below),
-        (a: DavStore.Lock, b: DavStore.Lock) => a.token === b.token,
+      Array.dedupeWith(
+        Array.appendAll(held, below),
+        (left: DavStore.Lock, right: DavStore.Lock) => left.token === right.token,
       ),
   );
 
@@ -241,7 +244,7 @@ export const makeHandler =
   (
     request: HttpServerRequest.HttpServerRequest,
   ): Effect.Effect<HttpServerResponse.HttpServerResponse, never, R> => {
-    const mount = Str.replace(/\/+$/, "")(options.mount ?? "");
+    const mount = String.replace(/\/+$/, "")(options.mount ?? "");
     const maxXmlBytes = options.maxXmlBytes ?? 1024 * 1024;
     const defaultTimeout = Duration.fromInputUnsafe(
       options.lockTimeout?.default ?? Duration.minutes(10),
@@ -252,7 +255,7 @@ export const makeHandler =
     const hrefOf = (path: string, collection: boolean) =>
       path === "/"
         ? `${mount}/`
-        : `${mount}/${Arr.join(Arr.map(Arr.filter(Str.split(path, "/"), Str.isNonEmpty), encodeSegment), "/")}${collection ? "/" : ""}`;
+        : `${mount}/${Array.join(Array.map(Array.filter(String.split(path, "/"), String.isNonEmpty), encodeSegment), "/")}${collection ? "/" : ""}`;
 
     const authorize = (path: string, access: Access) =>
       options.authorize === undefined
@@ -268,11 +271,12 @@ export const makeHandler =
         request.text,
         () => new Refusal({ status: 400, conditions: [] }),
       );
+
       return body.length > maxXmlBytes ? yield* refuse(413) : body;
     });
 
     const submitted = Option.match(header(request, "if"), {
-      onNone: () => Arr.empty<string>(),
+      onNone: () => Array.empty<string>(),
       onSome: WebDav.submittedLockTokens,
     });
 
@@ -281,12 +285,12 @@ export const makeHandler =
         onNone: () => Effect.void,
         onSome: (locks) =>
           Effect.flatMap(lockCovers(locks, path, deep), (held) => {
-            const exclusive = Arr.filter(held, (lock) => lock.scope === "exclusive");
-            const shared = Arr.filter(held, (lock) => lock.scope === "shared");
+            const exclusive = Array.filter(held, (lock) => lock.scope === "exclusive");
+            const shared = Array.filter(held, (lock) => lock.scope === "shared");
             const allowed =
-              Arr.every(exclusive, (lock) => Arr.contains(submitted, lock.token)) &&
-              (Arr.isReadonlyArrayEmpty(shared) ||
-                Arr.some(shared, (lock) => Arr.contains(submitted, lock.token)));
+              Array.every(exclusive, (lock) => Array.contains(submitted, lock.token)) &&
+              (Array.isReadonlyArrayEmpty(shared) ||
+                Array.some(shared, (lock) => Array.contains(submitted, lock.token)));
             return allowed ? Effect.void : refuse(423, "lock-token-submitted");
           }),
       });
@@ -296,7 +300,7 @@ export const makeHandler =
         WebDav.davElement("locktype", [WebDav.davElement("write")]),
         WebDav.davElement("lockscope", [WebDav.davElement(lock.scope)]),
         textElement("depth", lock.depth),
-        ...Arr.map(Arr.fromOption(lock.owner), (owner) => textElement("owner", owner)),
+        ...Array.map(Array.fromOption(lock.owner), (owner) => textElement("owner", owner)),
         textElement(
           "timeout",
           `Second-${Math.max(0, Math.ceil(Duration.toSeconds(DateTime.distance(now, lock.expires))))}`,
@@ -313,7 +317,7 @@ export const makeHandler =
             Option.some(
               WebDav.davElement(
                 "lockdiscovery",
-                Arr.map(held, (lock) => activeLock(lock, now)),
+                Array.map(held, (lock) => activeLock(lock, now)),
               ),
             ),
           ),
@@ -328,7 +332,7 @@ export const makeHandler =
               Effect.option(Effect.map(Xml.parse(property.value), (document) => document.root)),
             { concurrency: 1 },
           ),
-          Arr.getSomes,
+          Array.getSomes,
         ),
       );
 
@@ -364,8 +368,8 @@ export const makeHandler =
           ...(Option.isSome(store.locks)
             ? [WebDav.davElement("supportedlock", [lockEntry("exclusive"), lockEntry("shared")])]
             : []),
-          ...Arr.fromOption(discovery),
-          ...Arr.fromOption(syncToken),
+          ...Array.fromOption(discovery),
+          ...Array.fromOption(syncToken),
         ],
       );
 
@@ -378,30 +382,35 @@ export const makeHandler =
         const live = yield* liveProperties(
           entry,
           Option.exists(named, (names) =>
-            Arr.some(names, (name) => sameName(name, WebDav.properties.syncToken)),
+            Array.some(names, (name) => sameName(name, WebDav.properties.syncToken)),
           ),
         );
-        const all = Arr.appendAll(live, yield* deadProperties(entry.path));
+        const all = Array.appendAll(live, yield* deadProperties(entry.path));
+
         const propstats: ReadonlyArray<WebDav.PropStat> = Option.match(named, {
           onNone: () => [
             {
               status: 200,
               properties:
-                wanted === "propname" ? Arr.map(all, (e) => emptyElement(nameOf(e))) : all,
+                wanted === "propname"
+                  ? Array.map(all, (xmlElement) => emptyElement(nameOf(xmlElement)))
+                  : all,
             },
           ],
           onSome: (names) => {
-            const found = Arr.getSomes(
-              Arr.map(names, (name) => Arr.findFirst(all, (e) => sameName(nameOf(e), name))),
+            const found = Array.getSomes(
+              Array.map(names, (name) =>
+                Array.findFirst(all, (xmlElement) => sameName(nameOf(xmlElement), name)),
+              ),
             );
-            const missing = Arr.filter(
+            const missing = Array.filter(
               names,
-              (name) => !Arr.some(found, (e) => sameName(nameOf(e), name)),
+              (name) => !Array.some(found, (xmlElement) => sameName(nameOf(xmlElement), name)),
             );
             return [
-              ...(Arr.isReadonlyArrayNonEmpty(found) ? [{ status: 200, properties: found }] : []),
-              ...(Arr.isReadonlyArrayNonEmpty(missing)
-                ? [{ status: 404, properties: Arr.map(missing, emptyElement) }]
+              ...(Array.isReadonlyArrayNonEmpty(found) ? [{ status: 200, properties: found }] : []),
+              ...(Array.isReadonlyArrayNonEmpty(missing)
+                ? [{ status: 404, properties: Array.map(missing, emptyElement) }]
                 : []),
             ];
           },
@@ -420,7 +429,7 @@ export const makeHandler =
         HttpServerResponse.empty({
           status: 200,
           headers: {
-            Allow: Arr.join(methods, ", "),
+            Allow: Array.join(methods, ", "),
             DAV: Option.isSome(store.locks) ? "1, 2, 3" : "1, 3",
             "MS-Author-Via": "DAV",
           },
@@ -446,6 +455,7 @@ export const makeHandler =
             },
           });
         const file = yield* store.read(path);
+
         return HttpServerResponse.stream(file.body, {
           status: 200,
           contentType,
@@ -475,7 +485,7 @@ export const makeHandler =
         const ifMatch = yield* ifMatchOf(existing);
         const createOnly = Option.exists(
           header(request, "if-none-match"),
-          (value) => Str.trim(value) === "*",
+          (value) => String.trim(value) === "*",
         );
         if (createOnly && Option.isSome(existing)) return yield* refuse(412);
         const contentType = header(request, "content-type");
@@ -487,6 +497,7 @@ export const makeHandler =
           Stream.mapError(request.stream, () => new Refusal({ status: 400, conditions: [] })),
           writeOptions,
         );
+
         return HttpServerResponse.empty({
           status: written.created ? 201 : 204,
           headers: entryHeaders(written.entry),
@@ -503,14 +514,16 @@ export const makeHandler =
           onNone: () => store.remove(path),
           onSome: (etag) => store.remove(path, { ifMatch: etag }),
         });
+
         return HttpServerResponse.empty({ status: 204 });
       });
 
     const mkcol = (path: string) =>
       Effect.gen(function* () {
-        if (!Str.isEmpty(Str.trim(yield* readXml()))) return yield* refuse(415);
+        if (!String.isEmpty(String.trim(yield* readXml()))) return yield* refuse(415);
         yield* requireUnlocked(path, false);
         yield* store.makeCollection(path);
+
         return HttpServerResponse.empty({ status: 201 });
       });
 
@@ -523,7 +536,7 @@ export const makeHandler =
         Option.liftThrowable((text: string) => new URL(text, "http://localhost"))(value),
         { onNone: () => refuse(400), onSome: Effect.succeed },
       );
-      const absolute = /^[a-z][a-z0-9+.-]*:/i.test(Str.trim(value));
+      const absolute = /^[a-z][a-z0-9+.-]*:/i.test(String.trim(value));
       const host = Option.orElse(header(request, "host"), () =>
         Option.map(
           Option.liftThrowable((text: string) => new URL(text))(request.originalUrl),
@@ -539,7 +552,7 @@ export const makeHandler =
 
     const overwrite = !Option.exists(
       header(request, "overwrite"),
-      (value) => Str.toUpperCase(Str.trim(value)) === "F",
+      (value) => String.toUpperCase(String.trim(value)) === "F",
     );
 
     const transfer = (path: string, move: boolean) =>
@@ -557,6 +570,7 @@ export const makeHandler =
               overwrite,
               depth: depth === "0" ? "0" : "infinity",
             });
+
         return HttpServerResponse.empty({ status: written.created ? 201 : 204 });
       });
 
@@ -567,9 +581,14 @@ export const makeHandler =
         const wanted = yield* parsed(WebDav.parsePropfind(yield* readXml()));
         const entry = yield* store.stat(path);
         const members = depth === "1" && entry.collection ? yield* store.list(path) : [];
-        const responses = yield* Effect.forEach([entry, ...members], (e) => describe(e, wanted), {
-          concurrency: 1,
-        });
+        const responses = yield* Effect.forEach(
+          [entry, ...members],
+          (value) => describe(value, wanted),
+          {
+            concurrency: 1,
+          },
+        );
+
         return xmlResponse(207, WebDav.multistatusBody({ responses, syncToken: Option.none() }));
       });
 
@@ -578,7 +597,7 @@ export const makeHandler =
         const changes = yield* parsed(WebDav.parsePropertyUpdate(yield* readXml()));
         yield* requireUnlocked(path, false);
         yield* store.stat(path);
-        const names = Arr.appendAll(Arr.map(changes.set, nameOf), changes.remove);
+        const names = Array.appendAll(Array.map(changes.set, nameOf), changes.remove);
         const response = (propstats: ReadonlyArray<WebDav.PropStat>): WebDav.DavResponse => ({
           href: hrefOf(path, false),
           status: Option.none(),
@@ -586,18 +605,18 @@ export const makeHandler =
           conditions: [],
           description: Option.none(),
         });
-        if (Arr.some(names, isProtected)) {
-          const refused = Arr.filter(names, isProtected);
-          const allowed = Arr.filter(names, (name) => !isProtected(name));
+        if (Array.some(names, isProtected)) {
+          const refused = Array.filter(names, isProtected);
+          const allowed = Array.filter(names, (name) => !isProtected(name));
           return xmlResponse(
             207,
             WebDav.multistatusBody({
               responses: [
                 {
                   ...response([
-                    { status: 403, properties: Arr.map(refused, emptyElement) },
-                    ...(Arr.isReadonlyArrayNonEmpty(allowed)
-                      ? [{ status: 424, properties: Arr.map(allowed, emptyElement) }]
+                    { status: 403, properties: Array.map(refused, emptyElement) },
+                    ...(Array.isReadonlyArrayNonEmpty(allowed)
+                      ? [{ status: 424, properties: Array.map(allowed, emptyElement) }]
                       : []),
                   ]),
                   conditions: [WebDav.propertyName("cannot-modify-protected-property")],
@@ -608,16 +627,17 @@ export const makeHandler =
           );
         }
         yield* store.updateProperties(path, {
-          set: Arr.map(changes.set, (element) => ({
+          set: Array.map(changes.set, (element) => ({
             ...nameOf(element),
             value: Xml.C14n.exclusive(element),
           })),
           remove: changes.remove,
         });
+
         return xmlResponse(
           207,
           WebDav.multistatusBody({
-            responses: [response([{ status: 200, properties: Arr.map(names, emptyElement) }])],
+            responses: [response([{ status: 200, properties: Array.map(names, emptyElement) }])],
             syncToken: Option.none(),
           }),
         );
@@ -648,7 +668,7 @@ export const makeHandler =
       Effect.gen(function* () {
         const info = yield* parsed(WebDav.parseLockInfo(yield* readXml()));
         if (Option.isNone(info)) {
-          const token = yield* Option.match(Arr.head(submitted), {
+          const token = yield* Option.match(Array.head(submitted), {
             onNone: () => refuse(400),
             onSome: Effect.succeed,
           });
@@ -677,6 +697,7 @@ export const makeHandler =
         yield* whenNotFound(locks.unlock(path, token), () =>
           refuse(409, "lock-token-matches-request-uri"),
         );
+
         return HttpServerResponse.empty({ status: 204 });
       });
 
@@ -691,13 +712,14 @@ export const makeHandler =
           onNone: () => changes.since(path, sync.token, { depth }),
           onSome: (limit) => changes.since(path, sync.token, { depth, limit }),
         });
-        const wanted = Arr.isReadonlyArrayNonEmpty(sync.properties)
+        const wanted = Array.isReadonlyArrayNonEmpty(sync.properties)
           ? sync.properties
           : [WebDav.properties.etag];
         const changed = yield* Effect.forEach(page.changed, (entry) => describe(entry, wanted), {
           concurrency: 1,
         });
-        const removed = Arr.map(page.removed, (removedPath): WebDav.DavResponse => ({
+
+        const removed = Array.map(page.removed, (removedPath): WebDav.DavResponse => ({
           href: hrefOf(removedPath, false),
           status: Option.some(404),
           propstats: [],
@@ -755,11 +777,11 @@ export const makeHandler =
       );
 
     const answer = (refusal: Refusal) =>
-      Arr.isReadonlyArrayNonEmpty(refusal.conditions)
+      Array.isReadonlyArrayNonEmpty(refusal.conditions)
         ? xmlResponse(refusal.status, WebDav.errorBody(refusal.conditions))
         : HttpServerResponse.empty({
             status: refusal.status,
-            headers: refusal.status === 405 ? { Allow: Arr.join(methods, ", ") } : {},
+            headers: refusal.status === 405 ? { Allow: Array.join(methods, ", ") } : {},
           });
 
     const denied = (error: DavAccessDenied) =>
@@ -774,7 +796,7 @@ export const makeHandler =
     return Option.match(pathOfUrl(mount, request.url), {
       onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
       onSome: (path) =>
-        authorize(path, Arr.contains(readMethods, request.method) ? "read" : "write").pipe(
+        authorize(path, Array.contains(readMethods, request.method) ? "read" : "write").pipe(
           Effect.andThen(() => route(path)),
           Effect.catchTags({
             DavStoreError: (error) => Effect.succeed(answer(statusOfStoreError(error))),

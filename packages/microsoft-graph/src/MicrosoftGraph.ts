@@ -10,18 +10,18 @@
  * @since 0.15.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Config from "effect/Config";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type {
@@ -102,7 +102,7 @@ export type GraphSendPayload = typeof GraphSendPayload.Type;
 const recipient = ({ email, name }: Recipient): typeof GraphRecipient.Type => ({
   emailAddress: {
     address: email,
-    ...(P.isString(name) && Str.isNonEmpty(name) && { name }),
+    ...(Predicate.isString(name) && String.isNonEmpty(name) && { name }),
   },
 });
 
@@ -146,15 +146,18 @@ export const toGraphPayload = (
           ? { contentType: "text", content: text ?? "" }
           : { contentType: "html", content: html },
       from: recipient(message.from),
-      toRecipients: Arr.map(message.to, recipient),
-      ...(cc && { ccRecipients: Arr.map(cc, recipient) }),
-      ...(bcc && { bccRecipients: Arr.map(bcc, recipient) }),
+      toRecipients: Array.map(message.to, recipient),
+      ...(cc && { ccRecipients: Array.map(cc, recipient) }),
+      ...(bcc && { bccRecipients: Array.map(bcc, recipient) }),
       ...(replyTo && { replyTo: [recipient(replyTo)] }),
       ...(headers && {
-        internetMessageHeaders: Arr.map(R.toEntries(headers), ([name, value]) => ({ name, value })),
+        internetMessageHeaders: Array.map(Record.toEntries(headers), ([name, value]) => ({
+          name,
+          value,
+        })),
       }),
       ...(attachments && {
-        attachments: Arr.map(attachments, (file) => ({
+        attachments: Array.map(attachments, (file) => ({
           "@odata.type": "#microsoft.graph.fileAttachment" as const,
           name: file.filename,
           contentType: file.contentType,
@@ -196,8 +199,8 @@ const MAX_HEADERS = 5;
  * @since 0.15.0
  */
 export const refusalOf = (message: EmailMessage): Option.Option<string> => {
-  const names = R.keys(message.headers ?? {});
-  const unprefixed = Arr.findFirst(names, (name) => !name.toLowerCase().startsWith("x-"));
+  const names = Record.keys(message.headers ?? {});
+  const unprefixed = Array.findFirst(names, (name) => !name.toLowerCase().startsWith("x-"));
   if (message.template !== undefined) {
     return Option.some("Microsoft Graph has no stored templates; render the message first");
   }
@@ -364,6 +367,7 @@ export const layer = (
       )(function* (message: EmailMessage) {
         yield* Effect.tapError(post(message), (error) => record(outcomeOf(error)));
         yield* record("accepted");
+
         const result: EmailSendResult = { id: Option.none() };
         return result;
       });

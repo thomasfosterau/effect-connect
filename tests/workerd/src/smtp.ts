@@ -5,7 +5,7 @@
  */
 import * as Smtp from "@thomasfosterau/effect-connect/Smtp";
 import { CloudflareTcpConnector } from "@thomasfosterau/effect-connect-cloudflare";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -59,10 +59,10 @@ const SESSION = [
 
 const saw = (env: Env, name: string, expected: ReadonlyArray<string>) =>
   Effect.flatMap(transcript(env, name), (lines) =>
-    Arr.join(lines, "\n") === Arr.join(expected, "\n")
+    Array.join(lines, "\n") === Array.join(expected, "\n")
       ? Effect.void
       : Effect.fail(
-          new Unexpected({ message: `${name}: the server read\n${Arr.join(lines, "\n")}` }),
+          new Unexpected({ message: `${name}: the server read\n${Array.join(lines, "\n")}` }),
         ),
   );
 

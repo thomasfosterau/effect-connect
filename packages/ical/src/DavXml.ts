@@ -22,15 +22,15 @@ import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
 import type { QName } from "@thomasfosterau/effect-xml/Name";
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 /**
  * A body could not be read or written: it is not well-formed XML, lacks an
@@ -193,8 +193,10 @@ const statusOf = (element: Xml.XmlElement): Option.Option<Result.Result<number, 
 
 /** The `error` and `responsedescription` a `response` or a `propstat` may have. */
 const details = (element: Xml.XmlElement) => ({
-  ...R.getSomes({ error: Option.map(element.child(dav("error")), ({ elements }) => elements) }),
-  ...R.getSomes({ responseDescription: childText(element, dav("responsedescription")) }),
+  ...Record.getSomes({
+    error: Option.map(element.child(dav("error")), ({ elements }) => elements),
+  }),
+  ...Record.getSomes({ responseDescription: childText(element, dav("responsedescription")) }),
 });
 
 const toPropstat = (element: Xml.XmlElement): Result.Result<Propstat, DavXmlError> =>
@@ -203,7 +205,7 @@ const toPropstat = (element: Xml.XmlElement): Result.Result<Propstat, DavXmlErro
       Result.fail(failure({ message: "A propstat has no status" })),
     ),
     (status) => ({
-      props: Arr.flatMap(element.childElements(dav("prop")), ({ elements }) => elements),
+      props: Array.flatMap(element.childElements(dav("prop")), ({ elements }) => elements),
       status,
       ...details(element),
     }),
@@ -213,18 +215,18 @@ const toPropstat = (element: Xml.XmlElement): Result.Result<Propstat, DavXmlErro
 const toResponses = (
   element: Xml.XmlElement,
 ): Result.Result<ReadonlyArray<Response>, DavXmlError> => {
-  const hrefs = Arr.map(element.childElements(dav("href")), textOf);
-  return Arr.isReadonlyArrayNonEmpty(hrefs)
+  const hrefs = Array.map(element.childElements(dav("href")), textOf);
+  return Array.isReadonlyArrayNonEmpty(hrefs)
     ? Result.map(
         Result.all({
-          propstats: Result.all(Arr.map(element.childElements(dav("propstat")), toPropstat)),
+          propstats: Result.all(Array.map(element.childElements(dav("propstat")), toPropstat)),
           status: Result.transposeOption(statusOf(element)),
         }),
         ({ propstats, status }) =>
-          Arr.map(hrefs, (href) => ({
+          Array.map(hrefs, (href) => ({
             href,
             propstats,
-            ...R.getSomes({ status }),
+            ...Record.getSomes({ status }),
             ...details(element),
           })),
       )
@@ -260,10 +262,10 @@ export const parseMultistatus = (xml: string): Effect.Effect<Multistatus, DavXml
   Effect.flatMap(parseRoot(xml, dav("multistatus")), (root) =>
     Effect.fromResult(
       Result.map(
-        Result.all(Arr.map(root.childElements(dav("response")), toResponses)),
+        Result.all(Array.map(root.childElements(dav("response")), toResponses)),
         (responses) => ({
-          responses: Arr.flatten(responses),
-          ...R.getSomes({
+          responses: Array.flatten(responses),
+          ...Record.getSomes({
             syncToken: childText(root, dav("sync-token")),
             responseDescription: childText(root, dav("responsedescription")),
           }),
@@ -301,7 +303,7 @@ export const parseError = (
  * @since 0.16.0
  */
 export const hasCondition = (error: ReadonlyArray<Xml.XmlElement>, name: Xml.NameLike): boolean =>
-  Arr.some(error, (condition) => isNamed(name)(condition.name));
+  Array.some(error, (condition) => isNamed(name)(condition.name));
 
 /**
  * What a `CALDAV:schedule-response` says about one recipient (RFC 6638 §10.2).
@@ -330,7 +332,7 @@ export const parseScheduleResponse = (
   Effect.flatMap(parseRoot(xml, caldav("schedule-response")), (root) =>
     Effect.fromResult(
       Result.all(
-        Arr.map(root.childElements(caldav("response")), (response) =>
+        Array.map(root.childElements(caldav("response")), (response) =>
           Result.map(
             Result.fromOption(
               Option.all({
@@ -343,7 +345,7 @@ export const parseScheduleResponse = (
             ),
             (answer): ScheduleAnswer => ({
               ...answer,
-              ...R.getSomes({
+              ...Record.getSomes({
                 calendarData: Option.map(
                   response.child(caldav("calendar-data")),
                   ({ textContent }) => textContent,
@@ -381,7 +383,7 @@ const property = <A>(name: QName, decode: (element: Xml.XmlElement) => A): Prope
 const textProperty = (name: QName): Property<string> => property(name, textOf);
 
 const hrefsOf = (element: Xml.XmlElement): ReadonlyArray<string> =>
-  Arr.map(element.childElements(dav("href")), textOf);
+  Array.map(element.childElements(dav("href")), textOf);
 
 const integerProperty = (name: QName): Property<number> => ({
   name,
@@ -425,8 +427,8 @@ export interface ResourceType {
 export const resourceType: Property<ResourceType> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("resourcetype"),
   ({ elements }) => {
-    const types = Arr.map(elements, ({ name }) => name);
-    const is = (name: QName) => Arr.some(types, isNamed(name));
+    const types = Array.map(elements, ({ name }) => name);
+    const is = (name: QName) => Array.some(types, isNamed(name));
     return {
       isCollection: is(dav("collection")),
       isCalendar: is(caldav("calendar")),
@@ -474,7 +476,7 @@ export const getLastModified: Property<DateTime.Utc> = {
  */
 export const currentUserPrincipal: Property<Option.Option<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("current-user-principal"),
-  (element) => Arr.head(hrefsOf(element)),
+  (element) => Array.head(hrefsOf(element)),
 );
 
 /**
@@ -519,7 +521,7 @@ export const calendarUserAddresses: Property<ReadonlyArray<string>> = /*#__PURE_
  */
 export const scheduleInbox: Property<Option.Option<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("schedule-inbox-URL"),
-  (element) => Arr.head(hrefsOf(element)),
+  (element) => Array.head(hrefsOf(element)),
 );
 
 /**
@@ -530,7 +532,7 @@ export const scheduleInbox: Property<Option.Option<string>> = /*#__PURE__*/ prop
  */
 export const scheduleOutbox: Property<Option.Option<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("schedule-outbox-URL"),
-  (element) => Arr.head(hrefsOf(element)),
+  (element) => Array.head(hrefsOf(element)),
 );
 
 /**
@@ -572,7 +574,7 @@ export const maxResourceSize: Property<number> = /*#__PURE__*/ integerProperty(
 export const supportedAddressData: Property<
   ReadonlyArray<{ readonly contentType: string; readonly version: string }>
 > = /*#__PURE__*/ property(/*#__PURE__*/ carddav("supported-address-data"), (element) =>
-  Arr.map(element.childElements(carddav("address-data-type")), (type) => ({
+  Array.map(element.childElements(carddav("address-data-type")), (type) => ({
     contentType: Option.getOrElse(type.attribute("content-type"), () => "text/vcard"),
     version: Option.getOrElse(type.attribute("version"), () => "3.0"),
   })),
@@ -587,11 +589,13 @@ export const supportedAddressData: Property<
 export const supportedComponents: Property<ReadonlyArray<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ caldav("supported-calendar-component-set"),
   (element) =>
-    Arr.map(
-      Arr.getSomes(
-        Arr.map(element.childElements(caldav("comp")), (component) => component.attribute("name")),
+    Array.map(
+      Array.getSomes(
+        Array.map(element.childElements(caldav("comp")), (component) =>
+          component.attribute("name"),
+        ),
       ),
-      Str.toUpperCase,
+      String.toUpperCase,
     ),
 );
 
@@ -652,8 +656,8 @@ export const syncToken: Property<string> = /*#__PURE__*/ textProperty(
 );
 
 const privilegesOf = (element: Xml.XmlElement): ReadonlyArray<QName> =>
-  Arr.flatMap(element.childElements(dav("privilege")), ({ elements }) =>
-    Arr.map(elements, ({ name }) => name),
+  Array.flatMap(element.childElements(dav("privilege")), ({ elements }) =>
+    Array.map(elements, ({ name }) => name),
   );
 
 /**
@@ -675,7 +679,7 @@ export const currentUserPrivileges: Property<ReadonlyArray<QName>> = /*#__PURE__
  */
 export const owner: Property<Option.Option<string>> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("owner"),
-  (element) => Arr.head(hrefsOf(element)),
+  (element) => Array.head(hrefsOf(element)),
 );
 
 /**
@@ -728,11 +732,11 @@ const readPrincipal = (element: Xml.XmlElement): Option.Option<AccessPrincipal> 
       href,
     })),
     Option.map(
-      Option.flatMap(element.child(dav("property")), ({ elements }) => Arr.head(elements)),
+      Option.flatMap(element.child(dav("property")), ({ elements }) => Array.head(elements)),
       ({ name }): AccessPrincipal => ({ kind: "property", property: name }),
     ),
     Option.map(
-      Arr.findFirst(["all", "authenticated", "unauthenticated", "self"] as const, (kind) =>
+      Array.findFirst(["all", "authenticated", "unauthenticated", "self"] as const, (kind) =>
         Option.isSome(element.child(dav(kind))),
       ),
       (kind): AccessPrincipal => ({ kind }),
@@ -757,7 +761,7 @@ const toAccessRule = (ace: Xml.XmlElement): Result.Result<AccessRule, DavXmlErro
       isGrant: isNamed(dav("grant"))(action.name),
       privileges: privilegesOf(action),
       isProtected: Option.isSome(ace.child(dav("protected"))),
-      ...R.getSomes({
+      ...Record.getSomes({
         inheritedFrom: Option.flatMap(ace.child(dav("inherited")), (inherited) =>
           childText(inherited, dav("href")),
         ),
@@ -774,7 +778,7 @@ const toAccessRule = (ace: Xml.XmlElement): Result.Result<AccessRule, DavXmlErro
  */
 export const acl: Property<ReadonlyArray<AccessRule>> = {
   name: /*#__PURE__*/ dav("acl"),
-  decode: (element) => Result.all(Arr.map(element.childElements(dav("ace")), toAccessRule)),
+  decode: (element) => Result.all(Array.map(element.childElements(dav("ace")), toAccessRule)),
 };
 
 /**
@@ -832,16 +836,16 @@ const toActiveLock = (lock: Xml.XmlElement): ActiveLock => {
   const has = (parent: QName, name: QName) =>
     Option.exists(lock.child(parent), (element) => Option.isSome(element.child(name)));
   const hrefIn = (name: QName) =>
-    Option.flatMap(lock.child(name), (element) => Arr.head(hrefsOf(element)));
+    Option.flatMap(lock.child(name), (element) => Array.head(hrefsOf(element)));
   return {
     isExclusive: has(dav("lockscope"), dav("exclusive")),
     isDeep: !Option.contains(childText(lock, dav("depth")), "0"),
-    ...R.getSomes({
+    ...Record.getSomes({
       token: hrefIn(dav("locktoken")),
-      owner: Option.filter(childText(lock, dav("owner")), Str.isNonEmpty),
+      owner: Option.filter(childText(lock, dav("owner")), String.isNonEmpty),
       root: hrefIn(dav("lockroot")),
     }),
-    ...R.getSomes({
+    ...Record.getSomes({
       timeout: Option.flatMap(childText(lock, dav("timeout")), (text) =>
         Result.getSuccess(Parser.parse(lockSeconds, text)),
       ),
@@ -856,7 +860,7 @@ const toActiveLock = (lock: Xml.XmlElement): ActiveLock => {
  */
 export const lockDiscovery: Property<ReadonlyArray<ActiveLock>> = /*#__PURE__*/ property(
   /*#__PURE__*/ dav("lockdiscovery"),
-  (element) => Arr.map(element.childElements(dav("activelock")), toActiveLock),
+  (element) => Array.map(element.childElements(dav("activelock")), toActiveLock),
 );
 
 /**
@@ -866,8 +870,8 @@ export const lockDiscovery: Property<ReadonlyArray<ActiveLock>> = /*#__PURE__*/ 
  */
 export const parseLocks = (xml: string): Effect.Effect<ReadonlyArray<ActiveLock>, DavXmlError> =>
   Effect.map(parseRoot(xml, dav("prop")), (root) =>
-    Arr.map(
-      Arr.flatMap(root.childElements(dav("lockdiscovery")), (found) =>
+    Array.map(
+      Array.flatMap(root.childElements(dav("lockdiscovery")), (found) =>
         found.childElements(dav("activelock")),
       ),
       toActiveLock,
@@ -906,8 +910,8 @@ export const readProperty = <A>(
 ): Result.Result<Option.Option<A>, DavXmlError> =>
   Result.transposeOption(
     Option.map(
-      Arr.findFirst(
-        Arr.flatMap(response.propstats, ({ props, status }) =>
+      Array.findFirst(
+        Array.flatMap(response.propstats, ({ props, status }) =>
           status >= 200 && status < 300 ? props : [],
         ),
         (element) => isNamed(name)(element.name),
@@ -931,7 +935,7 @@ export type Requested = QName | Property<unknown> | Xml.XmlElement;
 
 type Content = ReadonlyArray<Xml.XmlElement>;
 
-const isElement = P.isTagged("XmlElement");
+const isElement = Predicate.isTagged("XmlElement");
 
 type Attributes = ReadonlyArray<Xml.XmlAttribute>;
 
@@ -948,7 +952,7 @@ const textElement = (name: QName, text: string, attributes: Attributes = []) =>
 const prop = (requested: ReadonlyArray<Requested>): Xml.XmlElement =>
   element(
     dav("prop"),
-    Arr.map(requested, (item) =>
+    Array.map(requested, (item) =>
       isElement(item) ? item : element("decode" in item ? item.name : item),
     ),
   );
@@ -958,14 +962,14 @@ const hrefElement = (href: string): Xml.XmlElement => textElement(dav("href"), h
 const uses =
   (uri: string) =>
   ({ name, elements }: Xml.XmlElement): boolean =>
-    Option.contains(name.namespace, uri) || Arr.some(elements, uses(uri));
+    Option.contains(name.namespace, uri) || Array.some(elements, uses(uri));
 
 /** A request body, with the prefixes the RFCs use. */
 const write = (root: Xml.XmlElement): Effect.Effect<string, DavXmlError> =>
   Effect.mapError(
     Xml.Writer.serialize(root, {
       declaration: true,
-      prefixes: R.filter(uris, (uri) => uses(uri)(root)),
+      prefixes: Record.filter(uris, (uri) => uses(uri)(root)),
     }),
     failure,
   );
@@ -992,11 +996,11 @@ export const propertyValue = (
   name: QName,
   value: string | ReadonlyArray<QName | Xml.XmlElement>,
 ): Xml.XmlElement =>
-  P.isString(value)
+  Predicate.isString(value)
     ? textElement(name, value)
     : element(
         name,
-        Arr.map(value, (item) => (isElement(item) ? item : element(item))),
+        Array.map(value, (item) => (isElement(item) ? item : element(item))),
       );
 
 /**
@@ -1017,7 +1021,9 @@ export const propfind = (
   request: { readonly prop: ReadonlyArray<Requested> } | "allprop" | "propname",
 ): Effect.Effect<string, DavXmlError> =>
   write(
-    element(dav("propfind"), [P.isString(request) ? element(dav(request)) : prop(request.prop)]),
+    element(dav("propfind"), [
+      Predicate.isString(request) ? element(dav(request)) : prop(request.prop),
+    ]),
   );
 
 const setElement = (values: Content): Xml.XmlElement =>
@@ -1035,8 +1041,8 @@ export const propertyUpdate = (
 ): Effect.Effect<string, DavXmlError> =>
   write(
     element(dav("propertyupdate"), [
-      ...(Arr.isReadonlyArrayNonEmpty(set) ? [setElement(set)] : []),
-      ...(Arr.isReadonlyArrayNonEmpty(remove) ? [element(dav("remove"), [prop(remove)])] : []),
+      ...(Array.isReadonlyArrayNonEmpty(set) ? [setElement(set)] : []),
+      ...(Array.isReadonlyArrayNonEmpty(remove) ? [element(dav("remove"), [prop(remove)])] : []),
     ]),
   );
 
@@ -1215,20 +1221,20 @@ const propFilterElement = (filter: PropFilter): Xml.XmlElement =>
   filterElement(caldav, "prop-filter", filter, [
     ...optional(timeRangeElement, filter.timeRange),
     ...optional(textMatchElement(caldav), filter.textMatch),
-    ...Arr.map(filter.paramFilters ?? [], paramFilterElement(caldav)),
+    ...Array.map(filter.paramFilters ?? [], paramFilterElement(caldav)),
   ]);
 
 const compFilterElement = (filter: CompFilter): Xml.XmlElement =>
   filterElement(caldav, "comp-filter", filter, [
     ...optional(timeRangeElement, filter.timeRange),
-    ...Arr.map(filter.propFilters ?? [], propFilterElement),
-    ...Arr.map(filter.compFilters ?? [], compFilterElement),
+    ...Array.map(filter.propFilters ?? [], propFilterElement),
+    ...Array.map(filter.compFilters ?? [], compFilterElement),
   ]);
 
 const cardFilterElement = (filter: CardPropFilter): Xml.XmlElement =>
   filterElement(carddav, "prop-filter", filter, [
-    ...Arr.map(filter.textMatches ?? [], textMatchElement(carddav)),
-    ...Arr.map(filter.paramFilters ?? [], paramFilterElement(carddav)),
+    ...Array.map(filter.textMatches ?? [], textMatchElement(carddav)),
+    ...Array.map(filter.paramFilters ?? [], paramFilterElement(carddav)),
   ]);
 
 /**
@@ -1283,7 +1289,7 @@ export const addressBookQuery = (query: {
       prop(query.prop),
       element(
         carddav("filter"),
-        Arr.map(query.filters, cardFilterElement),
+        Array.map(query.filters, cardFilterElement),
         attribute("test", query.test),
       ),
       ...optional(limitElement(carddav), query.limit),
@@ -1301,7 +1307,7 @@ const multiget =
     readonly prop: ReadonlyArray<Requested>;
     readonly hrefs: ReadonlyArray<string>;
   }): Effect.Effect<string, DavXmlError> =>
-    write(element(name, [prop(query.prop), ...Arr.map(query.hrefs, hrefElement)]));
+    write(element(name, [prop(query.prop), ...Array.map(query.hrefs, hrefElement)]));
 
 /**
  * Write a `calendar-multiget` report (RFC 4791 §7.9): the calendar objects at
@@ -1368,7 +1374,7 @@ export const principalPropertySearch = ({
 }): Effect.Effect<string, DavXmlError> =>
   write(
     element(dav("principal-property-search"), [
-      ...Arr.map(match, (each) =>
+      ...Array.map(match, (each) =>
         element(dav("property-search"), [prop([each.prop]), textElement(dav("match"), each.text)]),
       ),
       prop(requested),

@@ -11,7 +11,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
@@ -67,9 +67,9 @@ interface CapturedRequest {
 }
 
 /** The `n`th captured request; the test fails if there is none. */
-const call = (calls: ReadonlyArray<CapturedRequest>, n = 0): CapturedRequest => {
-  const request = calls[n];
-  assert.ok(request, `no request ${String(n)}`);
+const call = (calls: ReadonlyArray<CapturedRequest>, count = 0): CapturedRequest => {
+  const request = calls[count];
+  assert.ok(request, `no request ${String(count)}`);
   return request;
 };
 
@@ -78,7 +78,7 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 /** Encodes a payload whose absent members are `undefined` — what JSON encoding drops. */
 const encodePayload = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const textOf = (raw: RequestInit["body"]): Option.Option<string> =>
-  P.isString(raw)
+  Predicate.isString(raw)
     ? Option.some(raw)
     : raw instanceof Uint8Array
       ? Option.some(new TextDecoder().decode(raw))
@@ -381,7 +381,7 @@ describe("EmailService.send", () => {
       Effect.gen(function* () {
         const error = yield* Effect.flip(sendMessage);
         // The cause is an HttpClientError whose request holds the Authorization header.
-        expect(P.isNotUndefined(error.cause)).toBe(true);
+        expect(Predicate.isNotUndefined(error.cause)).toBe(true);
         const encoded = yield* Schema.encodeUnknownEffect(
           Schema.fromJsonString(Schema.toCodecJson(EmailSendError)),
         )(error);

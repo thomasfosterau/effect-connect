@@ -4,7 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 import * as Jmap from "../src/Jmap.ts";
@@ -69,7 +69,7 @@ describe("Jmap.events", () => {
       ]);
       expect(seen).toHaveLength(1);
       const { searchParams } = new URL(seen[0]?.url ?? "");
-      expect(R.fromEntries(searchParams)).toEqual({
+      expect(Record.fromEntries(searchParams)).toEqual({
         types: "Email,ContactCard",
         closeafter: "state",
         ping: "90",
@@ -153,6 +153,7 @@ describe("Jmap.events", () => {
           Effect.gen(function* () {
             const { client, seen } = answering(answer);
             const failure = yield* failureOf(Jmap.events(yield* client));
+
             return { ...failure, requests: seen.length };
           }),
         { concurrency: 1 },

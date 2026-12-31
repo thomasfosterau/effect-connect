@@ -48,6 +48,7 @@ const live = (host: string) =>
     SmsService,
     Effect.gen(function* () {
       const http = yield* HttpClient.HttpClient;
+
       const send = (_message: SmsMessage) =>
         http
           .execute(HttpClientRequest.get(`${host}/send`))

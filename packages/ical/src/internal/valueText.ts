@@ -10,13 +10,13 @@ import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 /** A schema for `to` that reads it from text with a grammar. `what` names it in the error. */
 export const fromText = <A, S extends Schema.Codec<A>>(
@@ -76,7 +76,7 @@ export const float = /*#__PURE__*/ Parser.map(
 export const signedValue = (factor: number, value: number): number =>
   value === 0 ? 0 : factor * value;
 
-export const pad = (value: number, length = 2): string => Str.padStart(length, "0")(`${value}`);
+export const pad = (value: number, length = 2): string => String.padStart(length, "0")(`${value}`);
 
 /** A check across the fields of a value. `description` is also its error message. */
 export const constraint = <A>(
@@ -103,7 +103,7 @@ const isLeapYear = (year: number): boolean =>
   year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 
 export const daysIn = (year: number, month: number): number =>
-  month === 2 ? (isLeapYear(year) ? 29 : 28) : Arr.contains([4, 6, 9, 11], month) ? 30 : 31;
+  month === 2 ? (isLeapYear(year) ? 29 : 28) : Array.contains([4, 6, 9, 11], month) ? 30 : 31;
 
 export const dayExists = constraint(
   "DayExists",

@@ -4,7 +4,7 @@
  * @module
  */
 
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as RuleDates from "./ruleDates.ts";
@@ -20,7 +20,7 @@ export class RecurrenceError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("RecurrenceError", { message: Schema.String }) {}
 
-export const isDate = P.isTagged("CalendarDate");
+export const isDate = Predicate.isTagged("CalendarDate");
 
 const midnight = { hour: 0, minute: 0, second: 0 };
 
@@ -45,7 +45,7 @@ export const lastTime = (
   if (isDate(until)) {
     return Result.succeed(RuleDates.toSeconds({ ...until, ...midnight }) + RuleDates.dayLength - 1);
   }
-  return P.isTagged(until, "Utc") && P.isTagged(start, "Zoned")
+  return Predicate.isTagged(until, "Utc") && Predicate.isTagged(start, "Zoned")
     ? Result.fail(
         new RecurrenceError({
           message: `UNTIL is in UTC and the start in "${start.tzid}": give UNTIL as a time in that zone`,

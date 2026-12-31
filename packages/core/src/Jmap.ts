@@ -6,20 +6,20 @@
  *
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Sse from "effect/encoding/Sse";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientError from "effect/http/HttpClientError";
@@ -341,8 +341,8 @@ const sameOrigin = (session: string, url: string): Option.Option<string> =>
 
 /** Fill an RFC 6570 level-1 template's variables, percent-encoded. */
 const fill = (template: string, values: Readonly<Record<string, string>>): string =>
-  Arr.reduce(R.toEntries(values), template, (url, [name, value]) =>
-    Str.replaceAll(`{${name}}`, encodeURIComponent(value))(url),
+  Array.reduce(Record.toEntries(values), template, (url, [name, value]) =>
+    String.replaceAll(`{${name}}`, encodeURIComponent(value))(url),
   );
 
 /**
@@ -436,7 +436,7 @@ export const makeClient = (
     );
 
     const accountFor: Client["accountFor"] = (capability) =>
-      Effect.fromOption(R.get(session.primaryAccounts, capability), () =>
+      Effect.fromOption(Record.get(session.primaryAccounts, capability), () =>
         failure("NotFound", `JMAP session: no primary account for ${capability}`),
       );
 
@@ -445,13 +445,14 @@ export const makeClient = (
         const request = yield* HttpClientRequest.post(apiUrl, { acceptJson: true }).pipe(
           HttpClientRequest.bodyJson({
             using,
-            methodCalls: Arr.map(calls, (entry) => [entry.name, entry.arguments, entry.id]),
+            methodCalls: Array.map(calls, (entry) => [entry.name, entry.arguments, entry.id]),
           }),
           Effect.mapError(() => failure("Protocol", "JMAP request: the body would not encode")),
         );
         const response = yield* send("JMAP request", request);
         const body = yield* bodyOf("JMAP request", response, Response);
-        return Arr.map(body.methodResponses, ([name, args, id]) => invocation(name, args, id));
+
+        return Array.map(body.methodResponses, ([name, args, id]) => invocation(name, args, id));
       });
 
     const upload: Client["upload"] = (accountId, bytes, contentType) =>
@@ -488,7 +489,7 @@ export const makeClient = (
             fill(session.eventSourceUrl, {
               types: request.types,
               closeafter: request.closeAfter,
-              ping: String(request.pingSeconds),
+              ping: globalThis.String(request.pingSeconds),
             }),
             "eventSourceUrl",
           );
@@ -497,7 +498,7 @@ export const makeClient = (
             HttpClientRequest.get(url, {
               headers: {
                 accept: "text/event-stream",
-                ...R.getSomes({ "last-event-id": request.lastEventId }),
+                ...Record.getSomes({ "last-event-id": request.lastEventId }),
               },
             }),
           );
@@ -509,6 +510,7 @@ export const makeClient = (
               Option.some(response.status),
             );
           }
+
           return Stream.mapError(response.stream, () =>
             failure("Unreachable", "JMAP event source: the connection was lost"),
           );
@@ -533,9 +535,9 @@ export const response = <A, I>(
   name: string,
   schema: Schema.Codec<A, I>,
 ): Effect.Effect<A, JmapError> => {
-  const ofCall = Arr.filter(responses, (entry) => entry.id === id);
+  const ofCall = Array.filter(responses, (entry) => entry.id === id);
   return Option.match(
-    Arr.findFirst(ofCall, (entry) => entry.name === "error"),
+    Array.findFirst(ofCall, (entry) => entry.name === "error"),
     {
       onSome: (error) =>
         Effect.flatMap(
@@ -557,7 +559,7 @@ export const response = <A, I>(
         ),
       onNone: () =>
         Option.match(
-          Arr.findFirst(ofCall, (entry) => entry.name === name),
+          Array.findFirst(ofCall, (entry) => entry.name === name),
           {
             onNone: () => Effect.fail(failure("NotFound", `JMAP ${name}: no response to ${id}`)),
             onSome: (entry) =>
@@ -585,7 +587,7 @@ export const response = <A, I>(
  * @since 0.15.0
  */
 export interface EventsOptions {
-  readonly types?: Arr.NonEmptyReadonlyArray<string>;
+  readonly types?: Array.NonEmptyReadonlyArray<string>;
   readonly closeAfter?: "state" | "no";
   readonly ping?: Duration.Input;
 }
@@ -657,7 +659,7 @@ export const events = (
       const request = {
         types: Option.match(Option.fromUndefinedOr(options.types), {
           onNone: () => "*",
-          onSome: Arr.join(","),
+          onSome: Array.join(","),
         }),
         closeAfter: options.closeAfter ?? "no",
         pingSeconds,

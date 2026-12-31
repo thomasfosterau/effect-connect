@@ -25,7 +25,7 @@
 
 import type { QName } from "@thomasfosterau/effect-xml/Name";
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as ByteSize from "effect/ByteSize";
 import * as Data from "effect/Data";
 import * as DateTime from "effect/DateTime";
@@ -39,12 +39,12 @@ import * as Url from "effect/http/Url";
 import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Random from "effect/Random";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Conformance from "./Conformance.ts";
 import * as ServerXml from "./internal/davServerXml.ts";
 import * as Search from "./internal/davSearch.ts";
@@ -122,8 +122,8 @@ class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbo
 const refuse = (status: number, ...conditions: ReadonlyArray<QName | Xml.XmlElement>) =>
   new Refused({
     status,
-    conditions: Arr.map(conditions, (condition) =>
-      P.isTagged(condition, "XmlElement") ? condition : value(condition, []),
+    conditions: Array.map(conditions, (condition) =>
+      Predicate.isTagged(condition, "XmlElement") ? condition : value(condition, []),
     ),
   });
 
@@ -137,27 +137,27 @@ const decode = (segment: string): Option.Option<string> =>
   Result.getSuccess(Result.try({ try: () => decodeURIComponent(segment), catch: () => segment }));
 
 const kindOf = (segment: string): Option.Option<Kind> =>
-  Arr.findFirst(["calendar", "addressBook"] as const, (kind) => segments[kind] === segment);
+  Array.findFirst(["calendar", "addressBook"] as const, (kind) => segments[kind] === segment);
 
 /** The path of the route, with a `/` at the end. */
 const baseOf = ({ path }: Pick<Options, "path">): string =>
-  Str.endsWith("/")(path) ? path : `${path}/`;
+  String.endsWith("/")(path) ? path : `${path}/`;
 
 /** What a path names, if it can be something of this user. */
 const targetOf = (pathname: string, options: Options): Option.Option<Target> => {
   const base = baseOf(options);
-  const path = Str.endsWith("/")(pathname) ? pathname : `${pathname}/`;
-  if (!Str.startsWith(base)(path)) {
+  const path = String.endsWith("/")(pathname) ? pathname : `${pathname}/`;
+  if (!String.startsWith(base)(path)) {
     return Option.none();
   }
   const rest = path.slice(base.length, -1);
   return Option.flatMap(
-    Option.all(Arr.map(Str.isEmpty(rest) ? [] : Str.split(rest, "/"), decode)),
+    Option.all(Array.map(String.isEmpty(rest) ? [] : String.split(rest, "/"), decode)),
     ([owner, segment, name, object, ...more]): Option.Option<Target> => {
       if (owner === undefined) {
         return Option.some(Target.Root());
       }
-      if (owner !== options.user.id || Arr.isReadonlyArrayNonEmpty(more)) {
+      if (owner !== options.user.id || Array.isReadonlyArrayNonEmpty(more)) {
         return Option.none();
       }
       if (segment === undefined) {
@@ -214,13 +214,15 @@ const hrefElement = (href: string) => value(dav("href"), href);
 const reportSet = (reports: ReadonlyArray<QName>) =>
   value(
     dav("supported-report-set"),
-    Arr.map(reports, (report) => value(dav("supported-report"), [value(dav("report"), [report])])),
+    Array.map(reports, (report) =>
+      value(dav("supported-report"), [value(dav("report"), [report])]),
+    ),
   );
 
 const privileges = (names: ReadonlyArray<string>) =>
   value(
     dav("current-user-privilege-set"),
-    Arr.map(names, (name) => value(dav("privilege"), [dav(name)])),
+    Array.map(names, (name) => value(dav("privilege"), [dav(name)])),
   );
 
 const componentElement = (name: string) =>
@@ -262,7 +264,7 @@ const kinds = {
     supported: () => [
       value(
         carddav("supported-address-data"),
-        Arr.map(["3.0", "4.0"], (version) =>
+        Array.map(["3.0", "4.0"], (version) =>
           dataType(carddav("address-data-type"), "text/vcard", version),
         ),
       ),
@@ -299,7 +301,7 @@ const principalProperties = (options: Options): Elements => {
     value(dav("principal-URL"), [hrefElement(hrefOf(Target.Principal(), options))]),
     value(caldav("calendar-home-set"), home("calendar")),
     value(carddav("addressbook-home-set"), home("addressBook")),
-    value(caldav("calendar-user-address-set"), Arr.map(addresses, hrefElement)),
+    value(caldav("calendar-user-address-set"), Array.map(addresses, hrefElement)),
     privileges(["read"]),
     reportSet([]),
   ];
@@ -329,7 +331,7 @@ const liveProperties = (kind: Kind, revision: string, options: Options): Element
   privileges(["read", "write", "write-properties", "write-content", "bind", "unbind"]),
   value(
     kinds[kind].ns("supported-collation-set"),
-    Arr.map(["i;ascii-casemap", "i;octet", "i;unicode-casemap"], (collation) =>
+    Array.map(["i;ascii-casemap", "i;octet", "i;unicode-casemap"], (collation) =>
       value(kinds[kind].ns("supported-collation"), collation),
     ),
   ),
@@ -345,8 +347,8 @@ const collectionProperties = (
     Effect.forEach(properties, ({ xml }) => ServerXml.parseProperty(xml), { concurrency: 1 }),
     (stored) => [
       ...liveProperties(kind, revision, options),
-      ...(kind === "calendar" && !Arr.some(stored, ServerXml.isNamed(caldav(componentSet)))
-        ? [value(caldav(componentSet), Arr.map(allComponents, componentElement))]
+      ...(kind === "calendar" && !Array.some(stored, ServerXml.isNamed(caldav(componentSet)))
+        ? [value(caldav(componentSet), Array.map(allComponents, componentElement))]
         : []),
       ...stored,
     ],
@@ -358,7 +360,7 @@ const documented = ["displayname", "resourcetype", "creationdate"];
 const isCommon = ({ name }: Xml.XmlElement): boolean => {
   const isDav = Option.contains(name.namespace, "DAV:");
   return isDav
-    ? Arr.contains(documented, name.local) || Str.startsWith("get")(name.local)
+    ? Array.contains(documented, name.local) || String.startsWith("get")(name.local)
     : !isProtected(name);
 };
 
@@ -388,9 +390,9 @@ const isProtected = ({ local, namespace }: QName): boolean =>
     ? local !== "displayname"
     : Option.exists(
         Option.flatMap(namespace, (uri) =>
-          R.get<string, ReadonlyArray<string>>(protectedNames, uri),
+          Record.get<string, ReadonlyArray<string>>(protectedNames, uri),
         ),
-        Arr.contains(local),
+        Array.contains(local),
       );
 
 /** Whether a time zone for a calendar is a calendar with one `VTIMEZONE`. */
@@ -413,13 +415,14 @@ const toStored = (
 /** The ETag of what is there now; `""` for a collection, which has none. */
 type Current = Option.Option<string>;
 
-const tagsIn = (header: string): ReadonlyArray<string> => Arr.map(Str.split(header, ","), Str.trim);
+const tagsIn = (header: string): ReadonlyArray<string> =>
+  Array.map(String.split(header, ","), String.trim);
 
 /** Whether a list of ETags in a header has the one of what is there. */
 const matches =
   (current: Current) =>
   (header: string): boolean =>
-    Arr.some(tagsIn(header), (tag) =>
+    Array.some(tagsIn(header), (tag) =>
       tag === "*" ? Option.isSome(current) : Option.contains(current, tag),
     );
 
@@ -447,7 +450,9 @@ const readBody = (options: Options) =>
       Effect.provideService(HttpServerRequest.MaxBodySize, ByteSize.bytes(maxSizeOf(options))),
       Effect.mapError(({ reason }) =>
         refuse(
-          P.isTagged(reason, "RequestParseError") && reason.reason === "BodyTooLarge" ? 413 : 400,
+          Predicate.isTagged(reason, "RequestParseError") && reason.reason === "BodyTooLarge"
+            ? 413
+            : 400,
         ),
       ),
     ),
@@ -470,11 +475,11 @@ const invalid = (condition: QName, reason: string) =>
   );
 
 const reasonsIn = (issues: ReadonlyArray<Conformance.Issue>): ReadonlyArray<Conformance.Issue> =>
-  Arr.filter(issues, ({ severity }) => severity === "error");
+  Array.filter(issues, ({ severity }) => severity === "error");
 
 const messageOf = (issues: ReadonlyArray<Conformance.Issue>): string =>
-  Arr.join(
-    Arr.map(issues, ({ message }) => message),
+  Array.join(
+    Array.map(issues, ({ message }) => message),
     "; ",
   );
 
@@ -487,9 +492,9 @@ const readCalendarObject = (text: string, accepts: ReadonlyArray<string>) =>
       ({ message }) => invalid(caldav("valid-calendar-data"), message),
     );
     const problems = reasonsIn(Conformance.validate(calendar, { caldav: true }));
-    if (Arr.isReadonlyArrayNonEmpty(problems)) {
-      const isAboutObject = Arr.every(problems, ({ section }) =>
-        Str.startsWith("RFC 4791")(section),
+    if (Array.isReadonlyArrayNonEmpty(problems)) {
+      const isAboutObject = Array.every(problems, ({ section }) =>
+        String.startsWith("RFC 4791")(section),
       );
       return yield* invalid(
         caldav(isAboutObject ? "valid-calendar-object-resource" : "valid-calendar-data"),
@@ -497,13 +502,14 @@ const readCalendarObject = (text: string, accepts: ReadonlyArray<string>) =>
       );
     }
     const { events = [], todos = [], journals = [], freebusys = [] } = calendar;
-    const first = Arr.head([...events, ...todos, ...journals, ...freebusys]);
-    if (Option.isNone(first) || !Arr.contains(accepts, first.value.component)) {
+    const first = Array.head([...events, ...todos, ...journals, ...freebusys]);
+    if (Option.isNone(first) || !Array.contains(accepts, first.value.component)) {
       return yield* invalid(
         caldav("supported-calendar-component"),
-        `the calendar holds only ${Arr.join(accepts, ", ")}`,
+        `the calendar holds only ${Array.join(accepts, ", ")}`,
       );
     }
+
     const { uid } = first.value;
     return uid === undefined
       ? yield* invalid(caldav("valid-calendar-object-resource"), "it has no UID")
@@ -524,28 +530,30 @@ const readCard = (text: string) =>
       return yield* invalid(condition, "it must hold one card");
     }
     const problems = reasonsIn(Conformance.validateCard(card));
-    if (Arr.isReadonlyArrayNonEmpty(problems)) {
+    if (Array.isReadonlyArrayNonEmpty(problems)) {
       return yield* invalid(condition, messageOf(problems));
     }
+
     const uid = card.uid?.value ?? "";
-    return Str.isEmpty(uid) ? yield* invalid(condition, "it has no UID") : uid;
+    return String.isEmpty(uid) ? yield* invalid(condition, "it has no UID") : uid;
   });
 
 const checkContentType = (headers: Headers.Headers, kind: Kind) => {
   const { contentTypes, unsupported } = kinds[kind];
-  const [type, ...parameters] = Arr.map(
-    Str.split(
+  const [type, ...parameters] = Array.map(
+    String.split(
       Option.getOrElse(Headers.get(headers, "content-type"), () => ""),
       ";",
     ),
-    (part) => Str.toLowerCase(Str.trim(part)),
+    (part) => String.toLowerCase(String.trim(part)),
   );
-  const isUtf8 = Arr.every(
+  const isUtf8 = Array.every(
     parameters,
     (parameter) =>
-      !Str.startsWith("charset=")(parameter) || /^charset="?(utf-?8|us-ascii)"?$/.test(parameter),
+      !String.startsWith("charset=")(parameter) ||
+      /^charset="?(utf-?8|us-ascii)"?$/.test(parameter),
   );
-  return isUtf8 && (Str.isEmpty(type) || Arr.contains(contentTypes, type))
+  return isUtf8 && (String.isEmpty(type) || Array.contains(contentTypes, type))
     ? Effect.void
     : Effect.fail(refuse(415, unsupported));
 };
@@ -585,7 +593,7 @@ const untilSettled = <A, S>(
   >,
 ) =>
   attempt.pipe(
-    Effect.retry({ while: P.isTagged("DavStorageConflict"), times: 5 }),
+    Effect.retry({ while: Predicate.isTagged("DavStorageConflict"), times: 5 }),
     Effect.catchTag("DavStorageConflict", () => Effect.fail(refuse(503))),
   );
 
@@ -600,7 +608,7 @@ const existing = (id: DavStorage.CollectionId) =>
 
 const storedObject = ({ id, name }: At<"Object">) =>
   Effect.flatMap(DavStorage.DavStorage, (storage) =>
-    Effect.map(storage.read(id, [name]), Arr.head),
+    Effect.map(storage.read(id, [name]), Array.head),
   );
 
 const allowed = {
@@ -645,6 +653,7 @@ const get: Handler = (target) =>
           matchesWeakly(Option.some(etag)),
         );
         yield* checkConditions(Headers.remove(headers, "if-none-match"), Option.some(etag));
+
         return hasIt
           ? HttpServerResponse.empty({ status: 304, headers: shared })
           : HttpServerResponse.text(text, {
@@ -667,7 +676,7 @@ const componentsOf = ({ properties }: DavStorage.StoredCollection) =>
     (elements) =>
       Option.getOrElse(
         Option.flatMap(
-          Arr.findFirst(elements, ServerXml.isNamed(caldav(componentSet))),
+          Array.findFirst(elements, ServerXml.isNamed(caldav(componentSet))),
           (element) => Result.getSuccess(DavXml.supportedComponents.decode(element)),
         ),
         () => allComponents,
@@ -710,6 +719,7 @@ const put: Handler = (target, options) =>
                   Effect.fail(uidConflict(id, error.existing, options)),
                 ),
               );
+
             return HttpServerResponse.empty({
               status: Option.isSome(current) ? 204 : 201,
               headers: { etag: etagOf(written) },
@@ -742,6 +752,7 @@ const deleteTarget: Handler = (target) =>
     } else {
       return yield* notAllowed(target);
     }
+
     return HttpServerResponse.empty();
   });
 
@@ -751,9 +762,9 @@ const deleteTarget: Handler = (target) =>
 
 /** The kind of collection that a `resourcetype` asks for. */
 const kindIn = (properties: Elements): Option.Option<Kind> =>
-  Option.flatMap(Arr.findFirst(properties, ServerXml.isNamed(dav("resourcetype"))), (type) =>
-    Arr.findFirst(["calendar", "addressBook"] as const, (kind) =>
-      Arr.some(type.elements, ServerXml.isNamed(kinds[kind].type)),
+  Option.flatMap(Array.findFirst(properties, ServerXml.isNamed(dav("resourcetype"))), (type) =>
+    Array.findFirst(["calendar", "addressBook"] as const, (kind) =>
+      Array.some(type.elements, ServerXml.isNamed(kinds[kind].type)),
     ),
   );
 
@@ -784,17 +795,17 @@ const make =
             : caldav("calendar-collection-location-ok"),
         );
       }
-      const own = Arr.filter(
+      const own = Array.filter(
         properties,
         (property) => !ServerXml.isNamed(dav("resourcetype"))(property),
       );
       const isRefused = (property: Xml.XmlElement): boolean =>
         isProtected(property.name) &&
         !(id.kind === "calendar" && ServerXml.isNamed(caldav(componentSet))(property));
-      if (Arr.some(own, isRefused)) {
+      if (Array.some(own, isRefused)) {
         return yield* refuse(403, dav("cannot-modify-protected-property"));
       }
-      if (!Arr.every(own, isValidProperty)) {
+      if (!Array.every(own, isValidProperty)) {
         return yield* refuse(403, caldav("valid-calendar-data"));
       }
       const stored = yield* Effect.forEach(own, toStored, { concurrency: 1 });
@@ -804,6 +815,7 @@ const make =
         "DavStorageConflict",
         () => alreadyThere,
       );
+
       return HttpServerResponse.empty({ status: 201 });
     });
 
@@ -825,19 +837,19 @@ const proppatch: Handler = (target, options) =>
     yield* existing(target.id);
     yield* checkConditions(yield* headersOf, Option.some(""));
     const updates = yield* readXml(options, ServerXml.parsePropertyUpdate);
-    const [refusedNames, allowedNames] = Arr.partition(updates, (update) => {
+    const [refusedNames, allowedNames] = Array.partition(updates, (update) => {
       const empty = value(nameOf(update), []);
       return isRefusedUpdate(update) ? Result.succeed(empty) : Result.fail(empty);
     });
     const href = hrefOf(target, options);
-    if (Arr.isReadonlyArrayNonEmpty(refusedNames)) {
+    if (Array.isReadonlyArrayNonEmpty(refusedNames)) {
       return yield* multistatus({
         responses: [
           {
             href,
             propstats: [
               { props: refusedNames, status: 403 },
-              ...(Arr.isReadonlyArrayNonEmpty(allowedNames)
+              ...(Array.isReadonlyArrayNonEmpty(allowedNames)
                 ? [{ props: allowedNames, status: 424 }]
                 : []),
             ],
@@ -846,16 +858,16 @@ const proppatch: Handler = (target, options) =>
       });
     }
     // The last instruction for a property is the one that counts.
-    const last = Arr.dedupeWith(
-      Arr.reverse(updates),
+    const last = Array.dedupeWith(
+      Array.reverse(updates),
       (self, that) => nameOf(self).clark === nameOf(that).clark,
     );
-    const [set, remove] = Arr.partition(last, (update) => update);
+    const [set, remove] = Array.partition(last, (update) => update);
     const storage = yield* DavStorage.DavStorage;
     yield* Effect.catchTag(
       storage.updateProperties(target.id, {
         set: yield* Effect.forEach(set, toStored, { concurrency: 1 }),
-        remove: Arr.map(remove, ({ clark }) => clark),
+        remove: Array.map(remove, ({ clark }) => clark),
       }),
       "DavStorageConflict",
       () => Effect.fail(refuse(404)),
@@ -934,15 +946,17 @@ const describe = (target: Target, deep: boolean, options: Options) =>
             (collection) => describeCollection(owner, kind, collection, options),
             { concurrency: 1 },
           );
+
           return [homeOf(kind), ...collections];
         }),
       Collection: ({ id }) =>
         Effect.gen(function* () {
           const collection = yield* existing(id);
           const objects = yield* deep ? storage.list(id) : none;
+
           return [
             yield* describeCollection(id.owner, id.kind, collection, options),
-            ...Arr.map(objects, (info) => describeObject(id)(info)),
+            ...Array.map(objects, (info) => describeObject(id)(info)),
           ];
         }),
       Object: (object) =>
@@ -978,12 +992,12 @@ const toResponse =
 const propfind: Handler = (target, options) =>
   Effect.gen(function* () {
     const depth = Option.getOrElse(Headers.get(yield* headersOf, "depth"), () => "infinity");
-    if (!Arr.contains(["0", "1"], depth)) {
+    if (!Array.contains(["0", "1"], depth)) {
       return yield* refuse(403, dav("propfind-finite-depth"));
     }
     const wanted = yield* readXml(options, ServerXml.parsePropfind);
     const described = yield* describe(target, depth === "1", options);
-    return yield* multistatus({ responses: Arr.map(described, toResponse(wanted, options)) });
+    return yield* multistatus({ responses: Array.map(described, toResponse(wanted, options)) });
   });
 
 // ---------------------------------------------------------------------------
@@ -996,8 +1010,9 @@ const missing = (href: string): DavXml.Response => ({ href, propstats: [], statu
 
 const readObjects = (id: DavStorage.CollectionId, names: ReadonlyArray<string>) =>
   Effect.map(
-    Effect.flatMap(DavStorage.DavStorage, (storage) => storage.read(id, Arr.dedupe(names))),
-    (objects) => HashMap.fromIterable(Arr.map(objects, (object) => [object.name, object] as const)),
+    Effect.flatMap(DavStorage.DavStorage, (storage) => storage.read(id, Array.dedupe(names))),
+    (objects) =>
+      HashMap.fromIterable(Array.map(objects, (object) => [object.name, object] as const)),
   );
 
 const utc = /*#__PURE__*/ TimeZone.fromZone(/*#__PURE__*/ DateTime.zoneMakeOffset(0));
@@ -1006,7 +1021,7 @@ const utc = /*#__PURE__*/ TimeZone.fromZone(/*#__PURE__*/ DateTime.zoneMakeOffse
 const zoneFor = (id: DavStorage.CollectionId, asked: Option.Option<string> = Option.none()) =>
   Effect.gen(function* () {
     const { properties } = yield* existing(id);
-    const own = Arr.findFirst(
+    const own = Array.findFirst(
       properties,
       ({ name }) => name === DavXml.calendarTimezone.name.clark,
     );
@@ -1015,11 +1030,12 @@ const zoneFor = (id: DavStorage.CollectionId, asked: Option.Option<string> = Opt
       ({ xml }) => ServerXml.parseProperty(xml),
       { concurrency: 1 },
     );
+
     const texts = [
       ...Option.toArray(asked),
-      ...Arr.map(elements, ({ textContent }) => textContent),
+      ...Array.map(elements, ({ textContent }) => textContent),
     ];
-    return Option.getOrElse(Arr.head(Arr.getSomes(Arr.map(texts, Search.zoneIn))), () => utc);
+    return Option.getOrElse(Array.head(Array.getSomes(Array.map(texts, Search.zoneIn))), () => utc);
   });
 
 /** Gives up on an object whose dates make no sense, and says so in the log. */
@@ -1062,6 +1078,7 @@ const partsFor = (
                   yield* Encoder.encode(yield* Search.limitInstances(object, span)),
                 );
               }
+
               return (yield* Search.hasTooMany(object, span))
                 ? Option.none()
                 : Option.some(yield* Encoder.encode(yield* Search.expand(object, span)));
@@ -1073,23 +1090,24 @@ const partsFor = (
 /** How many objects to have in memory at a time. */
 const batchSize = 100;
 
-/** Reads all the objects in a collection, and keeps what `f` makes of them. */
+/** Reads all the objects in a collection, and keeps what `transform` makes of them. */
 const collectObjects = <A, E>(
   id: DavStorage.CollectionId,
-  f: (object: DavStorage.StoredObject) => Effect.Effect<Option.Option<A>, E>,
+  transform: (object: DavStorage.StoredObject) => Effect.Effect<Option.Option<A>, E>,
 ) =>
   Effect.gen(function* () {
     const storage = yield* DavStorage.DavStorage;
-    const names = Arr.map(yield* storage.list(id), ({ name }) => name);
+    const names = Array.map(yield* storage.list(id), ({ name }) => name);
     const found = yield* Effect.forEach(
-      Arr.chunksOf(names, batchSize),
+      Array.chunksOf(names, batchSize),
       (batch) =>
         Effect.flatMap(storage.read(id, batch), (objects) =>
-          Effect.map(Effect.forEach(objects, f, { concurrency: 1 }), Arr.getSomes),
+          Effect.map(Effect.forEach(objects, transform, { concurrency: 1 }), Array.getSomes),
         ),
       { concurrency: 1 },
     );
-    return Arr.flatten(found);
+
+    return Array.flatten(found);
   });
 
 const calendarQuery = (
@@ -1116,6 +1134,7 @@ const calendarQuery = (
           Effect.flatMap(isMatch),
           orElseWhole(true),
         );
+
         return isWanted
           ? Option.some(
               toResponse(
@@ -1162,7 +1181,7 @@ const cardQuery = (
           : Option.none(),
       ),
     );
-    const responses = Arr.take(
+    const responses = Array.take(
       all,
       Option.getOrElse(limit, () => all.length),
     );
@@ -1188,6 +1207,7 @@ const freeBusy = (id: DavStorage.CollectionId, { timeRange }: ReportOf<"freeBusy
           local,
           unknownAsFloating: true,
         });
+
         return Option.some(periods);
       }).pipe(
         orElseWhole(Option.some<ReadonlyArray<FreeBusy.Period>>([])),
@@ -1195,7 +1215,7 @@ const freeBusy = (id: DavStorage.CollectionId, { timeRange }: ReportOf<"freeBusy
         Effect.asSome,
       ),
     );
-    const body = yield* FreeBusy.make(Arr.flatten(busy), {
+    const body = yield* FreeBusy.make(Array.flatten(busy), {
       uid: `freebusy-${yield* Random.nextInt}`,
       ...span,
     }).pipe(
@@ -1210,6 +1230,7 @@ const freeBusy = (id: DavStorage.CollectionId, { timeRange }: ReportOf<"freeBusy
       // The times are from the request, which has been checked.
       Effect.orDie,
     );
+
     return HttpServerResponse.text(body, { contentType: "text/calendar; charset=utf-8" });
   });
 
@@ -1220,7 +1241,7 @@ const multiget = (
 ) =>
   Effect.gen(function* () {
     // Only objects in this collection: the others are not found.
-    const asked = Arr.map(hrefs, (href) => ({
+    const asked = Array.map(hrefs, (href) => ({
       href,
       name: Option.flatMap(targetOf(pathnameOf(href), options), (target) =>
         Target.$is("Object")(target) && target.id.name === id.name && target.id.kind === id.kind
@@ -1228,7 +1249,7 @@ const multiget = (
           : Option.none(),
       ),
     }));
-    const objects = yield* readObjects(id, Arr.getSomes(Arr.map(asked, ({ name }) => name)));
+    const objects = yield* readObjects(id, Array.getSomes(Array.map(asked, ({ name }) => name)));
     const partOf = yield* partsFor(wanted, yield* zoneFor(id));
     const responses = yield* Effect.forEach(
       asked,
@@ -1249,10 +1270,10 @@ const multiget = (
   });
 
 const wantsData = (wanted: ServerXml.Wanted, kind: Kind): boolean =>
-  wanted.kind === "prop" && Arr.some(wanted.prop, ServerXml.isNamed(kinds[kind].data));
+  wanted.kind === "prop" && Array.some(wanted.prop, ServerXml.isNamed(kinds[kind].data));
 
 const revisionIn = (token: string): Option.Option<string> =>
-  Str.startsWith(tokenPrefix)(token) ? decode(token.slice(tokenPrefix.length)) : Option.none();
+  String.startsWith(tokenPrefix)(token) ? decode(token.slice(tokenPrefix.length)) : Option.none();
 
 const invalidToken = () => Effect.fail(refuse(403, dav("valid-sync-token")));
 
@@ -1262,7 +1283,7 @@ const sync = (
   options: Options,
 ) =>
   Effect.gen(function* () {
-    const since = Str.isEmpty(token)
+    const since = String.isEmpty(token)
       ? Option.none()
       : Option.some(
           yield* Option.match(revisionIn(token), {
@@ -1279,10 +1300,10 @@ const sync = (
     const objects = wantsData(wanted, id.kind)
       ? yield* readObjects(
           id,
-          Arr.map(changed, ({ name }) => name),
+          Array.map(changed, ({ name }) => name),
         )
       : HashMap.empty<string, DavStorage.StoredObject>();
-    const described = Arr.map(changed, (info) =>
+    const described = Array.map(changed, (info) =>
       Option.match(HashMap.get(objects, info.name), {
         onNone: () => describeObject(id)(info),
         onSome: (object) => describeObject(id)(object, Option.some(object.text)),
@@ -1290,8 +1311,8 @@ const sync = (
     );
     return yield* multistatus({
       responses: [
-        ...Arr.map(described, toResponse(wanted, options)),
-        ...Arr.map(deleted, (name) => missing(hrefOf(Target.Object({ id, name }), options))),
+        ...Array.map(described, toResponse(wanted, options)),
+        ...Array.map(deleted, (name) => missing(hrefOf(Target.Object({ id, name }), options))),
         ...(isTruncated ? [cutShort(id, options)] : []),
       ],
       syncToken: `${tokenPrefix}${encodeURIComponent(revision)}`,
@@ -1350,13 +1371,13 @@ const answer = Effect.fn(function* (method: string, url: string, config: Options
   const target = yield* Effect.mapError(Effect.fromOption(targetOf(pathnameOf(url), config)), () =>
     refuse(404),
   );
-  const handler = Option.getOrElse(R.get<string, Handler>(methods, method), () => notAllowed);
+  const handler = Option.getOrElse(Record.get<string, Handler>(methods, method), () => notAllowed);
   return yield* handler(target, config);
 });
 
 const respondRefused = ({ status, conditions, allow }: Refused) => {
   const headers = allow === undefined ? {} : { allow };
-  return Arr.isReadonlyArrayNonEmpty(conditions)
+  return Array.isReadonlyArrayNonEmpty(conditions)
     ? Effect.map(ServerXml.errorBody(conditions), (body) =>
         HttpServerResponse.setHeaders(respondXml(status, body), headers),
       )

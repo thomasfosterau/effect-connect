@@ -1,9 +1,9 @@
 // The content lines iCalendar (RFC 5545 §3.1) and vCard (RFC 6350 §3.3) share: unfolding, parameters with RFC 6868 caret escapes, BEGIN/END nesting, and TEXT escaping.
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 export interface Parameter {
   readonly name: string;
@@ -37,12 +37,12 @@ const fail = (message: string, line: number): Result.Result<never, Failure> =>
 const unfold = (text: string): ReadonlyArray<readonly [number, string]> => {
   // Appended in place: copying the list for each line would take quadratic time.
   const lines: Array<[number, string]> = [];
-  Arr.forEach(Str.split(text, /\r\n|\n|\r/), (physical, index) => {
+  Array.forEach(String.split(text, /\r\n|\n|\r/), (physical, index) => {
     const last = lines.at(-1);
-    if (Str.startsWith(" ")(physical) || Str.startsWith("\t")(physical)) {
+    if (String.startsWith(" ")(physical) || String.startsWith("\t")(physical)) {
       if (last === undefined) lines.push([index + 1, physical.slice(1)]);
       else last[1] += physical.slice(1);
-    } else if (Str.isNonEmpty(physical)) lines.push([index + 1, physical]);
+    } else if (String.isNonEmpty(physical)) lines.push([index + 1, physical]);
   });
   return lines;
 };
@@ -95,11 +95,11 @@ const parameterAt = (
     values.push(read.success.value);
     at = read.success.index;
   } while (text[at] === ",");
-  return Result.succeed({ value: { name: Str.toUpperCase(name), values }, index: at });
+  return Result.succeed({ value: { name: String.toUpperCase(name), values }, index: at });
 };
 
 const isValidName = (group: Option.Option<string>, name: string) =>
-  NAME.test(name) && Option.match(group, { onNone: () => true, onSome: (g) => NAME.test(g) });
+  NAME.test(name) && Option.match(group, { onNone: () => true, onSome: (text) => NAME.test(text) });
 
 /** Parses one unfolded line. */
 const parseLine = (text: string, line: number): Result.Result<Line, Failure> => {
@@ -119,7 +119,7 @@ const parseLine = (text: string, line: number): Result.Result<Line, Failure> => 
   if (text[index] !== ":") return fail("A content line has no value", line);
   return Result.succeed({
     group,
-    name: Str.toUpperCase(name),
+    name: String.toUpperCase(name),
     parameters,
     value: text.slice(index + 1),
   });
@@ -157,11 +157,11 @@ const parameterValue = (value: string): string => {
 /** Writes one line, folded and ending with CRLF; a raw newline in the value is written as `\\n`. */
 const printLine = (line: Line): string =>
   `${fold(
-    `${Option.match(line.group, { onNone: () => "", onSome: (group) => `${group}.` })}${line.name}${Arr.join(
-      Arr.map(
+    `${Option.match(line.group, { onNone: () => "", onSome: (group) => `${group}.` })}${line.name}${Array.join(
+      Array.map(
         line.parameters,
         (parameter) =>
-          `;${parameter.name}=${Arr.join(Arr.map(parameter.values, parameterValue), ",")}`,
+          `;${parameter.name}=${Array.join(Array.map(parameter.values, parameterValue), ",")}`,
       ),
       "",
     )}:${line.value.replace(/\r\n|\r|\n/g, "\\n")}`,
@@ -198,13 +198,13 @@ const step = (
   number: number,
 ): Option.Option<Failure> => {
   if (line.name === "BEGIN") {
-    const name = Str.toUpperCase(line.value);
+    const name = String.toUpperCase(line.value);
     if (!NAME.test(name))
       return Option.some({ message: "A BEGIN line names no component", line: number });
     stack.push({ name, lines: [], children: [] });
     return Option.none();
   }
-  if (line.name === "END") return close(stack, roots, Str.toUpperCase(line.value), number);
+  if (line.name === "END") return close(stack, roots, String.toUpperCase(line.value), number);
   const top = stack.at(-1);
   if (top === undefined)
     return Option.some({ message: "A content line is outside every component", line: number });
@@ -229,10 +229,10 @@ export const parseDocument = (text: string): Result.Result<ReadonlyArray<Node>, 
 
 /** Writes a component and its children. */
 export const printNode = (node: Node): string =>
-  `${printLine({ group: Option.none(), name: "BEGIN", parameters: [], value: node.name })}${Arr.join(
-    Arr.map(node.lines, printLine),
+  `${printLine({ group: Option.none(), name: "BEGIN", parameters: [], value: node.name })}${Array.join(
+    Array.map(node.lines, printLine),
     "",
-  )}${Arr.join(Arr.map(node.children, printNode), "")}${printLine({
+  )}${Array.join(Array.map(node.children, printNode), "")}${printLine({
     group: Option.none(),
     name: "END",
     parameters: [],

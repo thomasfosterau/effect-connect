@@ -5,11 +5,11 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as ContentLine from "./ContentLine.ts";
 import * as Lines from "./ContentLine.ts";
 import { EncodeError, encodeResult as encodeText } from "./Encoder.ts";
@@ -121,7 +121,7 @@ const format: JsonLines.Format = {
       RESOURCES: "list",
     },
   ),
-  typeText: Str.toUpperCase,
+  typeText: String.toUpperCase,
   nests: true,
 };
 
@@ -130,9 +130,9 @@ const toComponent = ({
   properties,
   components = [],
 }: Model.UnknownComponent): Component => [
-  Str.toLowerCase(component),
-  Arr.map(properties, (line) => JsonLines.toProperty(format, line)),
-  Arr.map(components, toComponent),
+  String.toLowerCase(component),
+  Array.map(properties, (line) => JsonLines.toProperty(format, line)),
+  Array.map(components, toComponent),
 ];
 
 /**
@@ -183,7 +183,7 @@ const decode = Schema.decodeUnknownResult(Component);
 const marker = (name: string, component: string): ContentLine.ContentLine => ({
   name,
   parameters: [],
-  value: Str.toUpperCase(component),
+  value: String.toUpperCase(component),
 });
 
 /** The lines of a component, or what is wrong with it. */
@@ -193,10 +193,11 @@ const linesOf = ([name, properties, components]: Component): Result.Result<
 > =>
   Result.gen(function* () {
     const own = yield* Result.all(
-      Arr.map(properties, (property) => JsonLines.fromProperty(format, name, property)),
+      Array.map(properties, (property) => JsonLines.fromProperty(format, name, property)),
     );
-    const nested = yield* Result.all(Arr.map(components, linesOf));
-    return [marker("BEGIN", name), ...own, ...Arr.flatten(nested), marker("END", name)];
+    const nested = yield* Result.all(Array.map(components, linesOf));
+
+    return [marker("BEGIN", name), ...own, ...Array.flatten(nested), marker("END", name)];
   });
 
 /**
@@ -226,12 +227,12 @@ export const parseResult = (json: Schema.Json): Result.Result<Model.VCalendar, P
   }
   const text = Result.gen(function* () {
     const component = yield* Result.mapError(decode(json), ({ message }) => message);
-    if (Str.toLowerCase(component[0]) !== "vcalendar") {
+    if (String.toLowerCase(component[0]) !== "vcalendar") {
       return yield* Result.fail(`it is a "${component[0]}", not a "vcalendar"`);
     }
     const lines = yield* linesOf(component);
     return yield* Result.mapError(
-      Result.all(Arr.map(lines, Lines.format)),
+      Result.all(Array.map(lines, Lines.format)),
       ({ message }) => message,
     );
   });
@@ -239,7 +240,7 @@ export const parseResult = (json: Schema.Json): Result.Result<Model.VCalendar, P
     Result.mapBoth(text, {
       onFailure: (message) =>
         new ParseError({ reason: "InvalidJson", message: `Invalid jCal: ${message}` }),
-      onSuccess: Arr.join("\r\n"),
+      onSuccess: Array.join("\r\n"),
     }),
     parseText,
   );

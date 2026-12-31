@@ -12,12 +12,12 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -171,7 +171,7 @@ const isGone = (status: number): boolean => status === 404 || status === 410;
 type Listed = Omit<Work, "position">;
 
 const memberKeys = ({ changed, failed }: Listed): ReadonlyArray<string> =>
-  Arr.map([...changed, ...failed], ({ url }) => WebDav.normalizeUrl(url));
+  Array.map([...changed, ...failed], ({ url }) => WebDav.normalizeUrl(url));
 
 const listProperties = [DavXml.getEtag, DavXml.resourceType];
 
@@ -191,14 +191,15 @@ const readMember = (
       return {};
     }
     const etag = Option.getOrElse(yield* read(resource, DavXml.getEtag), () => "");
+
     return { changed: [{ url, etag }] };
   });
 
 /** Joins what each response says into one list. */
 const joinMembers = (members: ReadonlyArray<Partial<Listed>>): Listed => ({
-  changed: Arr.flatMap(members, ({ changed = [] }) => changed),
-  deleted: Arr.flatMap(members, ({ deleted = [] }) => deleted),
-  failed: Arr.flatMap(members, ({ failed = [] }) => failed),
+  changed: Array.flatMap(members, ({ changed = [] }) => changed),
+  deleted: Array.flatMap(members, ({ deleted = [] }) => deleted),
+  failed: Array.flatMap(members, ({ failed = [] }) => failed),
 });
 
 /** Sorts the members in a multistatus, leaving out the collection and any in it. */
@@ -208,7 +209,7 @@ const listMembers = (
 ): Effect.Effect<Listed, DavXml.DavXmlError> =>
   Effect.map(
     Effect.forEach(
-      Arr.filter(responses, ({ url }) => !WebDav.isSameUrl(url, collection)),
+      Array.filter(responses, ({ url }) => !WebDav.isSameUrl(url, collection)),
       readMember,
       { concurrency: 1 },
     ),
@@ -217,7 +218,7 @@ const listMembers = (
 
 /** The members of the copy that a list of everything does not have. */
 const missingFrom = (known: Members, seen: HashSet.HashSet<string>): ReadonlyArray<string> =>
-  Arr.filterMap(HashMap.toEntries(known), ([key, { url }]) =>
+  Array.filterMap(HashMap.toEntries(known), ([key, { url }]) =>
     HashSet.has(seen, key) ? Result.failVoid : Result.succeed(url),
   );
 
@@ -235,6 +236,7 @@ const listByEtag = (
   Effect.gen(function* () {
     const { responses } = yield* dav.propfind(collection, { prop: listProperties }, { depth: 1 });
     const listed = yield* listMembers(collection, responses);
+
     return {
       ...listed,
       deleted: missingFrom(known, HashSet.fromIterable(memberKeys(listed))),
@@ -261,17 +263,17 @@ const listByReport = (
       collection,
       DavXml.syncCollection({
         prop: listProperties,
-        ...R.getSomes({ syncToken: token }),
+        ...Record.getSomes({ syncToken: token }),
       }),
     );
     if (syncToken === undefined) {
       return yield* new DavSyncError({ message: "The server gave no sync token", url: collection });
     }
     // The server marks a list that it cut short with a 507 for the collection.
-    const [cut, members] = Arr.partition(responses, (response) =>
+    const [cut, members] = Array.partition(responses, (response) =>
       response.status === 507 ? Result.succeed(response) : Result.fail(response),
     );
-    const isCut = Arr.isReadonlyArrayNonEmpty(cut);
+    const isCut = Array.isReadonlyArrayNonEmpty(cut);
     if (isCut && Option.contains(token, syncToken)) {
       return yield* new DavSyncError({
         message: "The server has more changes, but gave the same sync token again",
@@ -279,6 +281,7 @@ const listByReport = (
       });
     }
     const listed = yield* listMembers(collection, members);
+
     const seenSoFar = Option.map(seen, (keys) => addAll(keys, memberKeys(listed)));
     return {
       ...listed,
@@ -353,11 +356,11 @@ const fetchContent = (
       collection,
       multiget({
         prop: [DavXml.getEtag, property],
-        hrefs: Arr.map(changed, ({ url }) => Objects.pathOf(url)),
+        hrefs: Array.map(changed, ({ url }) => Objects.pathOf(url)),
       }),
     );
     const byKey = HashMap.fromIterable(
-      Arr.map(responses, (response) => [WebDav.normalizeUrl(response.url), response] as const),
+      Array.map(responses, (response) => [WebDav.normalizeUrl(response.url), response] as const),
     );
     const members = yield* Effect.forEach(
       changed,
@@ -376,11 +379,13 @@ const fetchContent = (
               }
               // It may have changed again since it was listed.
               const latest = Option.getOrElse(yield* read(resource, DavXml.getEtag), () => etag);
+
               return { changed: [{ url, etag: latest, data: data.value }] };
             }),
         }),
       { concurrency: 1 },
     );
+
     return joinMembers(members);
   });
 
@@ -398,7 +403,7 @@ interface Progress {
 
 const stateOf = ({ members, position }: Progress): SyncState => ({
   ...position,
-  etags: R.fromIterableWith(HashMap.values(members), ({ url, etag }) => [url, etag]),
+  etags: Record.fromIterableWith(HashMap.values(members), ({ url, etag }) => [url, etag]),
 });
 
 const isSamePosition = (self: Position, that: Position): boolean =>
@@ -413,17 +418,18 @@ const applyWork = (
 ): Effect.Effect<readonly [ReadonlyArray<Batch>, Progress], SyncFailure> =>
   Effect.gen(function* () {
     const fetched =
-      data === undefined || Arr.isReadonlyArrayEmpty(work.changed)
+      data === undefined || Array.isReadonlyArrayEmpty(work.changed)
         ? { changed: work.changed, deleted: [], failed: [] }
         : yield* fetchContent(dav, collection, work.changed, data);
+
     const { changed } = fetched;
     const failed = [...work.failed, ...fetched.failed];
     // Under the URL that the copy has, which may be spelled differently.
     // A list of everything may also name what is gone, so that it is here twice.
-    const goneKeys = Arr.dedupe(
-      Arr.map([...work.deleted, ...fetched.deleted], WebDav.normalizeUrl),
+    const goneKeys = Array.dedupe(
+      Array.map([...work.deleted, ...fetched.deleted], WebDav.normalizeUrl),
     );
-    const gone = Arr.filterMap(goneKeys, (key) =>
+    const gone = Array.filterMap(goneKeys, (key) =>
       Result.fromOption(
         Option.map(HashMap.get(progress.members, key), (member) => ({ key, url: member.url })),
         () => undefined,
@@ -431,13 +437,13 @@ const applyWork = (
     );
     const kept = HashMap.removeMany(
       progress.members,
-      Arr.map(gone, ({ key }) => key),
+      Array.map(gone, ({ key }) => key),
     );
     const members = HashMap.setMany(
       kept,
-      Arr.map(changed, ({ url, etag }) => [WebDav.normalizeUrl(url), { url, etag }] as const),
+      Array.map(changed, ({ url, etag }) => [WebDav.normalizeUrl(url), { url, etag }] as const),
     );
-    const hasFailed = progress.hasFailed || Arr.isReadonlyArrayNonEmpty(failed);
+    const hasFailed = progress.hasFailed || Array.isReadonlyArrayNonEmpty(failed);
     const reached = hasFailed ? Option.none() : work.position;
     const after: Progress = {
       ...progress,
@@ -446,11 +452,11 @@ const applyWork = (
       position: Option.getOrElse(reached, () => progress.position),
     };
     const isEmpty =
-      Arr.isReadonlyArrayEmpty([...changed, ...gone, ...failed]) &&
+      Array.isReadonlyArrayEmpty([...changed, ...gone, ...failed]) &&
       isSamePosition(after.position, progress.position);
     const batch: Batch = {
       changed,
-      deleted: Arr.map(gone, ({ url }) => url),
+      deleted: Array.map(gone, ({ url }) => url),
       failed,
       hasExpiredToken: after.hasExpiredToken,
       state: stateOf(after),
@@ -461,7 +467,7 @@ const applyWork = (
 /** Splits a page into works of at most `batchSize` members to fetch. */
 const splitPage = (page: Page, members: Members, batchSize: number): ReadonlyArray<Work> => {
   const { deleted, failed, position } = page;
-  const changed = Arr.filter(
+  const changed = Array.filter(
     page.changed,
     ({ url, etag }) =>
       etag === "" ||
@@ -471,8 +477,8 @@ const splitPage = (page: Page, members: Members, batchSize: number): ReadonlyArr
       ),
   );
   // At least one work, to carry what is gone and the position.
-  const chunks = Arr.isReadonlyArrayNonEmpty(changed) ? Arr.chunksOf(changed, batchSize) : [[]];
-  return Arr.map(chunks, (chunk, index) => ({
+  const chunks = Array.isReadonlyArrayNonEmpty(changed) ? Array.chunksOf(changed, batchSize) : [[]];
+  return Array.map(chunks, (chunk, index) => ({
     changed: chunk,
     deleted: index === 0 ? deleted : [],
     failed: index === 0 ? failed : [],
@@ -496,7 +502,7 @@ const firstCursor = (
   }
   return Option.isSome(ctag) && ctag.value === state.ctag
     ? Option.none()
-    : Option.some({ kind: "etags", position: R.getSomes({ ctag }) });
+    : Option.some({ kind: "etags", position: Record.getSomes({ ctag }) });
 };
 
 /**
@@ -532,7 +538,7 @@ export const sync = (
       const { batchSize = 50 } = options;
       const dav = yield* WebDav.WebDav;
       const { responses } = yield* dav.propfind(href, { prop: [DavXml.syncToken, DavXml.getCtag] });
-      const collection = yield* Effect.fromOption(Arr.head(responses)).pipe(
+      const collection = yield* Effect.fromOption(Array.head(responses)).pipe(
         Effect.mapError(
           () => new DavSyncError({ message: "The server says nothing about it", url: href }),
         ),
@@ -543,20 +549,21 @@ export const sync = (
         works: [],
         next: firstCursor(state, yield* read(collection, DavXml.syncToken), ctag),
         members: HashMap.fromIterable(
-          Arr.map(
-            R.toEntries(state.etags),
+          Array.map(
+            Record.toEntries(state.etags),
             ([member, etag]) => [WebDav.normalizeUrl(member), { url: member, etag }] as const,
           ),
         ),
-        position: R.filter(
+        position: Record.filter(
           { syncToken: state.syncToken, ctag: state.ctag },
           (value) => value !== undefined,
         ),
         hasFailed: false,
         hasExpiredToken: false,
       };
+
       return Stream.paginate(start, (progress) =>
-        Arr.matchLeft(progress.works, {
+        Array.matchLeft(progress.works, {
           onNonEmpty: (work, works) =>
             Effect.map(
               applyWork(dav, url, progress, work, options),
@@ -567,7 +574,7 @@ export const sync = (
               onNone: () => Effect.succeed([[], Option.none<Progress>()] as const),
               onSome: (cursor) =>
                 Effect.map(
-                  listPage(dav, url, progress.members, cursor, R.getSomes({ ctag })),
+                  listPage(dav, url, progress.members, cursor, Record.getSomes({ ctag })),
                   (page) =>
                     [
                       [],

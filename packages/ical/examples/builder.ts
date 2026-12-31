@@ -20,8 +20,8 @@ export const main = Effect.fn("examples/builder")(function* () {
       .name("Work Calendar")
       .description("My work schedule")
       .calscale("GREGORIAN")
-      .event((e) =>
-        e
+      .event((eventBuilder) =>
+        eventBuilder
           .uid("meeting-001")
           .dtstart("20240115T100000Z")
           .dtend("20240115T110000Z")
@@ -32,8 +32,8 @@ export const main = Effect.fn("examples/builder")(function* () {
           .priority(5)
           .addDisplayAlarm("-PT15M", "Meeting starts in 15 minutes"),
       )
-      .event((e) =>
-        e
+      .event((eventBuilder) =>
+        eventBuilder
           .uid("meeting-002")
           .dtstart("20240115T140000Z")
           .dtend("20240115T150000Z")
@@ -61,8 +61,8 @@ export const main = Effect.fn("examples/builder")(function* () {
   // `buildUnsafe()` throws instead, for values that are certain to be complete.
   const calendar2 = Builder.createCalendar("-//My Company//My App//EN")
     .name("Task List")
-    .todo((t) =>
-      t
+    .todo((todoBuilder) =>
+      todoBuilder
         .uid("task-001")
         .summary("Complete project proposal")
         .description("Draft Q1 project proposal and get approval")
@@ -72,8 +72,8 @@ export const main = Effect.fn("examples/builder")(function* () {
         .percentComplete(60)
         .priority(1),
     )
-    .todo((t) =>
-      t
+    .todo((todoBuilder) =>
+      todoBuilder
         .uid("task-002")
         .summary("Review pull requests")
         .due("20240112T170000Z")
@@ -94,8 +94,8 @@ export const main = Effect.fn("examples/builder")(function* () {
 
   const icalString = Builder.createCalendar("-//My Company//My App//EN")
     .name("My Calendar")
-    .event((e) =>
-      e
+    .event((eventBuilder) =>
+      eventBuilder
         .uid("event-123")
         .dtstart("20240201T120000Z")
         .dtend("20240201T130000Z")
@@ -115,8 +115,8 @@ export const main = Effect.fn("examples/builder")(function* () {
     .name("Complete Calendar")
     .description("Calendar with events, tasks, and reminders")
     .method("PUBLISH")
-    .event((e) =>
-      e
+    .event((eventBuilder) =>
+      eventBuilder
         .uid("event-recurring")
         .dtstart("20240115T100000Z")
         .duration("PT1H")
@@ -125,8 +125,8 @@ export const main = Effect.fn("examples/builder")(function* () {
         .status("CONFIRMED")
         .addDisplayAlarm("-PT30M", "Meeting in 30 minutes"),
     )
-    .event((e) =>
-      e
+    .event((eventBuilder) =>
+      eventBuilder
         .uid("event-conference")
         .dtstart("20240220T090000Z")
         .dtend("20240220T170000Z")
@@ -136,8 +136,8 @@ export const main = Effect.fn("examples/builder")(function* () {
         .url("https://techconf.example.com")
         .geo(40.7128, -74.006),
     )
-    .todo((t) =>
-      t
+    .todo((todoBuilder) =>
+      todoBuilder
         .uid("todo-urgent")
         .summary("Fix critical bug")
         .description("Production issue in payment system")
@@ -152,8 +152,12 @@ export const main = Effect.fn("examples/builder")(function* () {
           description: { value: "Bug fix due in 2 hours!" },
         }),
     )
-    .todo((t) =>
-      t.uid("todo-routine").summary("Update documentation").status("NEEDS-ACTION").priority(5),
+    .todo((todoBuilder) =>
+      todoBuilder
+        .uid("todo-routine")
+        .summary("Update documentation")
+        .status("NEEDS-ACTION")
+        .priority(5),
     )
     .buildUnsafe();
 
@@ -207,11 +211,11 @@ export const main = Effect.fn("examples/builder")(function* () {
 
   const chainedCalendar = Builder.createCalendar("-//My App//EN")
     .name("My Schedule")
-    .event((e) => e.dtstart("20240115T090000Z").summary("Morning Meeting"))
-    .event((e) => e.dtstart("20240115T140000Z").summary("Afternoon Session"))
-    .event((e) => e.dtstart("20240116T100000Z").summary("Follow-up Call"))
-    .todo((t) => t.summary("Prepare agenda").priority(1))
-    .todo((t) => t.summary("Send minutes").priority(2))
+    .event((eventBuilder) => eventBuilder.dtstart("20240115T090000Z").summary("Morning Meeting"))
+    .event((eventBuilder) => eventBuilder.dtstart("20240115T140000Z").summary("Afternoon Session"))
+    .event((eventBuilder) => eventBuilder.dtstart("20240116T100000Z").summary("Follow-up Call"))
+    .todo((todoBuilder) => todoBuilder.summary("Prepare agenda").priority(1))
+    .todo((todoBuilder) => todoBuilder.summary("Send minutes").priority(2))
     .toICalString();
 
   yield* Console.log("Generated compact calendar with chaining:");

@@ -6,21 +6,22 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { EmailValidationError } from "./Errors.ts";
 import { issueLines } from "./internal/issues.ts";
 
 // RFC 5322 `atext` (RFC 6531 adds non-ASCII, less controls and spaces).
-const atext = String.raw`(?:[\w!#$%&'*+\-/=?^\x60{|}~]|[^\x00-\x7F\p{Cc}\p{Z}\u2028\u2029])`;
+const atext = globalThis.String
+  .raw`(?:[\w!#$%&'*+\-/=?^\x60{|}~]|[^\x00-\x7F\p{Cc}\p{Z}\u2028\u2029])`;
 // A letter or digit of a domain label, ASCII or an IDN U-label's.
-const labelChar = String.raw`(?:[A-Za-z0-9]|[^\x00-\x7F\p{Cc}\p{Z}\u2028\u2029])`;
+const labelChar = globalThis.String.raw`(?:[A-Za-z0-9]|[^\x00-\x7F\p{Cc}\p{Z}\u2028\u2029])`;
 const label = `${labelChar}(?:(?:${labelChar}|-)*${labelChar})?`;
 const addressPattern = new RegExp(`^${atext}+(?:\\.${atext}+)*@${label}(?:\\.${label})+$`, "u");
 
@@ -129,7 +130,7 @@ const formatDisplayName = (name: string): string => {
  * @since 0.9.0
  */
 export const formatAddress = (recipient: Recipient): string =>
-  Option.match(Option.filter(Option.fromUndefinedOr(recipient.name), Str.isNonEmpty), {
+  Option.match(Option.filter(Option.fromUndefinedOr(recipient.name), String.isNonEmpty), {
     onNone: () => recipient.email,
     onSome: (name) => `${formatDisplayName(name)} <${recipient.email}>`,
   });
@@ -330,7 +331,7 @@ const sha256Hex = (text: string): Effect.Effect<string> =>
  * @since 0.10.0
  */
 export const fitIdempotencyKey = (key: string): Effect.Effect<IdempotencyKey> =>
-  Str.isNonEmpty(key) && key.length <= MAX_IDEMPOTENCY_KEY
+  String.isNonEmpty(key) && key.length <= MAX_IDEMPOTENCY_KEY
     ? Effect.succeed(key)
     : Effect.map(sha256Hex(key), (hex) => `sha256:${hex}`);
 
@@ -342,10 +343,10 @@ export const fitIdempotencyKey = (key: string): Effect.Effect<IdempotencyKey> =>
  * @since 0.10.0
  */
 export const batchIdempotencyKey = (
-  keys: Arr.NonEmptyReadonlyArray<string>,
+  keys: Array.NonEmptyReadonlyArray<string>,
 ): Effect.Effect<IdempotencyKey> =>
   Effect.map(
-    sha256Hex(Arr.map(keys, (key) => `${key.length}:${key}`).join("")),
+    sha256Hex(Array.map(keys, (key) => `${key.length}:${key}`).join("")),
     (hex) => `batch:${hex}`,
   );
 
@@ -391,7 +392,7 @@ export class EmailMessage extends Schema.Class<EmailMessage, { readonly brand: u
     headers: Schema.optionalKey(
       Schema.Record(Schema.String, HeaderText).pipe(
         Schema.check(
-          Schema.makeFilter((headers) => Arr.every(R.keys(headers), isHeaderName), {
+          Schema.makeFilter((headers) => Array.every(Record.keys(headers), isHeaderName), {
             identifier: "EmailHeaders",
             title: "EmailHeaders",
             description: "custom headers named by HeaderName",
@@ -490,7 +491,7 @@ export const decodeEmailMessage = (
  * @since 0.1.0
  */
 export const recipientAddresses = (message: EmailMessage): ReadonlyArray<EmailAddress> =>
-  Arr.map(
-    Arr.flatten([message.to, message.cc ?? [], message.bcc ?? []]),
+  Array.map(
+    Array.flatten([message.to, message.cc ?? [], message.bcc ?? []]),
     (recipient) => recipient.email,
   );

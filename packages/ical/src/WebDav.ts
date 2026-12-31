@@ -11,7 +11,7 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Headers from "effect/http/Headers";
@@ -25,10 +25,10 @@ import * as Url from "effect/http/Url";
 import * as UrlParams from "effect/http/UrlParams";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Xml from "@thomasfosterau/effect-xml/Xml";
 import * as DavXml from "./DavXml.ts";
 
@@ -189,7 +189,7 @@ export type DavError = DavRefusal | HttpClientError;
 export const hasCondition = (
   error: Pick<DavRefusal, "conditions">,
   name: ReturnType<Xml.Ns.Namespace>,
-): boolean => Arr.contains(error.conditions, name.clark);
+): boolean => Array.contains(error.conditions, name.clark);
 
 const refusals = {
   403: DavForbidden,
@@ -223,7 +223,7 @@ export const normalizeUrl = (url: string): string =>
   Result.match(Url.fromString(url), {
     onFailure: () => url,
     onSuccess: ({ origin, pathname, search }) =>
-      `${origin}${Arr.join(Arr.map(Str.split(pathname, "/"), canonicalSegment), "/")}${search}`,
+      `${origin}${Array.join(Array.map(String.split(pathname, "/"), canonicalSegment), "/")}${search}`,
   });
 
 /**
@@ -461,15 +461,15 @@ const originOf = (url: string): Option.Option<string> =>
  * collection.
  */
 const ifHeader = (method: string, url: string, locks: ReadonlyArray<HeldLock>): Headers.Input => {
-  const known = Arr.contains(lockFree, method)
+  const known = Array.contains(lockFree, method)
     ? []
-    : Arr.filter(locks, (lock) =>
+    : Array.filter(locks, (lock) =>
         Option.exists(originOf(url), (origin) => Option.contains(originOf(lock.url), origin)),
       );
-  return Arr.isReadonlyArrayNonEmpty(known)
+  return Array.isReadonlyArrayNonEmpty(known)
     ? {
-        if: Arr.join(
-          Arr.map(known, (lock) => `<${lock.url}> (<${lock.token}>)`),
+        if: Array.join(
+          Array.map(known, (lock) => `<${lock.url}> (<${lock.token}>)`),
           " ",
         ),
       }
@@ -494,7 +494,7 @@ const isSuccess = ({ status }: HttpClientResponse): boolean => status >= 200 && 
 
 /** Where a response came from, after any redirect. */
 const urlOf = (response: HttpClientResponse): string =>
-  Str.isNonEmpty(response.url) ? response.url : response.request.url;
+  String.isNonEmpty(response.url) ? response.url : response.request.url;
 
 const xmlType = "application/xml; charset=utf-8";
 
@@ -506,9 +506,9 @@ const refuse = (response: HttpClientResponse): Effect.Effect<never, DavRefusal> 
     const url = urlOf(response);
     const body = yield* Effect.orElseSucceed(response.text, () => "");
     const error = yield* Effect.orElseSucceed(DavXml.parseError(body), () => []);
-    const conditions = Arr.map(error, ({ name }) => name.clark);
+    const conditions = Array.map(error, ({ name }) => name.clark);
     const Refusal = Option.getOrElse(
-      R.get<string, (typeof refusals)[keyof typeof refusals] | typeof DavUnexpectedStatus>(
+      Record.get<string, (typeof refusals)[keyof typeof refusals] | typeof DavUnexpectedStatus>(
         refusals,
         `${status}`,
       ),
@@ -516,7 +516,7 @@ const refuse = (response: HttpClientResponse): Effect.Effect<never, DavRefusal> 
     );
     return yield* new Refusal({
       message: `${method} ${url} failed with status ${status}${
-        Arr.isArrayNonEmpty(conditions) ? `: ${Arr.join(conditions, ", ")}` : ""
+        Array.isArrayNonEmpty(conditions) ? `: ${Array.join(conditions, ", ")}` : ""
       }`,
       method,
       url,
@@ -537,9 +537,10 @@ const readResources = (
       ({ message }) =>
         new DavMalformedResponse({ message, method: response.request.method, url, body }),
     );
+
     return {
       ...multistatus,
-      responses: Arr.map(multistatus.responses, (resource) => ({
+      responses: Array.map(multistatus.responses, (resource) => ({
         ...resource,
         url: resolveUrl(resource.href, url),
       })),
@@ -557,12 +558,12 @@ const checkMembers = (
 ): Effect.Effect<void, HttpClientError | DavPartialFailure | DavMalformedResponse> =>
   response.status === 207
     ? Effect.flatMap(readResources(response), ({ responses }) => {
-        const failures = Arr.filterMap(responses, ({ url, status = 200 }) =>
+        const failures = Array.filterMap(responses, ({ url, status = 200 }) =>
           status >= 300 ? Result.succeed({ url, status }) : Result.failVoid,
         );
         const { method } = response.request;
         const url = urlOf(response);
-        return Arr.isArrayNonEmpty(failures)
+        return Array.isArrayNonEmpty(failures)
           ? new DavPartialFailure({
               message: `${method} ${url} failed for ${failures.length} of its members`,
               method,
@@ -577,12 +578,13 @@ const checkMembers = (
 const listHeader = (response: HttpClientResponse, name: string): ReadonlyArray<string> =>
   Option.match(Headers.get(response.headers, name), {
     onNone: () => [],
-    onSome: (value) => Arr.filter(Arr.map(Str.split(value, ","), Str.trim), Str.isNonEmpty),
+    onSome: (value) =>
+      Array.filter(Array.map(String.split(value, ","), String.trim), String.isNonEmpty),
   });
 
 const optionalHeaders = (values: {
   readonly [name: string]: Option.Option<string>;
-}): Headers.Input => R.getSomes(values);
+}): Headers.Input => Record.getSomes(values);
 
 const overwriteHeader = (overwrite = true): string => (overwrite ? "T" : "F");
 
@@ -666,7 +668,7 @@ export const make = ({
         multistatus("REPORT", href, body, { depth: `${depth}` }),
       mkcol: (href, set = []) =>
         Effect.asVoid(
-          Arr.isReadonlyArrayNonEmpty(set)
+          Array.isReadonlyArrayNonEmpty(set)
             ? Effect.flatMap(DavXml.mkcol(set), (body) => execute("MKCOL", href, { body }))
             : execute("MKCOL", href),
         ),
@@ -674,7 +676,7 @@ export const make = ({
         Effect.flatMap(execute("GET", href), (response) =>
           Effect.map(response.text, (text) => ({
             text,
-            ...R.getSomes({
+            ...Record.getSomes({
               etag: Headers.get(response.headers, "etag"),
               contentType: Headers.get(response.headers, "content-type"),
             }),

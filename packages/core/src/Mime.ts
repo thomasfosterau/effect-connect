@@ -7,15 +7,15 @@
  * @since 0.11.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Random from "effect/Random";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Schema from "effect/Schema";
 import { type Attachment, EmailMessage, formatAddress, type Recipient } from "./Email.ts";
 import { EmailValidationError } from "./Errors.ts";
@@ -53,16 +53,16 @@ const pack = (
   limit: number,
   glue: (piece: string) => boolean = () => false,
 ): ReadonlyArray<string> =>
-  Arr.map(
-    Arr.reduce(pieces, Arr.empty<Chunk>(), (chunks, piece) =>
-      Option.match(Arr.last(chunks), {
+  Array.map(
+    Array.reduce(pieces, Array.empty<Chunk>(), (chunks, piece) =>
+      Option.match(Array.last(chunks), {
         onSome: (last) =>
           glue(piece) || last.size + size(piece) <= limit
-            ? Arr.append(Arr.dropRight(chunks, 1), {
-                pieces: Arr.append(last.pieces, piece),
+            ? Array.append(Array.dropRight(chunks, 1), {
+                pieces: Array.append(last.pieces, piece),
                 size: last.size + size(piece),
               })
-            : Arr.append(chunks, { pieces: [piece], size: size(piece) }),
+            : Array.append(chunks, { pieces: [piece], size: size(piece) }),
         onNone: () => [{ pieces: [piece], size: size(piece) }],
       }),
     ),
@@ -74,14 +74,14 @@ const length = (text: string): number => text.length;
 
 /** `text` as RFC 2047 `B` encoded words, split between whole characters. */
 const encodedWords = (text: string): ReadonlyArray<string> =>
-  Arr.map(
-    pack(Arr.fromIterable(text), utf8Length, WORD_BYTES),
+  Array.map(
+    pack(Array.fromIterable(text), utf8Length, WORD_BYTES),
     (word) => `=?UTF-8?B?${Base64.encode(word)}?=`,
   );
 
 /** Words as header tokens, each led by the space a fold may replace. */
 const spaced = (words: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Arr.map(words, (word) => ` ${word}`);
+  Array.map(words, (word) => ` ${word}`);
 
 /** Header text as tokens: each run of spaces and the word after it. */
 const plainTokens = (text: string): ReadonlyArray<string> => ` ${text}`.match(/ +[^ ]*/g) ?? [];
@@ -90,21 +90,21 @@ const plainTokens = (text: string): ReadonlyArray<string> => ` ${text}`.match(/ 
 const textTokens = (text: string): ReadonlyArray<string> =>
   isPlainHeaderText(text) ? plainTokens(text) : spaced(encodedWords(text));
 
-const addressWords = (recipient: Recipient): Arr.NonEmptyReadonlyArray<string> =>
-  Option.match(Option.filter(Option.fromUndefinedOr(recipient.name), Str.isNonEmpty), {
+const addressWords = (recipient: Recipient): Array.NonEmptyReadonlyArray<string> =>
+  Option.match(Option.filter(Option.fromUndefinedOr(recipient.name), String.isNonEmpty), {
     onNone: () => [recipient.email],
     onSome: (name) =>
       isPlainHeaderText(name)
         ? [formatAddress(recipient)]
-        : Arr.append(encodedWords(name), `<${recipient.email}>`),
+        : Array.append(encodedWords(name), `<${recipient.email}>`),
   });
 
 const addressListWords = (recipients: ReadonlyArray<Recipient>): ReadonlyArray<string> =>
-  Arr.flatMap(recipients, (recipient, index) => {
+  Array.flatMap(recipients, (recipient, index) => {
     const words = addressWords(recipient);
     return index === recipients.length - 1
       ? words
-      : Arr.modifyLastNonEmpty(words, (last) => `${last},`);
+      : Array.modifyLastNonEmpty(words, (last) => `${last},`);
   });
 
 /**
@@ -115,7 +115,7 @@ const addressListWords = (recipients: ReadonlyArray<Recipient>): ReadonlyArray<s
  */
 const field = (name: string, tokens: ReadonlyArray<string>): string =>
   pack(
-    Arr.matchLeft(tokens, {
+    Array.matchLeft(tokens, {
       onEmpty: () => [`${name}:`],
       onNonEmpty: (first, rest) => [`${name}:${first}`, ...rest],
     }),
@@ -139,7 +139,7 @@ const months = [
   "Nov",
   "Dec",
 ] as const;
-const pad = (n: number): string => String(n).padStart(2, "0");
+const pad = (count: number): string => globalThis.String(count).padStart(2, "0");
 
 /** An RFC 5322 date-time in UTC: `Thu, 17 Dec 2026 09:00:00 +0000`. */
 const formatDate = (date: DateTime.Utc): string => {
@@ -152,23 +152,23 @@ const hexByte = (byte: number): string => `=${byte.toString(16).toUpperCase().pa
 /** One line's bytes as quoted-printable tokens; trailing space or tab is encoded. */
 const quotedTokens = (line: string): ReadonlyArray<string> => {
   const bytes = encoder.encode(line);
-  return Arr.map(Arr.fromIterable(bytes), (byte, index) => {
+  return Array.map(Array.fromIterable(bytes), (byte, index) => {
     const last = index === bytes.length - 1;
-    if ((byte === 0x20 || byte === 0x09) && !last) return String.fromCharCode(byte);
+    if ((byte === 0x20 || byte === 0x09) && !last) return globalThis.String.fromCharCode(byte);
     return byte >= 0x21 && byte <= 0x7e && byte !== 0x3d
-      ? String.fromCharCode(byte)
+      ? globalThis.String.fromCharCode(byte)
       : hexByte(byte);
   });
 };
 
 /** Quoted-printable (RFC 2045 §6.7) with CRLF line ends and soft breaks at 76 characters. */
 const quotedPrintable = (text: string): string =>
-  Arr.map(text.split(/\r\n|\r|\n/), (line) =>
+  Array.map(text.split(/\r\n|\r|\n/), (line) =>
     pack(quotedTokens(line), length, BODY_LINE - 1).join(`=${CRLF}`),
   ).join(CRLF);
 
 const wrapBase64 = (bytes: Uint8Array): string =>
-  Arr.map(Arr.chunksOf(Arr.fromIterable(Base64.encode(bytes)), BODY_LINE), (line) =>
+  Array.map(Array.chunksOf(Array.fromIterable(Base64.encode(bytes)), BODY_LINE), (line) =>
     line.join(""),
   ).join(CRLF);
 
@@ -180,8 +180,8 @@ const attributeChar = /^[A-Za-z0-9!#$&+\-.^_`|~]$/;
 
 /** One character as an RFC 2231 extended value: its UTF-8 bytes, `%XX` where needed. */
 const percentEncoded = (char: string): string =>
-  Arr.map(Arr.fromIterable(encoder.encode(char)), (byte) => {
-    const ascii = String.fromCharCode(byte);
+  Array.map(Array.fromIterable(encoder.encode(char)), (byte) => {
+    const ascii = globalThis.String.fromCharCode(byte);
     return attributeChar.test(ascii)
       ? ascii
       : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
@@ -197,10 +197,10 @@ const filenameWords = (filename: string): ReadonlyArray<string> => {
     ];
   }
   // Continuations of at most 60 characters, never splitting a character.
-  const pieces = pack(Arr.map(Arr.fromIterable(filename), percentEncoded), length, 60);
+  const pieces = pack(Array.map(Array.fromIterable(filename), percentEncoded), length, 60);
   return pieces.length === 1
     ? [`filename*=UTF-8''${pieces.join("")}`]
-    : Arr.map(pieces, (piece, index) => {
+    : Array.map(pieces, (piece, index) => {
         const value = index === 0 ? `UTF-8''${piece}` : piece;
         return `filename*${index}*=${value}${index === pieces.length - 1 ? "" : ";"}`;
       });
@@ -245,14 +245,17 @@ const bodyOf = (
   message: EmailMessage,
   attachments: ReadonlyArray<readonly [Attachment, Uint8Array]>,
 ): Option.Option<Part> => {
-  const inline = Arr.filter(attachments, ([attachment]) => attachment.contentId !== undefined);
-  const files = Arr.filter(attachments, ([attachment]) => attachment.contentId === undefined);
+  const inline = Array.filter(attachments, ([attachment]) => attachment.contentId !== undefined);
+  const files = Array.filter(attachments, ([attachment]) => attachment.contentId === undefined);
   const html = Option.map(Option.fromUndefinedOr(message.html), (markup) =>
-    Arr.isArrayNonEmpty(inline)
+    Array.isArrayNonEmpty(inline)
       ? ({
           kind: "multipart",
           subtype: "related",
-          parts: [textPart("html", markup), ...Arr.map(inline, ([a, b]) => attachmentPart(a, b))],
+          parts: [
+            textPart("html", markup),
+            ...Array.map(inline, ([first, bytes]) => attachmentPart(first, bytes)),
+          ],
         } satisfies Part)
       : textPart("html", markup),
   );
@@ -274,11 +277,11 @@ const bodyOf = (
       ),
   });
   return Option.map(content, (body) =>
-    Arr.isArrayNonEmpty(files)
+    Array.isArrayNonEmpty(files)
       ? {
           kind: "multipart",
           subtype: "mixed",
-          parts: [body, ...Arr.map(files, ([a, b]) => attachmentPart(a, b))],
+          parts: [body, ...Array.map(files, ([first, bytes]) => attachmentPart(first, bytes))],
         }
       : body,
   );
@@ -292,12 +295,12 @@ const bodyOf = (
 const render = (part: Part, token: string): string => {
   if (part.kind === "leaf") return [...part.headers, "", part.body].join(CRLF);
   const boundary = `=_${token}.${part.subtype}`;
-  const children = Arr.map(part.parts, (child) => render(child, token));
+  const children = Array.map(part.parts, (child) => render(child, token));
   return [
     `Content-Type: multipart/${part.subtype};`,
     ` boundary="${boundary}"`,
     "",
-    ...Arr.flatMap(children, (child) => [`--${boundary}`, child]),
+    ...Array.flatMap(children, (child) => [`--${boundary}`, child]),
     `--${boundary}--`,
   ].join(CRLF);
 };
@@ -353,7 +356,7 @@ export const make = Effect.fn("Mime.make")(function* (message: EmailMessage, opt
   if (decoded.template !== undefined) {
     return yield* invalid(["a provider template can't be serialised: render the message first"]);
   }
-  const attachments = Arr.map(
+  const attachments = Array.map(
     decoded.attachments ?? [],
     (attachment) => [attachment, attachment.content] as const,
   );
@@ -365,10 +368,11 @@ export const make = Effect.fn("Mime.make")(function* (message: EmailMessage, opt
     onSome: Effect.succeed,
   });
   const random = yield* Effect.forEach(
-    Arr.makeBy(16, () => 256),
+    Array.makeBy(16, () => 256),
     (bound) => Random.nextIntBetween(0, bound, { halfOpen: true }),
     { concurrency: 1 },
   );
+
   const token = Hex.encode(Uint8Array.from(random));
   const messageId = `<${token}@${options.messageIdDomain}>`;
   const cc = decoded.cc ?? [];
@@ -378,12 +382,12 @@ export const make = Effect.fn("Mime.make")(function* (message: EmailMessage, opt
       ? []
       : [field("Reply-To", spaced(addressWords(decoded.replyTo)))]),
     field("To", spaced(addressListWords(decoded.to))),
-    ...(Arr.isReadonlyArrayNonEmpty(cc) ? [field("Cc", spaced(addressListWords(cc)))] : []),
+    ...(Array.isReadonlyArrayNonEmpty(cc) ? [field("Cc", spaced(addressListWords(cc)))] : []),
     field("Subject", textTokens(decoded.subject)),
     `Date: ${formatDate(date)}`,
     `Message-ID: ${messageId}`,
     "MIME-Version: 1.0",
-    ...Arr.map(R.toEntries(decoded.headers ?? {}), ([name, value]) =>
+    ...Array.map(Record.toEntries(decoded.headers ?? {}), ([name, value]) =>
       field(name, textTokens(value)),
     ),
   ];

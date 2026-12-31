@@ -1,13 +1,13 @@
 // IMAP against a scripted server behind a fake socket: securing and logging in, each command's text, answers as typed values, changes and IDLE, and answers that aren't IMAP.
 
 import { describe, expect, layer } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as TestClock from "effect/testing/TestClock";
@@ -64,7 +64,8 @@ const server = (script: Script, seen: Seen) =>
         say(`+ idling\r\n${script.whileIdle ?? ""}`);
         return;
       }
-      const reply = R.toEntries(replies).find(([start]) => command.startsWith(start))?.[1] ?? "";
+      const reply =
+        Record.toEntries(replies).find(([start]) => command.startsWith(start))?.[1] ?? "";
       if (reply.startsWith("+")) {
         state.sasl = tag;
         say(`${reply}\r\n`);
@@ -136,9 +137,9 @@ const xoauth2: Imap.Auth = {
 
 const harness = (script: Script = {}, options: Partial<Imap.Options> = {}) => {
   const seen: Seen = { connects: [], commands: [], upgraded: [], say: () => {} };
-  const using = <A, E>(f: (session: Imap.Session) => Effect.Effect<A, E>) =>
+  const using = <A, E>(transform: (session: Imap.Session) => Effect.Effect<A, E>) =>
     Effect.scoped(
-      Effect.flatMap(Imap.connect({ host: "imap.example", auth: login, ...options }), f),
+      Effect.flatMap(Imap.connect({ host: "imap.example", auth: login, ...options }), transform),
     ).pipe(
       Effect.provideService(TcpConnector.TcpConnector, {
         connect: (to) => {
@@ -147,9 +148,9 @@ const harness = (script: Script = {}, options: Partial<Imap.Options> = {}) => {
         },
       }),
     );
-  /** The commands `f` sends, between login and logout. */
-  const commandsOf = <A, E>(f: (session: Imap.Session) => Effect.Effect<A, E>) =>
-    Effect.map(using(f), () => seen.commands.slice(3, -1));
+  /** The commands `transform` sends, between login and logout. */
+  const commandsOf = <A, E>(transform: (session: Imap.Session) => Effect.Effect<A, E>) =>
+    Effect.map(using(transform), () => seen.commands.slice(3, -1));
   return { seen, using, commandsOf };
 };
 
@@ -186,7 +187,7 @@ describe("Imap.connect", () => {
         yield* using(() => Effect.void);
         expect(seen.connects[0]).toEqual({ host: "imap.example", port: 143, tls: false });
         expect(seen.upgraded).toEqual(["imap.example"]);
-        expect(Arr.map(seen.commands, (command) => command.split(" ")[0])).toEqual([
+        expect(Array.map(seen.commands, (command) => command.split(" ")[0])).toEqual([
           "CAPABILITY",
           "STARTTLS",
           "CAPABILITY",
@@ -401,7 +402,7 @@ describe("messages", () => {
         const commands = yield* commandsOf((session) =>
           Effect.forEach(criteria, session.search, { concurrency: 1 }),
         );
-        expect(Arr.map(commands, (command) => command.replace("UID SEARCH ", ""))).toEqual([
+        expect(Array.map(commands, (command) => command.replace("UID SEARCH ", ""))).toEqual([
           "ALL",
           "UNSEEN FLAGGED KEYWORD $X LARGER 10 UID 5:4294967295",
           'FROM "a \\"b\\" \\\\" HEADER "List-Id" "" SINCE 03-Feb-2026 SENTBEFORE 03-Feb-2026',
@@ -438,7 +439,7 @@ describe("messages", () => {
         });
         const messages = yield* using((session) => session.fetch([8, 7, 99, 7]));
         expect(seen.commands[3]).toMatch(/^UID FETCH 7:8,99 \(/u);
-        expect(Arr.map(messages, (message) => message.uid)).toEqual([7, 8]);
+        expect(Array.map(messages, (message) => message.uid)).toEqual([7, 8]);
         const [first, second] = messages;
         expect(first).toMatchObject({
           flags: ["\\Seen"],
@@ -583,10 +584,10 @@ describe("messages", () => {
     it.effect("splits a long UID set over several commands", () =>
       Effect.gen(function* () {
         const { commandsOf } = harness();
-        const odd = Arr.makeBy(700, (index) => 4_000_000_001 + 2 * index);
+        const odd = Array.makeBy(700, (index) => 4_000_000_001 + 2 * index);
         const commands = yield* commandsOf((session) => session.copy(odd, "A"));
         expect(commands).toHaveLength(3);
-        expect(Arr.every(commands, (command) => command.length < 8000)).toBe(true);
+        expect(Array.every(commands, (command) => command.length < 8000)).toBe(true);
       }),
     );
   });
@@ -678,6 +679,7 @@ const after = (reply: string, options: Partial<Imap.Options> = {}) =>
     Effect.gen(function* () {
       const failing = yield* Effect.forkChild(reasonOf(session.poll));
       yield* TestClock.adjust("2 minutes");
+
       return [yield* Fiber.join(failing), yield* Effect.result(session.search({}))] as const;
     }),
   );
@@ -700,10 +702,10 @@ describe("a session that breaks", () => {
           (reply) => after(reply),
           { concurrency: 1 },
         );
-        expect(Arr.map(reasons, ([reason]) => reason)).toEqual(
-          Arr.makeBy(reasons.length, () => "Protocol"),
+        expect(Array.map(reasons, ([reason]) => reason)).toEqual(
+          Array.makeBy(reasons.length, () => "Protocol"),
         );
-        expect(Arr.every(reasons, ([, next]) => Result.isFailure(next))).toBe(true);
+        expect(Array.every(reasons, ([, next]) => Result.isFailure(next))).toBe(true);
       }),
     );
 

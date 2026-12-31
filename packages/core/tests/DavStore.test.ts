@@ -1,7 +1,7 @@
 // The in-memory DavStore: paths, guarded writes, recursive copy, move and remove, dead properties, lock overlap and expiry, and change pages.
 
 import { describe, expect, it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -12,14 +12,14 @@ const bytes = (text: string) => Stream.make(new TextEncoder().encode(text));
 
 const text = (store: DavStore.Store, path: string) =>
   Effect.flatMap(store.read(path), ({ body }) =>
-    Effect.map(Stream.mkUint8Array(body), (b) => new TextDecoder().decode(b)),
+    Effect.map(Stream.mkUint8Array(body), (right) => new TextDecoder().decode(right)),
   );
 
 const reasonOf = <A>(effect: Effect.Effect<A, DavStore.DavStoreError>) =>
   Effect.map(Effect.flip(effect), (error) => error.reason);
 
 const paths = (entries: ReadonlyArray<{ readonly path: string }>) =>
-  Arr.map(entries, (entry) => entry.path);
+  Array.map(entries, (entry) => entry.path);
 
 const optionalLocks = (store: DavStore.Store) => Effect.fromOption(store.locks);
 
@@ -155,9 +155,9 @@ describe("makeMemory", () => {
           locks.lock("dir/new.txt", { scope: "shared", depth: "0", timeout: "1 minute" }),
         ),
       ).toBe("LockConflict");
-      expect(paths(Arr.map(yield* locks.covering("dir/x/y"), (l) => ({ path: l.root })))).toEqual([
-        "/dir",
-      ]);
+      expect(
+        paths(Array.map(yield* locks.covering("dir/x/y"), (lock) => ({ path: lock.root }))),
+      ).toEqual(["/dir"]);
       expect(yield* locks.covering("other")).toEqual([]);
       expect(yield* reasonOf(locks.unlock("other", deep.token))).toBe("NotFound");
       yield* locks.unlock("dir/inside", deep.token);
@@ -185,9 +185,9 @@ describe("makeMemory", () => {
       yield* TestClock.adjust("50 seconds");
       yield* locks.refresh("new.txt", one.token, "1 minute");
       yield* TestClock.adjust("30 seconds");
-      expect(paths(Arr.map(yield* locks.covering("new.txt"), (l) => ({ path: l.token })))).toEqual([
-        one.token,
-      ]);
+      expect(
+        paths(Array.map(yield* locks.covering("new.txt"), (lock) => ({ path: lock.token }))),
+      ).toEqual([one.token]);
       yield* TestClock.adjust("1 minute");
       expect(yield* locks.covering("new.txt")).toEqual([]);
       expect(yield* reasonOf(locks.refresh("new.txt", one.token, "1 minute"))).toBe("NotFound");
@@ -234,7 +234,7 @@ describe("makeMemory", () => {
       expect(first.removed).toEqual(["/c/b.txt"]);
       const rest = yield* changes.since("c", Option.some(first.token), { limit: 2 });
       expect(rest.truncated).toBe(false);
-      expect(paths(Arr.appendAll(first.changed, rest.changed))).toEqual(["/c/e.txt", "/c/a.txt"]);
+      expect(paths(Array.appendAll(first.changed, rest.changed))).toEqual(["/c/e.txt", "/c/a.txt"]);
       expect(rest.token).toBe(next.token);
 
       expect(yield* reasonOf(changes.since("c", Option.some("urn:effect-connect:sync:999")))).toBe(

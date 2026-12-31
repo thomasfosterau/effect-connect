@@ -4,7 +4,7 @@
  * accident. Integration tests with a stub `HttpClient`.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
@@ -93,14 +93,14 @@ describe("calendars", () => {
       components: ["VTODO"],
     });
     const direct = await succeed(new Response(null, { status: 201 }), make);
-    expect(Arr.map(direct.sent, ({ method }) => method)).toEqual(["MKCALENDAR"]);
+    expect(Array.map(direct.sent, ({ method }) => method)).toEqual(["MKCALENDAR"]);
     expect(direct.sent[0]?.body).toContain('<C:comp name="VTODO"/>');
     expect(direct.sent[0]?.body).toContain("<A:calendar-order>3</A:calendar-order>");
     const { sent } = await succeed(
       [new Response(null, { status: 501 }), new Response(null, { status: 201 })],
       make,
     );
-    expect(Arr.map(sent, ({ method }) => method)).toEqual(["MKCALENDAR", "MKCOL"]);
+    expect(Array.map(sent, ({ method }) => method)).toEqual(["MKCALENDAR", "MKCOL"]);
     expect(sent[1]?.body).toContain("<C:calendar/>");
     expect(sent[1]?.body).toContain('<C:comp name="VTODO"/>');
   });
@@ -113,7 +113,7 @@ describe("calendars", () => {
       ],
       CalDav.makeCalendar("/cal/new/"),
     );
-    expect(Arr.map(sent, ({ method }) => method)).toEqual(["MKCALENDAR", "MKCOL"]);
+    expect(Array.map(sent, ({ method }) => method)).toEqual(["MKCALENDAR", "MKCOL"]);
   });
 
   it("does not try MKCOL when the network fails", async () => {
@@ -331,7 +331,7 @@ const answer = (body: string) =>
 const recipient = (address: string, status: string, more = "") =>
   `<C:response><C:recipient><href>${address}</href></C:recipient><C:request-status>${status}</C:request-status>${more}</C:response>`;
 
-const agents = (component: VEvent) => Arr.map(CalDav.deliveries(component), ({ agent }) => agent);
+const agents = (component: VEvent) => Array.map(CalDav.deliveries(component), ({ agent }) => agent);
 
 describe("scheduling", () => {
   const me = "mailto:me@example.com";
@@ -368,7 +368,11 @@ describe("scheduling", () => {
       { attendee: "mailto:bob@example.com", requestStatus: "3.7;Invalid calendar user" },
       { attendee: "mailto:cat@example.com", requestStatus: "2.0" },
     ]);
-    expect(Arr.map(value, ({ freebusy }) => Option.isSome(freebusy))).toEqual([true, false, false]);
+    expect(Array.map(value, ({ freebusy }) => Option.isSome(freebusy))).toEqual([
+      true,
+      false,
+      false,
+    ]);
     expect(sent[0]).toMatchObject({ method: "POST", url: outbox });
     expect(sent[0]?.headers["content-type"]).toContain("text/calendar");
     expect(sent[0]?.body).toContain("METHOD:REQUEST\r\n");

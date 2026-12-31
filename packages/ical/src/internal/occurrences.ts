@@ -5,19 +5,19 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Iterable from "effect/Iterable";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as ContentLine from "../ContentLine.ts";
 import { fieldValues } from "./fields.ts";
 import * as RuleDates from "./ruleDates.ts";
@@ -120,14 +120,15 @@ type Failure = RecurrenceError | TimeZone.TimeZoneError | Value.ValueError;
 /** The dates of a property that has no periods. */
 const startsOf = Effect.fn(function* (component: Recurring, property: string) {
   const values = yield* Effect.fromResult(Value.readDates(component, property));
-  const starts = Arr.filter(values, (value) => !P.isTagged(value, "Period"));
+
+  const starts = Array.filter(values, (value) => !Predicate.isTagged(value, "Period"));
   return starts.length === values.length
     ? starts
     : yield* new RecurrenceError({ message: `${property} is a period, not a date` });
 });
 
 const startOf = (component: Recurring, property: string) =>
-  Effect.map(startsOf(component, property), Arr.head);
+  Effect.map(startsOf(component, property), Array.head);
 
 const during = ({ negative, weeks, days, hours, minutes, seconds }: Value.IsoDuration): Length =>
   negative
@@ -151,6 +152,7 @@ const reader = ({ local, unknownAsFloating = false }: OccurrencesOptions) => {
             days: 0,
             seconds: Math.max(0, ((yield* instantOf(end)) - (yield* instantOf(start))) / 1000),
           };
+
     return length;
   });
 
@@ -162,7 +164,8 @@ const reader = ({ local, unknownAsFloating = false }: OccurrencesOptions) => {
     const durations = yield* Effect.fromResult(
       Value.read(component, "DURATION", Value.IsoDurationFromString),
     );
-    return Option.match(Arr.head(durations), {
+
+    return Option.match(Array.head(durations), {
       onNone: (): Length => ({ days: isDate(start) ? 1 : 0, seconds: 0 }),
       onSome: during,
     });
@@ -171,18 +174,22 @@ const reader = ({ local, unknownAsFloating = false }: OccurrencesOptions) => {
   const sourceOf = Effect.fn(function* (component: Recurring, start: Start) {
     const zone = yield* zoneOf(start);
     const source: Source = { component, start, zone, length: yield* lengthOf(component, start) };
+
     return source;
   });
 
   /** An `RDATE`, in its own zone. */
   const extraOf = Effect.fn(function* (value: Value.DateValue, main: Source) {
-    if (!P.isTagged(value, "Period")) {
+    if (!Predicate.isTagged(value, "Period")) {
       const source: Source = { ...main, start: value, zone: yield* zoneOf(value) };
       return source;
     }
     const { start, end } = value;
-    const length = P.isTagged(end, "IsoDuration") ? during(end) : yield* between(start, end);
+    const length = Predicate.isTagged(end, "IsoDuration")
+      ? during(end)
+      : yield* between(start, end);
     const source: Source = { ...main, start, zone: yield* zoneOf(start), length };
+
     return source;
   });
 
@@ -192,11 +199,12 @@ const reader = ({ local, unknownAsFloating = false }: OccurrencesOptions) => {
       source: yield* sourceOf(component, start),
       id,
       at: yield* instantOf(id),
-      isRange: Arr.some(
+      isRange: Array.some(
         fieldValues({ type: component.component, component }, "RECURRENCE-ID"),
-        ({ parameters }) => Arr.some(parameters, isThisAndFuture),
+        ({ parameters }) => Array.some(parameters, isThisAndFuture),
       ),
     };
+
     return change;
   });
 
@@ -204,18 +212,22 @@ const reader = ({ local, unknownAsFloating = false }: OccurrencesOptions) => {
 };
 
 const isThisAndFuture = ({ name, values }: ContentLine.Parameter): boolean =>
-  name === "RANGE" && Arr.some(values, (value) => Str.toUpperCase(value) === "THISANDFUTURE");
+  name === "RANGE" && Array.some(values, (value) => String.toUpperCase(value) === "THISANDFUTURE");
 
 type Reader = ReturnType<typeof reader>;
 
 /** Of the changes to one occurrence, the last revision. */
 const latest = (changes: ReadonlyArray<Change>): ReadonlyArray<Change> =>
-  Arr.map(R.values(Arr.groupBy(changes, ({ at, isRange }) => `${at} ${String(isRange)}`)), (same) =>
-    Arr.reduce(same, Arr.headNonEmpty(same), (best, next) =>
-      (next.source.component.sequence?.value ?? 0) >= (best.source.component.sequence?.value ?? 0)
-        ? next
-        : best,
+  Array.map(
+    Record.values(
+      Array.groupBy(changes, ({ at, isRange }) => `${at} ${globalThis.String(isRange)}`),
     ),
+    (same) =>
+      Array.reduce(same, Array.headNonEmpty(same), (best, next) =>
+        (next.source.component.sequence?.value ?? 0) >= (best.source.component.sequence?.value ?? 0)
+          ? next
+          : best,
+      ),
   );
 
 /** How much later the occurrences after a `THISANDFUTURE` change are than by the rule. */
@@ -261,23 +273,25 @@ const seriesOf = Effect.fn(function* (
   const rules = yield* Effect.fromResult(
     Value.read(component, "RRULE", Value.RecurrenceRuleFromString),
   );
-  const ranges = Arr.sort(
-    Arr.filter(changes, ({ isRange }) => isRange),
-    Order.mapInput(Num.Order, ({ at }: Change) => at),
+  const ranges = Array.sort(
+    Array.filter(changes, ({ isRange }) => isRange),
+    Order.mapInput(Number.Order, ({ at }: Change) => at),
   );
-  const shifts = Arr.map(ranges, (range) => shiftOf(range, zone));
-  const lengths: Arr.NonEmptyReadonlyArray<Length> = [
+  const shifts = Array.map(ranges, (range) => shiftOf(range, zone));
+  const lengths: Array.NonEmptyReadonlyArray<Length> = [
     main.length,
-    ...Arr.map(ranges, ({ source }) => source.length),
-    ...Arr.getSomes(Arr.map(extras, (each) => Option.fromUndefinedOr(each.extra?.length))),
+    ...Array.map(ranges, ({ source }) => source.length),
+    ...Array.getSomes(Array.map(extras, (each) => Option.fromUndefinedOr(each.extra?.length))),
   ];
   // Where a rule has to be read, so that no occurrence between `from` and `to` is missed.
   const earliest =
     from -
-    Arr.max(Arr.map(lengths, secondsOf), Num.Order) -
-    Arr.max([0, ...shifts], Num.Order) -
+    Array.max(Array.map(lengths, secondsOf), Number.Order) -
+    Array.max([0, ...shifts], Number.Order) -
     margin;
-  const slack = Arr.isReadonlyArrayEmpty(ranges) ? 0 : margin - Arr.min([0, ...shifts], Num.Order);
+  const slack = Array.isReadonlyArrayEmpty(ranges)
+    ? 0
+    : margin - Array.min([0, ...shifts], Number.Order);
   const last = to + slack + margin;
 
   const byRule = yield* Effect.forEach(
@@ -291,14 +305,15 @@ const seriesOf = Effect.fn(function* (
       const end =
         until === undefined
           ? last
-          : P.isTagged(until, "Utc")
+          : Predicate.isTagged(until, "Utc")
             ? RuleDates.toWall(yield* read.instantOf(until), zone.offsetAt)
             : yield* Effect.fromResult(lastTime(until, start));
+
       return { rule, end: Math.min(last, end) };
     }),
     { concurrency: 1 },
   );
-  const unwanted = HashSet.fromIterable([...excluded, ...Arr.map(changes, ({ at }) => at)]);
+  const unwanted = HashSet.fromIterable([...excluded, ...Array.map(changes, ({ at }) => at)]);
 
   const make = ({ wall, extra }: Planned): Option.Option<Occurrence> => {
     const source = extra ?? main;
@@ -312,7 +327,7 @@ const seriesOf = Effect.fn(function* (
       ? Option.none()
       : Option.some(
           Option.match(
-            Arr.findLast(ranges, (range) => range.at <= at),
+            Array.findLast(ranges, (range) => range.at <= at),
             {
               onNone: () => own,
               onSome: (range) =>
@@ -323,20 +338,20 @@ const seriesOf = Effect.fn(function* (
   };
 
   const series: Series = {
-    isFinite: Arr.isReadonlyArrayEmpty(rules),
+    isFinite: Array.isReadonlyArrayEmpty(rules),
     list: (): SortedLists.SortedList<Occurrence> =>
       SortedLists.arrange(
         SortedLists.merge<Planned>(
           [
-            Arr.map(
-              Arr.sort(
+            Array.map(
+              Array.sort(
                 extras,
-                Order.mapInput(Num.Order, ({ wall }: Planned) => wall),
+                Order.mapInput(Number.Order, ({ wall }: Planned) => wall),
               ),
               (each) => Result.succeed(each),
             ),
             [Result.succeed({ wall: wallOf(start) })],
-            ...Arr.map(byRule, ({ rule, end }) =>
+            ...Array.map(byRule, ({ rule, end }) =>
               Iterable.map(
                 RuleDates.ruleTimes(rule, wallOf(start), {
                   until: end,
@@ -361,7 +376,7 @@ const seriesOf = Effect.fn(function* (
   return series;
 });
 
-const inOrder = Order.mapInput(Num.Order, startsAtOf);
+const inOrder = Order.mapInput(Number.Order, startsAtOf);
 
 /** The occurrences of the components that have one `UID`. */
 const groupOf = Effect.fn(function* (
@@ -373,35 +388,37 @@ const groupOf = Effect.fn(function* (
     components,
     Effect.fn(function* (component) {
       const id = yield* startOf(component, "RECURRENCE-ID");
+
       return { component, id, start: yield* startOf(component, "DTSTART") };
     }),
     { concurrency: 1 },
   );
   const changes = latest(
     yield* Effect.forEach(
-      Arr.getSomes(
-        Arr.map(dated, ({ component, id }) => Option.map(id, (value) => ({ component, value }))),
+      Array.getSomes(
+        Array.map(dated, ({ component, id }) => Option.map(id, (value) => ({ component, value }))),
       ),
       ({ component, value }) => read.changeOf(component, value),
       { concurrency: 1 },
     ),
   );
   const series = yield* Effect.forEach(
-    Arr.getSomes(
-      Arr.map(dated, ({ component, id, start }) =>
+    Array.getSomes(
+      Array.map(dated, ({ component, id, start }) =>
         Option.isSome(id) ? Option.none() : Option.map(start, (value) => ({ component, value })),
       ),
     ),
     ({ component, value }) => seriesOf(read, component, value, changes, range),
     { concurrency: 1 },
   );
+
   // A change to one occurrence is stronger than a change to all from there on.
-  const single = Arr.filter(
+  const single = Array.filter(
     changes,
     ({ at, isRange }) =>
-      !isRange || !Arr.some(changes, (other) => !other.isRange && other.at === at),
+      !isRange || !Array.some(changes, (other) => !other.isRange && other.at === at),
   );
-  const changed = Arr.map(single, ({ source, id }) =>
+  const changed = Array.map(single, ({ source, id }) =>
     occurrenceOf(source, id, wallOf(source.start)),
   );
   return { series, changed };
@@ -444,7 +461,9 @@ export const occurrences = (
 ): Stream.Stream<Occurrence, Failure> => {
   const from = DateTime.toEpochMillis(options.from);
   const to =
-    options.to === undefined ? Number.POSITIVE_INFINITY : DateTime.toEpochMillis(options.to);
+    options.to === undefined
+      ? globalThis.Number.POSITIVE_INFINITY
+      : DateTime.toEpochMillis(options.to);
   const isWanted = ({ startsAt, endsAt }: Occurrence): boolean => {
     const start = DateTime.toEpochMillis(startsAt);
     const end = DateTime.toEpochMillis(endsAt);
@@ -455,9 +474,9 @@ export const occurrences = (
     ...(calendar.todos ?? []),
     ...(calendar.journals ?? []),
   ];
-  const groups = R.values(
-    Arr.groupBy(
-      Arr.map(components, (component, index) => ({ component, index })),
+  const groups = Record.values(
+    Array.groupBy(
+      Array.map(components, (component, index) => ({ component, index })),
       ({ component, index }) =>
         component.uid === undefined
           ? `no UID ${index}`
@@ -469,28 +488,28 @@ export const occurrences = (
     (group) =>
       groupOf(
         reader(options),
-        Arr.map(group, ({ component }) => component),
+        Array.map(group, ({ component }) => component),
         { from: from / 1000, to: to / 1000 },
       ),
     { concurrency: 1 },
   ).pipe(TimeZone.withCalendar(calendar));
   return Stream.unwrap(
     Effect.map(prepared, (all) => {
-      const series: ReadonlyArray<Series> = Arr.flatMap(all, (group) => group.series);
+      const series: ReadonlyArray<Series> = Array.flatMap(all, (group) => group.series);
       // Reading one item takes a look at every list, so the short ones are put together first.
-      const [endless, finite] = Arr.partition(series, (each) =>
+      const [endless, finite] = Array.partition(series, (each) =>
         each.isFinite ? Result.fail(each) : Result.succeed(each),
       );
-      const some = Arr.flatMap(finite, ({ list }) => Arr.fromIterable(list()));
+      const some = Array.flatMap(finite, ({ list }) => Array.fromIterable(list()));
       const short = Result.map(Result.all(some), (own) =>
-        Arr.sort([...own, ...Arr.flatMap(all, ({ changed }) => changed)], inOrder),
+        Array.sort([...own, ...Array.flatMap(all, ({ changed }) => changed)], inOrder),
       );
       const lists: ReadonlyArray<SortedLists.SortedList<Occurrence>> = [
         Result.match(short, {
           onFailure: (message) => [Result.fail(message)],
-          onSuccess: Arr.map((each) => Result.succeed(each)),
+          onSuccess: Array.map((each) => Result.succeed(each)),
         }),
-        ...Arr.map(endless, ({ list }) => list()),
+        ...Array.map(endless, ({ list }) => list()),
       ];
       return Stream.fromIterable(SortedLists.merge(lists, startsAtOf), { chunkSize: 1 });
     }),

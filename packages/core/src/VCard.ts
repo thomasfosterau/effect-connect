@@ -8,14 +8,14 @@
  * @module VCard
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as ICalendar from "./ICalendar.ts";
 import * as ContentLine from "./internal/contentLine.ts";
 
@@ -79,20 +79,20 @@ export type Card = typeof Card.Type;
 const toCard = (node: ContentLine.Node): Result.Result<Card, VCardError> => {
   if (node.name !== "VCARD")
     return Result.fail(new VCardError({ message: "Expected VCARD components", line: 1 }));
-  if (Arr.isReadonlyArrayNonEmpty(node.children))
+  if (Array.isReadonlyArrayNonEmpty(node.children))
     return Result.fail(new VCardError({ message: "A vCard holds no components", line: 1 }));
-  if (!Arr.some(node.lines, (line) => line.name === "VERSION"))
+  if (!Array.some(node.lines, (line) => line.name === "VERSION"))
     return Result.fail(new VCardError({ message: "A vCard has no VERSION", line: 1 }));
   return Result.succeed({ properties: node.lines });
 };
 
 const toNode = (card: Card): ContentLine.Node => ({
   name: "VCARD",
-  lines: Arr.map(card.properties, (line) => ({
+  lines: Array.map(card.properties, (line) => ({
     group: line.group,
-    name: Str.toUpperCase(line.name),
-    parameters: Arr.map(line.parameters, (param) => ({
-      name: Str.toUpperCase(param.name),
+    name: String.toUpperCase(line.name),
+    parameters: Array.map(line.parameters, (param) => ({
+      name: String.toUpperCase(param.name),
       values: param.values,
     })),
     value: line.value,
@@ -110,7 +110,7 @@ export const parse = (text: string): Effect.Effect<ReadonlyArray<Card>, VCardErr
   Result.match(ContentLine.parseDocument(text), {
     onFailure: (failure) => Effect.fail(new VCardError(failure)),
     onSuccess: (roots) =>
-      Arr.isReadonlyArrayNonEmpty(roots)
+      Array.isReadonlyArrayNonEmpty(roots)
         ? Effect.forEach(roots, (root) => Effect.fromResult(toCard(root)), { concurrency: 1 })
         : Effect.fail(new VCardError({ message: "Expected a VCARD", line: 1 })),
   });
@@ -140,7 +140,8 @@ export const print = (card: Card): string => ContentLine.printNode(toNode(card))
  *
  * @since 0.14.0
  */
-export const printAll = (cards: ReadonlyArray<Card>): string => Arr.join(Arr.map(cards, print), "");
+export const printAll = (cards: ReadonlyArray<Card>): string =>
+  Array.join(Array.map(cards, print), "");
 
 /**
  * A {@link Card} from its vCard text (exactly one card), through
@@ -173,7 +174,7 @@ export type CardFromString = typeof CardFromString.Type;
  * @since 0.14.0
  */
 export const properties = (card: Card, name: string): ReadonlyArray<Property> =>
-  Arr.filter(card.properties, (p) => p.name === Str.toUpperCase(name));
+  Array.filter(card.properties, (part) => part.name === String.toUpperCase(name));
 
 /**
  * The first property named `name` (case-insensitive).
@@ -181,7 +182,7 @@ export const properties = (card: Card, name: string): ReadonlyArray<Property> =>
  * @since 0.14.0
  */
 export const property = (card: Card, name: string): Option.Option<Property> =>
-  Arr.head(properties(card, name));
+  Array.head(properties(card, name));
 
 /**
  * A property's parameter values (case-insensitive name), empty without it.
@@ -189,9 +190,9 @@ export const property = (card: Card, name: string): Option.Option<Property> =>
  * @since 0.14.0
  */
 export const parameter = (of: Property, name: string): ReadonlyArray<string> =>
-  Arr.flatMap(
-    Arr.filter(of.parameters, (p) => p.name === Str.toUpperCase(name)),
-    (p: Parameter) => p.values,
+  Array.flatMap(
+    Array.filter(of.parameters, (part) => part.name === String.toUpperCase(name)),
+    (part: Parameter) => part.values,
   );
 
 /**
@@ -216,8 +217,8 @@ export const text = (card: Card, name: string): Option.Option<string> =>
  * @since 0.14.0
  */
 export const structuredOf = (of: Property): ReadonlyArray<ReadonlyArray<string>> =>
-  Arr.map(ContentLine.splitEscaped(of.value, ";"), (part) =>
-    Arr.map(ContentLine.splitEscaped(part, ","), (item) => ContentLine.unescapeText(item)),
+  Array.map(ContentLine.splitEscaped(of.value, ";"), (part) =>
+    Array.map(ContentLine.splitEscaped(part, ","), (item) => ContentLine.unescapeText(item)),
   );
 
 /**
@@ -243,7 +244,7 @@ export const textProperty = (
   group: Option.Option<string> = Option.none(),
 ): Property => ({
   group,
-  name: Str.toUpperCase(name),
+  name: String.toUpperCase(name),
   parameters,
   value: ContentLine.escapeText(value),
 });
@@ -259,10 +260,12 @@ export const structuredProperty = (
   parameters: ReadonlyArray<Parameter> = [],
 ): Property => ({
   group: Option.none(),
-  name: Str.toUpperCase(name),
+  name: String.toUpperCase(name),
   parameters,
-  value: Arr.join(
-    Arr.map(components, (component) => Arr.join(Arr.map(component, ContentLine.escapeText), ",")),
+  value: Array.join(
+    Array.map(components, (component) =>
+      Array.join(Array.map(component, ContentLine.escapeText), ","),
+    ),
     ";",
   ),
 });
@@ -307,10 +310,10 @@ export interface CardInput {
 }
 
 const typeParameters = (types: ReadonlyArray<string>): ReadonlyArray<Parameter> =>
-  Arr.isReadonlyArrayNonEmpty(types) ? [{ name: "TYPE", values: types }] : [];
+  Array.isReadonlyArrayNonEmpty(types) ? [{ name: "TYPE", values: types }] : [];
 
 const optionalText = (name: string, value: Option.Option<string>): ReadonlyArray<Property> =>
-  Arr.map(Arr.fromOption(value), (v) => textProperty(name, v));
+  Array.map(Array.fromOption(value), (innerValue) => textProperty(name, innerValue));
 
 const nameProperty = (name: Name): Property =>
   structuredProperty("N", [
@@ -331,11 +334,11 @@ export const card = (input: CardInput): Card => ({
     textProperty("VERSION", "4.0"),
     textProperty("UID", input.uid),
     textProperty("FN", input.fullName),
-    ...Arr.map(Arr.fromNullishOr(input.name), nameProperty),
-    ...Arr.map(input.emails ?? [], (email) =>
+    ...Array.map(Array.fromNullishOr(input.name), nameProperty),
+    ...Array.map(input.emails ?? [], (email) =>
       textProperty("EMAIL", email.value, typeParameters(email.types ?? [])),
     ),
-    ...Arr.map(input.phones ?? [], (phone) =>
+    ...Array.map(input.phones ?? [], (phone) =>
       textProperty("TEL", phone.value, [
         { name: "VALUE", values: ["text"] },
         ...typeParameters(phone.types ?? []),

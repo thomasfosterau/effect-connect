@@ -11,17 +11,17 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Url from "effect/http/Url";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as DavXml from "./DavXml.ts";
 import * as WebDav from "./WebDav.ts";
 
@@ -101,7 +101,7 @@ export const nodeResolver = (dns: {
   texts: (name) =>
     Effect.map(
       lookup(() => dns.resolveTxt(name)),
-      Arr.map((chunks) => Arr.join(chunks, "")),
+      Array.map((chunks) => Array.join(chunks, "")),
     ),
 });
 
@@ -196,7 +196,7 @@ interface Start {
 }
 
 const parseServer = (server: string): Result.Result<Start, DiscoveryError> => {
-  const text = Str.trim(server);
+  const text = String.trim(server);
   const address = text.includes("://") ? text : `https://${text.slice(text.lastIndexOf("@") + 1)}`;
   return Url.fromString(address).pipe(
     Result.mapError(() => undefined),
@@ -229,7 +229,7 @@ const byPreference: Order.Order<ServiceRecord> = /*#__PURE__*/ Order.combine(
   ),
 );
 
-const hostOf = ({ name }: ServiceRecord): string => Str.toLowerCase(name.replace(/\.$/, ""));
+const hostOf = ({ name }: ServiceRecord): string => String.toLowerCase(name.replace(/\.$/, ""));
 
 const isWithin =
   (domain: string) =>
@@ -238,10 +238,10 @@ const isWithin =
 
 /** The path a `TXT` record gives (RFC 6764 §4). */
 const pathOf = (texts: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Arr.take(
-    Arr.map(
-      Arr.filter(texts, (text) => Str.toLowerCase(text).startsWith("path=/")),
-      Str.slice("path=".length),
+  Array.take(
+    Array.map(
+      Array.filter(texts, (text) => String.toLowerCase(text).startsWith("path=/")),
+      String.slice("path=".length),
     ),
     1,
   );
@@ -253,30 +253,31 @@ const fromRecords = (
   { service, trustedHosts = [] }: Options,
 ): Effect.Effect<ReadonlyArray<string>, DiscoveryError | DiscoveryUntrustedHost> =>
   Effect.gen(function* () {
-    const offered = Arr.filter(Arr.sort(records, byPreference), (record) =>
-      Str.isNonEmpty(hostOf(record)),
+    const offered = Array.filter(Array.sort(records, byPreference), (record) =>
+      String.isNonEmpty(hostOf(record)),
     );
-    if (Arr.isArrayEmpty(offered)) {
+    if (Array.isArrayEmpty(offered)) {
       return yield* noAccount(`${domain} says that it does not offer ${service}`);
     }
-    const trusted = Arr.filter(
+    const trusted = Array.filter(
       offered,
       (record) =>
         isWithin(domain)(hostOf(record)) ||
-        Arr.contains(Arr.map(trustedHosts, Str.toLowerCase), hostOf(record)),
+        Array.contains(Array.map(trustedHosts, String.toLowerCase), hostOf(record)),
     );
-    if (Arr.isArrayEmpty(trusted)) {
-      const hosts = Arr.dedupe(Arr.map(offered, hostOf));
+    if (Array.isArrayEmpty(trusted)) {
+      const hosts = Array.dedupe(Array.map(offered, hostOf));
       return yield* new DiscoveryUntrustedHost({
-        message: `${domain} points to another domain for ${service}: ${Arr.join(hosts, ", ")}`,
+        message: `${domain} points to another domain for ${service}: ${Array.join(hosts, ", ")}`,
         domain,
         hosts,
       });
     }
     const resolver = yield* DnsResolver;
     const path = pathOf(yield* resolver.texts(`_${service}s._tcp.${domain}`));
-    return Arr.flatMap(trusted, (record) =>
-      Arr.map(
+
+    return Array.flatMap(trusted, (record) =>
+      Array.map(
         [...path, wellKnown(service), "/"],
         (at) => `https://${hostOf(record)}:${record.port}${at}`,
       ),
@@ -293,7 +294,8 @@ const candidates = (
     const resolver = yield* DnsResolver;
     // Only the record for TLS: `_caldav` without the `s` is for plain HTTP.
     const records = isDomain ? yield* resolver.services(`_${service}s._tcp.${hostname}`) : [];
-    return Arr.isReadonlyArrayNonEmpty(records)
+
+    return Array.isReadonlyArrayNonEmpty(records)
       ? yield* fromRecords(records, hostname, options)
       : [...(isRoot ? [] : [href]), `${origin}${wellKnown(service)}`, `${origin}/`];
   });
@@ -336,12 +338,13 @@ const readResource = (url: string, service: Account["service"], isSecure: boolea
         DavXml.scheduleOutbox,
       ],
     });
-    const resource = yield* Option.match(Arr.head(responses), {
+    const resource = yield* Option.match(Array.head(responses), {
       onNone: () => new NoAccountHere({ message: "The server says nothing about this URL" }),
       onSome: (first) => Effect.succeed(first),
     });
     // The request may have been redirected.
     yield* checkSecure(resource.url, isSecure);
+
     return resource;
   });
 
@@ -361,11 +364,11 @@ const accountAt = (url: string, service: Account["service"], isSecure: boolean) 
       onNone: () => Effect.succeed(context),
       onSome: (href) => readResource(href, service, isSecure),
     });
-    const homes = Arr.map(
+    const homes = Array.map(
       Option.getOrElse(yield* read(principal, homeSets[service]), () => []),
       (href) => WebDav.resolveUrl(href, principal.url),
     );
-    if (Arr.isReadonlyArrayEmpty(homes)) {
+    if (Array.isReadonlyArrayEmpty(homes)) {
       return yield* new NoAccountHere({
         message: `The server gives no ${service} home for the user`,
       });
@@ -380,16 +383,17 @@ const accountAt = (url: string, service: Account["service"], isSecure: boolean) 
       principal: principal.url,
       homes,
       addresses: Option.getOrElse(yield* read(principal, DavXml.calendarUserAddresses), () => []),
-      ...R.getSomes({
+      ...Record.getSomes({
         scheduleInbox: yield* readHref(principal, DavXml.scheduleInbox),
         scheduleOutbox: yield* readHref(principal, DavXml.scheduleOutbox),
       }),
     };
+
     return account;
   });
 
 const statusOf = (error: Effect.Error<ReturnType<typeof accountAt>>): Option.Option<number> =>
-  P.hasProperty(error, "status") && P.isNumber(error.status)
+  Predicate.hasProperty(error, "status") && Predicate.isNumber(error.status)
     ? Option.some(error.status)
     : Option.none();
 
@@ -428,7 +432,7 @@ export const discover: (
     remaining: ReadonlyArray<string>,
     attempts: DiscoveryError["attempts"],
   ): Effect.Effect<Account, DiscoveryError, WebDav.WebDav> =>
-    Arr.matchLeft(remaining, {
+    Array.matchLeft(remaining, {
       onEmpty: () =>
         Effect.fail(
           new DiscoveryError({
@@ -441,10 +445,10 @@ export const discover: (
           Effect.catch((error) =>
             attempt(rest, [
               ...attempts,
-              { url, reason: error.message, ...R.getSomes({ status: statusOf(error) }) },
+              { url, reason: error.message, ...Record.getSomes({ status: statusOf(error) }) },
             ]),
           ),
         ),
     });
-  return yield* attempt(Arr.dedupe(urls), []);
+  return yield* attempt(Array.dedupe(urls), []);
 });

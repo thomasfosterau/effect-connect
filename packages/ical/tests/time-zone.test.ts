@@ -1,4 +1,4 @@
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -123,8 +123,8 @@ describe("fromVTimezone", () => {
     // Every 22 hours and 59 minutes until 2040, so at all times of day, and the changes with it.
     const step = 22 * hour + 59 * minute;
     const count = Math.floor((instant("2040-01-01T00:00:00Z") - instant(from)) / step);
-    const wrong = Arr.filter(
-      Arr.makeBy(count, (index) => instant(from) + index * step),
+    const wrong = Array.filter(
+      Array.makeBy(count, (index) => instant(from) + index * step),
       (at) => own.offsetAt(at) !== platform.offsetAt(at),
     );
     expect(wrong).toEqual([]);
@@ -232,10 +232,10 @@ describe("toUtc", () => {
     "agrees with DateTime about every hour of a year in %s",
     (timeZone) => {
       const start = instant("2024-01-01T00:00:00Z");
-      const walls = Arr.makeBy(366 * 24, (index) =>
+      const walls = Array.makeBy(366 * 24, (index) =>
         DateTime.formatIso(DateTime.makeUnsafe(start + index * hour + 15 * minute)).slice(0, 19),
       );
-      const wrong = Arr.filter(walls, (wall) => {
+      const wrong = Array.filter(walls, (wall) => {
         const expected = DateTime.makeZonedUnsafe(`${wall}Z`, {
           timeZone,
           adjustForTimeZone: true,
@@ -322,8 +322,8 @@ it("gives the wall-clock time of an instant", () => {
 
 /** The changes a definition has, as `from to start rule`. */
 const changesOf = ({ standard = [], daylight = [] }: Model.VTimezone) =>
-  Arr.map([...standard, ...daylight], ({ dtstart, tzoffsetfrom, tzoffsetto, rrule }) =>
-    Arr.join(
+  Array.map([...standard, ...daylight], ({ dtstart, tzoffsetfrom, tzoffsetto, rrule }) =>
+    Array.join(
       [tzoffsetfrom, tzoffsetto, dtstart, rrule].map((part) => part?.value ?? ""),
       " ",
     ).trim(),
@@ -377,8 +377,8 @@ describe("toVTimezone", () => {
       }),
     );
     const days = (instant("2047-01-01T00:00:00Z") - instant(start)) / (24 * hour);
-    const wrong = Arr.filter(
-      Arr.makeBy(days, (index) => instant(start) + index * 24 * hour),
+    const wrong = Array.filter(
+      Array.makeBy(days, (index) => instant(start) + index * 24 * hour),
       (at) => own.offsetAt(at) !== zone.offsetAt(at),
     );
     expect(wrong).toEqual([]);
@@ -413,7 +413,7 @@ describe("addVTimezones", () => {
     const complete = runResult(TimeZone.addVTimezones(calendar));
     expect(
       Result.map(complete, ({ timezones = [] }) =>
-        Arr.map(
+        Array.map(
           timezones,
           ({ tzid, standard }) => `${tzid?.value} ${standard?.[0]?.dtstart?.value}`,
         ),

@@ -6,14 +6,14 @@
 import { defineConfig } from "vite-plus";
 import { recommended } from "@effect/tsgo/oxlint-presets";
 import effect from "@enfect/oxlint";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 
 type Preset = typeof recommended;
 
 /** A preset with every rule it enables raised to `error` (both use bare severities). */
 const atError = (preset: Preset): Preset => ({
   ...preset,
-  rules: R.map(preset.rules ?? {}, () => "error" as const),
+  rules: Record.map(preset.rules ?? {}, () => "error" as const),
 });
 
 export default defineConfig({
@@ -62,6 +62,23 @@ export default defineConfig({
       ],
     },
     overrides: [
+      // `Mime.make`, `FreeBusy.make`, `WorkerSocket.make` and
+      // `ClientCredentials.make` build a message, a query, a socket and a token
+      // source, and the WebDAV test helper builds the client it provides. The rule
+      // matches the `make` name alone.
+      {
+        files: [
+          "packages/cloudflare/src/CloudflareTcpConnector.ts",
+          "packages/core/src/JmapMail.ts",
+          "packages/core/src/Preview.ts",
+          "packages/core/src/Smtp.ts",
+          "packages/ical/src/CalDav.ts",
+          "packages/ical/src/DavServer.ts",
+          "packages/ical/tests/helpers/dav.ts",
+          "packages/microsoft-graph/src/MicrosoftGraph.ts",
+        ],
+        rules: { "effect/no-service-constructor-imports": "off" },
+      },
       // The Release workflow's script runs no Effect: the `tag` job runs it
       // under plain Node before any install, so it uses Node built-ins only.
       {
@@ -78,7 +95,7 @@ export default defineConfig({
           "effect/casting-awareness": "off",
           "effect/imperative-loops": "off",
           "effect/no-length-comparison": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
           "effect/prefer-option-over-null": "off",
           "effect/use-command-executor-service": "off",
           "effect/use-console-service": "off",
@@ -193,7 +210,7 @@ export default defineConfig({
           "effect/imperative-loops": "off",
           "effect/avoid-native-object-helpers": "off",
           "effect/no-length-comparison": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
           "effect/prefer-match-over-switch": "off",
         },
       },
@@ -204,7 +221,7 @@ export default defineConfig({
         rules: {
           "effect/imperative-loops": "off",
           "effect/no-length-comparison": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
         },
       },
       // The IMAP response decoder scans bytes and text with a cursor and a list

@@ -4,9 +4,9 @@
  * back as.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { assert, describe, expect, it } from "vite-plus/test";
 import * as ContentLine from "../src/ContentLine.ts";
 import * as VCard from "../src/VCard.ts";
@@ -19,7 +19,7 @@ const read = (text: string): ReadonlyArray<VCard.VCard> => {
 };
 
 const card = (version: string, lines: ReadonlyArray<string>): string =>
-  Arr.join(["BEGIN:VCARD", `VERSION:${version}`, ...lines, "END:VCARD", ""], "\r\n");
+  Array.join(["BEGIN:VCARD", `VERSION:${version}`, ...lines, "END:VCARD", ""], "\r\n");
 
 /** The lines a card is written back as, unfolded, without those every card has. */
 const written = (text: string): ReadonlyArray<string> => {
@@ -29,9 +29,9 @@ const written = (text: string): ReadonlyArray<string> => {
   expect(Result.map(VCard.parseResult(encoded.success), VCard.encodeResult)).toEqual(
     Result.succeed(encoded),
   );
-  return Arr.filter(
-    Arr.map(ContentLine.unfold(encoded.success), (line) => line.text),
-    (line) => !Arr.contains(["BEGIN:VCARD", "VERSION:4.0", "FN:J", "END:VCARD"], line),
+  return Array.filter(
+    Array.map(ContentLine.unfold(encoded.success), (line) => line.text),
+    (line) => !Array.contains(["BEGIN:VCARD", "VERSION:4.0", "FN:J", "END:VCARD"], line),
   );
 };
 
@@ -179,13 +179,13 @@ describe("vCard 2.1", () => {
   });
 
   it("makes a missing FN from N, or else from ORG", () => {
-    const names = Arr.flatMap(
+    const names = Array.flatMap(
       read(
         card("2.1", ["N:Doe;Jane;Q;Dr;PhD"]) +
           card("2.1", ["N:;;;;", "ORG:Example, Inc.;Sales"]) +
           card("2.1", ["N:Smith"]),
       ),
-      ({ fn }) => Arr.map(fn, ({ value }) => value),
+      ({ fn }) => Array.map(fn, ({ value }) => value),
     );
     expect(names).toEqual(["Dr Jane Q Doe PhD", "Example, Inc. Sales", "Smith"]);
     expect(Result.isFailure(VCard.parseResult(card("2.1", ["TEL:1"])))).toBe(true);
@@ -205,9 +205,9 @@ const lines3 = (...lines: ReadonlyArray<string>): ReadonlyArray<string> => {
     version: "3.0",
   });
   assert(Result.isSuccess(encoded));
-  return Arr.filter(
-    Arr.map(ContentLine.unfold(encoded.success), (line) => line.text),
-    (line) => !Arr.contains(["BEGIN:VCARD", "VERSION:3.0", "FN:J", "N:J;;;;", "END:VCARD"], line),
+  return Array.filter(
+    Array.map(ContentLine.unfold(encoded.success), (line) => line.text),
+    (line) => !Array.contains(["BEGIN:VCARD", "VERSION:3.0", "FN:J", "N:J;;;;", "END:VCARD"], line),
   );
 };
 
@@ -292,7 +292,7 @@ describe("writing vCard 3.0", () => {
   });
 
   it("writes vCard 4.0 when it is mapped over a list, which passes it an index", () => {
-    expect(Arr.map([VCard.make("Jane")], VCard.encodeResult)).toEqual([
+    expect(Array.map([VCard.make("Jane")], VCard.encodeResult)).toEqual([
       Result.succeed(card("4.0", ["FN:Jane"])),
     ]);
   });
@@ -308,7 +308,7 @@ describe("failures", () => {
   it("locates a malformed line after a quoted-printable one", () => {
     const text = card("2.1", ["FN;ENCODING=QUOTED-PRINTABLE:a=", "b", "bad"]);
     const [message, ...position] = failure(card("4.0", ["FN:A"]) + text);
-    expect(message).toSatisfy(Str.startsWith("Invalid content line"));
+    expect(message).toSatisfy(String.startsWith("Invalid content line"));
     expect(position).toEqual([9, 1]);
   });
 

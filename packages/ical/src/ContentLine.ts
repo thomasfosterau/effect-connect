@@ -19,11 +19,11 @@
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 /**
  * A property parameter: its upper-cased name and its values, in order.
@@ -261,7 +261,7 @@ const parameterGrammar = /*#__PURE__*/ Parser.map(
     ),
   ),
   ([name, values]): Parameter => ({
-    name: Str.toUpperCase(name),
+    name: String.toUpperCase(name),
     values: Option.getOrElse(values, () => []),
   }),
 );
@@ -279,8 +279,8 @@ const groupAndName = /*#__PURE__*/ Parser.map(
   ),
   ([first, rest]) =>
     Option.match(rest, {
-      onNone: () => ({ name: Str.toUpperCase(first) }),
-      onSome: (name) => ({ group: first, name: Str.toUpperCase(name) }),
+      onNone: () => ({ name: String.toUpperCase(first) }),
+      onSome: (name) => ({ group: first, name: String.toUpperCase(name) }),
     }),
 );
 
@@ -329,8 +329,8 @@ export const parse = (line: string): Result.Result<ContentLine, ContentLineError
     (error) =>
       new ContentLineError({
         message: `Invalid content line (at character ${error.offset + 1}${
-          Arr.isReadonlyArrayNonEmpty(error.expected)
-            ? `, expected ${Arr.join(error.expected, " or ")}`
+          Array.isReadonlyArrayNonEmpty(error.expected)
+            ? `, expected ${Array.join(error.expected, " or ")}`
             : ""
         }): ${line}`,
       }),
@@ -355,7 +355,7 @@ export const parseAll = (
   text: string,
 ): Result.Result<ReadonlyArray<ContentLine>, ContentLineError> =>
   Result.all(
-    Arr.map(unfold(text), (line) =>
+    Array.map(unfold(text), (line) =>
       Result.mapError(
         parse(line.text),
         (error) =>
@@ -375,7 +375,7 @@ export const getParameter = (
   name: string,
 ): Option.Option<ReadonlyArray<string>> =>
   Option.map(
-    Arr.findFirst(line.parameters, (parameter) => parameter.name === Str.toUpperCase(name)),
+    Array.findFirst(line.parameters, (parameter) => parameter.name === String.toUpperCase(name)),
     (parameter) => parameter.values,
   );
 
@@ -436,7 +436,7 @@ const unsafeParts: ReadonlyArray<{
   },
   {
     message: "a line break, ':', ';' or '=' in a parameter name",
-    found: ({ parameters }) => Arr.some(parameters, ({ name }) => /[\r\n:;=]/.test(name)),
+    found: ({ parameters }) => Array.some(parameters, ({ name }) => /[\r\n:;=]/.test(name)),
   },
   {
     message: "a line break, ':', ';' or '.' in the group",
@@ -453,14 +453,14 @@ const unsafeParts: ReadonlyArray<{
 const render = (line: ContentLine): string =>
   fold(
     (line.group === undefined ? "" : `${line.group}.`) +
-      Str.toUpperCase(line.name) +
-      Arr.join(
-        Arr.map(
+      String.toUpperCase(line.name) +
+      Array.join(
+        Array.map(
           line.parameters,
           ({ name, values }) =>
-            `;${Str.toUpperCase(name)}` +
-            (Arr.isReadonlyArrayNonEmpty(values)
-              ? `=${Arr.join(Arr.map(values, encodeParameterValue), ",")}`
+            `;${String.toUpperCase(name)}` +
+            (Array.isReadonlyArrayNonEmpty(values)
+              ? `=${Array.join(Array.map(values, encodeParameterValue), ",")}`
               : ""),
         ),
         "",
@@ -497,7 +497,7 @@ const render = (line: ContentLine): string =>
  */
 export const format = (line: ContentLine): Result.Result<string, ContentLineError> =>
   Option.match(
-    Arr.findFirst(unsafeParts, ({ found }) => found(line)),
+    Array.findFirst(unsafeParts, ({ found }) => found(line)),
     {
       onNone: () => Result.succeed(render(line)),
       onSome: ({ message }) =>

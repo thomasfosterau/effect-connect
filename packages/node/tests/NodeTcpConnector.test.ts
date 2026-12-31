@@ -7,7 +7,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Net from "node:net";
 import { NodeTcpConnector } from "../src/index.ts";
@@ -58,7 +58,7 @@ const ServerLive = Layer.effect(
     Effect.map(({ server, lines }) => {
       const address = server.address();
       return {
-        port: P.isNotNull(address) && !P.isString(address) ? address.port : 0,
+        port: Predicate.isNotNull(address) && !Predicate.isString(address) ? address.port : 0,
         lines,
       };
     }),
@@ -164,7 +164,10 @@ const ImapServerLive = Layer.effect(
   ).pipe(
     Effect.map((server) => {
       const address = server.address();
-      return { port: P.isNotNull(address) && !P.isString(address) ? address.port : 0, lines: [] };
+      return {
+        port: Predicate.isNotNull(address) && !Predicate.isString(address) ? address.port : 0,
+        lines: [],
+      };
     }),
   ),
 );

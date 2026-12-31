@@ -6,8 +6,8 @@
  * @module
  */
 
-import * as Arr from "effect/Array";
-import * as P from "effect/Predicate";
+import * as Array from "effect/Array";
+import * as Predicate from "effect/Predicate";
 import type * as ContentLine from "../ContentLine.ts";
 import { fieldName, isTypedProperty, typedNames } from "./properties.ts";
 import { geoText, isFreeBusyPeriods, isGeo, periodsText } from "./structures.ts";
@@ -31,10 +31,11 @@ export const extraLines = (
   component: Holder,
   name: string,
 ): ReadonlyArray<ContentLine.ContentLine> =>
-  Arr.filter(component.extra ?? [], (line) => line.group === undefined && line.name === name);
+  Array.filter(component.extra ?? [], (line) => line.group === undefined && line.name === name);
 
 /** A property of the model, or the bare value that a Schema class holds. */
-const isProperty = (item: unknown): item is Model.Property<unknown> => P.hasProperty(item, "value");
+const isProperty = (item: unknown): item is Model.Property<unknown> =>
+  Predicate.hasProperty(item, "value");
 
 /** The typed field's properties that have a value, in order. */
 export const typedProperties = (
@@ -42,23 +43,23 @@ export const typedProperties = (
   name: string,
 ): ReadonlyArray<Model.Property<unknown>> => {
   const field = fieldName(name);
-  const held = P.hasProperty(component, field) ? component[field] : undefined;
+  const held = Predicate.hasProperty(component, field) ? component[field] : undefined;
   return isTypedProperty(type)(name)
-    ? Arr.filter(
-        Arr.map(Arr.isArray(held) ? held : [held], (item) =>
+    ? Array.filter(
+        Array.map(Array.isArray(held) ? held : [held], (item) =>
           isProperty(item) ? item : { value: item },
         ),
-        ({ value }) => P.isNotNullish(value) && value !== "",
+        ({ value }) => Predicate.isNotNullish(value) && value !== "",
       )
     : [];
 };
 
 /** The parameters of every line of a component itself, those in `extra` too. */
 export const parametersOf = (subject: Typed): ReadonlyArray<ContentLine.Parameter> => [
-  ...Arr.flatMap(typedNames(subject.type), (name) =>
-    Arr.flatMap(typedProperties(subject, name), ({ parameters = [] }) => parameters),
+  ...Array.flatMap(typedNames(subject.type), (name) =>
+    Array.flatMap(typedProperties(subject, name), ({ parameters = [] }) => parameters),
   ),
-  ...Arr.flatMap(subject.component.extra ?? [], ({ parameters }) => parameters),
+  ...Array.flatMap(subject.component.extra ?? [], ({ parameters }) => parameters),
 ];
 
 /** A property's value as the text of its line, and the parameters of that line. */
@@ -69,7 +70,7 @@ export interface FieldValue {
 
 /** Every value a component holds for a property: the typed ones, then those in `extra`. */
 export const fieldValues = (subject: Typed, name: string): ReadonlyArray<FieldValue> => [
-  ...Arr.map(typedProperties(subject, name), ({ value, parameters = [] }) => ({
+  ...Array.map(typedProperties(subject, name), ({ value, parameters = [] }) => ({
     // The parser reads an INTEGER as a number.
     text: isGeo(value)
       ? geoText(value)
@@ -78,7 +79,7 @@ export const fieldValues = (subject: Typed, name: string): ReadonlyArray<FieldVa
         : String(value),
     parameters,
   })),
-  ...Arr.map(extraLines(subject.component, name), (line) => ({
+  ...Array.map(extraLines(subject.component, name), (line) => ({
     text: line.value,
     parameters: line.parameters,
   })),

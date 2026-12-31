@@ -105,7 +105,9 @@ describe("ContentLine.unfold and parseAll", () => {
   });
 
   it("parses a large input without exhausting the stack", () => {
-    const text = Array.from({ length: 50_000 }, (_, i) => `X-N;P=${i}:${i}`).join("\r\n");
+    const text = Array.from({ length: 50_000 }, (_, index) => `X-N;P=${index}:${index}`).join(
+      "\r\n",
+    );
     const result = ContentLine.parseAll(text);
     assert(Result.isSuccess(result));
     expect(result.success).toHaveLength(50_000);

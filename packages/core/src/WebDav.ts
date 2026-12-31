@@ -7,14 +7,14 @@
  * @module WebDav
  * @since 0.14.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Name from "@thomasfosterau/effect-xml/Name";
 import * as Xml from "@thomasfosterau/effect-xml/Xml";
 
@@ -100,8 +100,10 @@ export const depthHeader = (depth: Depth) => ({ Depth: depth });
  * @since 0.14.0
  */
 export const quoteEtag = (etag: string): string => {
-  const trimmed = Str.trim(etag);
-  return Str.startsWith('"')(trimmed) || Str.startsWith('W/"')(trimmed) ? trimmed : `"${trimmed}"`;
+  const trimmed = String.trim(etag);
+  return String.startsWith('"')(trimmed) || String.startsWith('W/"')(trimmed)
+    ? trimmed
+    : `"${trimmed}"`;
 };
 
 /**
@@ -150,8 +152,8 @@ export const timeoutHeader = (timeout: Duration.Duration | "infinite") => ({
  * @since 0.14.0
  */
 export const parseLockTokenHeader = (value: string): Option.Option<string> => {
-  const trimmed = Str.trim(value);
-  return Str.startsWith("<")(trimmed) && Str.endsWith(">")(trimmed) && trimmed.length > 2
+  const trimmed = String.trim(value);
+  return String.startsWith("<")(trimmed) && String.endsWith(">")(trimmed) && trimmed.length > 2
     ? Option.some(trimmed.slice(1, -1))
     : Option.none();
 };
@@ -172,8 +174,9 @@ export const ifLockToken = (token: string) => ({
  * @since 0.14.0
  */
 export const parseStatusLine = (line: string): Option.Option<number> =>
-  Option.flatMap(Arr.get(Arr.filter(Str.split(Str.trim(line), " "), Str.isNonEmpty), 1), (code) =>
-    /^\d{3}$/.test(code) ? Number.parse(code) : Option.none(),
+  Option.flatMap(
+    Array.get(Array.filter(String.split(String.trim(line), " "), String.isNonEmpty), 1),
+    (code) => (/^\d{3}$/.test(code) ? Number.parse(code) : Option.none()),
   );
 
 /**
@@ -186,7 +189,7 @@ export const parseStatusLine = (line: string): Option.Option<number> =>
 export const resolveHref = (base: string, href: string): Option.Option<string> =>
   Option.flatMap(
     Option.liftThrowable((value: string, against: string) => new URL(value, against))(
-      Str.trim(href),
+      String.trim(href),
       base,
     ),
     (url) =>
@@ -248,7 +251,7 @@ const nameOfElement = (element: Xml.XmlElement): PropertyName =>
   );
 
 const textOf = (element: Xml.XmlElement, local: string): Option.Option<string> =>
-  Option.map(element.text(dav(local)), Str.trim);
+  Option.map(element.text(dav(local)), String.trim);
 
 const parseRoot = (body: string, root: string): Effect.Effect<Xml.XmlElement, DavProtocolError> =>
   Xml.parse(body, { dropWhitespaceOnlyText: true }).pipe(
@@ -271,17 +274,17 @@ const parsePropStat = (element: Xml.XmlElement): Effect.Effect<PropStat, DavProt
     onSome: (status) =>
       Effect.succeed({
         status,
-        properties: Arr.flatMap(element.childElements(dav("prop")), (prop) => prop.elements),
+        properties: Array.flatMap(element.childElements(dav("prop")), (prop) => prop.elements),
       }),
   });
 
 const conditionsOf = (element: Xml.XmlElement): ReadonlyArray<PropertyName> =>
-  Arr.flatMap(element.childElements(dav("error")), (error) =>
-    Arr.map(error.elements, nameOfElement),
+  Array.flatMap(element.childElements(dav("error")), (error) =>
+    Array.map(error.elements, nameOfElement),
   );
 
 const parseResponse = (element: Xml.XmlElement): Effect.Effect<DavResponse, DavProtocolError> =>
-  Option.match(Option.filter(textOf(element, "href"), Str.isNonEmpty), {
+  Option.match(Option.filter(textOf(element, "href"), String.isNonEmpty), {
     onNone: () => Effect.fail(new DavProtocolError({ message: "A response has no href" })),
     onSome: (href) =>
       Effect.map(
@@ -311,7 +314,7 @@ export const parseMultistatus = (body: string): Effect.Effect<Multistatus, DavPr
       Effect.forEach(root.childElements(dav("response")), parseResponse, { concurrency: 1 }),
       (responses) => ({
         responses,
-        syncToken: Option.filter(textOf(root, "sync-token"), Str.isNonEmpty),
+        syncToken: Option.filter(textOf(root, "sync-token"), String.isNonEmpty),
       }),
     ),
   );
@@ -325,8 +328,8 @@ export const parseMultistatus = (body: string): Effect.Effect<Multistatus, DavPr
  */
 export const parseErrorConditions = (body: string): Effect.Effect<ReadonlyArray<PropertyName>> =>
   parseRoot(body, "error").pipe(
-    Effect.map((root) => Arr.map(root.elements, nameOfElement)),
-    Effect.orElseSucceed(Arr.empty<PropertyName>),
+    Effect.map((root) => Array.map(root.elements, nameOfElement)),
+    Effect.orElseSucceed(Array.empty<PropertyName>),
   );
 
 /**
@@ -335,7 +338,10 @@ export const parseErrorConditions = (body: string): Effect.Effect<ReadonlyArray<
  * @since 0.14.0
  */
 export const hasCondition = (conditions: ReadonlyArray<PropertyName>, name: string): boolean =>
-  Arr.some(conditions, (condition) => condition.namespace === namespace && condition.name === name);
+  Array.some(
+    conditions,
+    (condition) => condition.namespace === namespace && condition.name === name,
+  );
 
 /**
  * A response's property, from a propstat with a 2xx status.
@@ -346,9 +352,9 @@ export const property = (
   response: DavResponse,
   name: PropertyName,
 ): Option.Option<Xml.XmlElement> =>
-  Arr.findFirst(
-    Arr.flatMap(
-      Arr.filter(
+  Array.findFirst(
+    Array.flatMap(
+      Array.filter(
         response.propstats,
         (propstat: PropStat) => propstat.status >= 200 && propstat.status < 300,
       ),
@@ -375,8 +381,8 @@ export interface Resource {
 
 const textProperty = (response: DavResponse, name: PropertyName): Option.Option<string> =>
   Option.filter(
-    Option.map(property(response, name), (element) => Str.trim(element.textContent)),
-    Str.isNonEmpty,
+    Option.map(property(response, name), (element) => String.trim(element.textContent)),
+    String.isNonEmpty,
   );
 
 /**
@@ -439,7 +445,7 @@ const document = (root: string, children: ReadonlyArray<Xml.XmlNode>): string =>
   )}`;
 
 const propElement = (names: ReadonlyArray<PropertyName>): Xml.XmlElement =>
-  davElement("prop", Arr.map(names, propertyElement));
+  davElement("prop", Array.map(names, propertyElement));
 
 /**
  * What a `PROPFIND` asks for: every live and dead property, only their
@@ -483,7 +489,7 @@ export interface SyncRequest {
  */
 export const syncCollectionBody = (request: SyncRequest): string =>
   document("sync-collection", [
-    davElement("sync-token", Arr.map(Arr.fromOption(request.token), Xml.text)),
+    davElement("sync-token", Array.map(Array.fromOption(request.token), Xml.text)),
     davElement("sync-level", [Xml.text(request.depth === "infinity" ? "infinite" : "1")]),
     ...(request.limit === undefined
       ? []
@@ -527,18 +533,18 @@ export const parseLockDiscovery = (
   body: string,
 ): Effect.Effect<ReadonlyArray<string>, DavProtocolError> =>
   Effect.map(parseRoot(body, "prop"), (root) =>
-    Arr.filter(
-      Arr.map(
-        Arr.flatMap(root.childElements(dav("lockdiscovery")), (discovery) =>
-          Arr.flatMap(discovery.childElements(dav("activelock")), (lock) =>
-            Arr.flatMap(lock.childElements(dav("locktoken")), (token) =>
+    Array.filter(
+      Array.map(
+        Array.flatMap(root.childElements(dav("lockdiscovery")), (discovery) =>
+          Array.flatMap(discovery.childElements(dav("activelock")), (lock) =>
+            Array.flatMap(lock.childElements(dav("locktoken")), (token) =>
               token.childElements(dav("href")),
             ),
           ),
         ),
-        (href) => Str.trim(href.textContent),
+        (href) => String.trim(href.textContent),
       ),
-      Str.isNonEmpty,
+      String.isNonEmpty,
     ),
   );
 
@@ -549,10 +555,10 @@ export const parseLockDiscovery = (
  * @since 0.14.0
  */
 export const parseTimeoutHeader = (value: string): Option.Option<Duration.Duration | "infinite"> =>
-  Arr.findFirst(
-    Arr.map(Str.split(value, ","), Str.trim),
+  Array.findFirst(
+    Array.map(String.split(value, ","), String.trim),
     (part): Option.Option<Duration.Duration | "infinite"> =>
-      Str.toLowerCase(part) === "infinite"
+      String.toLowerCase(part) === "infinite"
         ? Option.some("infinite")
         : /^Second-\d{1,10}$/i.test(part)
           ? Option.map(Number.parse(part.slice("Second-".length)), Duration.seconds)
@@ -567,11 +573,11 @@ export const parseTimeoutHeader = (value: string): Option.Option<Duration.Durati
  * @since 0.14.0
  */
 export const submittedLockTokens = (value: string): ReadonlyArray<string> =>
-  Arr.dedupe(
-    Arr.flatMap(Arr.fromIterable(value.matchAll(/\(([^)]*)\)/g)), (list) =>
-      Arr.map(
-        Arr.filter(
-          Arr.fromIterable((list[1] ?? "").matchAll(/(Not\s+)?<([^>]+)>/gi)),
+  Array.dedupe(
+    Array.flatMap(Array.fromIterable(value.matchAll(/\(([^)]*)\)/g)), (list) =>
+      Array.map(
+        Array.filter(
+          Array.fromIterable((list[1] ?? "").matchAll(/(Not\s+)?<([^>]+)>/gi)),
           (match) => match[1] === undefined,
         ),
         (match) => match[2] ?? "",
@@ -601,7 +607,7 @@ const reasons: ReadonlyArray<readonly [number, string]> = [
 export const statusLine = (status: number): string =>
   `HTTP/1.1 ${status} ${Option.getOrElse(
     Option.map(
-      Arr.findFirst(reasons, ([code]) => code === status),
+      Array.findFirst(reasons, ([code]) => code === status),
       ([, reason]) => reason,
     ),
     () => "Status",
@@ -612,17 +618,17 @@ const statusElement = (status: number) => davElement("status", [Xml.text(statusL
 const responseElement = (response: DavResponse): Xml.XmlElement =>
   davElement("response", [
     davElement("href", [Xml.text(response.href)]),
-    ...Arr.map(Arr.fromOption(response.status), statusElement),
-    ...Arr.map(response.propstats, (propstat) =>
+    ...Array.map(Array.fromOption(response.status), statusElement),
+    ...Array.map(response.propstats, (propstat) =>
       davElement("propstat", [
         davElement("prop", propstat.properties),
         statusElement(propstat.status),
       ]),
     ),
-    ...(Arr.isReadonlyArrayNonEmpty(response.conditions)
-      ? [davElement("error", Arr.map(response.conditions, propertyElement))]
+    ...(Array.isReadonlyArrayNonEmpty(response.conditions)
+      ? [davElement("error", Array.map(response.conditions, propertyElement))]
       : []),
-    ...Arr.map(Arr.fromOption(response.description), (description) =>
+    ...Array.map(Array.fromOption(response.description), (description) =>
       davElement("responsedescription", [Xml.text(description)]),
     ),
   ]);
@@ -634,8 +640,8 @@ const responseElement = (response: DavResponse): Xml.XmlElement =>
  */
 export const multistatusBody = (multistatus: Multistatus): string =>
   document("multistatus", [
-    ...Arr.map(multistatus.responses, responseElement),
-    ...Arr.map(Arr.fromOption(multistatus.syncToken), (token) =>
+    ...Array.map(multistatus.responses, responseElement),
+    ...Array.map(Array.fromOption(multistatus.syncToken), (token) =>
       davElement("sync-token", [Xml.text(token)]),
     ),
   ]);
@@ -646,7 +652,7 @@ export const multistatusBody = (multistatus: Multistatus): string =>
  * @since 0.14.0
  */
 export const errorBody = (conditions: ReadonlyArray<PropertyName>): string =>
-  document("error", Arr.map(conditions, propertyElement));
+  document("error", Array.map(conditions, propertyElement));
 
 /**
  * A `DAV:prop` body, as a `LOCK` answers with its `lockdiscovery`.
@@ -656,10 +662,10 @@ export const errorBody = (conditions: ReadonlyArray<PropertyName>): string =>
 export const propBody = (elements: ReadonlyArray<Xml.XmlElement>): string =>
   document("prop", elements);
 
-const isBlank = (body: string) => Str.isEmpty(Str.trim(body));
+const isBlank = (body: string) => String.isEmpty(String.trim(body));
 
 const propertiesIn = (element: Xml.XmlElement): ReadonlyArray<Xml.XmlElement> =>
-  Arr.flatMap(element.childElements(dav("prop")), (prop) => prop.elements);
+  Array.flatMap(element.childElements(dav("prop")), (prop) => prop.elements);
 
 /**
  * Reads a `PROPFIND` body, the inverse of {@link propfindBody}. An empty body
@@ -676,7 +682,7 @@ export const parsePropfind = (body: string): Effect.Effect<PropfindRequest, DavP
           Option.isSome(root.child(dav("propname")))
             ? Effect.succeed("propname")
             : Option.isSome(root.child(dav("prop")))
-              ? Effect.succeed(Arr.map(propertiesIn(root), nameOfElement))
+              ? Effect.succeed(Array.map(propertiesIn(root), nameOfElement))
               : Option.isSome(root.child(dav("allprop")))
                 ? Effect.succeed("allprop")
                 : Effect.fail(
@@ -704,10 +710,10 @@ export interface PropertyUpdate {
  */
 export const propertyUpdateBody = (update: PropertyUpdate): string =>
   document("propertyupdate", [
-    ...(Arr.isReadonlyArrayNonEmpty(update.set)
+    ...(Array.isReadonlyArrayNonEmpty(update.set)
       ? [davElement("set", [davElement("prop", update.set)])]
       : []),
-    ...(Arr.isReadonlyArrayNonEmpty(update.remove)
+    ...(Array.isReadonlyArrayNonEmpty(update.remove)
       ? [davElement("remove", [propElement(update.remove)])]
       : []),
   ]);
@@ -721,8 +727,11 @@ export const parsePropertyUpdate = (
   body: string,
 ): Effect.Effect<PropertyUpdate, DavProtocolError> =>
   Effect.map(parseRoot(body, "propertyupdate"), (root) => ({
-    set: Arr.flatMap(root.childElements(dav("set")), propertiesIn),
-    remove: Arr.map(Arr.flatMap(root.childElements(dav("remove")), propertiesIn), nameOfElement),
+    set: Array.flatMap(root.childElements(dav("set")), propertiesIn),
+    remove: Array.map(
+      Array.flatMap(root.childElements(dav("remove")), propertiesIn),
+      nameOfElement,
+    ),
   }));
 
 const choiceOf = <A extends string>(
@@ -731,7 +740,7 @@ const choiceOf = <A extends string>(
   choices: ReadonlyArray<A>,
 ): Option.Option<A> =>
   Option.flatMap(element.child(dav(local)), (holder) =>
-    Arr.findFirst(choices, (choice) => Option.isSome(holder.child(dav(choice)))),
+    Array.findFirst(choices, (choice) => Option.isSome(holder.child(dav(choice)))),
   );
 
 /**
@@ -761,8 +770,8 @@ export const parseLockInfo = (
               Effect.succeedSome(
                 Option.match(
                   Option.filter(
-                    Option.map(root.child(dav("owner")), (owner) => Str.trim(owner.textContent)),
-                    Str.isNonEmpty,
+                    Option.map(root.child(dav("owner")), (owner) => String.trim(owner.textContent)),
+                    String.isNonEmpty,
                   ),
                   {
                     onNone: (): LockRequest => ({ scope }),
@@ -789,11 +798,11 @@ export const parseSyncCollection = (body: string): Effect.Effect<SyncRequest, Da
         Option.flatMap(root.child(dav("limit")), (holder) => textOf(holder, "nresults")),
         Number.parse,
       ),
-      (n) => globalThis.Number.isSafeInteger(n) && n > 0,
+      (count) => globalThis.Number.isSafeInteger(count) && count > 0,
     );
     const base = {
-      token: Option.filter(textOf(root, "sync-token"), Str.isNonEmpty),
-      properties: Arr.map(propertiesIn(root), nameOfElement),
+      token: Option.filter(textOf(root, "sync-token"), String.isNonEmpty),
+      properties: Array.map(propertiesIn(root), nameOfElement),
     };
     return Option.match(
       Option.flatMap(level, (text) =>
@@ -810,7 +819,7 @@ export const parseSyncCollection = (body: string): Effect.Effect<SyncRequest, Da
           Effect.succeed(
             Option.match(limit, {
               onNone: (): SyncRequest => ({ ...base, depth }),
-              onSome: (n): SyncRequest => ({ ...base, depth, limit: n }),
+              onSome: (count): SyncRequest => ({ ...base, depth, limit: count }),
             }),
           ),
       },

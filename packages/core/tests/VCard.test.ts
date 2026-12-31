@@ -30,11 +30,11 @@ const errorOf = (text: string) =>
   }));
 
 const normalise = (card: VCard.Card): VCard.Card => ({
-  properties: card.properties.map((p) => ({
-    group: p.group,
-    name: p.name,
-    parameters: p.parameters,
-    value: p.value.replace(/\r\n|\r|\n/g, "\\n"),
+  properties: card.properties.map((part) => ({
+    group: part.group,
+    name: part.name,
+    parameters: part.parameters,
+    value: part.value.replace(/\r\n|\r|\n/g, "\\n"),
   })),
 });
 
@@ -51,8 +51,8 @@ describe("VCard", () => {
         Option.some(["12 St James; Square"]),
       );
       const email = VCard.properties(card, "EMAIL");
-      expect(email.map((p) => Option.getOrNull(p.group))).toEqual(["item1"]);
-      expect(email.flatMap((p) => VCard.parameter(p, "type"))).toEqual(["work", "pref"]);
+      expect(email.map((part) => Option.getOrNull(part.group))).toEqual(["item1"]);
+      expect(email.flatMap((part) => VCard.parameter(part, "type"))).toEqual(["work", "pref"]);
       expect(VCard.text(card, "PHOTO")).toEqual(Option.none());
     }),
   );
@@ -61,7 +61,7 @@ describe("VCard", () => {
     Effect.gen(function* () {
       const two = `${sample}${lines("BEGIN:VCARD", "VERSION:3.0", "FN:Charles", "END:VCARD")}`;
       const cards = yield* VCard.parse(two);
-      expect(cards.map((c) => VCard.text(c, "FN"))).toEqual([
+      expect(cards.map((card) => VCard.text(card, "FN"))).toEqual([
         Option.some("Ada Lovelace"),
         Option.some("Charles"),
       ]);
@@ -106,7 +106,7 @@ describe("VCard", () => {
         organization: "Navy; Harvard",
         note: "Found a moth",
       });
-      expect(card.properties.map((p) => `${p.name}:${p.value}`)).toEqual([
+      expect(card.properties.map((part) => `${part.name}:${part.value}`)).toEqual([
         "VERSION:4.0",
         "UID:urn:uuid:2",
         "FN:Grace Hopper",
@@ -121,9 +121,9 @@ describe("VCard", () => {
         yield* Schema.encodeEffect(VCard.CardFromString)(card),
       );
       expect(back).toEqual(card);
-      expect(VCard.properties(back, "TEL").flatMap((p) => VCard.parameter(p, "TYPE"))).toEqual([
-        "cell",
-      ]);
+      expect(
+        VCard.properties(back, "TEL").flatMap((part) => VCard.parameter(part, "TYPE")),
+      ).toEqual(["cell"]);
     }),
   );
 });
@@ -183,7 +183,7 @@ describe("VCard properties", () => {
             },
             "ADR",
           ),
-          (components) => components.map((c) => c.join(",")).join(";"),
+          (components) => components.map((component) => component.join(",")).join(";"),
         ),
         () => "missing",
       ) === parts.join(";"),

@@ -88,6 +88,7 @@ export class ResendConfig extends Context.Service<
     ResendConfig,
     Effect.gen(function* () {
       const apiKey = yield* Config.Redacted("RESEND_API_KEY");
+
       return { apiKey, baseUrl: DEFAULT_BASE_URL, timeout: Option.none() };
     }),
   );

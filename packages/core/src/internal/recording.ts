@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 
-const result = (n: number) => ({ id: Option.some(`recorded-${n}`) });
+const result = (count: number) => ({ id: Option.some(`recorded-${count}`) });
 
 /**
  * A `send` / `sendBatch` pair that succeeds and appends every message to

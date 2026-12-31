@@ -1,8 +1,8 @@
 /** A socket for tests that script the server at its far end. */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Socket from "effect/socket/Socket";
 
 interface Server {
@@ -18,17 +18,18 @@ export const scriptedSocket = (
 ): Effect.Effect<Socket.Socket> =>
   Effect.gen(function* () {
     const inbox = yield* Queue.unbounded<Uint8Array>();
+
     const server = start((text) => {
       Queue.offerUnsafe(inbox, new TextEncoder().encode(text));
     });
     const write = (chunk: Uint8Array | string | Socket.CloseEvent) =>
       Effect.sync(() => {
-        if (P.isString(chunk)) server.hear(chunk);
+        if (Predicate.isString(chunk)) server.hear(chunk);
         else if (chunk instanceof Uint8Array) server.hear(new TextDecoder().decode(chunk));
       });
     return Socket.make({
       reader: Effect.succeed({
-        pull: Effect.map(Queue.take(inbox), (chunk) => Arr.of(chunk)),
+        pull: Effect.map(Queue.take(inbox), (chunk) => Array.of(chunk)),
         upgrade: (options) => Effect.sync(() => server.upgraded(options?.servername ?? "")),
       }),
       writer: Effect.succeed({

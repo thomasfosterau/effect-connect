@@ -14,20 +14,20 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -278,7 +278,7 @@ const keyOf = ({ owner, kind, name }: CollectionId): string =>
   `${owner.length} ${owner} ${kind} ${name}`;
 
 const keyed = (properties: ReadonlyArray<StoredProperty>) =>
-  Arr.map(properties, (property) => [property.name, property] as const);
+  Array.map(properties, (property) => [property.name, property] as const);
 
 const byChange: Order.Order<readonly [string, Member]> = /*#__PURE__*/ Order.mapInput(
   Order.Number,
@@ -291,7 +291,9 @@ const objectsIn = (collection: Option.Option<Collection>): ReadonlyArray<StoredO
   Option.match(collection, {
     onNone: () => [],
     onSome: ({ members }) =>
-      Arr.getSomes(Arr.map(Arr.fromIterable(HashMap.values(members)), ({ object }) => object)),
+      Array.getSomes(
+        Array.map(Array.fromIterable(HashMap.values(members)), ({ object }) => object),
+      ),
   });
 
 const objectAt = (collection: Collection, name: string): Option.Option<StoredObject> =>
@@ -300,13 +302,13 @@ const objectAt = (collection: Collection, name: string): Option.Option<StoredObj
 const makeMemory: () => Effect.Effect<Service> = /*#__PURE__*/ Effect.fn("DavStorage.makeMemory")(
   function* () {
     // Tells the versions of this storage from those of one before it.
-    const run = yield* Random.nextIntBetween(0, Number.MAX_SAFE_INTEGER);
+    const run = yield* Random.nextIntBetween(0, globalThis.Number.MAX_SAFE_INTEGER);
     const state = yield* Ref.make<State>({ clock: 0, collections: HashMap.empty() });
 
     const stamp = (at: number): string => `${run.toString(36)}-${at}`;
     const readStamp = (revision: string): Option.Option<number> =>
-      Str.startsWith(stamp(0).slice(0, -1))(revision)
-        ? Num.parse(revision.slice(stamp(0).length - 1))
+      String.startsWith(stamp(0).slice(0, -1))(revision)
+        ? Number.parse(revision.slice(stamp(0).length - 1))
         : Option.none();
 
     const find = (id: CollectionId) =>
@@ -314,14 +316,14 @@ const makeMemory: () => Effect.Effect<Service> = /*#__PURE__*/ Effect.fn("DavSto
 
     const toStored = ({ id, properties, at }: Collection): StoredCollection => ({
       name: id.name,
-      properties: Arr.fromIterable(HashMap.values(properties)),
+      properties: Array.fromIterable(HashMap.values(properties)),
       revision: stamp(at),
     });
 
     /** Changes a collection as one step, which has a number of its own. */
     const change = <A, E>(
       id: CollectionId,
-      f: (
+      transform: (
         collection: Option.Option<Collection>,
         at: number,
       ) => Result.Result<readonly [A, Option.Option<Collection>], E>,
@@ -329,7 +331,7 @@ const makeMemory: () => Effect.Effect<Service> = /*#__PURE__*/ Effect.fn("DavSto
       Effect.flatMap(
         Ref.modify(state, (current): readonly [Result.Result<A, E>, State] => {
           const clock = current.clock + 1;
-          return Result.match(f(HashMap.get(current.collections, keyOf(id)), clock), {
+          return Result.match(transform(HashMap.get(current.collections, keyOf(id)), clock), {
             onFailure: (error) => [Result.fail(error), current],
             onSuccess: ([value, collection]) => [
               Result.succeed(value),
@@ -349,9 +351,9 @@ const makeMemory: () => Effect.Effect<Service> = /*#__PURE__*/ Effect.fn("DavSto
     return {
       collections: (owner, kind) =>
         Effect.map(Ref.get(state), ({ collections }) =>
-          Arr.map(
-            Arr.filter(
-              Arr.fromIterable(HashMap.values(collections)),
+          Array.map(
+            Array.filter(
+              Array.fromIterable(HashMap.values(collections)),
               ({ id }) => id.owner === owner && id.kind === kind,
             ),
             toStored,
@@ -394,8 +396,10 @@ const makeMemory: () => Effect.Effect<Service> = /*#__PURE__*/ Effect.fn("DavSto
       list: (id) => Effect.map(find(id), objectsIn),
       read: (id, names) =>
         Effect.map(find(id), (collection) =>
-          Arr.getSomes(
-            Arr.map(names, (name) => Option.flatMap(collection, (found) => objectAt(found, name))),
+          Array.getSomes(
+            Array.map(names, (name) =>
+              Option.flatMap(collection, (found) => objectAt(found, name)),
+            ),
           ),
         ),
       write: (id, object, replaces) =>
@@ -412,7 +416,7 @@ const makeMemory: () => Effect.Effect<Service> = /*#__PURE__*/ Effect.fn("DavSto
             ) {
               return conflict("The object has changed");
             }
-            const other = Arr.findFirst(
+            const other = Array.findFirst(
               objects,
               ({ name, uid }) => uid === object.uid && name !== object.name,
             );
@@ -458,7 +462,7 @@ const makeMemory: () => Effect.Effect<Service> = /*#__PURE__*/ Effect.fn("DavSto
             },
           ),
         ),
-      changes: (id, since, limit = Number.POSITIVE_INFINITY) =>
+      changes: (id, since, limit = globalThis.Number.POSITIVE_INFINITY) =>
         Effect.map(find(id), (existing) =>
           Option.flatMap(existing, (collection) => {
             const from = Option.match(since, {
@@ -466,24 +470,24 @@ const makeMemory: () => Effect.Effect<Service> = /*#__PURE__*/ Effect.fn("DavSto
               onSome: (revision) =>
                 Option.filter(
                   readStamp(revision),
-                  Num.between({ minimum: collection.since, maximum: collection.at }),
+                  Number.between({ minimum: collection.since, maximum: collection.at }),
                 ),
             });
             return Option.map(from, (start) => {
-              const all = Arr.sort(
-                Arr.filter(
+              const all = Array.sort(
+                Array.filter(
                   HashMap.toEntries(collection.members),
                   ([, { at, object }]) =>
                     at > start && (Option.isSome(since) || Option.isSome(object)),
                 ),
                 byChange,
               );
-              const some = Arr.take(all, limit);
+              const some = Array.take(all, limit);
               const isTruncated = some.length < all.length;
-              const [changed, deleted] = Arr.partition(some, ([name, { object }]) =>
+              const [changed, deleted] = Array.partition(some, ([name, { object }]) =>
                 Result.fromOption(object, () => name),
               );
-              const last = Option.map(Arr.last(some), ([, { at }]) => at);
+              const last = Option.map(Array.last(some), ([, { at }]) => at);
               return {
                 changed,
                 deleted,

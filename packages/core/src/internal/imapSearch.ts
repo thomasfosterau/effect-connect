@@ -1,12 +1,12 @@
 // SEARCH criteria as command text (RFC 3501 §6.4.4), and the strings and UID sets every command shares.
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as DateTime from "effect/DateTime";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
-import * as Str from "effect/String";
+import * as Predicate from "effect/Predicate";
+import * as String from "effect/String";
 import { printDay } from "./imapMessage.ts";
 
 /** Command text, or bytes to send as a literal. */
@@ -71,26 +71,26 @@ export const isAtomText = (text: string): boolean =>
 type Key = ReadonlyArray<Piece>;
 
 const optional = <A>(value: Option.Option<A>, render: (value: A) => Key): ReadonlyArray<Key> =>
-  Arr.fromOption(Option.map(value, render));
+  Array.fromOption(Option.map(value, render));
 
 const conditionKeys = (condition: Condition): ReadonlyArray<Key> => {
   const get = <K extends keyof Condition>(key: K) => Option.fromUndefinedOr(condition[key]);
   const flag = (name: string, value: Option.Option<boolean>) =>
     optional(value, (on) => [on ? name : `UN${name}`]);
   const text = (name: string, value: Option.Option<string>) =>
-    optional(value, (v) => [`${name} `, string(v)]);
+    optional(value, (innerValue) => [`${name} `, string(innerValue)]);
   const day = (name: string, value: Option.Option<DateTime.DateTime>) =>
-    optional(value, (v) => [`${name} ${printDay(v)}`]);
+    optional(value, (dateTime) => [`${name} ${printDay(dateTime)}`]);
   const size = (name: string, value: Option.Option<number>) =>
-    optional(value, (v) => [`${name} ${v}`]);
+    optional(value, (amount) => [`${name} ${amount}`]);
   return [
     ...flag("SEEN", get("seen")),
     ...flag("FLAGGED", get("flagged")),
     ...flag("ANSWERED", get("answered")),
     ...flag("DRAFT", get("draft")),
     ...flag("DELETED", get("deleted")),
-    ...optional(get("keyword"), (v) => [`KEYWORD ${v}`]),
-    ...optional(get("notKeyword"), (v) => [`UNKEYWORD ${v}`]),
+    ...optional(get("keyword"), (value) => [`KEYWORD ${value}`]),
+    ...optional(get("notKeyword"), (value) => [`UNKEYWORD ${value}`]),
     ...text("FROM", get("from")),
     ...text("TO", get("to")),
     ...text("CC", get("cc")),
@@ -111,25 +111,25 @@ const conditionKeys = (condition: Condition): ReadonlyArray<Key> => {
 };
 
 const separated = (keys: ReadonlyArray<Key>): Key =>
-  Arr.isReadonlyArrayNonEmpty(keys)
-    ? Arr.flatMap(keys, (key, index) => (index === 0 ? key : [" ", ...key]))
+  Array.isReadonlyArrayNonEmpty(keys)
+    ? Array.flatMap(keys, (key, index) => (index === 0 ? key : [" ", ...key]))
     : ["ALL"];
 
 const isOperator = (criteria: Criteria): criteria is Operator =>
-  P.hasProperty(criteria, "operator");
+  Predicate.hasProperty(criteria, "operator");
 
 const either = (left: Key, right: Key): Key => ["OR (", ...left, ") (", ...right, ")"];
 
 /** The criteria as search keys, separated by spaces (which means `AND`). */
 export const searchKeys = (criteria: Criteria): Key => {
   if (!isOperator(criteria)) return separated(conditionKeys(criteria));
-  const inner = Arr.map(criteria.conditions, searchKeys);
+  const inner = Array.map(criteria.conditions, searchKeys);
   return Match.value(criteria.operator).pipe(
     Match.when("AND", () => separated(inner)),
-    Match.when("NOT", () => separated(Arr.map(inner, (key) => ["NOT (", ...key, ")"]))),
+    Match.when("NOT", () => separated(Array.map(inner, (key) => ["NOT (", ...key, ")"]))),
     Match.when("OR", () =>
-      Arr.isReadonlyArrayNonEmpty(inner)
-        ? Arr.reduce(Arr.drop(inner, 1), inner[0], either)
+      Array.isReadonlyArrayNonEmpty(inner)
+        ? Array.reduce(Array.drop(inner, 1), inner[0], either)
         : ["NOT ALL"],
     ),
     Match.exhaustive,
@@ -139,13 +139,13 @@ export const searchKeys = (criteria: Criteria): Key => {
 /** What in the criteria can't be sent: a keyword that isn't an atom, a UID or size that isn't one. */
 export const invalidCriteria = (criteria: Criteria): Option.Option<string> => {
   if (isOperator(criteria))
-    return Arr.head(Arr.getSomes(Arr.map(criteria.conditions, invalidCriteria)));
-  const keywords = Arr.filter([criteria.keyword, criteria.notKeyword], P.isNotUndefined);
-  const uids = Arr.filter([criteria.uid?.from, criteria.uid?.to], P.isNotUndefined);
-  const sizes = Arr.filter([criteria.larger, criteria.smaller], P.isNotUndefined);
-  if (!Arr.every(keywords, isAtomText)) return Option.some("a keyword is malformed");
-  if (!Arr.every(uids, isUid)) return Option.some("a UID is not between 1 and 4294967295");
-  return Arr.every(sizes, (size) => Number.isSafeInteger(size) && size >= 0)
+    return Array.head(Array.getSomes(Array.map(criteria.conditions, invalidCriteria)));
+  const keywords = Array.filter([criteria.keyword, criteria.notKeyword], Predicate.isNotUndefined);
+  const uids = Array.filter([criteria.uid?.from, criteria.uid?.to], Predicate.isNotUndefined);
+  const sizes = Array.filter([criteria.larger, criteria.smaller], Predicate.isNotUndefined);
+  if (!Array.every(keywords, isAtomText)) return Option.some("a keyword is malformed");
+  if (!Array.every(uids, isUid)) return Option.some("a UID is not between 1 and 4294967295");
+  return Array.every(sizes, (size) => Number.isSafeInteger(size) && size >= 0)
     ? Option.none()
     : Option.some("a size is not a whole number");
 };
@@ -160,7 +160,7 @@ const RANGES_PER_COMMAND = 300;
 
 /** The UIDs as sequence sets (`1:3,7`), each short enough for one command. */
 export const uidSets = (uids: ReadonlyArray<number>): ReadonlyArray<string> => {
-  const sorted = Arr.sort(uids, Order.Number);
+  const sorted = Array.sort(uids, Order.Number);
   const ranges: Array<Range> = [];
   for (const uid of sorted) {
     const last = ranges.at(-1);
@@ -168,9 +168,9 @@ export const uidSets = (uids: ReadonlyArray<number>): ReadonlyArray<string> => {
       ranges[ranges.length - 1] = { from: last.from, to: uid };
     else ranges.push({ from: uid, to: uid });
   }
-  return Arr.map(Arr.chunksOf(ranges, RANGES_PER_COMMAND), (chunk) =>
-    Arr.join(
-      Arr.map(chunk, ({ from, to }) => (from === to ? `${from}` : `${from}:${to}`)),
+  return Array.map(Array.chunksOf(ranges, RANGES_PER_COMMAND), (chunk) =>
+    Array.join(
+      Array.map(chunk, ({ from, to }) => (from === to ? `${from}` : `${from}:${to}`)),
       ",",
     ),
   );
@@ -178,4 +178,4 @@ export const uidSets = (uids: ReadonlyArray<number>): ReadonlyArray<string> => {
 
 /** Whether any piece is a literal, so the search must name its charset. */
 export const hasLiteral = (pieces: Key): boolean =>
-  Arr.some(pieces, (piece) => !Str.isString(piece));
+  Array.some(pieces, (piece) => !String.isString(piece));

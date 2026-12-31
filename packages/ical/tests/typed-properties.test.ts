@@ -4,9 +4,9 @@
  * parameters RFC 7986 requires. Unit tests.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { encodeResult, encodeSync } from "../src/Encoder.ts";
 import { parseResult } from "../src/Parser.ts";
@@ -15,7 +15,7 @@ import * as Value from "../src/Value.ts";
 
 const parsed = (component: string, lines: ReadonlyArray<string>) => {
   const result = parseResult(
-    Arr.join(
+    Array.join(
       [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -52,7 +52,7 @@ const calendarOf = (fields: Partial<VEvent>) => ({
 });
 
 const linesOf = (text: string, name: string) =>
-  Arr.filter(text.split("\r\n"), (line) => line.startsWith(name));
+  Array.filter(text.split("\r\n"), (line) => line.startsWith(name));
 
 describe("lists", () => {
   it("split at commas only where a line holds a list", () => {
@@ -90,10 +90,10 @@ describe("properties with known values", () => {
     const unknown: VEvent = {
       component: "VEVENT",
       dtstart: { value: "20240101" },
-      status: { value: Str.toLowerCase("X-HELD") },
-      class: { value: Str.toUpperCase("x-secret") },
-      transp: { value: Str.trim(" maybe") },
-      alarms: [{ component: "VALARM", action: { value: Str.toUpperCase("procedure") } }],
+      status: { value: String.toLowerCase("X-HELD") },
+      class: { value: String.toUpperCase("x-secret") },
+      transp: { value: String.trim(" maybe") },
+      alarms: [{ component: "VALARM", action: { value: String.toUpperCase("procedure") } }],
     };
     expect(read).toEqual(unknown);
   });
@@ -127,7 +127,7 @@ describe("GEO", () => {
     const text = encodeSync(calendarOf({ geo: { value: { lat: 1e-7, lon: -2.5e-9 } } }));
     const [, line = ""] = /GEO:(.*)\r\n/.exec(text) ?? [];
     expect(line).not.toContain("e");
-    expect(Arr.map(line.split(";"), Number)).toEqual([1e-7, -2.5e-9]);
+    expect(Array.map(line.split(";"), Number)).toEqual([1e-7, -2.5e-9]);
   });
 });
 
@@ -190,11 +190,11 @@ describe("FREEBUSY", () => {
 describe("an untyped line named like a field of the model", () => {
   it("does not fill the field, and is kept", () => {
     const names = ["ALARMS", "RECURID", "COMPONENTS", "PARAMETERS", "RELATED"];
-    const parsedEvent = event(...Arr.map(names, (name) => `${name}:x`));
+    const parsedEvent = event(...Array.map(names, (name) => `${name}:x`));
     expect(parsedEvent).toEqual({
       component: "VEVENT",
       dtstart: { value: "20240101" },
-      extra: Arr.map(names, (name) => ({ name, parameters: [], value: "x" })),
+      extra: Array.map(names, (name) => ({ name, parameters: [], value: "x" })),
     });
     expect(encodeSync(calendarOf(parsedEvent)).match(/:x\r\n/g)).toHaveLength(names.length);
   });

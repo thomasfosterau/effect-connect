@@ -11,13 +11,13 @@ import * as Ascii from "@thomasfosterau/effect-parse/Ascii";
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as ContentLine from "../ContentLine.ts";
 
 /** The vCard versions this module reads. */
@@ -51,7 +51,7 @@ const lineText = /*#__PURE__*/ Parser.repeat(
 /** The start of a line, up to its value, when it says `QUOTED-PRINTABLE`. */
 const quotedPrintableHead = /*#__PURE__*/ Parser.filter(
   /*#__PURE__*/ Token.takeTill(":\r\n", { min: 1 }),
-  (head) => Str.includes("QUOTED-PRINTABLE")(Str.toUpperCase(head)),
+  (head) => String.includes("QUOTED-PRINTABLE")(String.toUpperCase(head)),
 );
 
 const softBreak = /*#__PURE__*/ Parser.as(
@@ -88,7 +88,7 @@ const quotedPrintableLine = (version: LegacyVersion) =>
         { init: () => "", f: (text: string, chunk: string) => text + chunk },
       ),
     ),
-    ([head, rest]) => Arr.of(head + rest),
+    ([head, rest]) => Array.of(head + rest),
   );
 
 /** Any other line with its folds, unfolded; nothing for an empty line. */
@@ -105,7 +105,7 @@ const foldedLine = /*#__PURE__*/ Parser.map(
       ),
     ),
   ),
-  (text) => Arr.map(ContentLine.unfold(text), (line) => line.text),
+  (text) => Array.map(ContentLine.unfold(text), (line) => line.text),
 );
 
 const unfoldedLines = (version: LegacyVersion) =>
@@ -131,8 +131,8 @@ export const unfold = (
 ): ReadonlyArray<ContentLine.UnfoldedLine> =>
   Result.match(Parser.parse(unfoldedLinesOf[version], text), {
     onFailure: () => ContentLine.unfold(text),
-    onSuccess: Arr.flatMap(({ offset, texts }) =>
-      Arr.map(texts, (line) => ({ text: line, offset })),
+    onSuccess: Array.flatMap(({ offset, texts }) =>
+      Array.map(texts, (line) => ({ text: line, offset })),
     ),
   });
 
@@ -141,7 +141,7 @@ export const unfold = (
 // ---------------------------------------------------------------------------
 
 /** What a parameter written without a name (`TEL;HOME:`) is the value of; `TYPE` otherwise. */
-const bareParameters: R.ReadonlyRecord<string, string> = {
+const bareParameters: Record.ReadonlyRecord<string, string> = {
   "7BIT": "ENCODING",
   "8BIT": "ENCODING",
   B: "ENCODING",
@@ -152,39 +152,41 @@ const bareParameters: R.ReadonlyRecord<string, string> = {
 };
 
 const nameBare = (parameter: ContentLine.Parameter): ContentLine.Parameter =>
-  Arr.isReadonlyArrayNonEmpty(parameter.values)
+  Array.isReadonlyArrayNonEmpty(parameter.values)
     ? parameter
     : {
-        name: Option.getOrElse(R.get(bareParameters, parameter.name), () => "TYPE"),
+        name: Option.getOrElse(Record.get(bareParameters, parameter.name), () => "TYPE"),
         values: [parameter.name],
       };
 
 /** A parameter's values, upper-cased. */
 const upperValues = (parameters: Parameters, name: string): ReadonlyArray<string> =>
-  Arr.flatMap(parameters, (parameter) =>
-    parameter.name === name ? Arr.map(parameter.values, Str.toUpperCase) : [],
+  Array.flatMap(parameters, (parameter) =>
+    parameter.name === name ? Array.map(parameter.values, String.toUpperCase) : [],
   );
 
 const without = (parameters: Parameters, ...names: ReadonlyArray<string>): Parameters =>
-  Arr.filter(parameters, ({ name }) => !Arr.contains(names, name));
+  Array.filter(parameters, ({ name }) => !Array.contains(names, name));
 
 const withParameter = (line: Line, name: string, value: string): Line => ({
   ...line,
   parameters: [...line.parameters, { name, values: [value] }],
 });
 
-const isPreferred = (type: string): boolean => Str.toUpperCase(type) === "PREF";
+const isPreferred = (type: string): boolean => String.toUpperCase(type) === "PREF";
 
 /** The `TYPE` values, as written. */
 const typesOf = ({ parameters }: Line): ReadonlyArray<string> =>
-  Arr.flatMap(parameters, ({ name, values }) =>
-    name === "TYPE" ? Arr.flatMap(values, (value) => Arr.map(Str.split(value, ","), Str.trim)) : [],
+  Array.flatMap(parameters, ({ name, values }) =>
+    name === "TYPE"
+      ? Array.flatMap(values, (value) => Array.map(String.split(value, ","), String.trim))
+      : [],
   );
 
 const withTypes = (line: Line, types: ReadonlyArray<string>): Line => ({
   ...line,
   parameters: [
-    ...(Arr.isReadonlyArrayNonEmpty(types) ? [{ name: "TYPE", values: types }] : []),
+    ...(Array.isReadonlyArrayNonEmpty(types) ? [{ name: "TYPE", values: types }] : []),
     ...without(line.parameters, "TYPE"),
   ],
 });
@@ -192,14 +194,15 @@ const withTypes = (line: Line, types: ReadonlyArray<string>): Line => ({
 /** One `TYPE` parameter, with `TYPE=PREF` as `PREF=1`. */
 const normaliseTypes = (line: Line): Line => {
   const types = typesOf(line);
-  const typed = withTypes(line, Arr.filter(types, P.not(isPreferred)));
-  return Arr.some(types, isPreferred) && !Arr.some(line.parameters, ({ name }) => name === "PREF")
+  const typed = withTypes(line, Array.filter(types, Predicate.not(isPreferred)));
+  return Array.some(types, isPreferred) &&
+    !Array.some(line.parameters, ({ name }) => name === "PREF")
     ? withParameter(typed, "PREF", "1")
     : typed;
 };
 
 /** `VALUE` types with another name in vCard 4.0, or that are its default. */
-const valueTypes: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
+const valueTypes: Record.ReadonlyRecord<string, ReadonlyArray<string>> = {
   URL: ["uri"],
   INLINE: [],
   DATE: [],
@@ -209,9 +212,9 @@ const valueTypes: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
 
 const normaliseValueType = (parameter: ContentLine.Parameter): Parameters =>
   parameter.name === "VALUE"
-    ? Arr.map(
-        Arr.flatMap(parameter.values, (value) =>
-          Option.getOrElse(R.get(valueTypes, Str.toUpperCase(value)), () => [value]),
+    ? Array.map(
+        Array.flatMap(parameter.values, (value) =>
+          Option.getOrElse(Record.get(valueTypes, String.toUpperCase(value)), () => [value]),
         ),
         (value) => ({ name: "VALUE", values: [value] }),
       )
@@ -236,11 +239,11 @@ const utf8: Charset = {
 
 const latin1: Charset = {
   text: (text) => text,
-  octet: (hex) => String.fromCharCode(Number.parseInt(hex, 16)),
+  octet: (hex) => globalThis.String.fromCharCode(Number.parseInt(hex, 16)),
   decode: (text) => text,
 };
 
-const charsets: R.ReadonlyRecord<string, Charset> = {
+const charsets: Record.ReadonlyRecord<string, Charset> = {
   "UTF-8": utf8,
   UTF8: utf8,
   "US-ASCII": utf8,
@@ -267,7 +270,7 @@ const quotedPrintable = ({ text, octet }: Charset) =>
 
 /** A quoted-printable value, or nothing when it is malformed or in a charset not known here. */
 const decodeQuotedPrintable = (value: string, charsetName: string): Option.Option<string> =>
-  Option.flatMap(R.get(charsets, charsetName), (charset) =>
+  Option.flatMap(Record.get(charsets, charsetName), (charset) =>
     Option.flatten(
       Result.getSuccess(
         Result.try(() => Option.map(matching(quotedPrintable(charset))(value), charset.decode)),
@@ -276,48 +279,49 @@ const decodeQuotedPrintable = (value: string, charsetName: string): Option.Optio
   );
 
 const isBase64 = (parameters: Parameters): boolean =>
-  Arr.some(upperValues(parameters, "ENCODING"), (value) => value === "B" || value === "BASE64");
+  Array.some(upperValues(parameters, "ENCODING"), (value) => value === "B" || value === "BASE64");
 
 /** The properties that hold a file, and the media type its `TYPE` belongs to. */
-const media: R.ReadonlyRecord<string, string> = {
+const media: Record.ReadonlyRecord<string, string> = {
   PHOTO: "image",
   LOGO: "image",
   SOUND: "audio",
   KEY: "application",
 };
 
-const keyTypes: R.ReadonlyRecord<string, string> = {
+const keyTypes: Record.ReadonlyRecord<string, string> = {
   PGP: "application/pgp-keys",
   X509: "application/pkix-cert",
 };
 
 const mediaType = (top: string, type: string): string =>
-  Option.getOrElse(R.get(keyTypes, Str.toUpperCase(type)), () =>
-    Str.includes("/")(type) ? Str.toLowerCase(type) : `${top}/${Str.toLowerCase(type)}`,
+  Option.getOrElse(Record.get(keyTypes, String.toUpperCase(type)), () =>
+    String.includes("/")(type) ? String.toLowerCase(type) : `${top}/${String.toLowerCase(type)}`,
   );
 
-const isPlace = (type: string): boolean => Arr.contains(["HOME", "WORK"], Str.toUpperCase(type));
+const isPlace = (type: string): boolean =>
+  Array.contains(["HOME", "WORK"], String.toUpperCase(type));
 
 /**
  * A `PHOTO`, `LOGO`, `SOUND` or `KEY`: inline data becomes a `data:` URI, and
  * the format that `TYPE` gives a linked file its `MEDIATYPE`.
  */
 const normaliseMedia = (line: Line): Line =>
-  Option.match(R.get(media, line.name), {
+  Option.match(Record.get(media, line.name), {
     onNone: () => line,
     onSome: (top) => {
-      const [places, formats] = Arr.partition(typesOf(line), (type) =>
+      const [places, formats] = Array.partition(typesOf(line), (type) =>
         isPlace(type) ? Result.succeed(type) : Result.fail(type),
       );
-      const format = Option.map(Arr.head(formats), (type) => mediaType(top, type));
-      const typed = withTypes(line, [...Arr.drop(formats, 1), ...places]);
+      const format = Option.map(Array.head(formats), (type) => mediaType(top, type));
+      const typed = withTypes(line, [...Array.drop(formats, 1), ...places]);
       return isBase64(line.parameters)
         ? {
             ...typed,
             parameters: without(typed.parameters, "ENCODING", "VALUE", "CHARSET"),
             value: `data:${Option.getOrElse(format, () => "application/octet-stream")};base64,${line.value.replace(/\s+/g, "")}`,
           }
-        : Arr.contains(upperValues(line.parameters, "VALUE"), "URI") && Option.isSome(format)
+        : Array.contains(upperValues(line.parameters, "VALUE"), "URI") && Option.isSome(format)
           ? withParameter(typed, "MEDIATYPE", format.value)
           : line;
     },
@@ -345,7 +349,7 @@ const escapeNewlines = (value: string): string => value.replace(/\r\n|\r|\n/g, "
  */
 const escapeValue = (version: LegacyVersion, name: string, value: string): string =>
   escapeNewlines(
-    version === "2.1" && Arr.contains(textProperties, name)
+    version === "2.1" && Array.contains(textProperties, name)
       ? value.replace(/\\(?!;)/g, "\\\\").replace(/,/g, "\\,")
       : value,
   );
@@ -362,11 +366,11 @@ const decodeLine =
     });
     return isBase64(parameters)
       ? line
-      : Arr.contains(upperValues(parameters, "ENCODING"), "QUOTED-PRINTABLE")
+      : Array.contains(upperValues(parameters, "ENCODING"), "QUOTED-PRINTABLE")
         ? Option.match(
             decodeQuotedPrintable(
               value,
-              Option.getOrElse(Arr.head(upperValues(parameters, "CHARSET")), () => "UTF-8"),
+              Option.getOrElse(Array.head(upperValues(parameters, "CHARSET")), () => "UTF-8"),
             ),
             { onNone: () => line, onSome: plain },
           )
@@ -388,7 +392,7 @@ const optionalText = (parser: Parser.Parser<string>): Parser.Parser<string> =>
 const colon = /*#__PURE__*/ Parser.opt(/*#__PURE__*/ Token.literal(":"));
 
 const concatenated = (...parts: ReadonlyArray<Parser.Parser<string>>): Parser.Parser<string> =>
-  Arr.reduce(parts, Parser.succeed(""), (all: Parser.Parser<string>, part) =>
+  Array.reduce(parts, Parser.succeed(""), (all: Parser.Parser<string>, part) =>
     Parser.zipWith(all, part, (start, end) => start + end),
   );
 
@@ -459,7 +463,7 @@ const reformat =
   (line: Line): Line => ({ ...line, value: Option.getOrElse(parse(line.value), () => line.value) });
 
 const hasValueType = (line: Line): boolean =>
-  Arr.some(line.parameters, ({ name }) => name === "VALUE");
+  Array.some(line.parameters, ({ name }) => name === "VALUE");
 
 /** What Apple gives the year that a birthday has in 3.0, but does not mean. */
 const omitYear = "X-APPLE-OMIT-YEAR";
@@ -467,11 +471,11 @@ const omitYear = "X-APPLE-OMIT-YEAR";
 /** `16040502` as `--0502`, when a parameter says that nobody was born in 1604. */
 const withoutOmittedYear = (line: Line): Line =>
   Option.isSome(basicDate(line.value.slice(0, 8))) &&
-  Arr.contains(parameterValues(line, omitYear), line.value.slice(0, 4))
+  Array.contains(parameterValues(line, omitYear), line.value.slice(0, 4))
     ? { ...withoutParameters(line, omitYear), value: `--${line.value.slice(4)}` }
     : line;
 
-const formats: R.ReadonlyRecord<string, (line: Line) => Line> = {
+const formats: Record.ReadonlyRecord<string, (line: Line) => Line> = {
   BDAY: (line) => withoutOmittedYear(reformat(extendedDate)(line)),
   REV: /*#__PURE__*/ reformat(extendedDate),
   GEO: /*#__PURE__*/ reformat(coordinates),
@@ -485,13 +489,13 @@ const formats: R.ReadonlyRecord<string, (line: Line) => Line> = {
       ? line
       : withParameter(line, "VALUE", "text"),
   AGENT: (line) =>
-    Arr.contains(upperValues(line.parameters, "VALUE"), "URI")
+    Array.contains(upperValues(line.parameters, "VALUE"), "URI")
       ? withTypes({ ...line, name: "RELATED" }, [...typesOf(line), "agent"])
       : line,
 };
 
 const reformatLine = (line: Line): Line =>
-  Option.match(R.get(formats, line.name), {
+  Option.match(Record.get(formats, line.name), {
     onNone: () => line,
     onSome: (format) => format(line),
   });
@@ -507,29 +511,29 @@ const reformatLine = (line: Line): Line =>
 const asParameter =
   (name: string, parameter: string, accepts: (line: Line, source: Line) => boolean) =>
   (lines: ReadonlyArray<Line>): ReadonlyArray<Line> => {
-    const [sources, others] = Arr.partition(lines, (line) =>
+    const [sources, others] = Array.partition(lines, (line) =>
       line.name === name ? Result.succeed(line) : Result.fail(line),
     );
-    return Arr.reduce(sources, others, (target: ReadonlyArray<Line>, source) =>
+    return Array.reduce(sources, others, (target: ReadonlyArray<Line>, source) =>
       Option.getOrElse(
         Option.flatMap(
-          Arr.findFirstIndex(
+          Array.findFirstIndex(
             target,
             (line) =>
               accepts(line, source) && Option.isNone(ContentLine.getParameter(line, parameter)),
           ),
           (index) =>
-            Arr.modify(target, index, (line) =>
+            Array.modify(target, index, (line) =>
               withParameter(line, parameter, ContentLine.unescapeText(source.value)),
             ),
         ),
-        () => Arr.append(target, source),
+        () => Array.append(target, source),
       ),
     );
   };
 
 const typeKey = (line: Line): string =>
-  Arr.join(Arr.sort(Arr.map(typesOf(line), Str.toUpperCase), Order.String), ",");
+  Array.join(Array.sort(Array.map(typesOf(line), String.toUpperCase), Order.String), ",");
 
 const labels = /*#__PURE__*/ asParameter(
   "LABEL",
@@ -545,7 +549,7 @@ const sortStrings = /*#__PURE__*/ asParameter("SORT-STRING", "SORT-AS", ({ name 
 // ---------------------------------------------------------------------------
 
 const spaced = (values: ReadonlyArray<string>): string =>
-  Arr.join(Arr.filter(Arr.map(values, Str.trim), Str.isNonEmpty), " ");
+  Array.join(Array.filter(Array.map(values, String.trim), String.isNonEmpty), " ");
 
 /** The name an `N` value (family; given; additional; prefixes; suffixes) reads as. */
 const fullName = ([
@@ -561,16 +565,16 @@ const withFormattedName = (lines: ReadonlyArray<Line>): ReadonlyArray<Line> => {
   const valueOf = (name: string, read: (components: ReadonlyArray<string>) => string) =>
     Option.filter(
       Option.map(
-        Arr.findFirst(lines, (line) => line.name === name),
+        Array.findFirst(lines, (line) => line.name === name),
         ({ value }) => read(ContentLine.splitValue(value, ";")),
       ),
-      Str.isNonEmpty,
+      String.isNonEmpty,
     );
-  return Arr.some(lines, ({ name }) => name === "FN")
+  return Array.some(lines, ({ name }) => name === "FN")
     ? lines
     : [
         ...lines,
-        ...Arr.fromOption(
+        ...Array.fromOption(
           Option.map(
             Option.orElse(valueOf("N", fullName), () => valueOf("ORG", spaced)),
             (value): Line => ({ name: "FN", parameters: [], value }),
@@ -587,7 +591,7 @@ export const toVersion4 = (
   withFormattedName(
     sortStrings(
       labels(
-        Arr.map(lines, (line) =>
+        Array.map(lines, (line) =>
           line.name === "VERSION"
             ? { ...line, value: "4.0" }
             : reformatLine(
@@ -595,7 +599,7 @@ export const toVersion4 = (
                   normaliseTypes(
                     decodeLine(version)({
                       ...line,
-                      parameters: Arr.flatMap(line.parameters, (parameter) =>
+                      parameters: Array.flatMap(line.parameters, (parameter) =>
                         normaliseValueType(nameBare(parameter)),
                       ),
                     }),
@@ -625,9 +629,11 @@ const typeOfMedia = (top: string, type: string): ReadonlyArray<string> =>
     ? []
     : [
         Option.getOrElse(
-          R.findFirst(keyTypes, (known) => known === type).pipe(Option.map(([key]) => key)),
+          Record.findFirst(keyTypes, (known) => known === type).pipe(Option.map(([key]) => key)),
           () =>
-            Str.startsWith(`${top}/`)(type) ? Str.toUpperCase(type.slice(top.length + 1)) : type,
+            String.startsWith(`${top}/`)(type)
+              ? String.toUpperCase(type.slice(top.length + 1))
+              : type,
         ),
       ];
 
@@ -653,11 +659,13 @@ const media3 =
       onNone: () =>
         isBase64(line.parameters)
           ? withoutParameters(line, "VALUE")
-          : Arr.contains(upperValues(line.parameters, "VALUE"), "TEXT")
+          : Array.contains(upperValues(line.parameters, "VALUE"), "TEXT")
             ? line
             : withParameter(
                 typed(
-                  Arr.flatMap(parameterValues(line, "MEDIATYPE"), (type) => typeOfMedia(top, type)),
+                  Array.flatMap(parameterValues(line, "MEDIATYPE"), (type) =>
+                    typeOfMedia(top, type),
+                  ),
                 ),
                 "VALUE",
                 "uri",
@@ -735,8 +743,8 @@ const plainValue =
 
 const unchanged = (line: Line): Line => line;
 
-const formats3: R.ReadonlyRecord<string, (line: Line) => Line> = {
-  ...R.map(media, media3),
+const formats3: Record.ReadonlyRecord<string, (line: Line) => Line> = {
+  ...Record.map(media, media3),
   BDAY: /*#__PURE__*/ plainValue(basicDate, (line) =>
     Option.match(birthdayWithoutYear(line.value), {
       onNone: () => line,
@@ -750,15 +758,15 @@ const formats3: R.ReadonlyRecord<string, (line: Line) => Line> = {
     hasValueType(line) ? line : withParameter(line, "VALUE", "text"),
   ),
   UID: (line) =>
-    Arr.contains(upperValues(line.parameters, "VALUE"), "TEXT")
+    Array.contains(upperValues(line.parameters, "VALUE"), "TEXT")
       ? withoutParameters(line, "VALUE")
       : line,
   RELATED: (line) => {
-    const [agents, types] = Arr.partition(typesOf(line), (type) =>
-      Str.toUpperCase(type) === "AGENT" ? Result.succeed(type) : Result.fail(type),
+    const [agents, types] = Array.partition(typesOf(line), (type) =>
+      String.toUpperCase(type) === "AGENT" ? Result.succeed(type) : Result.fail(type),
     );
-    return Arr.isReadonlyArrayNonEmpty(agents) &&
-      !Arr.contains(upperValues(line.parameters, "VALUE"), "TEXT")
+    return Array.isReadonlyArrayNonEmpty(agents) &&
+      !Array.contains(upperValues(line.parameters, "VALUE"), "TEXT")
       ? withParameter(
           withoutParameters(withTypes({ ...line, name: "AGENT" }, types), "VALUE"),
           "VALUE",
@@ -770,7 +778,7 @@ const formats3: R.ReadonlyRecord<string, (line: Line) => Line> = {
 
 /** A line's `PREF`, when it is a number. */
 const preferenceOf = (line: Line): Option.Option<number> =>
-  Option.flatMap(Arr.head(parameterValues(line, "PREF")), preferenceNumber);
+  Option.flatMap(Array.head(parameterValues(line, "PREF")), preferenceNumber);
 
 const preferenceNumber = /*#__PURE__*/ matching(/*#__PURE__*/ Parser.allConsuming(Ascii.decUint));
 
@@ -779,12 +787,14 @@ const preferenceNumber = /*#__PURE__*/ matching(/*#__PURE__*/ Parser.allConsumin
  * of a property get it.
  */
 const flagPreferred = (lines: ReadonlyArray<Line>): ReadonlyArray<Line> => {
-  const best = R.map(
-    Arr.groupBy(lines, ({ name }) => name),
+  const best = Record.map(
+    Array.groupBy(lines, ({ name }) => name),
     (same) =>
-      Arr.reduce(Arr.getSomes(Arr.map(same, preferenceOf)), Infinity, (a, b) => Math.min(a, b)),
+      Array.reduce(Array.getSomes(Array.map(same, preferenceOf)), Infinity, (total, some) =>
+        Math.min(total, some),
+      ),
   );
-  return Arr.map(lines, (line) =>
+  return Array.map(lines, (line) =>
     Option.match(preferenceOf(line), {
       onNone: () => line,
       onSome: (preference) => {
@@ -804,8 +814,8 @@ const splitParameter = (
   build: (value: string) => Line,
 ): ReadonlyArray<Line> => {
   const values = parameterValues(line, parameter);
-  return Arr.isReadonlyArrayNonEmpty(values)
-    ? [withoutParameters(line, parameter), build(ContentLine.escapeText(Arr.join(values, ",")))]
+  return Array.isReadonlyArrayNonEmpty(values)
+    ? [withoutParameters(line, parameter), build(ContentLine.escapeText(Array.join(values, ",")))]
     : [line];
 };
 
@@ -824,7 +834,7 @@ const splitParameters = (line: Line): ReadonlyArray<Line> =>
 
 /** Every parameter with a name, and its `TYPE` as {@link normaliseTypes} leaves it. A repeated `VERSION` would contradict the card's own. */
 const normaliseLine = (line: Line): Result.Result<Line, void> => {
-  const named: Line = { ...line, parameters: Arr.map(line.parameters, nameBare) };
+  const named: Line = { ...line, parameters: Array.map(line.parameters, nameBare) };
   return line.name === "VERSION" ? Result.failVoid : Result.succeed(normaliseTypes(named));
 };
 
@@ -834,15 +844,15 @@ const normaliseLine = (line: Line): Result.Result<Line, void> => {
  * define keeps its 4.0 form, which readers may ignore.
  */
 export const toVersion3 = (lines: ReadonlyArray<Line>): ReadonlyArray<Line> => {
-  const [names, others] = Arr.partition(lines, (line) =>
+  const [names, others] = Array.partition(lines, (line) =>
     line.name === "FN" ? Result.succeed(line) : Result.fail(line),
   );
-  const named = Arr.some(others, ({ name }) => name === "N")
+  const named = Array.some(others, ({ name }) => name === "N")
     ? lines
     : [...names, { name: "N", parameters: [], value: ";;;;" }, ...others];
-  return Arr.flatMap(flagPreferred(Arr.filterMap(named, normaliseLine)), (line) =>
+  return Array.flatMap(flagPreferred(Array.filterMap(named, normaliseLine)), (line) =>
     splitParameters(
-      Option.match(R.get(formats3, line.name), {
+      Option.match(Record.get(formats3, line.name), {
         onNone: () => line,
         onSome: (format) => format(line),
       }),

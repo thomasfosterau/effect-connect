@@ -9,15 +9,15 @@
  * @since 0.11.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import {
   type Attachment,
   type EmailMessage,
@@ -129,7 +129,7 @@ export type ErrorKind = typeof ErrorKind.Type;
  *
  * @since 0.11.0
  */
-export const errorCodes: R.ReadonlyRecord<string, ErrorKind> = {
+export const errorCodes: Record.ReadonlyRecord<string, ErrorKind> = {
   E_VALIDATION_ERROR: "Rejected",
   E_FIELD_MISSING: "Rejected",
   E_TOO_MANY_RECIPIENTS: "Rejected",
@@ -172,7 +172,7 @@ export const errorCodes: R.ReadonlyRecord<string, ErrorKind> = {
  * @since 0.11.0
  */
 export const errorKind = (code: string): ErrorKind =>
-  Option.getOrElse(R.get(errorCodes, code), (): ErrorKind => "Transport");
+  Option.getOrElse(Record.get(errorCodes, code), (): ErrorKind => "Transport");
 
 const PROVIDER = "cloudflare-email";
 
@@ -180,7 +180,7 @@ const record = (outcome: SendOutcome): Effect.Effect<void> =>
   recordSend({ channel: "email", provider: PROVIDER, outcome });
 
 const address = (recipient: Recipient): CloudflareAddress =>
-  P.isString(recipient.name) && Str.isNonEmpty(recipient.name)
+  Predicate.isString(recipient.name) && String.isNonEmpty(recipient.name)
     ? { email: recipient.email, name: recipient.name }
     : recipient.email;
 
@@ -220,14 +220,14 @@ export const toCloudflarePayload = (message: EmailMessage): CloudflarePayload =>
   const { cc, bcc, replyTo, text, html, attachments, headers } = message;
   return {
     from: address(message.from),
-    to: Arr.map(message.to, address),
-    ...(cc && { cc: Arr.map(cc, address) }),
-    ...(bcc && { bcc: Arr.map(bcc, address) }),
+    to: Array.map(message.to, address),
+    ...(cc && { cc: Array.map(cc, address) }),
+    ...(bcc && { bcc: Array.map(bcc, address) }),
     ...(replyTo && { replyTo: address(replyTo) }),
     subject: message.subject,
     ...(text !== undefined && { text }),
     ...(html !== undefined && { html }),
-    ...(attachments && { attachments: Arr.map(attachments, attachment) }),
+    ...(attachments && { attachments: Array.map(attachments, attachment) }),
     ...(headers && { headers }),
   };
 };
@@ -263,30 +263,30 @@ const byteLength = (text: string): number => encoder.encode(text).length;
 export const limitViolation = (message: EmailMessage): Option.Option<string> => {
   const recipients = message.to.length + (message.cc?.length ?? 0) + (message.bcc?.length ?? 0);
   const files = message.attachments ?? [];
-  const headers = R.toEntries(message.headers ?? {});
+  const headers = Record.toEntries(message.headers ?? {});
   const size =
     byteLength(message.subject) +
     byteLength(message.text ?? "") +
     byteLength(message.html ?? "") +
-    Arr.reduce(files, 0, (total, file) => total + file.content.byteLength);
-  const counted = Arr.filter(headers, ([name]) => !name.toLowerCase().startsWith("x-"));
-  const headersSize = Arr.reduce(
+    Array.reduce(files, 0, (total, file) => total + file.content.byteLength);
+  const counted = Array.filter(headers, ([name]) => !name.toLowerCase().startsWith("x-"));
+  const headersSize = Array.reduce(
     headers,
     0,
     (total, [name, value]) => total + byteLength(name) + byteLength(value),
   );
-  return Arr.findFirst(
+  return Array.findFirst(
     [
       [recipients > limits.recipients, `more than ${limits.recipients} recipients`],
       [files.length > limits.attachments, `more than ${limits.attachments} attachments`],
       [size > limits.messageBytes, "a message larger than 25 MiB"],
       [counted.length > limits.headers, `more than ${limits.headers} custom headers`],
       [
-        Arr.some(headers, ([name]) => byteLength(name) > limits.headerNameBytes),
+        Array.some(headers, ([name]) => byteLength(name) > limits.headerNameBytes),
         `a header name longer than ${limits.headerNameBytes} bytes`,
       ],
       [
-        Arr.some(headers, ([, value]) => byteLength(value) > limits.headerValueBytes),
+        Array.some(headers, ([, value]) => byteLength(value) > limits.headerValueBytes),
         `a header value longer than ${limits.headerValueBytes} bytes`,
       ],
       [headersSize > limits.headersBytes, "custom headers larger than 16 KB"],
@@ -296,7 +296,9 @@ export const limitViolation = (message: EmailMessage): Option.Option<string> => 
 };
 
 const codeOf = (cause: unknown): Option.Option<string> =>
-  P.hasProperty(cause, "code") && P.isString(cause.code) ? Option.some(cause.code) : Option.none();
+  Predicate.hasProperty(cause, "code") && Predicate.isString(cause.code)
+    ? Option.some(cause.code)
+    : Option.none();
 
 /**
  * The `EmailSendError` for what the binding's `send` rejected with: its
@@ -414,6 +416,7 @@ export const layer = (binding: SendEmailBinding): Layer.Layer<EmailService> => {
       catch: toSendError,
     }).pipe(Effect.tapError((error) => record(outcomeOf(error))));
     yield* record("accepted");
+
     const result: EmailSendResult = { id: Option.some(messageId) };
     return result;
   });

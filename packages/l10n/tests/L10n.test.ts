@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as Runtime from "@thomasfosterau/effect-l10n/adapter/Runtime";
 import * as EmailHtml from "@thomasfosterau/effect-connect/EmailHtml";
@@ -26,9 +26,9 @@ const close = <M extends string>(name: M): Runtime.Part<M> => ({
   name,
   options: {},
 });
-const value = (v: string, locale: string): Runtime.Part<never> => ({
+const value = (innerValue: string, locale: string): Runtime.Part<never> => ({
   type: "string",
-  value: v,
+  value: innerValue,
   parts: [],
   locale,
 });
@@ -106,16 +106,22 @@ describe("translator", () => {
 
 describe("messages", () => {
   it("has a translator for each of the runtime's locales", () => {
-    expect(R.keys(messages(runtime))).toEqual(["en", "fr", "he"]);
+    expect(Record.keys(messages(runtime))).toEqual(["en", "fr", "he"]);
   });
 });
 
 describe("make", () => {
   const Welcome = make(runtime, {
     data: Schema.Struct({ name: Schema.String }),
-    subject: ({ name }, { t }) => t.text(greeting, { name }),
-    html: ({ name }, { t }) =>
-      html`<p>${t.html(greeting, { name }, { b: (children) => html`<b>${children}</b>` })}</p>`,
+    subject: ({ name }, { t: target }) => target.text(greeting, { name }),
+    html: ({ name }, { t: target }) => {
+      const message = target.html(
+        greeting,
+        { name },
+        { b: (children) => html`<b>${children}</b>` },
+      );
+      return html`<p>${message}</p>`;
+    },
   });
   it.effect("negotiates the locale and renders a right-to-left document", () =>
     Effect.gen(function* () {

@@ -3,7 +3,7 @@
  * together, and `VFREEBUSY` components made and read.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -25,7 +25,10 @@ const range = {
 
 const calendar = (...lines: ReadonlyArray<string>) =>
   parse(
-    Arr.join(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:x", ...lines, "END:VCALENDAR", ""], "\r\n"),
+    Array.join(
+      ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:x", ...lines, "END:VCALENDAR", ""],
+      "\r\n",
+    ),
   );
 
 const event = (...lines: ReadonlyArray<string>) => ["BEGIN:VEVENT", ...lines, "END:VEVENT"];
@@ -33,7 +36,7 @@ const event = (...lines: ReadonlyArray<string>) => ["BEGIN:VEVENT", ...lines, "E
 /** `T` without the date's year and month, to read the expectations easily. */
 const short = (instant: DateTime.DateTime) => DateTime.formatIso(instant).slice(8, 16);
 
-const shown = Arr.map(
+const shown = Array.map(
   ({ type, start, end }: FreeBusy.Period) => `${type} ${short(start)} ${short(end)}`,
 );
 

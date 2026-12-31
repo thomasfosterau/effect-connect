@@ -4,7 +4,7 @@
  * parameters. Unit tests.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
@@ -17,7 +17,7 @@ import * as Value from "../src/Value.ts";
 
 const eventWith = (...lines: ReadonlyArray<string>): VEvent => {
   const result = parseResult(
-    Arr.join(
+    Array.join(
       [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -67,7 +67,7 @@ describe("dates", () => {
       "20241301",
       "20240100",
     ];
-    expect(Arr.filter(dates, succeeds(Value.CalendarDateFromString))).toEqual([
+    expect(Array.filter(dates, succeeds(Value.CalendarDateFromString))).toEqual([
       "20240229",
       "20000229",
     ]);
@@ -126,7 +126,7 @@ describe("periods", () => {
   it("end at a time or after a duration", () => {
     const start = "19970101T180000Z";
     expect(
-      Arr.filter(
+      Array.filter(
         [
           `${start}/19970102T070000Z`,
           `${start}/PT5H30M`,
@@ -144,8 +144,8 @@ describe("periods", () => {
 describe("numbers", () => {
   it("read UTC offsets in seconds", () => {
     const decode = Schema.decodeResult(Value.UtcOffsetFromString);
-    expect(Arr.map(["+1000", "-0530", "-001215", "+0000"], (text) => decode(text))).toEqual(
-      Arr.map([36_000, -19_800, -735, 0], (offset) => Result.succeed(offset)),
+    expect(Array.map(["+1000", "-0530", "-001215", "+0000"], (text) => decode(text))).toEqual(
+      Array.map([36_000, -19_800, -735, 0], (offset) => Result.succeed(offset)),
     );
   });
 
@@ -158,13 +158,13 @@ describe("numbers", () => {
 
   it("read integers within 32 bits", () => {
     const texts = ["+5", "-2147483648", "2147483648", "1.0", "", "-"];
-    expect(Arr.filter(texts, succeeds(Value.IntegerFromString))).toEqual(["+5", "-2147483648"]);
+    expect(Array.filter(texts, succeeds(Value.IntegerFromString))).toEqual(["+5", "-2147483648"]);
   });
 
   it("read and write floats without an exponent", () => {
     expect(rewritten(Value.FloatFromString, "+37.386013")).toEqual(Result.succeed("37.386013"));
     expect(rewritten(Value.FloatFromString, "-0.0")).toEqual(Result.succeed("0"));
-    expect(Arr.filter(["1e3", ".5", "5.", "Infinity"], succeeds(Value.FloatFromString))).toEqual(
+    expect(Array.filter(["1e3", ".5", "5.", "Infinity"], succeeds(Value.FloatFromString))).toEqual(
       [],
     );
     expect(Result.isFailure(Schema.encodeResult(Value.FloatFromString)(1e-7))).toBe(true);
@@ -214,7 +214,7 @@ describe("vCard dates and times", () => {
   it("refuse to write parts that no text has", () => {
     const encode = Schema.encodeResult(Value.DateAndOrTimeFromString);
     expect(
-      Arr.filter(
+      Array.filter(
         [
           {},
           { year: 1985, day: 12 },
@@ -236,13 +236,13 @@ describe("vCard dates and times", () => {
       "19961022",
     ];
     expect(
-      Arr.map(texts, (text) => rewritten(Value.TimestampFromString, text)).slice(0, 3),
+      Array.map(texts, (text) => rewritten(Value.TimestampFromString, text)).slice(0, 3),
     ).toEqual([
       Result.succeed("19961022T140000"),
       Result.succeed("19961022T140000Z"),
       Result.succeed("19961022T140000-05"),
     ]);
-    expect(Arr.filter(texts, succeeds(Value.TimestampFromString))).toHaveLength(3);
+    expect(Array.filter(texts, succeeds(Value.TimestampFromString))).toHaveLength(3);
   });
 });
 

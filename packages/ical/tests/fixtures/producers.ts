@@ -5,10 +5,12 @@
  * data.
  */
 
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 
-const read = (files: R.ReadonlyRecord<string, string>): R.ReadonlyRecord<string, string> =>
-  R.mapKeys(files, (path) => path.replace("./producers/", ""));
+const read = (
+  files: Record.ReadonlyRecord<string, string>,
+): Record.ReadonlyRecord<string, string> =>
+  Record.mapKeys(files, (path) => path.replace("./producers/", ""));
 
 export const calendars = read(
   import.meta.glob<string>("./producers/*.ics", { query: "?raw", import: "default", eager: true }),

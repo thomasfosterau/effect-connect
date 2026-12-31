@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Arbitrary from "effect/Arbitrary";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { Email, EmailText } from "../src/index.ts";
 
 const chars = (
@@ -10,7 +10,7 @@ const chars = (
   options?: { readonly minLength?: number; readonly maxLength?: number },
 ) =>
   Arbitrary.map(
-    Arbitrary.array(Arbitrary.schema(Schema.Literals(Str.split(alphabet, ""))), options),
+    Arbitrary.array(Arbitrary.schema(Schema.Literals(String.split(alphabet, ""))), options),
     (picked) => picked.join(""),
   );
 

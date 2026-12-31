@@ -113,11 +113,13 @@ export class UnsubscribeKey extends Context.Service<
         );
         const aead = yield* Aead.Aead;
         const random = yield* SecureRandom.SecureRandom;
+
         return UnsubscribeKey.of({
           url: Effect.fn("UnsubscribeKey.url")(function* ({ recipient, stream }: Subscription) {
             const nonce = yield* random.randomBytes(NONCE_LENGTH);
             const plaintext = new TextEncoder().encode(encodePayload([stream, recipient]));
             const sealed = yield* aead.encrypt(key, plaintext, { nonce, aad: AAD });
+
             const token = new Uint8Array(NONCE_LENGTH + sealed.length);
             token.set(nonce);
             token.set(sealed, NONCE_LENGTH);
@@ -221,6 +223,7 @@ const respondTo = Effect.fn("Unsubscribe.handler")(function* (
   }
   const list = yield* SuppressionList;
   yield* list.suppress(subscription.value.recipient, subscription.value.stream, "Unsubscribed");
+
   return HttpServerResponse.empty({ status: 200 });
 });
 

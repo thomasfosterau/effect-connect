@@ -8,7 +8,7 @@
  * @since 0.11.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -16,7 +16,7 @@ import * as Match from "effect/Match";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Mac from "effect/crypto/Mac";
 import * as Base64 from "effect/encoding/Base64";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -73,7 +73,7 @@ export class InvalidSecret extends Schema.TaggedError<
 /** The secret's key bytes: the base64 after `whsec_` (the prefix is optional). */
 const signingKey = (secret: Redacted.Redacted) =>
   Base64.decode(
-    Str.startsWith("whsec_")(Redacted.value(secret))
+    String.startsWith("whsec_")(Redacted.value(secret))
       ? Redacted.value(secret).slice(6)
       : Redacted.value(secret),
   ).pipe(
@@ -85,8 +85,8 @@ const signingKey = (secret: Redacted.Redacted) =>
 
 /** The `v1` signatures of a `svix-signature` header, decoded; others are skipped. */
 const signatures = (value: string): ReadonlyArray<Uint8Array> =>
-  Arr.filterMap(Str.split(value, " "), (entry) => {
-    const [version, signature] = Str.split(entry, ",");
+  Array.filterMap(String.split(value, " "), (entry) => {
+    const [version, signature] = String.split(entry, ",");
     return version === "v1" && signature !== undefined
       ? Result.mapError(Base64.decode(signature), () => undefined)
       : Result.failVoid;
@@ -130,9 +130,10 @@ export const verifySignature = Effect.fn("Resend.Webhook.verifySignature")(funct
     (candidate) => mac.verify(key, candidate, signed).pipe(Effect.orDie),
     { concurrency: 1 },
   );
-  if (!Arr.some(matches, (match) => match)) {
+  if (!Array.some(matches, (match) => match)) {
     return yield* refuse("BadSignature");
   }
+
   return request.body;
 });
 
@@ -168,14 +169,14 @@ const isEmailAddress = Schema.is(EmailAddress);
 
 /** The bare addresses of a `to` list, whose entries may be `Name <address>`. */
 const addresses = (to: ReadonlyArray<string>): ReadonlyArray<EmailAddress> =>
-  Arr.filter(
-    Arr.map(to, (entry) => /<([^<>]+)>\s*$/.exec(entry)?.[1] ?? Str.trim(entry)),
+  Array.filter(
+    Array.map(to, (entry) => /<([^<>]+)>\s*$/.exec(entry)?.[1] ?? String.trim(entry)),
     isEmailAddress,
   );
 
 /** The non-empty parts, joined; Resend leaves any of them out. */
 const describe = (parts: ReadonlyArray<string>) =>
-  Arr.match(Arr.filter(parts, Str.isNonEmpty), {
+  Array.match(Array.filter(parts, String.isNonEmpty), {
     onEmpty: () => "no reason given",
     onNonEmpty: (present) => present.join(": "),
   });
@@ -267,6 +268,7 @@ export const verify = Effect.fn("Resend.Webhook.verify")(function* (
 ) {
   const body = yield* verifySignature(request, options);
   const event = yield* decodeEvent(body).pipe(Effect.mapError(() => refuse("Malformed")));
+
   return toDeliveryEvents(event);
 });
 

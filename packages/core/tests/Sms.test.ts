@@ -95,8 +95,8 @@ describe("SmsService.layerRecording", () => {
         const results = [first, ...rest];
         const recording = yield* Recording;
         const sent = yield* recording.sent;
-        expect(sent.map((m) => m.body)).toEqual(["one", "two", "three"]);
-        expect(results.map((r) => r.id)).toStrictEqual([
+        expect(sent.map((smsMessage) => smsMessage.body)).toEqual(["one", "two", "three"]);
+        expect(results.map((result) => result.id)).toStrictEqual([
           Option.some("recorded-1"),
           Option.some("recorded-2"),
           Option.some("recorded-3"),

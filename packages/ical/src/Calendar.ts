@@ -11,13 +11,13 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import { calendarLines, type EncodeError, formatLines, joinLines } from "./internal/components.ts";
 import { Event } from "./Event.ts";
@@ -312,8 +312,8 @@ const valuesOf = (calendar: Model.VCalendar) => ({
   component: calendar.component,
   version: calendar.version,
   prodid: calendar.prodid.value,
-  ...R.getSomes({
-    calscale: Option.map(valueOf(calendar.calscale), Str.toUpperCase),
+  ...Record.getSomes({
+    calscale: Option.map(valueOf(calendar.calscale), String.toUpperCase),
     method: valueOf(calendar.method),
     name: valueOf(calendar.name),
     description: valueOf(calendar.description),
@@ -324,14 +324,14 @@ const valuesOf = (calendar: Model.VCalendar) => ({
     source: valueOf(calendar.source),
     color: valueOf(calendar.color),
   }),
-  ...R.getSomes({
+  ...Record.getSomes({
     categories: Option.map(
       Option.fromUndefinedOr(calendar.categories),
-      Arr.flatMap(({ value }) => value),
+      Array.flatMap(({ value }) => value),
     ),
     image: Option.map(
       Option.fromUndefinedOr(calendar.image),
-      Arr.map(({ value }) => value),
+      Array.map(({ value }) => value),
     ),
   }),
 });

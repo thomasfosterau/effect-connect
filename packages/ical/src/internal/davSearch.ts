@@ -4,17 +4,17 @@
  * that a report asks for.
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as ContentLine from "../ContentLine.ts";
 import type * as DavXml from "../DavXml.ts";
 import * as Occurrences from "./occurrences.ts";
@@ -47,7 +47,7 @@ const decodeTime = /*#__PURE__*/ Schema.decodeResult(Value.DateTimeFromString);
 /** An instant in UTC, as `20240101T000000Z`. */
 const instantIn = (text: string): Option.Option<DateTime.Utc> =>
   Option.flatMap(Result.getSuccess(decodeTime(text)), (value) =>
-    P.isTagged(value, "Utc") ? Option.some(Value.toDateTime(value)) : Option.none(),
+    Predicate.isTagged(value, "Utc") ? Option.some(Value.toDateTime(value)) : Option.none(),
   );
 
 /** Where a range starts or ends; without that, as early or late as can be. */
@@ -86,10 +86,10 @@ const folds = {
 };
 
 const comparisons = {
-  contains: Str.includes,
+  contains: String.includes,
   equals: (text: string) => (value: string) => value === text,
-  "starts-with": Str.startsWith,
-  "ends-with": Str.endsWith,
+  "starts-with": String.startsWith,
+  "ends-with": String.endsWith,
 };
 
 type Test<A> = (value: A) => boolean;
@@ -100,7 +100,7 @@ const textTest = (
 ): Result.Result<Test<string>, Problem> =>
   Result.map(
     Result.fromOption(
-      R.get<string, Fold>(folds, collation ?? usual),
+      Record.get<string, Fold>(folds, collation ?? usual),
       (): Problem => "supported-collation",
     ),
     (fold) => {
@@ -119,7 +119,7 @@ const paramTest = (
     (isMatch) => (line) =>
       Option.match(ContentLine.getParameter(line, name), {
         onNone: () => isNotDefined === true,
-        onSome: (values) => isNotDefined !== true && Arr.some(values, isMatch),
+        onSome: (values) => isNotDefined !== true && Array.some(values, isMatch),
       }),
   );
 
@@ -174,17 +174,20 @@ const childrenOf = (
   parent: Subject,
   name: string,
 ): ReadonlyArray<Subject> => {
-  const children = Arr.filter(
+  const children = Array.filter(
     parent.lines.components ?? [],
-    (child) => child.component === Str.toUpperCase(name),
+    (child) => child.component === String.toUpperCase(name),
   );
   const isTop = parent.lines === object.tree;
   const typed = isTop
-    ? Arr.filter(typedOf(object.calendar), ({ component }) => component === Str.toUpperCase(name))
+    ? Array.filter(
+        typedOf(object.calendar),
+        ({ component }) => component === String.toUpperCase(name),
+      )
     : [];
-  return Arr.map(children, (lines, index) => ({
+  return Array.map(children, (lines, index) => ({
     lines,
-    timed: Arr.get(typed, index),
+    timed: Array.get(typed, index),
     parent: isTop ? Option.none() : Option.some(parent),
   }));
 };
@@ -193,7 +196,7 @@ const instantsOf = (object: CalendarObject, component: Value.Component, property
   Effect.fromResult(Value.readDates(component, property)).pipe(
     Effect.flatMap((values) =>
       Effect.forEach(
-        Arr.filter(values, (value) => !P.isTagged(value, "Period")),
+        Array.filter(values, (value) => !Predicate.isTagged(value, "Period")),
         (value) =>
           TimeZone.toUtc(
             isDate(value) ? { ...value, _tag: "Floating", hour: 0, minute: 0, second: 0 } : value,
@@ -210,7 +213,7 @@ const isBetween = ({ from, to }: Span, start: DateTime.Utc, end: DateTime.Utc): 
 
 /** A to-do without a start (RFC 4791 §9.9). */
 const isTodoIn = Effect.fn(function* (object: CalendarObject, todo: Model.VTodo, span: Span) {
-  const first = (property: string) => Effect.map(instantsOf(object, todo, property), Arr.head);
+  const first = (property: string) => Effect.map(instantsOf(object, todo, property), Array.head);
   const due = yield* first("DUE");
   if (Option.isSome(due)) {
     return (
@@ -218,11 +221,12 @@ const isTodoIn = Effect.fn(function* (object: CalendarObject, todo: Model.VTodo,
       DateTime.isGreaterThanOrEqualTo(span.to, due.value)
     );
   }
-  const known = Arr.getSomes([yield* first("CREATED"), yield* first("COMPLETED")]);
+  const known = Array.getSomes([yield* first("CREATED"), yield* first("COMPLETED")]);
+
   return (
-    Arr.isReadonlyArrayEmpty(known) ||
-    (Arr.some(known, (instant) => DateTime.isLessThanOrEqualTo(span.from, instant)) &&
-      Arr.some(known, (instant) => DateTime.isGreaterThanOrEqualTo(span.to, instant)))
+    Array.isReadonlyArrayEmpty(known) ||
+    (Array.some(known, (instant) => DateTime.isLessThanOrEqualTo(span.from, instant)) &&
+      Array.some(known, (instant) => DateTime.isGreaterThanOrEqualTo(span.to, instant)))
   );
 });
 
@@ -237,15 +241,16 @@ const isFreeBusyIn = Effect.fn(function* (
     return isBetween(span, start, end);
   }
   const values = yield* Effect.fromResult(Value.readDates(component, "FREEBUSY"));
-  const starts = Arr.filterMap(values, (value) =>
-    P.isTagged(value, "Period") ? Result.succeed(value.start) : Result.failVoid,
+  const starts = Array.filterMap(values, (value) =>
+    Predicate.isTagged(value, "Period") ? Result.succeed(value.start) : Result.failVoid,
   );
   const instants = yield* Effect.forEach(
     starts,
     (value) => TimeZone.toUtc(value, readOptions(object)),
     { concurrency: 1 },
   );
-  return Arr.some(instants, isIn(span));
+
+  return Array.some(instants, isIn(span));
 });
 
 /** Whether the component describes an occurrence that passes. */
@@ -273,7 +278,7 @@ const millisOf = (duration: Value.IsoDuration): number =>
 const decodeDuration = /*#__PURE__*/ Schema.decodeResult(Value.IsoDurationFromString);
 
 const lineOf = ({ properties }: Model.UnknownComponent, name: string) =>
-  Arr.findFirst(properties, (line) => line.name === name);
+  Array.findFirst(properties, (line) => line.name === name);
 
 const durationIn = (text: string): Option.Option<number> =>
   Option.map(Result.getSuccess(decodeDuration(text)), (duration) =>
@@ -292,21 +297,21 @@ const isAlarmIn = Effect.fn(function* (
     return false;
   }
   const count = Option.getOrElse(
-    Option.flatMap(lineOf(lines, "REPEAT"), ({ value }) => Num.parse(value)),
+    Option.flatMap(lineOf(lines, "REPEAT"), ({ value }) => Number.parse(value)),
     () => 0,
   );
   const pause = Option.getOrElse(
     Option.flatMap(lineOf(lines, "DURATION"), ({ value }) => durationIn(value)),
     () => 0,
   );
-  const later = Arr.makeBy(
-    pause > 0 ? Num.clamp(Math.floor(count), { minimum: 0, maximum: maxRepeat }) + 1 : 1,
+  const later = Array.makeBy(
+    pause > 0 ? Number.clamp(Math.floor(count), { minimum: 0, maximum: maxRepeat }) + 1 : 1,
     (index) => index * pause,
   );
   const { value } = trigger.value;
   const absolute = instantIn(value);
   if (Option.isSome(absolute)) {
-    return Arr.some(later, (millis) =>
+    return Array.some(later, (millis) =>
       isIn(span)(DateTime.add(absolute.value, { milliseconds: millis })),
     );
   }
@@ -315,7 +320,7 @@ const isAlarmIn = Effect.fn(function* (
     return false;
   }
   const isAtEnd = Option.exists(ContentLine.getParameter(trigger.value, "RELATED"), (related) =>
-    Arr.some(related, (name) => Str.toUpperCase(name) === "END"),
+    Array.some(related, (name) => String.toUpperCase(name) === "END"),
   );
   return yield* Effect.map(
     Effect.findFirst(later, (millis) => {
@@ -380,7 +385,7 @@ const rangeTest = (
       );
 
 const propTest = (filter: DavXml.PropFilter): Result.Result<SubjectTest, Problem> => {
-  const name = Str.toUpperCase(filter.name);
+  const name = String.toUpperCase(filter.name);
   const { isNotDefined, textMatch, paramFilters = [] } = filter;
   return Result.map(
     Result.all({
@@ -388,27 +393,27 @@ const propTest = (filter: DavXml.PropFilter): Result.Result<SubjectTest, Problem
         textMatch === undefined
           ? Result.succeed((): boolean => true)
           : textTest(textMatch, calendarCollation),
-      params: Result.all(Arr.map(paramFilters, (each) => paramTest(each, calendarCollation))),
+      params: Result.all(Array.map(paramFilters, (each) => paramTest(each, calendarCollation))),
       inRange: rangeTest(
         (span) =>
           (object, { timed }) =>
             Option.match(timed, {
               onNone: () => Effect.succeed(false),
               onSome: (component) =>
-                Effect.map(instantsOf(object, component, name), Arr.some(isIn(span))),
+                Effect.map(instantsOf(object, component, name), Array.some(isIn(span))),
             }),
         filter.timeRange,
       ),
     }),
     ({ isText, params, inRange }): SubjectTest =>
       (object, subject) => {
-        const lines = Arr.filter(subject.lines.properties, (line) => line.name === name);
+        const lines = Array.filter(subject.lines.properties, (line) => line.name === name);
         if (isNotDefined === true) {
-          return Effect.succeed(Arr.isReadonlyArrayEmpty(lines));
+          return Effect.succeed(Array.isReadonlyArrayEmpty(lines));
         }
-        return Arr.some(
+        return Array.some(
           lines,
-          (line) => isText(textOf(line)) && Arr.every(params, (isMatch) => isMatch(line)),
+          (line) => isText(textOf(line)) && Array.every(params, (isMatch) => isMatch(line)),
         )
           ? inRange(object, subject)
           : Effect.succeed(false);
@@ -424,8 +429,8 @@ const conditionsOf = (filter: DavXml.CompFilter): Result.Result<SubjectTest, Pro
         (span) => (object, subject) => isSubjectIn(object, subject, span),
         filter.timeRange,
       ),
-      props: Result.all(Arr.map(filter.propFilters ?? [], propTest)),
-      comps: Result.all(Arr.map(filter.compFilters ?? [], childTest)),
+      props: Result.all(Array.map(filter.propFilters ?? [], propTest)),
+      comps: Result.all(Array.map(filter.compFilters ?? [], childTest)),
     }),
     // The time comes last, because it takes the longest.
     ({ inRange, props, comps }) => every([...props, ...comps, inRange]),
@@ -436,7 +441,7 @@ const childTest = (filter: DavXml.CompFilter): Result.Result<SubjectTest, Proble
   Result.map(conditionsOf(filter), (isMatch) => (object, parent) => {
     const children = childrenOf(object, parent, filter.name);
     return filter.isNotDefined === true
-      ? Effect.succeed(Arr.isReadonlyArrayEmpty(children))
+      ? Effect.succeed(Array.isReadonlyArrayEmpty(children))
       : Effect.map(
           Effect.findFirst(children, (child) => isMatch(object, child)),
           Option.isSome,
@@ -447,7 +452,7 @@ const childTest = (filter: DavXml.CompFilter): Result.Result<SubjectTest, Proble
 export const calendarFilter = (
   filter: DavXml.CompFilter,
 ): Result.Result<(object: CalendarObject) => Effect.Effect<boolean, Failure>, Problem> =>
-  Str.toUpperCase(filter.name) !== "VCALENDAR" || filter.timeRange !== undefined
+  String.toUpperCase(filter.name) !== "VCALENDAR" || filter.timeRange !== undefined
     ? Result.fail("valid-filter")
     : Result.map(
         conditionsOf(filter),
@@ -472,7 +477,7 @@ export const hasTooMany = (object: CalendarObject, span: Span) =>
   );
 
 const toUtc = (object: CalendarObject, value: Start) =>
-  P.isTagged(value, "Zoned")
+  Predicate.isTagged(value, "Zoned")
     ? Effect.map(TimeZone.toUtc(value, readOptions(object)), Value.fromDateTime).pipe(
         TimeZone.withCalendar(object.calendar),
       )
@@ -498,7 +503,7 @@ const withoutId = ({ recurid: _recurid, ...component }: Scheduled.Scheduled) => 
 export const expand = Effect.fn(function* (object: CalendarObject, span: Span) {
   const { calendar } = object;
   const components = Scheduled.componentsOf(calendar);
-  const recurs = Arr.some(components, isRecurring);
+  const recurs = Array.some(components, isRecurring);
   const occurrences = yield* Stream.runCollect(occurrencesOf(object, span));
   const instances = yield* Effect.forEach(
     occurrences,
@@ -507,17 +512,19 @@ export const expand = Effect.fn(function* (object: CalendarObject, span: Span) {
       const instance = yield* Scheduled.instanceOf({
         ...occurrence,
         recurrenceId: yield* toUtc(object, occurrence.recurrenceId),
-        start: P.isTagged(start, "Zoned") ? Value.fromDateTime(startsAt) : start,
-        end: P.isTagged(end, "Zoned") ? Value.fromDateTime(endsAt) : end,
+        start: Predicate.isTagged(start, "Zoned") ? Value.fromDateTime(startsAt) : start,
+        end: Predicate.isTagged(end, "Zoned") ? Value.fromDateTime(endsAt) : end,
       });
+
       const timed = DateTime.Equivalence(startsAt, endsAt) ? withoutEnd(instance) : instance;
       return recurs ? timed : withoutId(timed);
     }),
     { concurrency: 1 },
   );
+
   const { timezones: _timezones, ...others } = Scheduled.withComponents(calendar, [
     ...instances,
-    ...Arr.filter(components, (component) => !hasStart(component)),
+    ...Array.filter(components, (component) => !hasStart(component)),
   ]);
   return others;
 });
@@ -528,7 +535,7 @@ export const expand = Effect.fn(function* (object: CalendarObject, span: Span) {
  */
 export const limitInstances = Effect.fn(function* (object: CalendarObject, span: Span) {
   const components = Scheduled.componentsOf(object.calendar);
-  const own = Arr.filter(components, ({ recurid }) => recurid === undefined);
+  const own = Array.filter(components, ({ recurid }) => recurid === undefined);
   const unchanged = { ...object, calendar: Scheduled.withComponents(object.calendar, own) };
   const kept = yield* Effect.filter(
     components,
@@ -536,8 +543,9 @@ export const limitInstances = Effect.fn(function* (object: CalendarObject, span:
       if (component.recurid === undefined || (yield* happens(object, component, span))) {
         return true;
       }
-      const isAll = Arr.isReadonlyArrayNonEmpty(Scheduled.rangeOf(component));
+      const isAll = Array.isReadonlyArrayNonEmpty(Scheduled.rangeOf(component));
       const [id] = yield* instantsOf(object, component, "RECURRENCE-ID");
+
       return (
         isAll ||
         id === undefined ||
@@ -553,13 +561,14 @@ export const limitInstances = Effect.fn(function* (object: CalendarObject, span:
     }),
     { concurrency: 1 },
   );
+
   return Scheduled.withComponents(object.calendar, kept);
 });
 
 /** The zone that the text of a calendar with one `VTIMEZONE` defines. */
 export const zoneIn = (text: string): Option.Option<TimeZone.TimeZone> =>
   Option.flatMap(Result.getSuccess(Parser.parseResult(text)), ({ timezones = [] }) =>
-    Option.flatMap(Arr.head(timezones), (definition) =>
+    Option.flatMap(Array.head(timezones), (definition) =>
       Result.getSuccess(TimeZone.fromVTimezone(definition)),
     ),
   );
@@ -573,19 +582,19 @@ type Lines = ReadonlyArray<ContentLine.ContentLine>;
 const cardCollation = "i;unicode-casemap";
 
 const combine = <A>(tests: ReadonlyArray<Test<A>>, how: "anyof" | "allof" = "anyof"): Test<A> =>
-  Arr.isReadonlyArrayEmpty(tests)
+  Array.isReadonlyArrayEmpty(tests)
     ? () => true
     : (value) =>
         how === "allof"
-          ? Arr.every(tests, (test) => test(value))
-          : Arr.some(tests, (test) => test(value));
+          ? Array.every(tests, (test) => test(value))
+          : Array.some(tests, (test) => test(value));
 
 const cardPropTest = (filter: DavXml.CardPropFilter): Result.Result<Test<Lines>, Problem> => {
-  const [property, group] = Arr.reverse(Str.split(Str.toUpperCase(filter.name), "."));
+  const [property, group] = Array.reverse(String.split(String.toUpperCase(filter.name), "."));
   const { isNotDefined, test, textMatches = [], paramFilters = [] } = filter;
   return Result.map(
     Result.all([
-      ...Arr.map(textMatches, (match) =>
+      ...Array.map(textMatches, (match) =>
         Result.map(
           textTest(match, cardCollation),
           (isMatch): Test<ContentLine.ContentLine> =>
@@ -593,18 +602,20 @@ const cardPropTest = (filter: DavXml.CardPropFilter): Result.Result<Test<Lines>,
               isMatch(textOf(line)),
         ),
       ),
-      ...Arr.map(paramFilters, (each) => paramTest(each, cardCollation)),
+      ...Array.map(paramFilters, (each) => paramTest(each, cardCollation)),
     ]),
     (conditions) => {
       const isMatch = combine(conditions, test);
       return (card) => {
-        const lines = Arr.filter(
+        const lines = Array.filter(
           card,
           (line) =>
             line.name === property &&
-            (group === undefined || Str.toUpperCase(line.group ?? "") === group),
+            (group === undefined || String.toUpperCase(line.group ?? "") === group),
         );
-        return isNotDefined === true ? Arr.isReadonlyArrayEmpty(lines) : Arr.some(lines, isMatch);
+        return isNotDefined === true
+          ? Array.isReadonlyArrayEmpty(lines)
+          : Array.some(lines, isMatch);
       };
     },
   );
@@ -615,12 +626,12 @@ export const cardFilter = (
   filters: ReadonlyArray<DavXml.CardPropFilter>,
   test?: "anyof" | "allof",
 ): Result.Result<Test<string>, Problem> =>
-  Result.map(Result.all(Arr.map(filters, cardPropTest)), (tests) => {
+  Result.map(Result.all(Array.map(filters, cardPropTest)), (tests) => {
     const isMatch = combine(tests, test);
     return (text) =>
       isMatch(
-        Arr.getSomes(
-          Arr.map(ContentLine.unfold(text), (line) =>
+        Array.getSomes(
+          Array.map(ContentLine.unfold(text), (line) =>
             Result.getSuccess(ContentLine.parse(line.text)),
           ),
         ),

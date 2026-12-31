@@ -6,17 +6,17 @@
  * @since 0.16.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Data from "effect/Data";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
-import * as Num from "effect/Number";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import { encode, type EncodeError } from "./Encoder.ts";
 import * as Objects from "./internal/scheduled.ts";
@@ -81,7 +81,7 @@ const forgetAnswerTimes = (component: Objects.Scheduled): Objects.Scheduled =>
     ? component
     : Objects.withAttendees(
         component,
-        Arr.map(component.attendee, (attendee) =>
+        Array.map(component.attendee, (attendee) =>
           Objects.withParameter(attendee, answeredAt, Option.none()),
         ),
       );
@@ -103,15 +103,16 @@ const messageOf = Effect.fn(function* (
   components: ReadonlyArray<Objects.Scheduled>,
 ) {
   const dtstamp = yield* nowStamp;
+
   const message: Model.VCalendar = {
     ...Objects.withComponents(
       {
         component: "VCALENDAR",
         version: "2.0",
         prodid: calendar.prodid,
-        ...R.getSomes({ timezones: Option.fromUndefinedOr(calendar.timezones) }),
+        ...Record.getSomes({ timezones: Option.fromUndefinedOr(calendar.timezones) }),
       },
-      Arr.map(components, (component) => ({ ...withoutPrivate(component), dtstamp })),
+      Array.map(components, (component) => ({ ...withoutPrivate(component), dtstamp })),
     ),
     method: { value: method },
   };
@@ -119,12 +120,12 @@ const messageOf = Effect.fn(function* (
 });
 
 const needOrganizer = (components: ReadonlyArray<Objects.Scheduled>) =>
-  Arr.every(components, ({ organizer }) => organizer !== undefined)
+  Array.every(components, ({ organizer }) => organizer !== undefined)
     ? Effect.void
     : fail("The object has no ORGANIZER, so nobody can schedule it");
 
 const isInvited = ({ attendee }: Objects.Scheduled): boolean =>
-  Arr.isReadonlyArrayNonEmpty(attendee ?? []);
+  Array.isReadonlyArrayNonEmpty(attendee ?? []);
 
 /**
  * An invitation, or a change to one, for the attendees (`REQUEST`): the whole
@@ -149,7 +150,8 @@ export const request = Effect.fn("Itip.request")(function* (
 ): Effect.fn.Return<Model.VCalendar, Failure> {
   const components = yield* Objects.objectOf(calendar);
   yield* needOrganizer(components);
-  return Arr.some(components, isInvited)
+
+  return Array.some(components, isInvited)
     ? yield* messageOf("REQUEST", calendar, components)
     : yield* fail("The object has no ATTENDEE to invite");
 });
@@ -168,7 +170,7 @@ export const publish = Effect.fn("Itip.publish")(function* (
   return yield* messageOf(
     "PUBLISH",
     calendar,
-    Arr.map(components, (component): Objects.Scheduled => {
+    Array.map(components, (component): Objects.Scheduled => {
       const { attendee: _attendee, ...others } = component;
       return others;
     }),
@@ -190,6 +192,7 @@ export const add = Effect.fn("Itip.add")(function* (
 ): Effect.fn.Return<Model.VCalendar, Failure> {
   const components = yield* Objects.objectOf(added);
   yield* needOrganizer(components);
+
   return components.length === 1 && components[0].recurid === undefined
     ? yield* messageOf("ADD", added, components)
     : yield* fail("ADD has one component, without a RECURRENCE-ID");
@@ -198,7 +201,7 @@ export const add = Effect.fn("Itip.add")(function* (
 /** A component with only what says which one it is. */
 const reference = (component: Objects.Scheduled): Objects.Scheduled => {
   const shared = {
-    ...R.getSomes({
+    ...Record.getSomes({
       uid: Option.fromUndefinedOr(component.uid),
       organizer: Option.fromUndefinedOr(component.organizer),
       recurid: Option.fromUndefinedOr(component.recurid),
@@ -219,6 +222,7 @@ const chosen = Effect.fn(function* (calendar: Model.VCalendar, recurrenceId?: St
     return { own, targets: own };
   }
   const target = yield* Objects.occurrenceAt(calendar, own, recurrenceId);
+
   return Option.isSome(target)
     ? { own, targets: [target.value] }
     : yield* fail("The object has no occurrence with that RECURRENCE-ID");
@@ -232,15 +236,15 @@ const replace = (
 ): Model.VCalendar =>
   Objects.withComponents(
     calendar,
-    Arr.map(
+    Array.map(
       [
-        ...Arr.map(own, (each) =>
+        ...Array.map(own, (each) =>
           Option.getOrElse(
-            Arr.findFirst(changed, ({ key }) => key === each.key),
+            Array.findFirst(changed, ({ key }) => key === each.key),
             () => each,
           ),
         ),
-        ...Arr.filter(changed, ({ key }) => !Arr.some(own, (each) => each.key === key)),
+        ...Array.filter(changed, ({ key }) => !Array.some(own, (each) => each.key === key)),
       ],
       ({ component }) => component,
     ),
@@ -267,28 +271,29 @@ export const cancel = Effect.fn("Itip.cancel")(function* (
   { recurrenceId }: About = {},
 ): Effect.fn.Return<Sent, Failure> {
   const { own, targets } = yield* chosen(calendar, recurrenceId);
-  const highest = Arr.reduce(
-    Arr.map(own, ({ component }) => component.sequence?.value ?? 0),
+  const highest = Array.reduce(
+    Array.map(own, ({ component }) => component.sequence?.value ?? 0),
     0,
-    Num.max,
+    Number.max,
   );
   const revision = { sequence: { value: highest + 1 }, status: { value: "CANCELLED" as const } };
   const dtstamp = yield* nowStamp;
-  const whole = Arr.filter(targets, ({ key }) => key === Objects.wholeObject);
+  const whole = Array.filter(targets, ({ key }) => key === Objects.wholeObject);
   const message = yield* messageOf(
     "CANCEL",
     calendar,
-    Arr.map(Arr.isReadonlyArrayNonEmpty(whole) ? whole : targets, ({ component }) => ({
+    Array.map(Array.isReadonlyArrayNonEmpty(whole) ? whole : targets, ({ component }) => ({
       ...Objects.withAttendees(reference(component), component.attendee ?? []),
       ...revision,
     })),
   );
+
   return {
     message,
     calendar: replace(
       calendar,
       own,
-      Arr.map(targets, ({ key, component }) => ({
+      Array.map(targets, ({ key, component }) => ({
         key,
         component: { ...component, ...revision, dtstamp },
       })),
@@ -335,8 +340,8 @@ export const reply = Effect.fn("Itip.reply")(function* (
     return yield* fail("DELEGATED needs a delegateTo, and no other answer has one");
   }
   const { own, targets } = yield* chosen(calendar, recurrenceId);
-  const answered = Arr.getSomes(
-    Arr.map(targets, ({ key, component }) =>
+  const answered = Array.getSomes(
+    Array.map(targets, ({ key, component }) =>
       Option.map(
         Objects.changeAttendee(component, attendee, (them) =>
           Objects.withParameter(
@@ -353,23 +358,26 @@ export const reply = Effect.fn("Itip.reply")(function* (
       ),
     ),
   );
-  if (Arr.isReadonlyArrayEmpty(answered)) {
+  if (Array.isReadonlyArrayEmpty(answered)) {
     return yield* fail(`${attendee} is not an ATTENDEE`);
   }
   const message = yield* messageOf(
     "REPLY",
     calendar,
-    Arr.map(answered, ({ component }) => ({
+    Array.map(answered, ({ component }) => ({
       ...Objects.withAttendees(
         reference(component),
-        Arr.filter(component.attendee ?? [], ({ value }) => Objects.isSameAddress(value, attendee)),
+        Array.filter(component.attendee ?? [], ({ value }) =>
+          Objects.isSameAddress(value, attendee),
+        ),
       ),
-      ...R.getSomes({
+      ...Record.getSomes({
         comment: Option.map(Option.fromUndefinedOr(comment), (value) => [{ value }]),
       }),
       rstatus: [{ value: "2.0;Success" }],
     })),
   );
+
   return {
     message,
     // The organizer's METHOD is for the invitation, not for the attendee's own copy.
@@ -395,10 +403,12 @@ const about = Effect.fn(function* (
   { attendee, comment, recurrenceId }: AttendeeOptions,
 ) {
   const { targets } = yield* chosen(calendar, recurrenceId);
-  const them = Arr.head(
-    Arr.flatMap(targets, ({ component }) =>
-      Arr.map(
-        Arr.filter(component.attendee ?? [], ({ value }) => Objects.isSameAddress(value, attendee)),
+  const them = Array.head(
+    Array.flatMap(targets, ({ component }) =>
+      Array.map(
+        Array.filter(component.attendee ?? [], ({ value }) =>
+          Objects.isSameAddress(value, attendee),
+        ),
         (found) => ({ component, found }),
       ),
     ),
@@ -410,7 +420,7 @@ const about = Effect.fn(function* (
   return yield* messageOf(method, calendar, [
     {
       ...Objects.withAttendees(reference(component), [found]),
-      ...R.getSomes({
+      ...Record.getSomes({
         comment: Option.map(Option.fromUndefinedOr(comment), (value) => [{ value }]),
       }),
     },
@@ -520,7 +530,7 @@ const keepOwn = (
   }
   const own = previous.value;
   const mine = Option.filter(
-    Arr.findFirst(own.attendee ?? [], ({ value }) => Objects.isSameAddress(value, user)),
+    Array.findFirst(own.attendee ?? [], ({ value }) => Objects.isSameAddress(value, user)),
     // A new revision asks again; another edit of the same one does not.
     (me) =>
       (own.sequence?.value ?? 0) === (incoming.sequence?.value ?? 0) &&
@@ -529,7 +539,7 @@ const keepOwn = (
   const answered = Option.getOrElse(
     Option.flatMap(mine, (me) =>
       Objects.changeAttendee(received, user, (them) =>
-        Arr.reduce(["PARTSTAT", "DELEGATED-TO"], them, (attendee, name) =>
+        Array.reduce(["PARTSTAT", "DELEGATED-TO"], them, (attendee, name) =>
           Objects.withParameter(attendee, name, Objects.parameterOf(me, name)),
         ),
       ),
@@ -542,16 +552,16 @@ const keepOwn = (
 };
 
 const wholeOf = (own: ReadonlyArray<Objects.Keyed>) =>
-  Arr.findFirst(own, ({ key }) => key === Objects.wholeObject);
+  Array.findFirst(own, ({ key }) => key === Objects.wholeObject);
 
 const addTimezones = (calendar: Model.VCalendar, message: Model.VCalendar): Model.VCalendar => {
   const received = message.timezones ?? [];
-  const kept = Arr.filter(
+  const kept = Array.filter(
     calendar.timezones ?? [],
-    ({ tzid }) => !Arr.some(received, (zone) => zone.tzid?.value === tzid?.value),
+    ({ tzid }) => !Array.some(received, (zone) => zone.tzid?.value === tzid?.value),
   );
   const timezones = [...received, ...kept];
-  return { ...calendar, ...(Arr.isArrayNonEmpty(timezones) && { timezones }) };
+  return { ...calendar, ...(Array.isArrayNonEmpty(timezones) && { timezones }) };
 };
 
 /** An invitation or a published object: the later revision of each component. */
@@ -562,9 +572,9 @@ const applyRequest = (
   { stored, user }: ApplyOptions,
 ): Outcome => {
   const whole = wholeOf(received);
-  const accepted = Arr.filter(received, ({ key, component }) =>
+  const accepted = Array.filter(received, ({ key, component }) =>
     Option.match(
-      Arr.findFirst(own, (each) => each.key === key),
+      Array.findFirst(own, (each) => each.key === key),
       {
         onNone: () =>
           // One that a later revision of the whole object no longer has.
@@ -573,18 +583,18 @@ const applyRequest = (
       },
     ),
   );
-  if (Arr.isReadonlyArrayEmpty(accepted)) {
+  if (Array.isReadonlyArrayEmpty(accepted)) {
     return Outcome.Outdated();
   }
   // The whole object names every occurrence that is different from it.
   const isReplaced = Option.exists(whole, ({ key }) =>
-    Arr.some(accepted, (each) => each.key === key),
+    Array.some(accepted, (each) => each.key === key),
   );
-  const kept = Arr.filter(
+  const kept = Array.filter(
     own,
     ({ key, component }) =>
       !isReplaced ||
-      Arr.some(received, (each) => each.key === key) ||
+      Array.some(received, (each) => each.key === key) ||
       Option.exists(whole, (each) => Objects.isNewer(component, each.component)),
   );
   const { method: _method, ...base } = stored ?? Objects.withComponents(message, []);
@@ -592,13 +602,13 @@ const applyRequest = (
     calendar: replace(
       addTimezones(base, message),
       kept,
-      Arr.map(accepted, ({ key, component }) => ({
+      Array.map(accepted, ({ key, component }) => ({
         key,
         component: keepOwn(
           component,
           Option.map(
             Option.orElse(
-              Arr.findFirst(own, (each) => each.key === key),
+              Array.findFirst(own, (each) => each.key === key),
               () => wholeOf(own),
             ),
             (each) => each.component,
@@ -629,14 +639,14 @@ const applyCancel = Effect.fn(function* (
   const whole = wholeOf(received);
   if (Option.isSome(whole)) {
     const { component: by } = whole.value;
-    const changed = Arr.filter(own, ({ component }) => Objects.isNewer(by, component));
-    return Arr.isReadonlyArrayEmpty(changed)
+    const changed = Array.filter(own, ({ component }) => Objects.isNewer(by, component));
+    return Array.isReadonlyArrayEmpty(changed)
       ? Outcome.Outdated()
       : Outcome.Updated({
           calendar: replace(
             stored,
             own,
-            Arr.map(changed, (each) => cancelled(each, by)),
+            Array.map(changed, (each) => cancelled(each, by)),
           ),
         });
   }
@@ -649,21 +659,22 @@ const applyCancel = Effect.fn(function* (
       })),
     { concurrency: 1 },
   );
-  const targets = Arr.getSomes(
-    Arr.map(found, ({ target, component }) =>
+
+  const targets = Array.getSomes(
+    Array.map(found, ({ target, component }) =>
       Option.map(target, (each) => ({ each, by: component })),
     ),
   );
-  const changed = Arr.filter(targets, ({ each, by }) => Objects.isNewer(by, each.component));
-  return Arr.isReadonlyArrayNonEmpty(changed)
+  const changed = Array.filter(targets, ({ each, by }) => Objects.isNewer(by, each.component));
+  return Array.isReadonlyArrayNonEmpty(changed)
     ? Outcome.Updated({
         calendar: replace(
           stored,
           own,
-          Arr.map(changed, ({ each, by }) => cancelled(each, by)),
+          Array.map(changed, ({ each, by }) => cancelled(each, by)),
         ),
       })
-    : Arr.isReadonlyArrayNonEmpty(targets)
+    : Array.isReadonlyArrayNonEmpty(targets)
       ? Outcome.Outdated()
       : Outcome.Unknown();
 });
@@ -679,21 +690,22 @@ const applyAnswer = Effect.fn(function* (
   const partstat = Option.flatMap(Option.fromUndefinedOr(them), (attendee) =>
     Objects.parameterOf(attendee, "PARTSTAT"),
   );
-  if (them === undefined || Option.isNone(partstat) || Arr.isReadonlyArrayNonEmpty(others)) {
+  if (them === undefined || Option.isNone(partstat) || Array.isReadonlyArrayNonEmpty(others)) {
     return yield* fail("A REPLY has one ATTENDEE, with a PARTSTAT");
   }
   const target = yield* Objects.targetOf(message, stored, own, answer);
+
   if (Option.isNone(target)) {
     return Result.fail<Outcome>(Outcome.Unknown());
   }
   const { key, component } = target.value;
-  const known = Arr.findFirst(component.attendee ?? [], ({ value }) =>
+  const known = Array.findFirst(component.attendee ?? [], ({ value }) =>
     Objects.isSameAddress(value, them.value),
   );
   if (Option.isNone(known)) {
     return Result.fail<Outcome>(Outcome.Uninvited({ attendee: them.value }));
   }
-  const at = Str.toUpperCase(answer.dtstamp?.value ?? "");
+  const at = String.toUpperCase(answer.dtstamp?.value ?? "");
   const isLate =
     (answer.sequence?.value ?? 0) < (component.sequence?.value ?? 0) ||
     Option.exists(Objects.parameterOf(known.value, answeredAt), (last) => at <= last);
@@ -708,7 +720,7 @@ const applyAnswer = Effect.fn(function* (
         Objects.parameterOf(them, "DELEGATED-TO"),
       ),
       answeredAt,
-      Option.liftPredicate(at, Str.isNonEmpty),
+      Option.liftPredicate(at, String.isNonEmpty),
     ),
   );
   return Result.succeed<Objects.Keyed>({
@@ -728,10 +740,11 @@ const applyReply = Effect.fn(function* (
     ({ component }) => applyAnswer(message, component, own, stored),
     { concurrency: 1 },
   );
-  const [changed, refused] = Arr.partition(answers, (answer) => answer);
-  return Arr.isReadonlyArrayNonEmpty(changed)
+
+  const [changed, refused] = Array.partition(answers, (answer) => answer);
+  return Array.isReadonlyArrayNonEmpty(changed)
     ? Outcome.Updated({ calendar: replace(stored, own, changed) })
-    : Option.getOrElse(Arr.head(refused), () => Outcome.Unknown());
+    : Option.getOrElse(Array.head(refused), () => Outcome.Unknown());
 });
 
 /** Checks that the organizer is the one of the stored object, and sent the message. */
@@ -741,7 +754,7 @@ const checkOrganizer = (
   { sender }: ApplyOptions,
 ) =>
   Effect.gen(function* () {
-    const organizers = Arr.map(
+    const organizers = Array.map(
       [...received, ...own],
       ({ component }) => component.organizer?.value,
     );
@@ -750,11 +763,15 @@ const checkOrganizer = (
       return yield* fail("The message has no ORGANIZER");
     }
     if (
-      !Arr.every(organizers, (each) => each !== undefined && Objects.isSameAddress(each, organizer))
+      !Array.every(
+        organizers,
+        (each) => each !== undefined && Objects.isSameAddress(each, organizer),
+      )
     ) {
       return yield* fail("The message is not from the ORGANIZER of the object");
     }
-    return P.isString(sender) && !Objects.isSameAddress(sender, organizer)
+
+    return Predicate.isString(sender) && !Objects.isSameAddress(sender, organizer)
       ? yield* fail(`The message is from ${sender}, not from its ORGANIZER ${organizer}`)
       : yield* Effect.void;
   });
@@ -766,7 +783,7 @@ const checkAttendee = (
   { sender, user }: ApplyOptions,
 ) =>
   Effect.gen(function* () {
-    const isMine = Arr.every(
+    const isMine = Array.every(
       own,
       ({ component }) =>
         component.organizer !== undefined && Objects.isSameAddress(component.organizer.value, user),
@@ -774,10 +791,11 @@ const checkAttendee = (
     if (!isMine) {
       return yield* fail(`${user} is not the ORGANIZER, who alone gets answers`);
     }
+
     const isTheirs =
-      !P.isString(sender) ||
-      Arr.every(received, ({ component }) =>
-        Arr.some(component.attendee ?? [], ({ value }) => Objects.isSameAddress(value, sender)),
+      !Predicate.isString(sender) ||
+      Array.every(received, ({ component }) =>
+        Array.some(component.attendee ?? [], ({ value }) => Objects.isSameAddress(value, sender)),
       );
     return isTheirs
       ? yield* Effect.void
@@ -822,12 +840,12 @@ export const apply = Effect.fn("Itip.apply")(function* (
   options: ApplyOptions,
 ): Effect.fn.Return<Outcome, Failure> {
   const { stored } = options;
-  const method: string = Str.toUpperCase(message.method?.value ?? "");
+  const method: string = String.toUpperCase(message.method?.value ?? "");
   const components = yield* Objects.objectOf(message);
   const received = yield* Objects.keyed(message, components);
   const mine = stored === undefined ? [] : yield* Objects.objectOf(stored);
   const [{ component: kind, uid }] = components;
-  if (Arr.some(mine, (each) => each.uid?.value !== uid?.value || each.component !== kind)) {
+  if (Array.some(mine, (each) => each.uid?.value !== uid?.value || each.component !== kind)) {
     return yield* fail("The message is about another object than the stored one");
   }
   const own = stored === undefined ? [] : yield* Objects.keyed(stored, mine);
@@ -874,11 +892,12 @@ export const toMime = Effect.fn("Itip.toMime")(function* (
   message: Model.VCalendar,
 ): Effect.fn.Return<MimePart, Objects.ItipError | EncodeError> {
   const [{ component }] = yield* Objects.objectOf(message);
+
   const method = message.method?.value ?? "";
   // It goes into a header, where a line break would start another.
   return /^[A-Za-z]+$/.test(method)
     ? {
-        contentType: `text/calendar; charset=utf-8; method=${Str.toUpperCase(method)}; component=${component}`,
+        contentType: `text/calendar; charset=utf-8; method=${String.toUpperCase(method)}; component=${component}`,
         body: yield* encode(message),
       }
     : yield* fail("The calendar has no METHOD, so it is not a message");

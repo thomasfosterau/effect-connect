@@ -4,7 +4,7 @@
  */
 
 import * as Context from "effect/Context";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -161,10 +161,10 @@ const collect = (
   DavSync.sync(collection, state, options).pipe(
     Stream.runCollect,
     Effect.map((batches) => ({
-      changed: Arr.flatMap(batches, (batch) => batch.changed),
-      deleted: Arr.flatMap(batches, (batch) => batch.deleted),
-      failed: Arr.flatMap(batches, (batch) => batch.failed),
-      isExpired: Arr.some(batches, (batch) => batch.hasExpiredToken),
+      changed: Array.flatMap(batches, (batch) => batch.changed),
+      deleted: Array.flatMap(batches, (batch) => batch.deleted),
+      failed: Array.flatMap(batches, (batch) => batch.failed),
+      isExpired: Array.some(batches, (batch) => batch.hasExpiredToken),
       state: batches.at(-1)?.state ?? state,
     })),
   );
@@ -174,17 +174,17 @@ const proppatch = (instructions: string) =>
 
 const statuses = async (body: string) => {
   const { responses } = await runTest(DavXml.parseMultistatus(body));
-  return Arr.map(responses, ({ href, status, propstats }) => ({
+  return Array.map(responses, ({ href, status, propstats }) => ({
     href,
     ...(status !== undefined && { status }),
-    props: Arr.flatMap(propstats, (propstat) =>
-      Arr.map(propstat.props, ({ name }) => `${name.local} ${propstat.status}`),
+    props: Array.flatMap(propstats, (propstat) =>
+      Array.map(propstat.props, ({ name }) => `${name.local} ${propstat.status}`),
     ),
   }));
 };
 
 const conditionsIn = async ({ body }: { readonly body: string }) =>
-  Arr.map(await runTest(DavXml.parseError(body)), ({ name }) => name.local);
+  Array.map(await runTest(DavXml.parseError(body)), ({ name }) => name.local);
 
 const mkcol = (type: string) =>
   `<D:mkcol xmlns:D="DAV:" xmlns:R="urn:ietf:params:xml:ns:carddav"><D:set><D:prop><D:resourcetype><D:collection/>${type}</D:resourcetype></D:prop></D:set></D:mkcol>`;
@@ -207,7 +207,7 @@ const startWithRival = async (rival: string) => {
             server.storage.write(
               id,
               { name: "one.ics", uid: "one", text: rival, size: rival.length },
-              Option.map(Arr.head(objects), ({ version }) => version),
+              Option.map(Array.head(objects), ({ version }) => version),
             ),
           );
         }),
@@ -232,7 +232,7 @@ describe("finding the account", () => {
   it("lists what is in each resource, from the root down", async () => {
     const { send } = await startWithBoth();
     const members = async (path: string) =>
-      Arr.map(
+      Array.map(
         await statuses((await send("PROPFIND", path, { depth: "1" })).body),
         ({ href }) => href,
       );
@@ -272,6 +272,7 @@ describe("collections", () => {
         yield* CalDav.updateCalendar(work, { description: "Both", displayName: "Work" });
         const calendars = yield* CalDav.listCalendars(`${home}calendars/`);
         yield* (yield* WebDav.WebDav).delete(work);
+
         return { listed: calendars, after: yield* CalDav.listCalendars(`${home}calendars/`) };
       }),
     );
@@ -420,7 +421,7 @@ describe("objects", () => {
         expect(again._tag).toBe("DavPreconditionFailed");
 
         const { objects, failed } = yield* CalDav.getObjects(work, [url, `${work}none.ics`]);
-        expect(Arr.map(objects, (object) => object.etag)).toEqual([updated.etag]);
+        expect(Array.map(objects, (object) => object.etag)).toEqual([updated.etag]);
         expect(failed).toMatchObject([{ url: `${work}none.ics`, status: 404 }]);
       }),
     );
@@ -438,7 +439,7 @@ describe("objects", () => {
         return yield* CardDav.getCards(book, [url]);
       }),
     );
-    expect(Arr.map(found.cards, ({ card }) => card.fn[0].value)).toEqual(["Zoë"]);
+    expect(Array.map(found.cards, ({ card }) => card.fn[0].value)).toEqual(["Zoë"]);
   });
 
   it("gives an object, or says that the program has it already", async () => {
@@ -567,14 +568,14 @@ describe("sync", () => {
         const one = yield* CalDav.createObject(work, holding(event("one")));
         const two = yield* CalDav.createObject(work, holding(event("two")));
         const first = yield* collect(work, DavSync.empty);
-        expect(Arr.map(first.changed, ({ url }) => url)).toEqual([one.url, two.url]);
+        expect(Array.map(first.changed, ({ url }) => url)).toEqual([one.url, two.url]);
         expect((yield* collect(work, first.state)).changed).toEqual([]);
 
         const calendar = holding(event("one", { summary: { value: "changed" } }));
         yield* CalDav.updateObject({ url: one.url, etag: one.etag ?? "", calendar });
         yield* (yield* WebDav.WebDav).delete(two.url);
         const second = yield* collect(work, first.state);
-        expect(Arr.map(second.changed, ({ data }) => data)).toEqual([
+        expect(Array.map(second.changed, ({ data }) => data)).toEqual([
           expect.stringContaining("SUMMARY:changed"),
         ]);
         expect(second).toMatchObject({ deleted: [two.url], failed: [], isExpired: false });
@@ -624,11 +625,12 @@ describe("sync", () => {
             }),
           );
         const first = yield* page("");
+
         return [first, yield* page(first.syncToken ?? "")];
       }),
     );
-    const found = Arr.map(parts, ({ responses }) =>
-      Arr.map(responses, ({ url, status = 200 }) => [url, status]),
+    const found = Array.map(parts, ({ responses }) =>
+      Array.map(responses, ({ url, status = 200 }) => [url, status]),
     );
     expect(found).toEqual([
       [
@@ -722,6 +724,7 @@ describe("other requests", () => {
           );
         const inUtc = yield* find("10");
         yield* CalDav.updateCalendar(work, { timezone: zone("Two", "+0200") });
+
         return [inUtc, yield* find("10"), yield* find("08"), yield* find("05", zone("X", "+0500"))];
       }),
     );
@@ -743,7 +746,7 @@ describe("other requests", () => {
     const { objects } = await run(
       CalDav.queryObjects(work, { filter: { name: "VEVENT", timeRange: span }, expand: span }),
     );
-    expect(Arr.map(objects, ({ calendar }) => calendar.events?.[0]?.dtstart)).toEqual([
+    expect(Array.map(objects, ({ calendar }) => calendar.events?.[0]?.dtstart)).toEqual([
       { value: "soon" },
     ]);
     expect(await run(CalDav.freeBusy(work, span))).toHaveLength(1);
@@ -758,6 +761,7 @@ describe("other requests", () => {
           work,
           holding(event("often", { rrule: { value: "FREQ=SECONDLY" } })),
         );
+
         return [
           yield* Effect.flip(CalDav.queryObjects(work, { expand: span })),
           yield* Effect.flip(CalDav.freeBusy(work, span)),
@@ -770,7 +774,7 @@ describe("other requests", () => {
   it("gives as many cards as were asked, and says that there are more", async () => {
     const { send, run } = await startWithBoth();
     await Promise.all(
-      Arr.map(["a", "b", "c"], (uid) =>
+      Array.map(["a", "b", "c"], (uid) =>
         send("PUT", `${friends}${uid}.vcf`, {}, cardText(`UID:${uid}`)),
       ),
     );
@@ -799,7 +803,7 @@ describe("other requests", () => {
         .map((href) => `<D:href>${href}</D:href>`)
         .join("")}</C:calendar-multiget>`,
     );
-    expect(Arr.map(await statuses(body), ({ status = 200 }) => status)).toEqual([
+    expect(Array.map(await statuses(body), ({ status = 200 }) => status)).toEqual([
       200, 404, 404, 404,
     ]);
     expect(body).toContain("UID:one");

@@ -8,16 +8,16 @@
  * @since 0.4.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import { UNSAFE_URL, type Interpolation, type InterpolationArray } from "./EmailHtml.ts";
 
 const isInterpolationArray = (value: Interpolation): value is InterpolationArray =>
-  Arr.isArray(value);
+  Array.isArray(value);
 
 const renderValue = (value: Interpolation): string => {
-  if (P.isBoolean(value)) return "";
+  if (Predicate.isBoolean(value)) return "";
   if (Option.isOption(value)) return Option.match(value, { onNone: () => "", onSome: renderValue });
   if (isInterpolationArray(value)) return value.map(renderValue).join("");
   return String(value);
@@ -26,11 +26,11 @@ const renderValue = (value: Interpolation): string => {
 /** The smallest indentation of the lines the template's own text starts. */
 const literalIndent = (strings: TemplateStringsArray): number => {
   let min = Number.POSITIVE_INFINITY;
-  strings.forEach((string, i) => {
+  strings.forEach((string, index) => {
     const lines = string.split("\n");
-    lines.slice(1).forEach((line, j) => {
-      const isLast = j === lines.length - 2;
-      const followedByValue = isLast && i < strings.length - 1;
+    lines.slice(1).forEach((line, innerIndex) => {
+      const isLast = innerIndex === lines.length - 2;
+      const followedByValue = isLast && index < strings.length - 1;
       if (line.trim() === "" && !followedByValue) return;
       min = Math.min(min, line.length - line.replace(/^[ \t]*/, "").length);
     });
@@ -70,11 +70,11 @@ export const text = (
   // written as it is, its own indentation included.
   const lineStart = new RegExp(`\\n[ \\t]{0,${indent}}`, "g");
   const first = new RegExp(`^[ \\t]{0,${indent}}`);
-  const literals = strings.map((string, i) => {
+  const literals = strings.map((string, index) => {
     const dedented = string.replace(/\r\n?/g, "\n").replace(lineStart, "\n");
-    return i === 0 ? dedented.replace(first, "") : dedented;
+    return index === 0 ? dedented.replace(first, "") : dedented;
   });
-  return Arr.zipWith(
+  return Array.zipWith(
     literals,
     [...values.map((value) => renderValue(value).replace(/\r\n?/g, "\n")), ""],
     (string, value) => string + value,
@@ -260,114 +260,114 @@ interface Cursor {
   skipUntil: number;
 }
 
-const append = (w: Writer, chunk: string) => {
+const append = (writer: Writer, chunk: string) => {
   if (chunk === "") return;
-  w.parts.push(chunk);
-  w.length += chunk.length;
+  writer.parts.push(chunk);
+  writer.length += chunk.length;
 };
 
 const isBlank = (char: string): boolean => char === " " || char === "\t";
 
 /** Remove the spaces and tabs the output ends with. */
-const trimTrailing = (w: Writer) => {
-  while (w.parts.length > 0) {
-    const last = w.parts.length - 1;
-    const part = w.parts[last] ?? "";
+const trimTrailing = (writer: Writer) => {
+  while (writer.parts.length > 0) {
+    const last = writer.parts.length - 1;
+    const part = writer.parts[last] ?? "";
     // Not `/[ \t]+$/`, which rescans every run of spaces inside the part.
     let end = part.length;
     while (isBlank(part.charAt(end - 1))) end--;
     const trimmed = part.slice(0, end);
-    w.length -= part.length - trimmed.length;
+    writer.length -= part.length - trimmed.length;
     if (trimmed !== "") {
-      w.parts[last] = trimmed;
+      writer.parts[last] = trimmed;
       return;
     }
-    w.parts.pop();
+    writer.parts.pop();
   }
 };
 
-const endsWithSpace = (w: Writer): boolean =>
-  Arr.last(w.parts)
+const endsWithSpace = (writer: Writer): boolean =>
+  Array.last(writer.parts)
     .pipe(Option.getOrElse(() => ""))
     .endsWith(" ");
 
 /** The output from offset `start` on. */
-const since = (w: Writer, start: number): string => {
-  let i = w.parts.length;
-  let offset = w.length;
-  while (i > 0 && offset > start) {
-    i--;
-    offset -= (w.parts[i] ?? "").length;
+const since = (writer: Writer, start: number): string => {
+  let length = writer.parts.length;
+  let offset = writer.length;
+  while (length > 0 && offset > start) {
+    length--;
+    offset -= (writer.parts[length] ?? "").length;
   }
-  return w.parts
-    .slice(i)
+  return writer.parts
+    .slice(length)
     .join("")
     .slice(start - offset);
 };
 
-const block = (w: Writer, n: number) => {
-  if (w.length > 0) w.breaks = Math.max(w.breaks, n);
+const block = (writer: Writer, count: number) => {
+  if (writer.length > 0) writer.breaks = Math.max(writer.breaks, count);
 };
 
-const flushBreaks = (w: Writer) => {
-  if (w.breaks === 0) return;
-  trimTrailing(w);
-  append(w, "\n".repeat(w.breaks));
-  w.breaks = 0;
-  w.lineStart = true;
+const flushBreaks = (writer: Writer) => {
+  if (writer.breaks === 0) return;
+  trimTrailing(writer);
+  append(writer, "\n".repeat(writer.breaks));
+  writer.breaks = 0;
+  writer.lineStart = true;
 };
 
 /** Lists nested deeper are indented no further, so the output stays in proportion to the input. */
 const MAX_INDENT = 16;
 
-const linePrefix = (w: Writer): string => {
-  const indent = "  ".repeat(Math.min(MAX_INDENT, Math.max(0, w.lists.length - 1)));
-  if (w.marker !== "") return indent + w.marker;
-  return w.lists.length > 0 ? `${indent}  ` : indent;
+const linePrefix = (writer: Writer): string => {
+  const indent = "  ".repeat(Math.min(MAX_INDENT, Math.max(0, writer.lists.length - 1)));
+  if (writer.marker !== "") return indent + writer.marker;
+  return writer.lists.length > 0 ? `${indent}  ` : indent;
 };
 
 /** The chunk to append at the start of a line, writing the line's prefix. */
-const startLine = (w: Writer, chunk: string): string => {
-  const value = w.preDepth > 0 ? chunk : chunk.replace(/^ +/, "");
+const startLine = (writer: Writer, chunk: string): string => {
+  const value = writer.preDepth > 0 ? chunk : chunk.replace(/^ +/, "");
   if (value === "") return "";
-  append(w, linePrefix(w));
-  w.marker = "";
-  w.lineStart = false;
+  append(writer, linePrefix(writer));
+  writer.marker = "";
+  writer.lineStart = false;
   // A link opened before the prefix starts after it, so a list marker isn't
   // read as part of its label.
-  w.links.forEach((link) => {
-    if (Option.isNone(link.start)) link.start = Option.some(w.length);
+  writer.links.forEach((link) => {
+    if (Option.isNone(link.start)) link.start = Option.some(writer.length);
   });
   return value;
 };
 
-const write = (w: Writer, chunk: string) => {
+const write = (writer: Writer, chunk: string) => {
   if (chunk === "") return;
-  flushBreaks(w);
-  if (w.lineStart) {
-    append(w, startLine(w, chunk));
+  flushBreaks(writer);
+  if (writer.lineStart) {
+    append(writer, startLine(writer, chunk));
     return;
   }
-  append(w, endsWithSpace(w) && chunk.startsWith(" ") ? chunk.slice(1) : chunk);
+  append(writer, endsWithSpace(writer) && chunk.startsWith(" ") ? chunk.slice(1) : chunk);
 };
 
-const lineBreak = (w: Writer) => {
-  if (w.length === 0) return;
-  trimTrailing(w);
-  append(w, "\n".repeat(w.breaks + 1));
-  w.breaks = 0;
-  w.lineStart = true;
+const lineBreak = (writer: Writer) => {
+  if (writer.length === 0) return;
+  trimTrailing(writer);
+  append(writer, "\n".repeat(writer.breaks + 1));
+  writer.breaks = 0;
+  writer.lineStart = true;
 };
 
-const writeText = (w: Writer, raw: string) => {
+const writeText = (writer: Writer, raw: string) => {
   const decoded = decodeEntities(raw);
-  if (w.preDepth === 0) {
-    write(w, decoded.replace(/[\s\u00a0]+/g, " "));
+  if (writer.preDepth === 0) {
+    write(writer, decoded.replace(/[\s\u00a0]+/g, " "));
     return;
   }
-  decoded.split("\n").forEach((line, i) => {
-    if (i > 0) lineBreak(w);
-    write(w, line);
+  decoded.split("\n").forEach((line, index) => {
+    if (index > 0) lineBreak(writer);
+    write(writer, line);
   });
 };
 
@@ -377,14 +377,15 @@ const listStart = (attributes: ReadonlyMap<string, string>): number => {
   return Number.isNaN(start) ? 1 : start;
 };
 
-const openList = (ordered: boolean) => (w: Writer, attributes: ReadonlyMap<string, string>) => {
-  block(w, w.lists.length === 0 ? 2 : 1);
-  w.lists.push({ ordered, next: listStart(attributes) });
-};
+const openList =
+  (ordered: boolean) => (writer: Writer, attributes: ReadonlyMap<string, string>) => {
+    block(writer, writer.lists.length === 0 ? 2 : 1);
+    writer.lists.push({ ordered, next: listStart(attributes) });
+  };
 
-const closeList = (w: Writer) => {
-  w.lists.pop();
-  block(w, w.lists.length === 0 ? 2 : 1);
+const closeList = (writer: Writer) => {
+  writer.lists.pop();
+  block(writer, writer.lists.length === 0 ? 2 : 1);
 };
 
 const listMarker = (list: Option.Option<ListState>): string =>
@@ -396,31 +397,31 @@ const listMarker = (list: Option.Option<ListState>): string =>
     },
   );
 
-const openCell = (w: Writer) => {
-  if (w.cellsInRow > 0 && !w.lineStart) write(w, " ");
-  w.cellsInRow++;
+const openCell = (writer: Writer) => {
+  if (writer.cellsInRow > 0 && !writer.lineStart) write(writer, " ");
+  writer.cellsInRow++;
 };
 
-const closeLink = (w: Writer) => {
-  const link = w.links.pop();
+const closeLink = (writer: Writer) => {
+  const link = writer.links.pop();
   if (link === undefined) return;
   const { href } = link;
   if (href === "" || href.startsWith("#") || href === UNSAFE_URL) return;
   const label = Option.match(link.start, {
     onNone: () => "",
-    onSome: (start) => since(w, start).trim(),
+    onSome: (start) => since(writer, start).trim(),
   });
   const target = bareTarget(href);
   if (label === href || label === target) return;
-  write(w, label === "" ? target : ` (${target})`);
+  write(writer, label === "" ? target : ` (${target})`);
 };
 
-const openLink = (w: Writer, attributes: ReadonlyMap<string, string>) => {
-  closeLink(w);
-  const pending = w.lineStart || w.breaks > 0;
-  w.links.push({
+const openLink = (writer: Writer, attributes: ReadonlyMap<string, string>) => {
+  closeLink(writer);
+  const pending = writer.lineStart || writer.breaks > 0;
+  writer.links.push({
     href: attributes.get("href")?.trim() ?? "",
-    start: pending ? Option.none() : Option.some(w.length),
+    start: pending ? Option.none() : Option.some(writer.length),
   });
 };
 
@@ -432,20 +433,20 @@ const onOpen: ReadonlyMap<string, OpenHandler> = new Map<string, OpenHandler>([
   ["ol", openList(true)],
   [
     "li",
-    (w) => {
-      w.marker = listMarker(Arr.last(w.lists));
+    (writer) => {
+      writer.marker = listMarker(Array.last(writer.lists));
     },
   ],
   [
     "pre",
-    (w) => {
-      w.preDepth++;
+    (writer) => {
+      writer.preDepth++;
     },
   ],
   [
     "tr",
-    (w) => {
-      w.cellsInRow = 0;
+    (writer) => {
+      writer.cellsInRow = 0;
     },
   ],
   ["td", openCell],
@@ -453,9 +454,9 @@ const onOpen: ReadonlyMap<string, OpenHandler> = new Map<string, OpenHandler>([
   ["a", openLink],
   [
     "img",
-    (w, attributes) => {
+    (writer, attributes) => {
       const alt = attributes.get("alt")?.trim() ?? "";
-      if (alt !== "") write(w, ` ${alt} `);
+      if (alt !== "") write(writer, ` ${alt} `);
     },
   ],
 ]);
@@ -466,8 +467,8 @@ const onClose: ReadonlyMap<string, (w: Writer) => void> = new Map<string, (w: Wr
   ["ol", closeList],
   [
     "pre",
-    (w) => {
-      w.preDepth = Math.max(0, w.preDepth - 1);
+    (writer) => {
+      writer.preDepth = Math.max(0, writer.preDepth - 1);
     },
   ],
 ]);
@@ -494,7 +495,7 @@ const popThrough = (cursor: Cursor, name: string): ReadonlyArray<string> => {
   return closed;
 };
 
-const openTag = (w: Writer, cursor: Cursor, name: string, source: string) => {
+const openTag = (writer: Writer, cursor: Cursor, name: string, source: string) => {
   const isVoid = voidElements.has(name);
   if (cursor.skipUntil >= 0) {
     if (!isVoid) pushOpen(cursor, name);
@@ -505,19 +506,19 @@ const openTag = (w: Writer, cursor: Cursor, name: string, source: string) => {
   if (dropped && !isVoid) cursor.skipUntil = cursor.stack.length;
   if (!isVoid) pushOpen(cursor, name);
   if (dropped) return;
-  block(w, spacing(name));
-  onOpen.get(name)?.(w, attributes);
+  block(writer, spacing(name));
+  onOpen.get(name)?.(writer, attributes);
 };
 
-const closeTag = (w: Writer, cursor: Cursor, name: string) => {
+const closeTag = (writer: Writer, cursor: Cursor, name: string) => {
   const closing = popThrough(cursor, name);
   if (cursor.skipUntil >= 0) {
     if (cursor.stack.length <= cursor.skipUntil) cursor.skipUntil = -1;
     return;
   }
   closing.forEach((element) => {
-    onClose.get(element)?.(w);
-    block(w, spacing(element));
+    onClose.get(element)?.(writer);
+    block(writer, spacing(element));
   });
 };
 
@@ -548,7 +549,7 @@ const closeTag = (w: Writer, cursor: Cursor, name: string) => {
  * @since 0.4.0
  */
 export const fromHtml = (markup: string): string => {
-  const w: Writer = {
+  const writer: Writer = {
     parts: [],
     length: 0,
     breaks: 0,
@@ -562,15 +563,15 @@ export const fromHtml = (markup: string): string => {
   const cursor: Cursor = { stack: [], open: new Map(), skipUntil: -1 };
   let last = 0;
   for (const match of markup.matchAll(tokens)) {
-    if (cursor.skipUntil < 0) writeText(w, markup.slice(last, match.index));
+    if (cursor.skipUntil < 0) writeText(writer, markup.slice(last, match.index));
     last = match.index + match[0].length;
     const name = match[2]?.toLowerCase();
     if (name === undefined) continue;
-    if (match[1] === "/") closeTag(w, cursor, name);
-    else openTag(w, cursor, name, match[3] ?? "");
+    if (match[1] === "/") closeTag(writer, cursor, name);
+    else openTag(writer, cursor, name, match[3] ?? "");
   }
-  if (cursor.skipUntil < 0) writeText(w, markup.slice(last));
-  return w.parts
+  if (cursor.skipUntil < 0) writeText(writer, markup.slice(last));
+  return writer.parts
     .join("")
     .split("\n")
     .map((line) => line.trimEnd())
