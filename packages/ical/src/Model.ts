@@ -30,7 +30,7 @@ import type * as ContentLine from "./ContentLine.ts";
  * }
  * ```
  *
- * @since 0.17.0
+ * @since 0.18.0
  */
 export interface Property<A = string> {
   readonly value: A;
