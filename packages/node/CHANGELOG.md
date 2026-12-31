@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-connect-node
 
+## 0.18.1
+
+### Patch Changes
+
+- [#357](https://github.com/thomasfosterau/effect-connect/pull/357) [`ee27106`](https://github.com/thomasfosterau/effect-connect/commit/ee271061c9564fbbb299fc89050f232caaa3eae8) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Bundlers now drop the parts of the library an app doesn't use: `dist/` has one file per module, and the calls each makes while loading are marked pure.
+- Updated dependencies [[`ee27106`](https://github.com/thomasfosterau/effect-connect/commit/ee271061c9564fbbb299fc89050f232caaa3eae8)]:
+  - @thomasfosterau/effect-connect@0.18.1
+
 ## 0.18.0
 
 ### Patch Changes
