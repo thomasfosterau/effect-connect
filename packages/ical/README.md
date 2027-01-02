@@ -8,7 +8,7 @@ iCalendar ([RFC 5545](https://datatracker.ietf.org/doc/html/rfc5545)) and vCard 
 pnpm add @thomasfosterau/effect-ical @thomasfosterau/effect-parse effect
 ```
 
-`effect` (`^4.1.0`) and `@thomasfosterau/effect-parse` (`^0.6.2`) are required peer dependencies. The WebDAV modules also need `@thomasfosterau/effect-xml` (`^0.8.0`), an optional peer. Node.js 22 or newer. ESM only.
+`effect` (`^4.1.0`) and `@thomasfosterau/effect-parse` (0.6.2 to 0.11) are required peer dependencies. The WebDAV modules also need `@thomasfosterau/effect-xml` (0.8 or 0.9), an optional peer; 0.9 needs effect-parse 0.7 or newer. Node.js 22 or newer. ESM only.
 
 ## Example
 

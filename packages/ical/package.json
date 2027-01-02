@@ -196,14 +196,14 @@
   "devDependencies": {
     "@effect/language-service": "catalog:",
     "@thomasfosterau/effect-parse": "catalog:",
-    "@thomasfosterau/effect-xml": "catalog:ical-peers",
+    "@thomasfosterau/effect-xml": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
     "@thomasfosterau/effect-parse": "catalog:ical-peers",
-    "@thomasfosterau/effect-xml": "catalog:ical-peers",
+    "@thomasfosterau/effect-xml": "catalog:",
     "effect": "catalog:ical-peers"
   },
   "peerDependenciesMeta": {
