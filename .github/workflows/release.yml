@@ -18,8 +18,10 @@ jobs:
     if: github.repository == 'thomasfosterau/effect-connect' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # By commit, as is `build`: a later push must not cancel a release, which
+    # only the version PR's own merge commit may publish.
     concurrency:
-      group: release-select-${{ github.ref }}
+      group: release-select-${{ github.sha }}
       cancel-in-progress: true
     permissions:
       contents: read
@@ -90,7 +92,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
-      group: release-publish-${{ github.ref }}
+      group: release-build-${{ github.sha }}
       cancel-in-progress: false
     permissions:
       contents: read
