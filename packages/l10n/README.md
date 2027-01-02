@@ -8,7 +8,7 @@
 pnpm add @thomasfosterau/effect-connect-l10n @thomasfosterau/effect-connect @thomasfosterau/effect-l10n effect
 ```
 
-`effect` (`^4.1.2`) and `@thomasfosterau/effect-l10n` (`^0.1.0`) are required peer dependencies. Node.js 22 or newer, or Cloudflare Workers.
+`effect` (`^4.1.2`) and `@thomasfosterau/effect-l10n` (0.1 or 0.2) are required peer dependencies. Node.js 22 or newer, or Cloudflare Workers.
 
 ## Example
 
