@@ -344,6 +344,13 @@ describe("Smtp.dotStuff", () => {
       0xc3, 0xa9, 13, 10, 46, 13, 10,
     ]);
   });
+
+  test("leaves no bare CR or LF that a server could read as the end of the message", () => {
+    const smuggled = "a\n.\r\nMAIL FROM:<eve@example.com>\r.\rb\n.\n";
+    expect(text(Smtp.dotStuff(encode(smuggled)))).toBe(
+      "a\r\n..\r\nMAIL FROM:<eve@example.com>\r\n..\r\nb\r\n..\r\n.\r\n",
+    );
+  });
 });
 
 const message = email({
