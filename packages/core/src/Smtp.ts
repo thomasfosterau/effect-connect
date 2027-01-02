@@ -164,9 +164,9 @@ const isAscii = (text: string): boolean =>
 const base64 = (text: string): string => Base64.encode(encoder.encode(text));
 
 /**
- * The message as the `DATA` section: each line that starts with `.` gets
- * another, and the section ends with `CRLF.CRLF`. Works on bytes, so 8-bit
- * content passes unchanged.
+ * The message as the `DATA` section: every line break becomes `CRLF`, each
+ * line that starts with `.` gets another, and the section ends with
+ * `CRLF.CRLF`. Works on bytes, so 8-bit content passes unchanged.
  *
  * @since 0.14.0
  */
@@ -174,7 +174,9 @@ export const dotStuff = (data: Uint8Array): Uint8Array => {
   const text = Array.map(Array.fromIterable(data), (byte) =>
     globalThis.String.fromCharCode(byte),
   ).join("");
-  const stuffed = text.replace(/(^|\r\n)\./gu, "$1..");
+  // Some servers end the message at a dot between bare line feeds, and would
+  // run the rest of it as commands.
+  const stuffed = text.replace(/\r\n|\r|\n/gu, CRLF).replace(/(^|\r\n)\./gu, "$1..");
   const ended = stuffed.endsWith(CRLF) || stuffed === "" ? stuffed : `${stuffed}${CRLF}`;
   return Uint8Array.from(`${ended}.${CRLF}`, (char) => char.charCodeAt(0));
 };
@@ -356,9 +358,10 @@ const authenticate = Effect.fnUntraced(function* (
  * Submit one message: connect, `EHLO`, `STARTTLS` and `AUTH` as the options
  * ask, then `MAIL FROM`, a `RCPT TO` per recipient and `DATA`, and `QUIT`.
  * `data` is the whole RFC 5322 message, such as `Mime.make`'s bytes; this
- * dot-stuffs it. Any refused recipient fails the send before `DATA`, so the
- * message goes to every recipient or none. Non-ASCII addresses need a server
- * that offers `SMTPUTF8`. Returns the server's reply to `DATA`.
+ * dot-stuffs it and writes a bare CR or LF in it as `CRLF`. Any refused
+ * recipient fails the send before `DATA`, so the message goes to every
+ * recipient or none. Non-ASCII addresses need a server that offers
+ * `SMTPUTF8`. Returns the server's reply to `DATA`.
  *
  * @since 0.14.0
  */
