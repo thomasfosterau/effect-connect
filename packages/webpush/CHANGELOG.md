@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-connect-webpush
 
+## 0.19.0
+
+### Patch Changes
+
+- Updated dependencies [[`299b7b9`](https://github.com/thomasfosterau/effect-connect/commit/299b7b91a8c48844a0d598b6d636c992108f7733), [`ad74cfd`](https://github.com/thomasfosterau/effect-connect/commit/ad74cfdad5166fe085935ea2946e86112ad079c1)]:
+  - @thomasfosterau/effect-connect@0.19.0
+
 ## 0.18.1
 
 ### Patch Changes
